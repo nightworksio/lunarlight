@@ -332,7 +332,9 @@ impl<S: Sql> Records<S> {
         })
     }
 
-    /// The records of what `to` was sent, at most `most`, the latest first.
+    /// The records of what `to` was sent, at most `most`, the latest first. A
+    /// row that holds none, as one of a state another version names, hides no
+    /// other.
     pub(crate) async fn listed(
         &self,
         to: &SubscriberId,
@@ -341,13 +343,7 @@ impl<S: Sql> Records<S> {
         let text = self.text("SELECT id, state, attempts, status, said, answer, took_ms, tried_at FROM lunarlight_webhook_delivery WHERE subscriber = ? ORDER BY tried_at DESC, id LIMIT ?");
         let params = vec![to.as_str().into(), Value::Integer(i64::from(most))];
         let rows = self.first(vec![Statement::query(text, params)]).await?.rows;
-        rows.iter()
-            .map(|row| {
-                Record::of(row).ok_or_else(|| {
-                    StoreError::refused("a row of lunarlight_webhook_delivery is not a record")
-                })
-            })
-            .collect()
+        Ok(rows.iter().filter_map(|row| Record::of(row)).collect())
     }
 
     /// Lets go of the records of what `to` was sent whose last try was
