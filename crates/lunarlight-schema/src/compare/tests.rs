@@ -668,14 +668,14 @@ fn marked(schema: &str) -> Model {
 fn who_may_see_a_value_is_no_change_of_what_it_is() {
     let of = |mark: &str| {
         marked(&format!(
-            r##"{{"$defs": {{
+            r#"{{"$defs": {{
                 "Token": {{"type": "string"{mark}}},
                 "Login": {{"type": "object", "properties": {{"user": {{"type": "string"}}}}{mark}}},
                 "App": {{"type": "object", "properties": {{
                     "keys": {{"type": "array", "items": {{"type": "string"{mark}}}}},
                     "kind": {{"type": ["string", "null"]{mark}}}
                 }}, "additionalProperties": {{"type": "integer"{mark}}}}}
-            }}}}"##
+            }}}}"#
         ))
     };
     let (plain, secret) = (of(""), of(r#", "x-secret": true"#));
@@ -744,7 +744,7 @@ fn what_a_secret_is_changes_as_any_value_does() {
     // By the name of an alias of a set.
     let named = |shape: &str| {
         marked(&format!(
-            r##"{{"$defs": {{"Set": {{"enum": ["x"], "x-secret": true}}}}, "properties": {{"a": {shape}}}}}"##
+            r#"{{"$defs": {{"Set": {{"enum": ["x"], "x-secret": true}}}}, "properties": {{"a": {shape}}}}}"#
         ))
     };
     let changes = compare(
