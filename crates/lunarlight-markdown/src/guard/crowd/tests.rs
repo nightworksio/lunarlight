@@ -120,9 +120,11 @@ fn a_run_of_marks_an_address_may_end_before_counts_with_its_square() {
         // A character reference is one of them, and half of one is not.
         ("a.&amp;.b", 49),
         (".&a;&b;", 49),
-        (".&;", 9),
-        (".&a", 1),
-        (".&1;", 2),
+        (".&;", 3),
+        (".&a", 3),
+        ("..&ab c", 10),
+        (".&a;.&bc.", 41),
+        (".&1;", 3),
         ("a.é.", 2),
     ] {
         assert_eq!(trailing(text), work, "{text:?}");
@@ -130,6 +132,10 @@ fn a_run_of_marks_an_address_may_end_before_counts_with_its_square() {
     let text = |count: usize| format!("http://a{}x", "!".repeat(count));
     assert_eq!(refused(&text(5_792), &gfm()), None);
     assert_eq!(refused(&text(5_793), &gfm()), MARKS);
+    // Past the run, through the letters of a reference that never ends.
+    let text = |count: usize| format!("http://a{}&{}", "!".repeat(count), "a".repeat(200_000));
+    assert_eq!(refused(&text(167), &gfm()), None);
+    assert_eq!(refused(&text(168), &gfm()), MARKS);
 }
 
 #[test]

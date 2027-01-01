@@ -14,7 +14,8 @@
 //!   ends, and look through all it found before. So the time of a
 //!   paragraph grows with its marks times its length. Where an address
 //!   written bare may end, the parser reads on from each mark of a run of
-//!   them to its end, so a run counts with its square. The cells of every
+//!   them to its end, and through a `&` and letters after it, so a run
+//!   counts with its length times all of that. The cells of every
 //!   table are looked through together, so their time grows with the square
 //!   of all the cells of a document.
 //!
@@ -186,30 +187,33 @@ fn runs(text: &str) -> Vec<Range<usize>> {
 }
 
 /// How much there is to read where an address written bare may end in
-/// `text`: the square of each run of the marks that are no part of one at
-/// its end.
+/// `text`: at each mark that is no part of one at its end, all the parser
+/// reads on to see whether the address goes on.
 ///
-/// At each of them the parser reads on to the end of the run, to see whether
-/// the address goes on after it. A character reference is one of them.
+/// It reads to the end of the run of them, of which a character reference
+/// is one, and past it through a reference that is not finished: a `&` and
+/// the letters after it. Nothing else takes it further: a blank, a `<` and
+/// any other character each tell it with one look, and so does what follows
+/// a `]`.
 fn trailing(text: &str) -> usize {
     let mut rest = text;
     let mut work = 0_usize;
     while let Some(start) = rest.find(TRAILING) {
         rest = rest.get(start..).unwrap_or_default();
         let whole = rest.len();
-        loop {
-            let marks = rest.trim_start_matches(TRAILING);
-            let reference = marks.strip_prefix('&').and_then(|name| {
-                name.trim_start_matches(|letter: char| letter.is_ascii_alphabetic())
-                    .strip_prefix(';')
-            });
-            rest = reference.unwrap_or(marks);
-            if reference.is_none() {
-                break;
+        let beyond = loop {
+            rest = rest.trim_start_matches(TRAILING);
+            let Some(name) = rest.strip_prefix('&') else {
+                break 0;
+            };
+            let after = name.trim_start_matches(|letter: char| letter.is_ascii_alphabetic());
+            match after.strip_prefix(';') {
+                Some(after) if after.len().saturating_add(1) < name.len() => rest = after,
+                _ => break rest.len().saturating_sub(after.len()),
             }
-        }
+        };
         let run = whole.saturating_sub(rest.len());
-        work = work.saturating_add(run.saturating_mul(run));
+        work = work.saturating_add(run.saturating_mul(run.saturating_add(beyond)));
     }
     work
 }
