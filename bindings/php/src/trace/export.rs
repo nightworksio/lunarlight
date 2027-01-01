@@ -445,7 +445,7 @@ pub(super) fn sent(
         let Some(taken) = take()? else {
             break;
         };
-        let records = taken.get_records();
+        let records = taken.engine.records();
         let answered = send.try_call(vec![&object(taken)]);
         let Some(answer) = answered
             .as_ref()
