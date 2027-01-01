@@ -38,7 +38,7 @@ const UNADMITTED: &str = "admission of access keys";
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_auth::{AccessKey, AppAuth, Scopes};
 /// use lunarlight_signin::{AccessKeys, Sessions};
-/// use lunarlight_testkit::{StoppedClock, FakeKv};
+/// use lunarlight_testkit::{FakeKv, StoppedClock};
 ///
 /// /// What writing a note needs.
 /// struct Writes;

@@ -132,7 +132,7 @@ impl<C: Holds<Csrf>> Extract<C> for SameOriginHeader {
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_auth::{AppAuth, Session, Unchecked};
 /// use lunarlight_signin::Sessions;
-/// use lunarlight_testkit::{StoppedClock, FakeKv};
+/// use lunarlight_testkit::{FakeKv, StoppedClock};
 /// use std::sync::Arc;
 ///
 /// async fn ping(_: Unchecked, session: Session) -> String {
