@@ -77,8 +77,8 @@ impl TokenInfo {
     ///
     /// [`Reason::Refused`] where GitLab refuses it, named by its code:
     /// `invalid_token` for a token that expired, was revoked or is none;
-    /// [`Reason::Busy`] for `429` and `503`; [`Reason::TooLarge`] where the
-    /// answer is longer than is read; and [`Reason::Malformed`] where it is
+    /// [`Reason::RateLimited`] for `429` and [`Reason::Busy`] for `503`;
+    /// [`Reason::TooLarge`] where the answer is longer than is read; and [`Reason::Malformed`] where it is
     /// not what a token is described by, as where it names no scopes.
     pub fn read(response: &Response) -> Result<Self, Error> {
         let document = answer::object(answer::body(response)?)?;

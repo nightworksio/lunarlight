@@ -453,7 +453,7 @@ fn every_other_answer_ends_the_polling_as_the_service_said_it() {
     let error = polling.read(busy).unwrap_err();
     assert_eq!(
         (error.reason(), error.retry_after()),
-        (Reason::Busy, Some(Duration::from_secs(9)))
+        (Reason::RateLimited, Some(Duration::from_secs(9)))
     );
     assert_eq!(
         polling.read(answer(200, "{}")).unwrap_err().reason(),

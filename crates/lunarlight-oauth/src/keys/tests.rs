@@ -380,7 +380,7 @@ fn a_status_that_is_no_success_is_its_own_reason() {
     for (status, reason) in [
         (302, Reason::Refused),
         (404, Reason::Refused),
-        (429, Reason::Busy),
+        (429, Reason::RateLimited),
         (503, Reason::Busy),
     ] {
         let body = set(&[ed25519("one", "")]);

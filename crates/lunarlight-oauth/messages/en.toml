@@ -15,6 +15,10 @@ message = "a URL is not one a credential may be sent to"
 note = "The service is the one that gives out the tokens."
 message = "the service refused"
 
+[reason.rate_limited]
+note = "A rate limit is how many requests a service takes of one program in a time."
+message = "the service's rate limit was reached"
+
 [reason.busy]
 note = "The service is the one that gives out the tokens."
 message = "the service asked to be asked again later"
@@ -226,6 +230,10 @@ message = "The OAuth service refused the request."
 [explained.refused.todo]
 note = "A grant is the way a token is asked for, and a scope a part of an API it is good for."
 message = "Check the client's credentials, the grant and the scope against the service's error code."
+
+[explained.rate_limited.what]
+note = "OAuth is the name of the way a program is let in elsewhere. A rate limit is how many requests it takes of one program in a time."
+message = "The rate limit of the OAuth service was reached."
 
 [explained.busy.what]
 note = "OAuth is the name of the way a program is let in elsewhere."

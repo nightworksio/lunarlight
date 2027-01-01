@@ -11,6 +11,7 @@ fn each_reason_has_its_name() {
         Reason::Setting,
         Reason::Url,
         Reason::Refused,
+        Reason::RateLimited,
         Reason::Busy,
         Reason::TooLarge,
         Reason::Malformed,
@@ -33,6 +34,7 @@ fn each_reason_has_its_name() {
             "bad_setting",
             "bad_url",
             "refused",
+            "rate_limited",
             "busy",
             "too_large",
             "malformed",
@@ -49,6 +51,23 @@ fn each_reason_has_its_name() {
     );
     assert_eq!(Error::from(Reason::Busy).kind(), "busy");
     assert_eq!(Error::from(Reason::Busy).reason(), Reason::Busy);
+}
+
+#[test]
+fn a_service_is_waited_for_where_its_limit_is_reached_or_it_is_busy() {
+    for (reason, wait) in [
+        (Reason::RateLimited, true),
+        (Reason::Busy, true),
+        (Reason::Refused, false),
+        (Reason::Unanswered, false),
+    ] {
+        assert_eq!(reason.is_wait(), wait, "{reason:?}");
+    }
+    assert_eq!(Reason::waited(429), Some(Reason::RateLimited));
+    assert_eq!(Reason::waited(503), Some(Reason::Busy));
+    for status in [200, 428, 430, 500, 502, 504] {
+        assert_eq!(Reason::waited(status), None, "{status}");
+    }
 }
 
 #[test]
@@ -77,14 +96,19 @@ fn a_refusal_says_its_code_its_number_and_its_status() {
 }
 
 #[test]
-fn a_busy_service_says_how_long_to_wait() {
-    let busy = Error::busy(429, Some(Duration::from_secs(7)));
+fn a_service_that_asks_for_a_wait_says_how_long() {
+    let limited = Error::waiting(Reason::RateLimited, 429, Some(Duration::from_secs(7)));
+    assert_eq!(
+        limited.to_string(),
+        "the service's rate limit was reached, status 429, for 7s"
+    );
+    assert_eq!(limited.retry_after(), Some(Duration::from_secs(7)));
+    let busy = Error::waiting(Reason::Busy, 503, None);
     assert_eq!(
         busy.to_string(),
-        "the service asked to be asked again later, status 429, for 7s"
+        "the service asked to be asked again later, status 503"
     );
-    assert_eq!(busy.retry_after(), Some(Duration::from_secs(7)));
-    assert_eq!(Error::busy(503, None).retry_after(), None);
+    assert_eq!(busy.retry_after(), None);
 }
 
 #[test]
@@ -190,9 +214,13 @@ fn each_part_begins_with_the_one_before_and_a_services_words_are_private() {
         said(&Error::refused(Some(400), Some("invalid_grant"), Some(7))),
         part("status", &format!(r#""what":{coded},"status":400"#))
     );
-    let status = part("status", &format!(r#"{},"status":429"#, reason("busy")));
+    let status = part("status", &format!(r#"{},"status":503"#, reason("busy")));
     assert_eq!(
-        said(&Error::busy(429, Some(Duration::from_secs(7)))),
+        said(&Error::waiting(
+            Reason::Busy,
+            503,
+            Some(Duration::from_secs(7))
+        )),
         part("wait", &format!(r#""what":{status},"seconds":7"#))
     );
     let crypto = CryptoError::Unsupported {

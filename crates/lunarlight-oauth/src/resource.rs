@@ -219,8 +219,8 @@ impl ProtectedResource {
     ///
     /// # Errors
     ///
-    /// [`Reason::Busy`], [`Reason::Refused`] and [`Reason::TooLarge`] as
-    /// [`Token::read`](crate::Token::read) answers them;
+    /// [`Reason::RateLimited`], [`Reason::Busy`], [`Reason::Refused`] and
+    /// [`Reason::TooLarge`] as [`Token::read`](crate::Token::read) answers them;
     /// [`Reason::Malformed`] where it is not one JSON object, each member
     /// once, of the types RFC 9728 gives them; [`Reason::Resource`] where
     /// it names no API or another; and [`Reason::Url`] where an

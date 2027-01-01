@@ -299,8 +299,8 @@ impl ProviderKeys {
     /// and there is not one alone; an algorithm of a shared secret fits no
     /// key a provider publishes. Where the set could not be fetched and none
     /// that is kept has the key: [`Reason::Unanswered`] where nothing
-    /// answered; [`Reason::Busy`] and [`Reason::Refused`] for a status that
-    /// is no success, a redirect not followed among them;
+    /// answered; [`Reason::RateLimited`], [`Reason::Busy`] and
+    /// [`Reason::Refused`] for a status that is no success, a redirect not followed among them;
     /// [`Reason::TooLarge`] for an answer past the limits; and
     /// [`Reason::Malformed`] for one that is no key set. The last failure is
     /// answered again until the provider may be asked again.

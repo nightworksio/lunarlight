@@ -22,6 +22,11 @@ pub(crate) const fn reason_refused() -> Message<'static> {
     Message::plain("oauth.reason.refused", "the service refused")
 }
 
+/// A rate limit is how many requests a service takes of one program in a time.
+pub(crate) const fn reason_rate_limited() -> Message<'static> {
+    Message::plain("oauth.reason.rate_limited", "the service's rate limit was reached")
+}
+
 /// The service is the one that gives out the tokens.
 pub(crate) const fn reason_busy() -> Message<'static> {
     Message::plain("oauth.reason.busy", "the service asked to be asked again later")
@@ -285,6 +290,12 @@ pub(crate) const fn explained_refused_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_refused_todo() -> Sentence<'static> {
     Sentence::plain("oauth.explained.refused.todo", "Check the client's credentials, the grant and the scope against the service's error code.")
+}
+
+/// OAuth is the name of the way a program is let in elsewhere. A rate limit is how many requests it takes of one program in a time.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_rate_limited_what() -> Sentence<'static> {
+    Sentence::plain("oauth.explained.rate_limited.what", "The rate limit of the OAuth service was reached.")
 }
 
 /// OAuth is the name of the way a program is let in elsewhere.

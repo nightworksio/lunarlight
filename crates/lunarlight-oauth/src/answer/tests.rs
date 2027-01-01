@@ -67,7 +67,7 @@ fn a_busy_service_is_waited_for_and_any_other_failure_is_refused() {
     assert_eq!(
         (error.reason(), error.status(), error.retry_after()),
         (
-            Reason::Busy,
+            Reason::RateLimited,
             Some(429),
             Some(std::time::Duration::from_secs(7))
         )
