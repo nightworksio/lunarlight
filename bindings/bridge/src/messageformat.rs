@@ -762,10 +762,6 @@ fn count(text: &str) -> Result<u64, Failure> {
         .map_err(|refused| Failure::new(refused.kind(), &refused).said_by(&refused))
 }
 
-fn names(categories: &[Category]) -> Vec<&'static str> {
-    categories.iter().map(|category| category.name()).collect()
-}
-
 impl PluralForms {
     /// The value of a `Plural-Forms` field, `nplurals=N; plural=EXPR;`.
     ///
@@ -835,7 +831,11 @@ impl PluralForms {
     /// A [`Failure`] of the kind a locale is refused for.
     pub fn categories(&self, locale: &str) -> Result<String, Failure> {
         let mapping = self.0.categories(&self::locale(locale)?);
-        let forms: Vec<Vec<&str>> = mapping.forms().iter().map(|form| names(form)).collect();
+        let forms: Vec<Vec<&str>> = mapping
+            .forms()
+            .iter()
+            .map(|form| Category::names(form))
+            .collect();
         let named: Vec<Option<&str>> = (0..forms.len())
             .map(|form| mapping.category(form).map(Category::name))
             .collect();
@@ -876,7 +876,7 @@ fn form_finding(finding: &FormFinding) -> Json {
         put("form", json!(form));
     }
     if let FormFinding::SharedForm { categories, .. } = finding {
-        put("categories", json!(names(categories)));
+        put("categories", json!(Category::names(categories)));
     }
     if let FormFinding::SplitCategory { category, forms } = finding {
         put("category", json!(category.name()));
