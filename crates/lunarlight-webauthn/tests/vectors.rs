@@ -120,7 +120,8 @@
 //!   resources): a key on P-256 and one of RSA in the trusted environment,
 //!   chained to Google's root, and one of RSA in `StrongBox` under a root
 //!   of its own, each made with the challenge `abc` for the system's apps,
-//!   answered at a moment their authorities hold and changed in what they
+//!   answered at a moment their authorities hold, or past their ends where
+//!   the case says so, and changed in what they
 //!   are checked with; its sample of a key on P-256 in `StrongBox` names an
 //!   issuer that is not the certificate after it. Each sample is of a phone
 //!   whose bootloader is unlocked and whose boot is unverified, so each is
@@ -129,7 +130,8 @@
 //!   vectors under a root of their own, each with the key's description,
 //!   and in it the root of trust, a case needs; those of the most
 //!   certificates and one past it are under a second root of their own,
-//!   through as many authorities as each needs.
+//!   through as many authorities as each needs, and those of a factory's
+//!   key under roots that bear the name of Google's and a key of their own.
 //!   `android-attest/description/` are the chains of both, and some of them
 //!   with a byte or more of the key's certificate changed, which leaves it
 //!   with a signature that is nobody's.
