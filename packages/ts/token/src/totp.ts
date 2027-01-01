@@ -263,7 +263,11 @@ function base32(bytes: Bytes): string {
     return written.join('');
 }
 
-/** The bytes `text` writes in base32, or nothing where it is no base32 of whole bytes. */
+/**
+ * The bytes `text` writes in base32, or nothing where it is no base32 of whole bytes. They are
+ * written straight into what is answered, which is as long as the letters make whole bytes of, and
+ * wiped where it is not answered: no plain list of them is left to the collector.
+ */
 function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
     const spaced = text.replaceAll(' ', '');
     // The padding at its end, `=` by `=`: a pattern of a run at the end reads it again from each.
@@ -272,18 +276,23 @@ function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
         end--;
     }
     const letters = spaced.slice(0, end);
-    // The bytes are written straight into what is answered, which is as long as the letters make
-    // whole bytes of, and wiped where it is not answered: no plain list of them is left to the
-    // collector.
     const bytes = new Uint8Array(Math.floor((letters.length * 5) / 8));
+    if (filled(bytes, letters)) {
+        return bytes;
+    }
+    bytes.fill(0);
+    return undefined;
+}
+
+/** Whether `letters` are base32 of `bytes`, which are written as far as they are read. */
+function filled(bytes: Uint8Array, letters: string): boolean {
     let written = 0;
     let buffer = 0;
     let bits = 0;
     for (const letter of letters) {
         const value = EITHER_CASE.indexOf(letter) % ALPHABET.length;
         if (value < 0) {
-            bytes.fill(0);
-            return undefined;
+            return false;
         }
         buffer = (buffer << 5) | value;
         bits += 5;
@@ -295,9 +304,5 @@ function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
         }
     }
     // A last letter of whole bytes carries at most four bits past them, each of them zero.
-    if (bits < 5 && buffer === 0) {
-        return bytes;
-    }
-    bytes.fill(0);
-    return undefined;
+    return bits < 5 && buffer === 0;
 }
