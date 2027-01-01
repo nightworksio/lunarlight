@@ -21,7 +21,7 @@ use lunarlight_store::{
 use serde_json::{Map, Value, json};
 
 use crate::answer::{answered, cancelled};
-use crate::key::{read, written};
+use crate::key::{named, read, written};
 
 /// The first label of `DynamoDB`'s host in every region, and the name it signs
 /// with.
@@ -403,8 +403,10 @@ impl<H, C, R, P> Current for DynamoDb<H, C, R, P> {}
 
 impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        key_held(key, MOST_KEY_BYTES)?;
         let asked = json!({"Key": item(key)?, "ConsistentRead": true});
+        if !named(key) {
+            return Ok(None);
+        }
         let found = self.call("GetItem", asked).await?.unwrap_or_default();
         found.get("Item").map(stamped).transpose()
     }
@@ -433,9 +435,11 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        key_held(key, MOST_KEY_BYTES)?;
         let mut asked = holding(&expected);
         merge(&mut asked, json!({"Key": item(key)?}));
+        if !named(key) {
+            return Ok(false);
+        }
         Ok(self.call("DeleteItem", asked).await?.is_some())
     }
 
@@ -459,17 +463,35 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
             return Ok(Together::Written(Vec::new()));
         }
         let mut items = Vec::with_capacity(writes.len());
+        let mut sent = Vec::with_capacity(writes.len());
         let mut stamps = Vec::with_capacity(writes.len());
-        for write in &writes {
+        for (place, write) in writes.iter().enumerate() {
+            // Nothing is at a key no item can have, so a write that expects
+            // something there is at odds with it, and a check that expects
+            // nothing holds: DynamoDB would refuse to be asked of either.
+            if !named(write.key()) {
+                if write.expected().is_some() {
+                    let key = write.key().to_vec();
+                    return Ok(Together::Moved { place, key });
+                }
+                stamps.push(None);
+                continue;
+            }
             let (action, stamp) = self.transacted(write)?;
             items.push(action);
+            sent.push(place);
             stamps.push(stamp);
+        }
+        if items.is_empty() {
+            return Ok(Together::Written(stamps));
         }
         let asked = json!({"TransactItems": items});
         let response = self.sent("TransactWriteItems", asked).await?;
         if let Some(place) = cancelled(&response)? {
             let unsent = || StoreError::unavailable("DynamoDB named a write it was not sent");
-            return Together::moved(&writes, place).ok_or_else(unsent);
+            let place = sent.get(place).copied();
+            let moved = place.and_then(|place| Together::moved(&writes, place));
+            return moved.ok_or_else(unsent);
         }
         // An answer of a condition that did not hold is one of a single item,
         // which this transaction is not.
@@ -514,6 +536,12 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
             // of one would stop at it, where no cursor stands.
             None => prefix,
         };
+        if !listed(prefix) {
+            return Ok(Page {
+                keys: Vec::new(),
+                next: None,
+            });
+        }
         let (action, mut asked) = listing(prefix, keys_alone())?;
         merge(&mut asked, json!({"Limit": size.get()}));
         if !from.is_empty() {
@@ -533,8 +561,11 @@ impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
     /// DynamoDB answers them: the [`listing`] of it, read to its end, each
     /// request asked with the members of `more` as well.
     async fn under(&self, prefix: &[String], more: Value) -> Result<Vec<Keyed>, StoreError> {
-        let (action, mut asked) = listing(prefix, more)?;
         let mut items = Vec::new();
+        if !listed(prefix) {
+            return Ok(items);
+        }
+        let (action, mut asked) = listing(prefix, more)?;
         loop {
             let (found, last) = self.read(action, asked.clone()).await?;
             // The key that the prefix is starts with itself.
@@ -621,6 +652,12 @@ fn listing(prefix: &[String], more: Value) -> Result<(&'static str, Value), Stor
     merge(&mut asked, json!({"ConsistentRead": true}));
     merge(&mut asked, more);
     Ok((action, asked))
+}
+
+/// Whether there can be an item under `prefix`, the whole table where it has no
+/// parts.
+fn listed(prefix: &[String]) -> bool {
+    prefix.is_empty() || named(prefix)
 }
 
 /// What has a listing answer its items' keys and nothing else of them.

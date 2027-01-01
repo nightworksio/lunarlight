@@ -5,7 +5,7 @@ use lunarlight_secret::Secret;
 use lunarlight_store::{Cursor, FailedKind, Kv as _, MOST_KEY_BYTES, PageSize, Together, Write};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
 use lunarlight_testkit::conformance::{
-    kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
+    kv_conformance, lease_conformance, limit_conformance, reads_a_longer_key, reads_a_page_alone,
 };
 use lunarlight_testkit::{StoppedClock, key};
 
@@ -296,6 +296,21 @@ async fn the_whole_table_is_paged_in_the_order_it_is_scanned_in() {
             }
         }
         assert_eq!(paged, scanned, "{size:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_item_under_a_longer_key_is_read_moved_and_deleted() {
+    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
+    let model = model(url, "eu-west-1");
+    let longer = vec!["notes".to_owned(), "k".repeat(MOST_KEY_BYTES)];
+    let kv = store(&model, "eu-west-1", None, "the secret");
+    for kv in [
+        kv.in_one_region(),
+        store(&model, "eu-west-1", None, "the secret"),
+    ] {
+        model.lay("notes/", &format!("/{}/", longer[1]), b"left");
+        reads_a_longer_key(&kv, &longer, b"left").await.unwrap();
     }
 }
 

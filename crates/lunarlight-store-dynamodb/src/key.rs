@@ -19,6 +19,20 @@ pub(crate) fn written(key: &[String]) -> Result<(String, String), StoreError> {
     Ok((closed(first), format!("/{}", rest.collect::<String>())))
 }
 
+/// The most bytes of a partition key.
+const MOST_PARTITION: usize = 2048;
+
+/// The most bytes of a sort key.
+const MOST_SORT: usize = 1024;
+
+/// Whether a table has an item at `key`, or items under it: where its partition
+/// and its sort key are no longer than DynamoDB takes. A key a store writes
+/// always is one; a longer one holds nothing, and DynamoDB refuses to be asked
+/// of it.
+pub(crate) fn named(key: &[String]) -> bool {
+    written(key).is_ok_and(|(first, rest)| first.len() <= MOST_PARTITION && rest.len() <= MOST_SORT)
+}
+
 fn closed(part: &str) -> String {
     format!("{}/", part.replace('~', "~0").replace('/', "~1"))
 }
