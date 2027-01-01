@@ -522,12 +522,49 @@ fn an_application_that_keeps_its_consumers_from_its_deliveries_is_not_started() 
     );
 }
 
+/// What does the work the program hands itself.
+struct Own;
+
+impl Function for Own {
+    async fn invoked(&self, invocation: Invocation) -> Result<SecretText, Failure> {
+        match std::str::from_utf8(invocation.event()) {
+            Ok(event) if event.contains("release") => Ok(SecretText::plain(event)),
+            _ => Err(Failure::new("Own.Unknown", "the work is none it does")),
+        }
+    }
+}
+
+#[test]
+fn an_event_of_the_program_s_own_is_its_own_function_s_and_no_other_is() {
+    let fires = Fires::default();
+    let lambda = Lambda::new(app(&fires)).unwrap().otherwise(Own);
+    assert!(format!("{lambda:?}").contains("otherwise: true"));
+    let function = lambda.function();
+    let released = invoked(&function, r#"{"release":7}"#).unwrap();
+    assert_eq!(released, r#"{"release":7}"#);
+    let unknown = invoked(&function, r#"{"hello":"world"}"#).unwrap_err();
+    assert_eq!(unknown.kind(), "Own.Unknown");
+    // What Lambda sends goes where it went.
+    let hello = invoked(&function, &request("GET", "/hello", "release")).unwrap();
+    assert!(hello.contains(r#""body":"hello""#), "{hello}");
+    assert_eq!(invoked(&function, &fired("tidy")).unwrap(), "{}");
+    assert_eq!(fires.lock().unwrap().len(), 1);
+    let unread = r#"{"Records":[{"eventSource":"aws:sqs","release":1}]}"#;
+    let unread = invoked(&function, unread).unwrap_err();
+    assert_eq!(unread.kind(), Failure::UNREADABLE_EVENT);
+}
+
 #[test]
 fn a_function_shows_its_routes_and_what_it_takes_and_never_its_context() {
     let fires = Fires::default();
     let lambda = Lambda::new(app(&fires)).unwrap().rules("notes-").unwrap();
     let shown = format!("{lambda:?}");
-    for said in ["routes: 2", "deliveries: false", r#"prefix: "notes-""#] {
+    for said in [
+        "routes: 2",
+        "deliveries: false",
+        r#"prefix: "notes-""#,
+        "otherwise: false",
+    ] {
         assert!(shown.contains(said), "{shown}");
     }
     let function = format!("{:?}", lambda.function());
