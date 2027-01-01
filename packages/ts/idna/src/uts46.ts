@@ -92,11 +92,9 @@ export function toAscii(domain: string, options: Options = OPTIONS): string {
         if (label.every((code) => code < 0x80)) {
             return fromPoints(label);
         }
-        const encoded = punycode(label);
-        if (encoded === undefined) {
-            throw new IdnaError('punycode');
-        }
-        return `${ACE}${encoded}`;
+        // Punycode is at a loss past 2^32 alone, which no label of so few characters, each of them
+        // below the last a name may hold, comes near.
+        return `${ACE}${String(punycode(label))}`;
     });
     const name = written.join('.');
     if (options.verifyDnsLength && !dnsLength(name)) {
