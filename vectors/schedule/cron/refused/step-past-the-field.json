@@ -2,7 +2,7 @@
   "component": "schedule",
   "case": "cron/refused/step-past-the-field",
   "input": {
-    "text": "*/60 * * * *"
+    "text": "*/61 * * * *"
   },
   "expect": {
     "error": "step",
