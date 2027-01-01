@@ -89,9 +89,7 @@ fn api(call: &Call, registry: Registry, secret: Option<&Secret<String>>) -> Resu
     }
     let page = call.count(PAGE, MOST_PAGE)?;
     if page.is_some() && !registry.pages() {
-        return Err(usage(format!(
-            "`{PAGE}` says nothing to a registry that answers a listing whole."
-        )));
+        return Err(usage(&messages::explained_usage_page()));
     }
     Ok(api.limits(limits(registry, call.count(MOST, MOST_ENTRIES)?, page)))
 }

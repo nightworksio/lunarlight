@@ -39,6 +39,10 @@ message = "A registry is `npm`, `crates-io`, `packagist`, `pypi` or `docker-hub`
 note = "An image registry holds container images; --user names the account."
 message = "An image registry takes a credential with its account, which `--user` names."
 
+[explained.usage.page]
+note = "--page says how many entries one answer holds. A registry is a service that holds packages."
+message = "`--page` says nothing to a registry that answers a listing whole."
+
 [explained.credential.one_place]
 note = "A credential is a token or a password. --token-env and --token-stdin are the two ways to give one."
 message = "A credential comes from one place, `--token-env` or `--token-stdin`."
