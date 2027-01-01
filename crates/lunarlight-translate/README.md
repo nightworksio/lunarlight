@@ -42,7 +42,7 @@ What is here:
   `Piece`s to translate and to keep, the language to translate them
   to and the one they are in, a `Formality`, a glossary and a
   context. A language is a `Tag`, written as
-  each service names it.
+  each service names it, a deprecated one by its successor.
 - `Translated`, a `Translation` of each text, with the language the
   service detected and the characters it billed; a translation whose
   kept parts could not be read back is `Lost`, on its own.

@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/google/cmn-Hant",
+  "input": {
+    "service": "google",
+    "tag": "cmn-Hant"
+  },
+  "expect": {
+    "ok": {
+      "to": "zh-TW",
+      "from": "zh-TW"
+    }
+  }
+}

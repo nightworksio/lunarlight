@@ -10,7 +10,7 @@ use crate::{
     AZURE_API, AZURE_VERSION, BRAZILIAN_PORTUGUESE, DEEPL_API, DEEPL_FREE_API, DEEPL_FREE_SUFFIX,
     Formality, GOOGLE_API, GOOGLE_BASIC_API, Kind, LATIN_AMERICAN_SPANISH, Lost, MOST_ANSWER_BYTES,
     MOST_DEPTH, MOST_DEPTH_SET, MOST_EXCERPT, MOST_GLOSSARY, MOST_NAME, MOST_TAG, MOST_TERM,
-    Service, TRADITIONAL_CHINESE, US_ENGLISH,
+    Service, US_ENGLISH,
 };
 
 #[test]
@@ -57,7 +57,6 @@ fn the_tables_are_the_constants() {
                     "formality": service.takes_formality(),
                 })
             }),
-            "TRADITIONAL_CHINESE": TRADITIONAL_CHINESE,
             "US_ENGLISH": US_ENGLISH,
         }))
         .unwrap();

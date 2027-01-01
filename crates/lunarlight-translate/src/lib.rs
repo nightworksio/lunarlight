@@ -41,7 +41,7 @@
 //!   [`Piece`]s to translate and to keep, the language to translate them
 //!   to and the one they are in, a [`Formality`], a glossary and a
 //!   context. A language is a [`Tag`](lunarlight_locale::Tag), written as
-//!   each service names it.
+//!   each service names it, a deprecated one by its successor.
 //! - [`Translated`], a [`Translation`] of each text, with the language the
 //!   service detected and the characters it billed; a translation whose
 //!   kept parts could not be read back is [`Lost`], on its own.
@@ -111,7 +111,7 @@ pub use error::{Error, Kind};
 pub use glossary::{
     Dictionary, DictionaryInfo, Glossary, GlossaryInfo, MOST_GLOSSARY, MOST_TERM, Manage, Managed,
 };
-pub use language::{BRAZILIAN_PORTUGUESE, LATIN_AMERICAN_SPANISH, TRADITIONAL_CHINESE, US_ENGLISH};
+pub use language::{BRAZILIAN_PORTUGUESE, LATIN_AMERICAN_SPANISH, US_ENGLISH};
 pub use markup::{Lost, MOST_TAG};
 pub use text::{Formality, Piece, Text, Translate};
 

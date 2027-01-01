@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/azure/sr-ME",
+  "input": {
+    "service": "azure",
+    "tag": "sr-ME"
+  },
+  "expect": {
+    "ok": {
+      "to": "sr-Latn",
+      "from": "sr-Latn"
+    }
+  }
+}

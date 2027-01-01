@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/google/iw",
+  "input": {
+    "service": "google",
+    "tag": "iw"
+  },
+  "expect": {
+    "ok": {
+      "to": "he",
+      "from": "he"
+    }
+  }
+}
