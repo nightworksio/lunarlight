@@ -384,7 +384,7 @@ The owner's answers of 2026-12-18 (Q-release):
 - [ ] Vectors green in every implementation (Rust, the bridge and the
       C ABI, the PHP extension, the Python packages, the Go module, the
       Swift package, the JVM packages, the TS packages and the wasm build).
-- [ ] Each fuzz target run for an hour without a finding. Left: a way to
+- [ ] Each fuzz target run for an hour without a finding: a green run of `fuzz-hour.yml`, started by hand. Left: a way to
       start it, as the nightly run gives each target two minutes.
 - [ ] The owner's setup of the registries, as
       [publishing](.docs/guides/publishing.md) lists it. The environments,
