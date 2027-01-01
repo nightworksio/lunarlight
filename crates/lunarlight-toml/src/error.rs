@@ -249,7 +249,7 @@ impl Error {
         let Some(steps) = &self.path else {
             return self.message();
         };
-        let (path, fault) = (dotted(steps), self.kind.message());
+        let (path, fault) = (dotted_path(steps), self.kind.message());
         match (self.line(), self.column) {
             (Some(line), Some(column)) => {
                 messages::placed_setting(line, column, &path, &fault).into_owned()
@@ -274,8 +274,15 @@ impl Error {
 }
 
 /// The key path `steps` as a dotted path is read back: a `.` or a `\` within
-/// a step has a `\` before it.
-fn dotted(steps: &[String]) -> String {
+/// a step has a `\` before it. It is how [`Error::with_path`] writes the path
+/// of a setting, for whoever names one of a file's in the same words.
+///
+/// ```
+/// let steps = ["server".to_owned(), "a.b".to_owned()];
+/// assert_eq!(lunarlight_toml::dotted_path(&steps), "server.a\\.b");
+/// ```
+#[must_use]
+pub fn dotted_path(steps: &[String]) -> String {
     let mut path = String::new();
     for (index, step) in steps.iter().enumerate() {
         if index > 0 {

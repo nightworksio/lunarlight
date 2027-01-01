@@ -141,7 +141,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 pub use document::{MOST_DEPTH, bare};
-pub use error::{Error, Kind};
+pub use error::{Error, Kind, dotted_path};
 use escape::unescaped;
 pub use file::Toml;
 pub use limits::Limits;
