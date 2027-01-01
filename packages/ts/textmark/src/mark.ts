@@ -8,11 +8,8 @@ import {
 } from '@nightworksio/lunarlight-shared';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
-import { end, start } from './marker.ts';
+import { MOST_NAME, end, start } from './marker.ts';
 import * as messages from './messages.ts';
-
-/** The longest name, in bytes of UTF-8. A gettext catalog names a text by its source, which may be a paragraph. */
-export const MOST_NAME = 4096;
 
 /** Why a text was not marked, by the name it has in every language. */
 export type NotMarkedKind = 'no_name' | 'name_too_long' | 'part_out_of_place';

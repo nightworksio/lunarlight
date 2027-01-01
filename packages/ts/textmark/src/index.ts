@@ -11,5 +11,6 @@
  * one after the last. Half a character is read as U+FFFD, which is what a string of Rust holds.
  */
 
-export { mark, markEach, MOST_NAME, NotMarked, type NotMarkedKind } from './mark.ts';
+export { mark, markEach, NotMarked, type NotMarkedKind } from './mark.ts';
+export { MOST_NAME } from './marker.ts';
 export { type Fault, type FaultKind, type Mark, read, type Reading } from './read.ts';
