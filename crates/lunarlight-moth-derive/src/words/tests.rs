@@ -62,7 +62,8 @@ fn the_words_of_every_attribute_of_the_derive_are_read_in_order() {
     );
     assert!(words.flag("optional").unwrap().is_some());
     // A word the field does not write is none, whatever the others are.
-    assert!(words.text("least").is_err());
+    let refused = words.text("least").unwrap_err().to_string();
+    assert!(refused.starts_with("`least` takes a text"), "{refused}");
     assert!(words.text("other").unwrap().is_none());
 }
 
