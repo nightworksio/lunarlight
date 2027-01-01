@@ -16,6 +16,7 @@ import {
 } from '@nightworksio/lunarlight-shared';
 import { without } from '@nightworksio/lunarlight-lines';
 
+import { itemAdded } from './add.ts';
 import { TomlError } from './error.ts';
 import { type Bounds, Limits } from './limits.ts';
 import { lineOf, renamed } from './header.ts';
@@ -71,6 +72,10 @@ import type { Document } from './walk.ts';
  *
  * A line added takes the line end of the file's first line. What it holds is kept where no
  * inspection or serialisation shows it: a setting may be a credential.
+ *
+ * An edit reads the file it makes, within its limits, so that the place of everything after it is
+ * right. Each takes as long as `read` does, however little it changes and however many keys the
+ * table it writes has.
  */
 export class Toml {
     readonly #limits: Bounds;
@@ -330,7 +335,7 @@ export class Toml {
             // greatest; a key added to a table of none lands first, so a table has one here.
             throw this.#refusal('mismatch', largest(members.slice(0, index + 1)), steps);
         }
-        this.#become(made.#text);
+        this.#take(made);
     }
 
     /**
@@ -467,10 +472,10 @@ export class Toml {
             throw this.#refusal('mismatch', index, path);
         }
         if (how === 'dotted' || how === 'implicit') {
-            const emptied = Toml.read(this.#text, this.#limits);
+            const emptied = this.#copy();
             emptied.#cut([index]);
             emptied.put(path, TomlValue.table([]));
-            this.#become(emptied.#text);
+            this.#take(emptied);
             return;
         }
         this.#cut(document.members(index));
@@ -507,7 +512,7 @@ export class Toml {
                 this.#sectionsAdded(document.regionEnd(index), keys, TomlValue.list([value])),
             );
         } else if (held.shape === 'array') {
-            this.#become(this.#itemAdded(index, value.written('basic')));
+            this.#become(itemAdded(this.#text, held, value.written('basic')));
         } else {
             throw this.#refusal('mismatch', index, steps);
         }
@@ -583,46 +588,6 @@ export class Toml {
         const held = this.#document.node(walk.found);
         const how = held.table?.how;
         return held.shape === 'tables' || how === 'header' || how === 'implicit' || how === 'item';
-    }
-
-    /** The text with the item `written` after the last item of the array `index`, as {@link Toml.push} says. */
-    #itemAdded(index: number, written: string): string {
-        const text = this.#text;
-        const held = this.#document.node(index);
-        const last = held.members.at(-1);
-        if (last === undefined) {
-            // An array is `[` and `]` at least, so what is between them is within its value.
-            const within: [number, number] = [held.value[0] + 1, held.value[1] - 1];
-            const blank = /^[ \t]*$/u.test(text.slice(...within));
-            return this.#spliced(blank ? within : [within[0], within[0]], written);
-        }
-        const [start, end] = last;
-        if (!text.slice(held.value[0], start).includes('\n')) {
-            return this.#spliced([end, end], `, ${written}`);
-        }
-        const indent = indentAt(text, lineOf(text, start));
-        const ending = lineEnd(text);
-        // Where the last item's line holds nothing after it but a `,` and a comment, the new item is
-        // a line of its own after that line, and the comment stays with the item it is about. A `,`
-        // after the last item follows the new one, as the author ends the array's items. The spaces
-        // after a `,` are read only after one, so no run of spaces is split two ways and the pattern
-        // never backtracks.
-        // Sticky, from `end`, so the rest of the file is not copied to be read.
-        const after = /[ \t]*(?:(,)[ \t]*)?(?:#[^\r\n]*)?\r?\n/uy;
-        after.lastIndex = end;
-        const line = after.exec(text);
-        if (line !== null) {
-            const comma = line[1] === ',';
-            const next = end + line[0].length;
-            return (
-                text.slice(0, end) +
-                (comma ? '' : ',') +
-                text.slice(end, next) +
-                `${indent}${written}${comma ? ',' : ''}${ending}` +
-                text.slice(next)
-            );
-        }
-        return this.#spliced([end, end], `,${ending}${indent}${written}`);
     }
 
     /**
@@ -848,8 +813,7 @@ export class Toml {
     /**
      * Writes `value` at the node `index`, which `path` names: over its value, into a table where it
      * is a table, or in place of a table, which is taken out and the key added again. An item of an
-     * array of tables can be nothing but a table. An inline table cleared and given each key is
-     * written in braces as the value is written whole.
+     * array of tables can be nothing but a table, and an inline table is written over in braces.
      */
     #written(index: number, path: readonly string[], value: TomlValue): void {
         const document = this.#document;
@@ -858,20 +822,20 @@ export class Toml {
         }
         const held = document.node(index);
         const how = held.table?.how;
-        if (how !== undefined && value.kind === 'table') {
-            const filled = Toml.read(this.#text, this.#limits);
+        if (how !== undefined && how !== 'inline' && value.kind === 'table') {
+            const filled = this.#copy();
             filled.clear(path);
-            for (const [key, item] of value.entries()) {
-                filled.insert(path, key, item);
+            if (value.entries().length > 0) {
+                filled.#fill(filled.#found(path), value);
             }
-            this.#become(filled.#text);
+            this.#take(filled);
         } else if (how === 'item') {
             throw this.#refusal('mismatch', index, path);
         } else if (held.shape === 'tables' || (how !== undefined && how !== 'inline')) {
-            const taken = Toml.read(this.#text, this.#limits);
+            const taken = this.#copy();
             taken.#cut([index]);
             taken.put(path, value);
-            this.#become(taken.#text);
+            this.#take(taken);
         } else {
             const spelt =
                 held.shape === 'table' || held.shape === 'array'
@@ -889,11 +853,37 @@ export class Toml {
         this.#become(without(this.#text, ranges, 'newline'));
     }
 
+    /**
+     * Writes each key of `value`, a table, into the table `index`, which holds none, in one text that
+     * is read once, as {@link Toml.insert} writes one after another: in braces where the table is
+     * written so, and otherwise the lines of its keys and then its sections, below its header.
+     */
+    #fill(index: number, value: TomlValue): void {
+        const { how, last } = this.#document.tableAt(index);
+        if (how === 'inline') {
+            this.#become(this.#spliced(this.#document.node(index).value, value.written('basic')));
+            return;
+        }
+        const keys = this.#document.headerPath(index);
+        const [end, most] = [lineEnd(this.#text), this.#limits.mostBytes()];
+        const lines = value.lines(keys, end, most, this.#spelt('multi_basic'));
+        this.#become(this.#spliced([last, last], this.#ended(last) + lines));
+    }
+
     /** This file made `text`, read within its limits, as it was read in the first place. */
     #become(text: string): void {
-        const file = Toml.read(text, this.#limits);
+        this.#take(Toml.read(text, this.#limits));
+    }
+
+    /** This file as `file` is, which was made of it. */
+    #take(file: Toml): void {
         this.#text = file.#text;
         this.#document = file.#document;
+    }
+
+    /** A file as this one is, to try an edit of several steps on. */
+    #copy(): Toml {
+        return new Toml(this.#text, this.#document, this.#limits);
     }
 
     /** The text with `written` in place of the characters `range`. */
