@@ -19,6 +19,10 @@ use crate::gate::Gate;
 /// up too. Nothing here reads the time, so it needs neither a clock nor a
 /// timer.
 ///
+/// One that several requests of a Cloudflare Worker share is waited for inside
+/// `apart` of `lunarlight-apart`: the runtime ends a request that waits for
+/// another alone, and never drops what one it cut still held.
+///
 /// ```
 /// use std::num::NonZeroUsize;
 ///
