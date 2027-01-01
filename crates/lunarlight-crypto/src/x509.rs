@@ -36,11 +36,15 @@
 //!    though it were met.
 //! 3. Each certificate holds at the moment of checking, but the key's own
 //!    where the caller sets its dates aside: a phone writes the dates of
-//!    its key's certificate, and no authority vouched for them.
+//!    its key's certificate, and no authority vouched for them. Their ends
+//!    alone are set aside by [`Check::ignoring_expiry`], for an issuer that
+//!    says its certificates hold past theirs.
 //! 4. Each certificate is issued by the next, under its name; that one is
 //!    an authority by its basic constraints, may sign certificates where it
 //!    says what it may do, and holds to the length of path it allows; and
-//!    it signed the one below under an algorithm the caller accepts.
+//!    it signed the one below under an algorithm the caller accepts. One
+//!    the caller's verifier does not check is refused as that, and not as
+//!    one that signed nothing.
 //! 5. The last is signed, under its issuer's name, by one of the roots,
 //!    whether it is a certificate the root issued or an issue of the root
 //!    itself. The key's own certificate is never its own anchor: one that
@@ -94,8 +98,8 @@
 //! survive a replacement nobody was told about.
 //!
 //! An authority of the caller's own is made the same way,
-//! [`SelfSignedAuthority`], and says in its own certificate what names it
-//! may vouch for and how many authorities may stand below it.
+//! [`SelfSignedAuthority`], and says in its own certificate which hosts and
+//! addresses it may vouch for and how many authorities may stand below it.
 //!
 //! An [`Authority`] the caller holds issues what a [`SelfSigned`] asks for
 //! too, signed by its own key in place of the certificate's, and refuses a

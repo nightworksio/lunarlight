@@ -128,6 +128,9 @@ pub(super) fn chain(input: &Value) -> Result<Value, &'static str> {
     if input.get("roots_dates") == Some(&Value::Bool(false)) {
         check = check.ignoring_the_roots_dates();
     }
+    if input.get("ends") == Some(&Value::Bool(false)) {
+        check = check.ignoring_expiry();
+    }
     let lists: Option<Vec<RevocationList>> = input.get("lists").map(|lists| {
         let lists = lists.as_array().unwrap().iter();
         lists

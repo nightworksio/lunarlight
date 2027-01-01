@@ -261,6 +261,10 @@ source = "e43ab7d05c7df25d"
 message = "een certificaat van de keten is ondertekend met een algoritme dat niet wordt aangenomen"
 state = "reviewed"
 source = "437fc01b36b0a896"
+[chain.unsupported_algorithm]
+message = "een certificaat van de keten is getekend onder een algoritme dat hier niet wordt gecontroleerd"
+state = "reviewed"
+source = "3e43708a8fff8f31"
 [chain.unsigned]
 message = "een certificaat van de keten is niet door zijn uitgever ondertekend"
 state = "reviewed"
@@ -734,6 +738,10 @@ source = "4a199dc589f59098"
 message = "Geef de roots van wie deze sleutels certificeert; een keten naar geen opgegeven root wordt nooit vertrouwd."
 state = "reviewed"
 source = "654023a20259d11c"
+[explained.chain.unsupported_algorithm]
+message = "Controleer de keten met een implementatie die het algoritme kent waaronder ze is getekend; aan de keten zelf is geen fout gevonden."
+state = "reviewed"
+source = "b6b45838e0b2e165"
 [explained.chain.root_out_of_date]
 message = "Geef de nieuwere uitgave van de root in plaats van de verlopen; een root buiten zijn data wordt alleen vertrouwd waar de aanroeper ze opzij zet."
 state = "draft"

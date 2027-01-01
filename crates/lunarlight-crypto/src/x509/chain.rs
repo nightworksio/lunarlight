@@ -6,6 +6,7 @@ use jiff::Timestamp;
 use super::constraints::constrained;
 use super::{BasicConstraints, Certificate, ChainError, MOST_CHAIN, RevocationList, Signed};
 use crate::algorithm::{Algorithm, KeyKind};
+use crate::error::CryptoError;
 use crate::port::Verifier;
 use crate::public::PublicKey;
 
@@ -24,9 +25,10 @@ pub(super) struct Sealed {
 impl Sealed {
     /// Whether `key` signed it, as `verifier` checks it, under an
     /// algorithm among `accepted`: [`ChainError::UnacceptedAlgorithm`]
-    /// where it is signed under another, and [`ChainError::Unsigned`]
-    /// where the signature is not the key's or the verifier refuses the
-    /// key.
+    /// where it is signed under another, [`ChainError::UnsupportedAlgorithm`]
+    /// where the verifier does not check the one it is, and
+    /// [`ChainError::Unsigned`] where the signature is not the key's or the
+    /// verifier refuses the key.
     async fn by(
         &self,
         key: &PublicKey,
@@ -50,6 +52,7 @@ impl Sealed {
             .await
         {
             Ok(true) => Ok(()),
+            Err(CryptoError::Unsupported { .. }) => Err(ChainError::UnsupportedAlgorithm),
             _ => Err(ChainError::Unsigned),
         }
     }
@@ -72,6 +75,7 @@ pub struct Check<'a> {
     accepted: &'a [Algorithm],
     dated: Dated,
     roots_dated: bool,
+    ends: bool,
     lists: Option<&'a [RevocationList]>,
 }
 
@@ -109,6 +113,7 @@ impl<'a> Check<'a> {
             accepted: &ACCEPTED,
             dated: Dated::Every,
             roots_dated: true,
+            ends: true,
             lists: None,
         }
     }
@@ -137,6 +142,24 @@ impl<'a> Check<'a> {
     pub const fn ignoring_the_roots_dates(self) -> Self {
         Self {
             roots_dated: false,
+            ..self
+        }
+    }
+
+    /// The same check, with the end of each certificate of the chain set
+    /// aside, and the start of none: one that is past its dates vouches
+    /// still, and one that is before them does not. The roots are held to
+    /// theirs all the same.
+    ///
+    /// An end is how a key that nobody takes back stops vouching, so this
+    /// is for an issuer that says its certificates hold past theirs, and
+    /// for the chains it says so of: Google says it of the keys put into
+    /// Android phones in the factory, which no one can replace. Such a
+    /// chain wants a list of what was taken back beside it.
+    #[must_use]
+    pub const fn ignoring_expiry(self) -> Self {
+        Self {
+            ends: false,
             ..self
         }
     }
@@ -193,7 +216,7 @@ impl<'a> Check<'a> {
             .iter()
             .enumerate()
             .filter(|(at, _)| self.dated == Dated::Every || *at > 0);
-        if !dated.all(|(_, certificate)| certificate.holds_at(self.now)) {
+        if !dated.all(|(_, certificate)| self.within(certificate)) {
             return Err(ChainError::OutOfDate);
         }
         let links = chain.iter().zip(chain.iter().skip(1)).enumerate();
@@ -219,13 +242,17 @@ impl<'a> Check<'a> {
             let itself = own && last.subject.der == root.subject.der && last.key == root.key;
             let named = last.issuer.der == root.subject.der && !itself;
             // A root of the issuer's name that did not sign it is no root of it.
-            if named
-                && last
-                    .sealed
-                    .by(&root.key, verifier, self.accepted)
-                    .await
-                    .is_ok()
-            {
+            if named {
+                let signed = last.sealed.by(&root.key, verifier, self.accepted).await;
+                if let Err(unsigned) = signed {
+                    // Nobody knows whether it did where its algorithm is not
+                    // checked, which is no chain to another root.
+                    if unsigned == ChainError::UnsupportedAlgorithm && refused == ChainError::NoRoot
+                    {
+                        refused = unsigned;
+                    }
+                    continue;
+                }
                 // Another issue of the root may still hold.
                 if self.roots_dated && !root.holds_at(self.now) {
                     refused = ChainError::RootOutOfDate;
@@ -248,6 +275,13 @@ impl<'a> Check<'a> {
             }
         }
         Err(refused)
+    }
+
+    /// Whether `certificate` holds at the moment of checking: from its first
+    /// second, and to its last where the ends are held to.
+    fn within(&self, certificate: &Certificate) -> bool {
+        let second = self.now.as_second();
+        certificate.not_before <= second && (!self.ends || certificate.holds_at(self.now))
     }
 
     /// Whether no certificate of `chain`, which `root` anchors, is taken

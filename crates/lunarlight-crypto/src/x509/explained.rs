@@ -90,6 +90,12 @@ pub(crate) const fn explained_chain_no_root() -> Sentence<'static> {
     Sentence::plain("crypto.explained.chain.no_root", "Give the roots of whoever certifies these keys; a chain to no root given is never trusted.")
 }
 
+/// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An algorithm is a way to sign.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_chain_unsupported_algorithm() -> Sentence<'static> {
+    Sentence::plain("crypto.explained.chain.unsupported_algorithm", "Check the chain with an implementation that carries the algorithm it is signed under; the chain itself was not found at fault.")
+}
+
 /// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_chain_root_out_of_date() -> Sentence<'static> {
