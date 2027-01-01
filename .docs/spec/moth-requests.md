@@ -419,14 +419,30 @@ connection cannot be added inside: `streamed`.
 | the first of its key | carried out |
 | sent again | the first answer |
 | its key was used for another | `idempotency_key_reused` (422) |
-| the first is under way | `idempotency_key_busy` (409), `Retry-After` |
+| the first is under way | `idempotency_key_busy` (409), `Retry-After`, or, where it is `waiting`, as one sent again once the first is done |
+| its work goes on without its client, `finishing`, and no place is left | `busy` (503), nothing done |
 | what became of the first is not known | `idempotency_key_unsettled` (409) |
 | the first's answer is not given twice | `idempotency_key_unkept` (409) |
 | the store fails | `idempotency_key_unavailable` (503) |
 
 - A key is its caller's, whom the application names of an extractor, so
   that a group whose routes nothing gives it is `unwired` at the start.
-- A request is its method, path, query and body, to the byte.
+- A request is its method, path, query and body, to the byte, or the parts
+  `fingerprint` names of its caller and it.
+- `waiting` asks the store again after 50 ms, twice as long each time up to a
+  second, by the request's timer, and up to its bound. A first that frees the
+  key has the one that waited carried out. A first that never ends, or whose
+  process stopped, is waited for as long as its work may take, `working`, and is
+  then `unsettled`. Two processes over one store wait for each other alike.
+- `finishing` leaves the work, where its client goes away, in a place of
+  `App::later` it held from before the key was asked for. It goes on from where
+  it was, and settles the key. One its deadline or a stop cuts leaves the key
+  held, and the log says so. A job its answer wakes is run.
+- `giving_again` keeps a `4xx` or a `5xx` it says so of, a refusal and a problem
+  as the pipeline writes them. What refuses a request before the key is asked for
+  is never kept, nor is a panic.
+- `bounds` names, for a caller and its request, the `OnceBounds` the key is begun
+  with and how long one sent again waits. A key that is held keeps its own.
 - A method that is idempotent by RFC 9110 is let past without a key.
 - A `2xx` or a `3xx` is kept, without its cookies, its headers marked
   sensitive and what says of the connection. One that says `no-store`, took
