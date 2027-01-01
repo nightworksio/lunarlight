@@ -104,8 +104,9 @@ pub(crate) fn request(
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::UserInfo`] with [`Reason::Busy`](oauth::Reason::Busy)
-/// for `429` and `503`, [`Reason::Refused`](oauth::Reason::Refused) for any
+/// [`SignInRefusal::UserInfo`] with
+/// [`Reason::RateLimited`](oauth::Reason::RateLimited) for `429`,
+/// [`Reason::Busy`](oauth::Reason::Busy) for `503`, [`Reason::Refused`](oauth::Reason::Refused) for any
 /// other status outside `2xx`, [`Reason::TooLarge`](oauth::Reason::TooLarge)
 /// for a body that was dropped or is longer than
 /// [`oauth::MOST_ANSWER_BYTES`], and
@@ -115,11 +116,11 @@ pub(crate) fn request(
 /// [`SignInRefusal::UserInfoSubject`] where its `sub` is another.
 pub(crate) fn read(response: &Response, subject: &str) -> Result<UserInfo, SignInRefusal> {
     let unread = |reason| SignInRefusal::UserInfo { reason };
-    if matches!(response.status, 429 | 503) {
-        return Err(unread(oauth::Reason::Busy));
-    }
-    if !(200..300).contains(&response.status) {
-        return Err(unread(oauth::Reason::Refused));
+    match response.status {
+        200..300 => {}
+        429 => return Err(unread(oauth::Reason::RateLimited)),
+        503 => return Err(unread(oauth::Reason::Busy)),
+        _ => return Err(unread(oauth::Reason::Refused)),
     }
     let body = response
         .body

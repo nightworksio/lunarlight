@@ -554,6 +554,11 @@ A `Provider` is made from a client, two endpoints and the address the
 browser comes back to. `begin` sends the browser there, and `finish` takes
 its answer.
 
+It holds settings alone, so you may make one for each request. To follow an
+endpoint the provider moves, keep an `oauth` `ProviderMetadata` in your context
+and make the `Provider` from what it answers. A sign-in begun at one is finished
+at the next.
+
 For GitHub, GitLab and Forgejo, `oauth`'s `vendors::forge` names the
 endpoints and `forge`'s `identity_scopes` the scopes. GitHub issues no ID
 token, so ask `forge`'s `Api::identity` whose the token is. GitLab and
