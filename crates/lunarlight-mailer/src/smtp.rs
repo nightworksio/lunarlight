@@ -23,7 +23,7 @@ pub const SMTP: &str = "smtp";
 /// ```
 /// use lunarlight_mailer::{Auth, Mailbox, Mailer, Opening, Smtp};
 /// use lunarlight_secret::Secret;
-/// use lunarlight_testkit::{StoppedClock, FakeRandom, StoppedTimer, ScriptedDialer};
+/// use lunarlight_testkit::{FakeRandom, ScriptedDialer, StoppedClock, StoppedTimer};
 ///
 /// let password = Secret::named("SMTP_PASSWORD", "app-password".to_owned());
 /// let server = Smtp::new("smtp.notes.example", Opening::StartTls, "app.notes.example")?
