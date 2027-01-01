@@ -107,6 +107,11 @@ pub(crate) const fn kind_recurrence() -> Message<'static> {
     Message::plain("ical.kind.recurrence", "the times an event recurs at do not fit its start")
 }
 
+/// It is said of a calendar asked when it is busy. A time is one that an event in it happens at.
+pub(crate) const fn kind_cut_short() -> Message<'static> {
+    Message::plain("ical.kind.cut_short", "the calendar has more times than are worked out")
+}
+
 /// What is one of the messages under `kind`. The number is the most that is read.
 pub(crate) fn part_bytes(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
     let most: Whole = most.into();

@@ -143,7 +143,7 @@ fn a_text_typed_by_a_person_never_starts_a_property_of_its_own() {
     assert_eq!(file.replace("\r\n", "").matches('\n').count(), 0);
     assert_eq!(file.replace("\r\n", "").matches('\r').count(), 0);
     let read = Calendar::read(file.as_bytes(), Limits::new()).unwrap();
-    let event = &read.events().unwrap()[0];
+    let event = &read.events().strict().unwrap()[0];
     assert_eq!(event.uid(), Some("u\nATTENDEE:x"));
     assert_eq!(event.location(), Some("Naam\nMETHOD:REQUEST"));
     let organizer = event
@@ -186,6 +186,7 @@ fn what_is_written_reads_back_as_it_was() {
     let read = Calendar::read(file.as_bytes(), Limits::new())
         .unwrap()
         .events()
+        .strict()
         .unwrap();
     let back = read[0].clone();
     assert_eq!(back.uid(), event.uid());
@@ -220,7 +221,7 @@ fn one_calendar_is_read_and_more_are_refused_where_the_second_begins() {
 fn only_events_are_read_as_events() {
     let text = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nEND:VTODO\r\nBEGIN:VEVENT\r\nUID:1\r\nEND:VEVENT\r\nEND:VCALENDAR";
     let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
-    let events = calendar.events().unwrap();
+    let events = calendar.events().strict().unwrap();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].uid(), Some("1"));
     assert_eq!(calendar.component().components().len(), 2);
@@ -265,4 +266,21 @@ fn the_zones_a_calendar_is_given_are_in_the_order_of_their_names_in_utf8() {
         .filter_map(|component| component.find("TZID").map(Property::as_text))
         .collect();
     assert_eq!(named, ["\u{FF61}", "\u{1F600}"]);
+}
+
+#[test]
+fn the_events_that_can_be_read_are_given_with_why_the_others_are_not() {
+    let text = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nEND:VEVENT\r\n\
+                BEGIN:VEVENT\r\nDTSTART:x\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\n\
+                UID:3\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
+    let events = calendar.events();
+    let read: Vec<_> = events.events().iter().map(Event::uid).collect();
+    assert_eq!(read, [Some("1"), Some("3")]);
+    let [error] = events.unread() else {
+        panic!("one event cannot be read")
+    };
+    assert_eq!((error.kind(), error.line()), ("value", Some(6)));
+    let error = *error;
+    assert_eq!(events.strict(), Err(error));
 }

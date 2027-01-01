@@ -6,7 +6,9 @@ use crate::{Calendar, Limits};
 /// The events `lines` hold, written as one calendar.
 fn events(lines: &str) -> Result<Vec<Event>, Error> {
     let text = format!("BEGIN:VCALENDAR\r\n{lines}\r\nEND:VCALENDAR\r\n");
-    Calendar::read(text.as_bytes(), Limits::new())?.events()
+    Calendar::read(text.as_bytes(), Limits::new())?
+        .events()
+        .strict()
 }
 
 #[test]

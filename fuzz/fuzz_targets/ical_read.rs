@@ -95,11 +95,11 @@ fn read(calendar: &Calendar) {
             );
         }
     }
-    let Ok(events) = calendar.events() else {
-        return;
-    };
+    let held = calendar.events();
+    told(held.unread());
+    let events = held.events();
     expanded(calendar);
-    for event in &events {
+    for event in events {
         for rule in event.rules() {
             assert_eq!(
                 Rule::parse(&rule.to_string()).as_ref(),
@@ -124,7 +124,9 @@ fn expanded(calendar: &Calendar) {
     let until: Timestamp = "2027-01-01T00:00:00Z".parse().expect("an instant");
     let window = Window::new(from, until);
     let lookup = |name: &str| (name.len() % 2 == 0).then_some(TimeZone::UTC);
-    if let Ok(alarms) = calendar.alarms(&window, lookup) {
+    {
+        let alarms = calendar.alarms(&window, lookup);
+        told(alarms.unread());
         let fired = alarms.fired();
         assert!(fired.len() <= MOST_FIRINGS, "the alarms are bounded");
         assert!(
@@ -142,8 +144,15 @@ fn expanded(calendar: &Calendar) {
             );
         }
     }
-    if let Ok(busy) = calendar.busy(&window, lookup) {
-        let periods = busy.periods();
+    {
+        let busy = calendar.busy(&window, lookup);
+        told(busy.unread());
+        assert_eq!(
+            busy.periods().is_ok(),
+            busy.unread().is_empty() && !busy.cut_short(),
+            "a taken time is never called free in silence"
+        );
+        let periods = busy.at_least();
         for period in periods {
             assert!(
                 from <= period.from() && period.until() <= until,
@@ -161,38 +170,43 @@ fn expanded(calendar: &Calendar) {
             );
         }
     }
-    match calendar.occurrences(&window, lookup) {
-        Ok(expansion) => {
-            let found = expansion.occurrences();
-            assert!(found.len() <= MOST_OCCURRENCES, "an expansion is bounded");
-            assert!(
-                found
-                    .windows(2)
-                    .all(|pair| pair[0].starts() <= pair[1].starts()),
-                "occurrences come in the order they start"
-            );
-            for occurrence in found {
-                assert!(
-                    occurrence.starts() < until,
-                    "an occurrence starts before the end"
-                );
-                assert!(
-                    occurrence.ends() >= occurrence.starts(),
-                    "it takes no less than nothing"
-                );
-                assert!(
-                    occurrence.ends() > from || occurrence.starts() >= from,
-                    "an occurrence is in the window"
-                );
-            }
-        }
-        Err(error) => assert!(
+    let expansion = calendar.occurrences(&window, lookup);
+    told(expansion.unread());
+    let found = expansion.occurrences();
+    assert!(found.len() <= MOST_OCCURRENCES, "an expansion is bounded");
+    assert!(
+        found
+            .windows(2)
+            .all(|pair| pair[0].starts() <= pair[1].starts()),
+        "occurrences come in the order they start"
+    );
+    for occurrence in found {
+        assert!(
+            occurrence.starts() < until,
+            "an occurrence starts before the end"
+        );
+        assert!(
+            occurrence.ends() >= occurrence.starts(),
+            "it takes no less than nothing"
+        );
+        assert!(
+            occurrence.ends() > from || occurrence.starts() >= from,
+            "an occurrence is in the window"
+        );
+    }
+}
+
+/// Every promise made of why an event is passed over.
+fn told(unread: &[Error]) {
+    for error in unread {
+        assert!(
             matches!(
                 error.reason(),
                 Kind::Value | Kind::Zone | Kind::EndAndDuration
             ),
-            "an expansion is refused for a time or a zone"
-        ),
+            "an event is passed over for a time or a zone"
+        );
+        assert!(error.line().is_some(), "and its line is told");
     }
 }
 

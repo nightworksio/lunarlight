@@ -64,6 +64,24 @@
 //! event that cannot be read as its type is kept as it was written,
 //! beside those the event does not type, so nothing a file says is lost.
 //!
+//! # Passed over
+//!
+//! A calendar holds what others put in it: an invitation is a stranger's, and
+//! lands in the week of whoever it names. So an event that cannot be read, and
+//! one whose `TZID` names a zone nobody knows, hides no other, and the next
+//! reading of the same file is as good as this one. Each answer leaves it out
+//! whole and says why, as an [`Error`] with its line: [`Events::unread`],
+//! [`Expansion::unread`], [`Alarms::unread`] and [`Busy::unread`].
+//!
+//! What is taken is never called free in silence. [`Busy::periods`] refuses
+//! where an event is passed over or a bound was met, and [`Busy::at_least`] is
+//! what is known to be taken all the same. A caller that would rather have no
+//! answer than one with a gap asks [`Events::strict`], [`Expansion::strict`]
+//! or [`Alarms::strict`].
+//!
+//! What is no line, no text or no calendar refuses the file, as there is no
+//! telling where the next event begins.
+//!
 //! # Recurrence
 //!
 //! An event's `RRULE`s, `RDATE`s, `EXDATE`s and `RECURRENCE-ID` are read
@@ -120,11 +138,12 @@
 //!
 //! # Alarms
 //!
-//! An alarm is read strictly where it says when it fires, as a reminder at
-//! a guessed time is one too early or too late: it has an `ACTION` and a
-//! `TRIGGER`, once each, a `REPEAT` and a `DURATION` together or neither,
-//! and one that cannot be read refuses its event, on its line. A trigger is
-//! a length before or after its event's start or end, or a moment in UTC.
+//! An alarm is read strictly where it says when it fires, as a reminder at a
+//! guessed time is one too early or too late: it has an `ACTION` and a
+//! `TRIGGER`, once each, a `REPEAT` and a `DURATION` together or neither, and
+//! one that cannot be read keeps its event from being read, on its line. A
+//! trigger is a length before or after its event's start or end, or a moment
+//! in UTC.
 //!
 //! A length's days are days on the clock the event's times are read by, as
 //! an event's own length is, so an alarm a day before a meeting at nine is
@@ -164,11 +183,11 @@
 //!
 //! # Zones
 //!
-//! A `TZID` names the calendar's own `VTIMEZONE` where it defines the
-//! name, as it says what the writer's clocks did, and else the zone the
-//! caller's lookup answers for it, from the database it has. A name neither
-//! knows is refused with the line that names it. A day and a time in no
-//! zone are read in the window's zone, UTC unless the caller names one.
+//! A `TZID` names the calendar's own `VTIMEZONE` where it defines the name, as
+//! it says what the writer's clocks did, and else the zone the caller's lookup
+//! answers for it, from the database it has. An event of a name neither knows
+//! is passed over, with the line that names it. A day and a time in no zone
+//! are read in the window's zone, UTC unless the caller names one.
 //!
 //! The writer writes a `VTIMEZONE` from the database for the years its
 //! events' times span, each change of offset as the instant it happened at
@@ -230,7 +249,7 @@
 //! assert!(written.contains("\r\nSUMMARY:Closed\\; back\\non the 27th\r\n"));
 //!
 //! let read = Calendar::read(written.as_bytes(), Limits::new()).unwrap();
-//! let events = read.events().unwrap();
+//! let events = read.events().strict().unwrap();
 //! assert_eq!(events[0].summary(), Some("Closed; back\non the 27th"));
 //! assert_eq!(events[0].start(), Some(&When::Date(date(2026, 12, 24))));
 //! ```
@@ -273,7 +292,7 @@ pub use alarm::{
     Action, Alarm, Alarms, Firing, MOST_FIRINGS, MOST_FIRINGS_TRIED, Related, Trigger,
 };
 pub use busy::{Busy, BusyPeriod, BusyType};
-pub use calendar::Calendar;
+pub use calendar::{Calendar, Events};
 pub use error::{Error, Kind};
 pub use event::{Event, Range, Rdate, Status, Transparency};
 pub use expand::{Expansion, MOST_OCCURRENCES, Occurrence, Window};

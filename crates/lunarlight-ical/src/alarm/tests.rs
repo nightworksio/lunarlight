@@ -58,6 +58,7 @@ fn fired_at(calendar: &Calendar, from: &str, until: &str) -> (Vec<String>, bool)
         .alarms(&Window::new(at(from), at(until)), |name| {
             TimeZone::get(name).ok()
         })
+        .strict()
         .unwrap();
     let fired = alarms
         .fired()
@@ -377,6 +378,7 @@ fn an_alarm_fires_before_the_start_or_after_the_end_and_repeats() {
             &Window::new(at("2026-12-24T10:10:00Z"), at("2026-12-24T10:25:00Z")),
             |_| None,
         )
+        .strict()
         .unwrap();
     let firing = &alarms.fired()[0];
     assert_eq!(alarms.fired().len(), 1);
@@ -423,6 +425,7 @@ fn repeats_before_the_window_are_counted_past() {
             &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-24T00:00:02Z")),
             |_| None,
         )
+        .strict()
         .unwrap();
     let repeats: Vec<u32> = alarms.fired().iter().map(Firing::repeat).collect();
     assert_eq!(repeats, [8_607_600, 8_607_601]);
@@ -494,6 +497,7 @@ fn a_moment_fires_once_for_every_time_and_a_cancelled_event_never() {
             &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-28T00:00:00Z")),
             |_| None,
         )
+        .strict()
         .unwrap();
     assert_eq!(alarms.fired().len(), 1);
     assert_eq!(alarms.fired()[0].at(), at("2026-12-24T08:00:00Z"));
@@ -539,6 +543,7 @@ fn past_the_most_firings_the_earliest_are_answered_and_it_says_so() {
             &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
             |_| None,
         )
+        .strict()
         .unwrap();
     assert_eq!(alarms.fired().len(), MOST_FIRINGS);
     assert!(alarms.cut_short());
@@ -561,6 +566,7 @@ fn past_the_most_firings_the_earliest_are_answered_and_it_says_so() {
             &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
             |_| None,
         )
+        .strict()
         .unwrap();
     assert_eq!(alarms.fired().len(), MOST_FIRINGS);
     assert!(!alarms.cut_short());
@@ -604,6 +610,7 @@ fn the_earliest_firings_are_answered_whenever_they_are_found() {
             &Window::new(at("2026-12-20T00:00:00Z"), at("2027-01-10T00:00:00Z")),
             |_| None,
         )
+        .strict()
         .unwrap();
     let fired = alarms.fired();
     assert_eq!(fired.len(), MOST_FIRINGS);
@@ -654,6 +661,7 @@ fn a_calendar_whose_events_cannot_be_read_has_no_alarms() {
             &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
             |_| None,
         )
+        .strict()
         .unwrap_err();
     assert_eq!(error.kind(), "value");
 }
@@ -686,6 +694,7 @@ fn every_firing_of_an_alarm_shares_it() {
             &Window::new(at("2026-01-01T00:00:00Z"), at("2027-01-01T00:00:00Z")),
             |_| None,
         )
+        .strict()
         .unwrap();
     assert_eq!(alarms.fired().len(), 365);
     // One alarm of 100,000 bytes is held for the 365, and nothing else
@@ -742,7 +751,10 @@ fn the_instants_worked_out_for_alarms_are_bounded_in_the_window_or_not() {
     // The 5,003 times from the 2nd up to 5,003 days on are expanded, and
     // the one 5,000 days on is the one whose alarm fires on the 1st.
     let window = Window::new(at("2026-01-01T00:00:00Z"), at("2026-01-02T00:00:00Z"));
-    let some = many_alarms(0, 50).alarms(&window, |_| None).unwrap();
+    let some = many_alarms(0, 50)
+        .alarms(&window, |_| None)
+        .strict()
+        .unwrap();
     let at_once: Vec<String> = some
         .fired()
         .iter()
@@ -756,7 +768,10 @@ fn the_instants_worked_out_for_alarms_are_bounded_in_the_window_or_not() {
     // With 101 alarms to each time, the 4,999 times before that one take
     // more than may be worked out, so it is never reached, nor is noon:
     // the one past the most stops the times, and noon is asked for alone.
-    let many = many_alarms(0, 100).alarms(&window, |_| None).unwrap();
+    let many = many_alarms(0, 100)
+        .alarms(&window, |_| None)
+        .strict()
+        .unwrap();
     assert_eq!(many.fired(), []);
     assert!(many.cut_short());
     assert_eq!(many.tried, MOST_FIRINGS_TRIED + 2);
@@ -764,7 +779,10 @@ fn the_instants_worked_out_for_alarms_are_bounded_in_the_window_or_not() {
     // be worked out is placed on the one that fires: 99 alarms a day
     // before the 1st and 4,999 times of 100 alarms take 999,998, and the
     // alarm of the next time and its repeat are the last two.
-    let last = many_alarms(99, 99).alarms(&window, |_| None).unwrap();
+    let last = many_alarms(99, 99)
+        .alarms(&window, |_| None)
+        .strict()
+        .unwrap();
     let at_last: Vec<String> = last
         .fired()
         .iter()
@@ -773,4 +791,32 @@ fn the_instants_worked_out_for_alarms_are_bounded_in_the_window_or_not() {
     assert_eq!(at_last, ["2026-01-01T00:00:00Z"]);
     assert!(last.cut_short());
     assert_eq!(last.tried, MOST_FIRINGS_TRIED + 2);
+}
+
+#[test]
+fn the_alarms_of_an_event_that_cannot_be_read_do_not_fire() {
+    let event = |start: &str| {
+        format!(
+            "BEGIN:VEVENT\r\nUID:{start}\r\n{start}\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\n\
+             TRIGGER;VALUE=DATE-TIME:20261224T080000Z\r\nEND:VALARM\r\nEND:VEVENT\r\n"
+        )
+    };
+    let text = format!(
+        "BEGIN:VCALENDAR\r\n{}{}{}END:VCALENDAR\r\n",
+        event("DTSTART;TZID=Nowhere:20261224T090000"),
+        event("DTSTART:20261224T090000Z"),
+        event("DTSTART:tomorrow"),
+    );
+    let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
+    let window = Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z"));
+    let alarms = calendar.alarms(&window, |_| None);
+    let events: Vec<_> = alarms
+        .fired()
+        .iter()
+        .map(|each| each.event().uid())
+        .collect();
+    assert_eq!(events, [Some("DTSTART:20261224T090000Z")]);
+    let unread: Vec<_> = alarms.unread().iter().map(Error::kind).collect();
+    assert_eq!(unread, ["zone", "value"]);
+    assert_eq!(alarms.clone().strict().unwrap_err(), alarms.unread()[0]);
 }

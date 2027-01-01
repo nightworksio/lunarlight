@@ -278,9 +278,17 @@ let written = Calendar::new("-//Example//Shop//EN")
 assert!(written.contains("\r\nSUMMARY:Closed\\; back\\non the 27th\r\n"));
 
 let read = Calendar::read(written.as_bytes(), Limits::new()).unwrap();
-let events = read.events().unwrap();
+let events = read.events().strict().unwrap();
 assert_eq!(events[0].summary(), Some("Closed; back\non the 27th"));
 ```
+
+An event that cannot be read, such as a stranger's invitation at no time or
+in a zone nobody knows, hides no other. Each answer leaves it out and says so
+in `unread`. `strict` refuses in its place.
+
+Ask `busy` when a calendar is taken. Its `periods` refuses where an event was
+left out or the answer was cut short, so you never offer a time that may be
+taken. To offer one all the same, take `at_least` and say what it may miss.
 
 A weekly meeting stays at nine across the change of the clocks:
 

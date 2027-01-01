@@ -83,6 +83,10 @@ message = "a value holds a control character"
 note = "It is said of an event in a calendar that happens more than once."
 message = "the times an event recurs at do not fit its start"
 
+[kind.cut_short]
+note = "It is said of a calendar asked when it is busy. A time is one that an event in it happens at."
+message = "the calendar has more times than are worked out"
+
 # How much of it is read, each part a sentence that begins with the one before.
 
 [part.bytes]

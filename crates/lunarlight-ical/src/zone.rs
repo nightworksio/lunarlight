@@ -329,15 +329,20 @@ impl<'a> Zones<'a> {
         }
     }
 
-    /// The zone `name` names, or nothing where neither the file nor the
-    /// caller knows it, the walks of a defined zone's rules taken from
-    /// `budget`, which the expansion's own walks share.
+    /// The zone `name` names, where it was [read](Self::reads).
+    pub(crate) fn get(&self, name: &str) -> Option<&Zone> {
+        self.read.get(name)
+    }
+
+    /// Reads the zone `name` names, and says whether the file or the caller
+    /// knows it, the walks of a defined zone's rules taken from `budget`,
+    /// which the expansion's own walks share.
     ///
     /// # Errors
     ///
     /// [`Kind::Value`] where the file defines it and a part of the
     /// definition cannot be read, on the line of that part.
-    pub(crate) fn get(&mut self, name: &str, budget: &mut Budget) -> Result<Option<&Zone>, Error> {
+    pub(crate) fn reads(&mut self, name: &str, budget: &mut Budget) -> Result<bool, Error> {
         if !self.read.contains_key(name) {
             let zone = match self.defined.get(name) {
                 Some(component) => {
@@ -347,12 +352,12 @@ impl<'a> Zones<'a> {
                 }
                 None => match (self.lookup)(name) {
                     Some(zone) => Zone::Database(zone),
-                    None => return Ok(None),
+                    None => return Ok(false),
                 },
             };
             self.read.insert(name.to_owned(), zone);
         }
-        Ok(self.read.get(name))
+        Ok(true)
     }
 }
 

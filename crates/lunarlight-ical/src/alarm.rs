@@ -10,8 +10,8 @@ use jiff::tz::TimeZone;
 
 use crate::days::{DAY, of_wall, to_wall};
 use crate::error::{Error, Kind};
-use crate::event::{EVENT, Event, Status, fill};
-use crate::expand::{Occurrence, Window, expand};
+use crate::event::{Event, Status, fill};
+use crate::expand::{Held, Occurrence, Window, expand_held, whole};
 use crate::tree::{Component, Param, Property};
 use crate::value::{Duration, When, number, written_utc};
 use crate::zone::Zone;
@@ -461,9 +461,13 @@ impl Firing {
 
 /// The instants a calendar's alarms fire at within a window, in order, and
 /// whether a bound of work cut the answer short.
+///
+/// The alarms of an event that cannot be read are passed over, and
+/// [`unread`](Self::unread) says why.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Alarms {
     fired: Vec<Firing>,
+    unread: Vec<Error>,
     cut_short: bool,
     /// How many instants were worked out: the work of the answer, which
     /// the tests bound.
@@ -479,6 +483,25 @@ impl Alarms {
     #[must_use]
     pub fn fired(&self) -> &[Firing] {
         &self.fired
+    }
+
+    /// Why each event that is passed over cannot be read, and on which line,
+    /// in the order of the file, as
+    /// [`Expansion::unread`](crate::Expansion::unread) says. None of its
+    /// alarms is answered, one set at a moment neither.
+    #[must_use]
+    pub fn unread(&self) -> &[Error] {
+        &self.unread
+    }
+
+    /// The same, read strictly: refused where an event is passed over.
+    ///
+    /// # Errors
+    ///
+    /// Why the first event of the file that cannot be read is not.
+    pub fn strict(self) -> Result<Self, Error> {
+        whole(&self.unread)?;
+        Ok(self)
     }
 
     /// Whether a bound of work stopped it: the expansion of the events was
@@ -696,9 +719,9 @@ impl Shared {
 /// How far the alarms of `events` reach from the time each is set from,
 /// in seconds: back to the earliest one fires before it, its repeats with
 /// it, and ahead to the latest one fires after it.
-fn reaches(events: &[Arc<Event>]) -> (i64, i64) {
+fn reaches<'a>(events: impl Iterator<Item = &'a Arc<Event>>) -> (i64, i64) {
     let (mut back, mut ahead) = (0_i64, 0_i64);
-    for alarm in events.iter().flat_map(|event| event.alarms()) {
+    for alarm in events.flat_map(|event| event.alarms()) {
         if let Trigger::Relative { offset, .. } = alarm.trigger() {
             let offset = seconds_of(*offset);
             let repeats = alarm.repeat().map_or(0, |(count, every)| {
@@ -725,16 +748,11 @@ pub(crate) fn fired(
     calendar: &Component,
     window: &Window,
     lookup: &dyn Fn(&str) -> Option<TimeZone>,
-) -> Result<Alarms, Error> {
-    let mut events = Vec::new();
-    for component in calendar.components() {
-        if component.name() == EVENT {
-            events.push(Arc::new(Event::read(component)?));
-        }
-    }
-    let (back, ahead) = reaches(&events);
+) -> Alarms {
+    let held = Held::of(calendar);
+    let (back, ahead) = reaches(held.events());
     let widened = window.widened(back.saturating_add(SLACK), ahead.saturating_add(SLACK));
-    let expansion = expand(calendar, &widened, lookup)?;
+    let (expansion, events) = expand_held(held, calendar, &widened, lookup);
     let mut found = Found {
         window,
         kept: BTreeMap::new(),
@@ -760,12 +778,13 @@ pub(crate) fn fired(
     let mut fired: Vec<Firing> = found.kept.into_values().collect();
     let cut_short = expansion.cut_short() || fired.len() > MOST_FIRINGS || found.spent;
     fired.truncate(MOST_FIRINGS);
-    Ok(Alarms {
+    Alarms {
         fired,
+        unread: expansion.unread().to_vec(),
         cut_short,
         #[cfg(test)]
         tried: found.tried,
-    })
+    }
 }
 
 #[cfg(test)]

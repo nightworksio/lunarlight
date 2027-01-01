@@ -579,14 +579,14 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   its `VALARM`s, every other property and component kept as written. A time is a day, a moment in UTC,
   a wall-clock time in the zone its `TZID` names, or one in no zone; a day
   written without `VALUE=DATE` is a day, and a `TZID` on a time in UTC is
-  passed over. The times an event is placed by are refused where they
-  cannot be read, or where it has both an end and a duration; any other
+  passed over. An event is not read where a time it is placed by
+  cannot be, or where it has both an end and a duration; any other
   property that cannot be read as its type is kept as written. A length
   has one spelling.
 - A rule is all of RFC 5545's, read strictly (each part once, each value in
   range, no combination RFC 5545 forbids) and written in one spelling; the
-  times an event recurs by are refused where they cannot be read, or are a
-  day on an event of times or the reverse. `Calendar::occurrences`
+  times an event recurs by keep it from being read where they cannot be, or
+  are a day on an event of times or the reverse. `Calendar::occurrences`
   expands each event within a window of instants: on the wall clock of its
   start, a time the clocks skip moved on by the gap and one they repeat
   the first, its start the first time and counted, each time once,
@@ -600,13 +600,23 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   than one past them at once, and walks no rule past the latest it holds;
   a bound met cuts the answer short and says so, rather than failing. A
   `TZID` is the file's `VTIMEZONE`, else the caller's lookup, and a name
-  neither knows is refused (`zone`), as is one over 256 bytes (`value`).
+  neither knows passes its event over (`zone`), as does one over 256 bytes
+  (`value`).
   `Calendar::with_time_zones` writes a `VTIMEZONE` from the database for
   the years the events' times span, each change of offset as an `RDATE`.
+- An event that cannot be read, or that names a zone nobody knows, hides no
+  other, as an invitation is a stranger's and a calendar is read again and
+  again. `events`, `occurrences`, `alarms` and `busy` each leave it out whole
+  and say why, with its line (`unread`); an override left out leaves the time
+  it replaces as its event has it. Each `TZID` is looked up before a time is
+  worked out. `strict` refuses in its place, for the first of the file.
+- A time that is taken is never called free in silence: `Busy::periods`
+  refuses where an event is left out, or where the answer is cut short
+  (`cut_short`), and `Busy::at_least` is what is known to be taken.
 - An alarm is read strictly: an `ACTION` and a `TRIGGER` once each, a
   `REPEAT` and a `DURATION` together or neither, a trigger a length from
   the start or the end (`RELATED`) or a moment in UTC; one that cannot be
-  read refuses its event (`value`). `Calendar::alarms` lists the instants
+  read keeps its event from being read (`value`). `Calendar::alarms` lists the instants
   the alarms fire at within a window: a length's days on the clock of the
   event's times and its hours exact, an alarm set from a time for each
   time the event happens (an override's own for the time it replaces), one

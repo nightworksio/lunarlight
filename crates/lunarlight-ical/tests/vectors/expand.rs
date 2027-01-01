@@ -2,7 +2,7 @@
 //! and busy periods over a window.
 
 use jiff::tz::TimeZone;
-use lunarlight_ical::{Calendar, Error, Firing, Limits, Occurrence, Window};
+use lunarlight_ical::{BusyPeriod, Calendar, Error, Firing, Limits, Occurrence, Window};
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
@@ -20,6 +20,8 @@ struct Expand {
     floating: Option<String>,
     #[serde(default)]
     tally: bool,
+    #[serde(default)]
+    strict: bool,
 }
 
 fn occurrence_json(occurrence: &Occurrence) -> Json {
@@ -35,24 +37,44 @@ fn occurrence_json(occurrence: &Occurrence) -> Json {
     Json::Object(answer)
 }
 
+/// `answer`, with why each event that is passed over cannot be read, where
+/// any cannot.
+fn with_unread(mut answer: Json, unread: &[Error]) -> Json {
+    if !unread.is_empty() {
+        answer["unread"] = unread.iter().copied().map(refused).collect();
+    }
+    json!({ "ok": answer })
+}
+
 pub(crate) fn expand(input: Json) -> Json {
     let input: Expand = serde_json::from_value(input).unwrap();
     let (window, calendar) = asked(&input);
-    let answer = calendar.and_then(|calendar| calendar.occurrences(&window, known(&input.zones)));
+    let answer = calendar.and_then(|calendar| {
+        let expansion = calendar.occurrences(&window, known(&input.zones));
+        if input.strict {
+            return expansion.strict();
+        }
+        Ok(expansion)
+    });
     match answer {
         Ok(expansion) if input.tally => {
             let found = expansion.occurrences();
-            json!({ "ok": {
+            let answer = json!({
                 "count": found.len(),
                 "first": occurrence_json(found.first().unwrap()),
                 "last": occurrence_json(found.last().unwrap()),
                 "cut_short": expansion.cut_short(),
-            }})
+            });
+            with_unread(answer, expansion.unread())
         }
-        Ok(expansion) => json!({ "ok": {
-            "occurrences": expansion.occurrences().iter().map(occurrence_json).collect::<Vec<_>>(),
-            "cut_short": expansion.cut_short(),
-        }}),
+        Ok(expansion) => {
+            let found = expansion.occurrences().iter();
+            let answer = json!({
+                "occurrences": found.map(occurrence_json).collect::<Vec<_>>(),
+                "cut_short": expansion.cut_short(),
+            });
+            with_unread(answer, expansion.unread())
+        }
         Err(error) => refused(error),
     }
 }
@@ -84,20 +106,31 @@ fn firing_json(firing: &Firing) -> Json {
 pub(crate) fn alarm_fired(input: Json) -> Json {
     let input: Expand = serde_json::from_value(input).unwrap();
     let (window, calendar) = asked(&input);
-    match calendar.and_then(|calendar| calendar.alarms(&window, known(&input.zones))) {
+    let answer = calendar.and_then(|calendar| {
+        let alarms = calendar.alarms(&window, known(&input.zones));
+        if input.strict {
+            return alarms.strict();
+        }
+        Ok(alarms)
+    });
+    match answer {
         Ok(alarms) if input.tally => {
             let fired = alarms.fired();
-            json!({ "ok": {
+            let answer = json!({
                 "count": fired.len(),
                 "first": firing_json(fired.first().unwrap()),
                 "last": firing_json(fired.last().unwrap()),
                 "cut_short": alarms.cut_short(),
-            }})
+            });
+            with_unread(answer, alarms.unread())
         }
-        Ok(alarms) => json!({ "ok": {
-            "fired": alarms.fired().iter().map(firing_json).collect::<Vec<_>>(),
-            "cut_short": alarms.cut_short(),
-        }}),
+        Ok(alarms) => {
+            let answer = json!({
+                "fired": alarms.fired().iter().map(firing_json).collect::<Vec<_>>(),
+                "cut_short": alarms.cut_short(),
+            });
+            with_unread(answer, alarms.unread())
+        }
         Err(error) => refused(error),
     }
 }
@@ -106,11 +139,23 @@ pub(crate) fn busy(input: Json) -> Json {
     let input: Expand = serde_json::from_value(input).unwrap();
     assert!(!input.tally, "a busy case lists its periods");
     let (window, calendar) = asked(&input);
-    match calendar.and_then(|calendar| calendar.busy(&window, known(&input.zones))) {
-        Ok(busy) => json!({ "ok": {
-            "periods": busy.periods().iter().map(period_json).collect::<Vec<_>>(),
-            "cut_short": busy.cut_short(),
-        }}),
-        Err(error) => refused(error),
+    let busy = match calendar {
+        Ok(calendar) => calendar.busy(&window, known(&input.zones)),
+        Err(error) => return refused(error),
+    };
+    let listed = |periods: &[BusyPeriod]| periods.iter().map(period_json).collect::<Vec<_>>();
+    if input.strict {
+        return match busy.periods() {
+            Ok(periods) => json!({ "ok": {
+                "periods": listed(periods),
+                "cut_short": busy.cut_short(),
+            }}),
+            Err(error) => refused(error),
+        };
     }
+    let answer = json!({
+        "periods": listed(busy.at_least()),
+        "cut_short": busy.cut_short(),
+    });
+    with_unread(answer, busy.unread())
 }

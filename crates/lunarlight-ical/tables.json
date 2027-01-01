@@ -83,6 +83,10 @@
     [
       "recurrence",
       "the times an event recurs at do not fit its start"
+    ],
+    [
+      "cut_short",
+      "the calendar has more times than are worked out"
     ]
   ],
   "MOST_BYTES": 16777216,

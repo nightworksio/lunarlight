@@ -36,6 +36,7 @@ fn the_tables_are_the_constants() {
         Kind::Name,
         Kind::Control,
         Kind::Recurrence,
+        Kind::CutShort,
     ]
     .map(|kind| json!([kind.name(), kind.to_string()]));
     let limits = Limits::new();

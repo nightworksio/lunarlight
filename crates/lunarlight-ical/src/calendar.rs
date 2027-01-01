@@ -8,7 +8,7 @@ use crate::alarm::{Alarms, fired};
 use crate::busy::{Busy, busy};
 use crate::error::{Error, Kind};
 use crate::event::{EVENT, Event};
-use crate::expand::{Expansion, Window, expand};
+use crate::expand::{Expansion, Window, expand, whole};
 use crate::freebusy::{FREE_BUSY, FreeBusy};
 use crate::limits::Limits;
 use crate::read::{CALENDAR, components};
@@ -16,6 +16,43 @@ use crate::tree::{Component, Property};
 use crate::vtimezone::{time_zone, years_named};
 use crate::write::written;
 use crate::zone::TIME_ZONE;
+
+/// The events of a calendar: each that can be read, in order, and why each
+/// other cannot.
+///
+/// A calendar holds the invitations of strangers, and is read again and
+/// again, so one event that cannot be read hides no other. A caller that
+/// would rather have none than a gap reads them [`strict`](Self::strict)ly.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Events {
+    events: Vec<Event>,
+    unread: Vec<Error>,
+}
+
+impl Events {
+    /// Each event that can be read, in the order of the file.
+    #[must_use]
+    pub fn events(&self) -> &[Event] {
+        &self.events
+    }
+
+    /// Why each event that is passed over cannot be read, and on which line,
+    /// in the order of the file.
+    #[must_use]
+    pub fn unread(&self) -> &[Error] {
+        &self.unread
+    }
+
+    /// Every event, read strictly: refused where one is passed over.
+    ///
+    /// # Errors
+    ///
+    /// Why the first event of the file that cannot be read is not.
+    pub fn strict(self) -> Result<Vec<Event>, Error> {
+        whole(&self.unread)?;
+        Ok(self.events)
+    }
+}
 
 /// A calendar: its own properties, such as who made it, and the events and
 /// other components it holds.
@@ -108,18 +145,21 @@ impl Calendar {
         &self.component
     }
 
-    /// Each event it holds, in order.
-    ///
-    /// # Errors
-    ///
-    /// As [`Event::read`], for the first event that cannot be read.
-    pub fn events(&self) -> Result<Vec<Event>, Error> {
-        self.component
-            .components()
-            .iter()
-            .filter(|component| component.name() == EVENT)
-            .map(Event::read)
-            .collect()
+    /// The events it holds, each that can be read and why each other, as
+    /// [`Event::read`] refuses it, is passed over. A `TZID` nobody knows
+    /// passes none over here, as no time is worked out.
+    #[must_use]
+    pub fn events(&self) -> Events {
+        let (mut events, mut unread) = (Vec::new(), Vec::new());
+        for component in self.component.components() {
+            if component.name() == EVENT {
+                match Event::read(component) {
+                    Ok(event) => events.push(event),
+                    Err(error) => unread.push(error),
+                }
+            }
+        }
+        Events { events, unread }
     }
 
     /// Each free/busy answer it holds, `VFREEBUSY`, in order.
@@ -182,17 +222,17 @@ impl Calendar {
     /// The work is bounded whatever the file says: see
     /// [`Expansion::cut_short`].
     ///
-    /// # Errors
-    ///
-    /// As [`events`](Self::events); [`Kind::Zone`] where a `TZID` names a
-    /// zone neither the calendar nor `lookup` has, on the line that names
-    /// it; and [`Kind::Value`] where a `VTIMEZONE` an event uses cannot be
-    /// read.
+    /// An event is passed over, and [`Expansion::unread`] says why, where it
+    /// cannot be read, as [`events`](Self::events) says; as [`Kind::Zone`]
+    /// where a `TZID` in it names a zone neither the calendar nor `lookup`
+    /// has, on the line that names it; and as [`Kind::Value`] where a
+    /// `VTIMEZONE` it uses cannot be read.
+    #[must_use]
     pub fn occurrences(
         &self,
         window: &Window,
         lookup: impl Fn(&str) -> Option<TimeZone>,
-    ) -> Result<Expansion, Error> {
+    ) -> Expansion {
         expand(&self.component, window, &lookup)
     }
 
@@ -205,16 +245,11 @@ impl Calendar {
     /// do not fire, as it does not happen.
     ///
     /// The work is bounded whatever the file says: see
-    /// [`Alarms::cut_short`].
-    ///
-    /// # Errors
-    ///
-    /// As [`occurrences`](Self::occurrences).
-    pub fn alarms(
-        &self,
-        window: &Window,
-        lookup: impl Fn(&str) -> Option<TimeZone>,
-    ) -> Result<Alarms, Error> {
+    /// [`Alarms::cut_short`]. An event is passed over as
+    /// [`occurrences`](Self::occurrences) passes one over, and
+    /// [`Alarms::unread`] says why.
+    #[must_use]
+    pub fn alarms(&self, window: &Window, lookup: impl Fn(&str) -> Option<TimeZone>) -> Alarms {
         fired(&self.component, window, &lookup)
     }
 
@@ -226,14 +261,12 @@ impl Calendar {
     /// one. What a booking page leaves out of the times it offers, and what
     /// a `VFREEBUSY` answer says.
     ///
-    /// # Errors
-    ///
-    /// As [`occurrences`](Self::occurrences).
-    pub fn busy(
-        &self,
-        window: &Window,
-        lookup: impl Fn(&str) -> Option<TimeZone>,
-    ) -> Result<Busy, Error> {
+    /// An event is passed over as [`occurrences`](Self::occurrences) passes
+    /// one over. Nobody knows what time it takes, so [`Busy::periods`] then
+    /// refuses rather than call it free, and [`Busy::at_least`] is what is
+    /// known to be taken.
+    #[must_use]
+    pub fn busy(&self, window: &Window, lookup: impl Fn(&str) -> Option<TimeZone>) -> Busy {
         busy(&self.component, window, &lookup)
     }
 

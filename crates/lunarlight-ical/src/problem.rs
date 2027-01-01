@@ -13,7 +13,8 @@ impl Explain for Error {
             | Kind::TooManyComponents { .. }
             | Kind::TooManyProperties { .. }
             | Kind::TooManyParams { .. }
-            | Kind::TooDeep { .. } => (
+            | Kind::TooDeep { .. }
+            | Kind::CutShort => (
                 messages::explained_read(),
                 said::larger(Held::Read),
                 said::split(),
@@ -120,7 +121,7 @@ mod tests {
                     Limits::new(),
                 )
                 .unwrap()
-                .occurrences(&Window::new(Timestamp::MIN, Timestamp::MAX), |_| None)
+                .occurrences(&Window::new(Timestamp::MIN, Timestamp::MAX), |_| None).strict()
                 .unwrap_err(),
                 READ,
                 UNREAD,

@@ -85,6 +85,9 @@ pub enum Kind {
     /// kind, a day or a date-time: a calendar that reads it would guess, and
     /// this crate's reader refuses it as a [`Value`](Self::Value).
     Recurrence,
+    /// The calendar has more times than are worked out, so what is known of
+    /// when it is busy may not be all.
+    CutShort,
 }
 
 impl Kind {
@@ -114,6 +117,7 @@ impl Kind {
             Self::Name => "name",
             Self::Control => "control",
             Self::Recurrence => "recurrence",
+            Self::CutShort => "cut_short",
         }
     }
 }
@@ -144,6 +148,7 @@ impl Kind {
             Self::Name => messages::kind_name(),
             Self::Control => messages::kind_control(),
             Self::Recurrence => messages::kind_recurrence(),
+            Self::CutShort => messages::kind_cut_short(),
         }
     }
 

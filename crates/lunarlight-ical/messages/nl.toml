@@ -98,6 +98,11 @@ message = "de tijden waarop een afspraak terugkeert, passen niet bij het begin"
 state = "draft"
 source = "b2e6d11acd25a8f6"
 
+[kind.cut_short]
+message = "de agenda heeft meer tijden dan er worden uitgerekend"
+state = "draft"
+source = "6a2974f43e8d1062"
+
 [part.bytes]
 message = """
 .input {$most :integer useGrouping=never}
