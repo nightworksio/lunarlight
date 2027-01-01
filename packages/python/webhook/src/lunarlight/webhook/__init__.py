@@ -490,23 +490,19 @@ def _lent(secret: Secret, secrets: list[Secret]) -> int:
 
 
 def _exposed(secrets: list[Secret]) -> list[bytes]:
-    """The value of each of ``secrets`` as bytes, a key that is no text as
-    the bytes it is, for the module and nothing else. It
-    is called where the module is, so that no value is a local of a frame,
-    which a traceback that shows them would show."""
+    """The value of each of ``secrets`` as bytes, for the module and nothing
+    else. It is called where the module is, so that no value is a local of a
+    frame, which a traceback that shows them would show."""
     return [secret.expose_bytes() for secret in secrets]
 
 
 def _headers(headers: Iterable[tuple[str, str]], secrets: list[Secret]) -> list[list[Any]]:
-    """``headers`` as the module reads them, but the value of an
-    ``Authorization`` header, a credential, which is added to ``secrets``
-    and written as the piece that names its place."""
-    return [
-        [str(name), [{"secret": _lent(Secret(whole(str(value))), secrets)}]]
-        if str(name).lower() == "authorization"
-        else [str(name), str(value)]
-        for name, value in headers
-    ]
+    """``headers`` as the module reads them, each value added to ``secrets``
+    and written as the piece that names its place: which header carries a
+    credential, a bearer token or the token a vendor presents, is the
+    scheme's to say. A check lets go of the headers it was handed as soon as
+    they are read, so that no frame of a refusal holds one."""
+    return [[str(name), [{"secret": _lent(Secret(whole(str(value))), secrets)}]] for name, value in headers]
 
 
 def verify(
@@ -540,8 +536,10 @@ def verify(
     :raises Refused: where the delivery is not its vendor's.
     """
     secrets: list[Secret] = []
+    lent = _headers(headers, secrets)
+    del headers
     request: dict[str, Any] = {
-        "headers": _headers(headers, secrets),
+        "headers": lent,
         "keys": [key._written(secrets) for key in keys],
         "now": _told(clock),
     }
@@ -589,8 +587,10 @@ def verify_token(
     :raises Refused: where the token is not accepted.
     """
     secrets: list[Secret] = []
+    lent = _headers(headers, secrets)
+    del headers
     request: dict[str, Any] = {
-        "headers": _headers(headers, secrets),
+        "headers": lent,
         "jwks": _jwks(jwks),
         "audience": audience,
         "email": email,
@@ -655,8 +655,10 @@ def check_bot_framework(
     :raises Refused: where the token is not accepted.
     """
     secrets: list[Secret] = []
+    lent = _headers(headers, secrets)
+    del headers
     request: dict[str, Any] = {
-        "headers": _headers(headers, secrets),
+        "headers": lent,
         "jwks": None if jwks is None else _jwks(jwks),
         "app_id": app_id,
         "channel": channel,
