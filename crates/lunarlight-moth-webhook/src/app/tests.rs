@@ -86,6 +86,7 @@ async fn webhooks_chosen_as_a_program_starts_are_asked_as_any_are() {
     assert_eq!(chosen.lay_out().await.unwrap(), 0, "its tables are made");
     // Nothing is due, so the client is asked nothing.
     chosen.run().await.unwrap();
+    http.finish().unwrap();
 }
 
 #[tokio::test]
