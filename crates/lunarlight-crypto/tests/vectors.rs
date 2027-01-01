@@ -241,7 +241,8 @@
 //!   certificate may be signed under, by their names in the crate, where
 //!   they are not every one but RSA over SHA-1; `keys_dates`, `false`
 //!   where the dates of the key's own certificate are set aside;
-//!   `roots_dates`, `false` where the roots' dates are set aside; and
+//!   `roots_dates`, `false` where the roots' dates are set aside; `ends`,
+//!   `false` where the end of each certificate's is, and no start; and
 //!   `lists`, the revocation lists each certificate is held to, where it is
 //!   held to any. Every certificate is one `x509/read/` reads, and every
 //!   list one `x509/list/` does. `expect` is `{ "ok": true }`, or

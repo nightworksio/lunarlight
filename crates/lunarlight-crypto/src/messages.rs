@@ -368,6 +368,11 @@ pub(crate) const fn chain_unaccepted_algorithm() -> Message<'static> {
     Message::plain("crypto.chain.unaccepted_algorithm", "a certificate of the chain is signed under an algorithm that is not accepted")
 }
 
+/// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An algorithm is a way to sign.
+pub(crate) const fn chain_unsupported_algorithm() -> Message<'static> {
+    Message::plain("crypto.chain.unsupported_algorithm", "a certificate of the chain is signed under an algorithm that is not checked here")
+}
+
 /// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates.
 pub(crate) const fn chain_unsigned() -> Message<'static> {
     Message::plain("crypto.chain.unsigned", "a certificate of the chain is not signed by its issuer")

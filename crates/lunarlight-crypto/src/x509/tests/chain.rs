@@ -382,3 +382,57 @@ fn a_signature_that_does_not_hold_or_that_the_verifier_refuses_signs_nothing() {
         Err(ChainError::Unsigned)
     );
 }
+
+/// A verifier that checks no Ed25519, as one built without a kind of key
+/// does not check that kind.
+struct Without;
+
+impl crate::Verifier for Without {
+    fn verify(
+        &self,
+        algorithm: Algorithm,
+        key: crate::VerifyingKey<'_>,
+        message: &[u8],
+        signature: &[u8],
+    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
+        let unsupported = algorithm == Algorithm::Ed25519;
+        let checked = ready(Fake.verify(algorithm, key, message, signature));
+        now(if unsupported {
+            Err(CryptoError::Unsupported { algorithm })
+        } else {
+            checked
+        })
+    }
+}
+
+#[test]
+fn an_algorithm_nobody_checks_here_is_said_to_be_that() {
+    let ca = key(1);
+    let root = Draft::new("ca", &ca, "ca")
+        .with(vec![authority(None)])
+        .certificate(&ca);
+    let between = Draft::new("between", &key(2), "ca")
+        .with(vec![authority(None)])
+        .certificate(&ca);
+    let own = Draft::new("own", &key(3), "ca").certificate(&ca);
+    let below = Draft::new("own", &key(3), "between").certificate(&key(2));
+    // A root of the same name whose key signed nothing of it.
+    let other = Draft::new("ca", &key(4), "ca")
+        .with(vec![authority(None)])
+        .certificate(&key(4));
+    let unsupported = Err(ChainError::UnsupportedAlgorithm);
+    let roots = [other, root];
+    let check = Check::new(&roots, moment());
+    assert_eq!(
+        ready(check.verify(&Fake, std::slice::from_ref(&own))),
+        Ok(())
+    );
+    assert_eq!(ready(check.verify(&Without, &[own])), unsupported);
+    let chain = [below, between];
+    assert_eq!(ready(check.verify(&Fake, &chain)), Ok(()));
+    assert_eq!(ready(check.verify(&Without, &chain)), unsupported);
+    // A chain to no root given is that, whatever is checked.
+    let stranger = Draft::new("own", &key(3), "elsewhere").certificate(&key(5));
+    let refused = ready(check.verify(&Without, &[stranger]));
+    assert_eq!(refused, Err(ChainError::NoRoot));
+}
