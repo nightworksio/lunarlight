@@ -127,7 +127,7 @@ fn forgejo_s_pull_request_says_its_merge_base_and_its_reviewers_as_null() {
     let pull = read(Forge::Forgejo, body);
     assert_eq!(pull.merge_base(), Some("ddd"));
     assert_eq!(pull.mergeable(), Some(false));
-    assert_eq!(pull.reviewers(), Vec::<Account>::new());
+    assert_eq!(pull.reviewers(), None);
     assert_eq!(pull.auto_merge(), None);
 }
 
@@ -172,13 +172,13 @@ fn gitlab_s_project_is_its_target_s_where_it_names_no_other() {
       "created_at": "2026-01-01T00:00:00Z"}"#;
     let pull = read(Forge::GitLab, unnamed);
     assert_eq!((pull.repository_id(), pull.fork()), (None, None));
-    assert_eq!(pull.reviewers(), Vec::<Account>::new());
+    assert_eq!(pull.reviewers(), None);
 }
 
 #[test]
 fn a_webhook_s_merge_request_says_whether_it_is_locked_alone() {
-    assert!(Detail::lab("locked").locked);
-    assert_eq!(Detail::lab("opened"), Box::default());
+    assert!(Detail::lab("locked", None, None).locked);
+    assert_eq!(Detail::lab("opened", None, None), Box::default());
 }
 
 #[test]
