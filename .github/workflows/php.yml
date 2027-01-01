@@ -19,7 +19,14 @@ on:
   # nothing again (landed.py).
   schedule:
     - cron: "43 2 * * *"
+  # A run started by hand runs every suite, or on a branch but main those it
+  # names. What main's runs answer for is read of them whole (red.py).
   workflow_dispatch:
+    inputs:
+      suites:
+        description: The suites run, space separated, of php, php-platforms and php-sanitized; every one where it is empty, and on main
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -37,9 +44,10 @@ env:
 
 jobs:
   # Whether a pull request reaches this workflow's suites (affected.py). A
-  # push runs every one of them, as a run started by hand and a night do, but
-  # where it brings the very commit a pull request's run passed on: it
-  # reaches what main left red before it, and no other (landed.py).
+  # push runs every one of them, as a night and a run started by hand that
+  # names none do, but where it brings the very commit a pull request's run
+  # passed on: it reaches what main left red before it, and no other
+  # (landed.py).
   reach:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -71,8 +79,8 @@ jobs:
         run: python3 .github/scripts/landed.py php.yml >> "$GITHUB_OUTPUT"
       - id: reach
         env:
-          AGAIN: ${{ steps.landed.outputs.again }}
-          BASE: ${{ github.event.pull_request.base.sha || steps.preflight.outputs.base || steps.landed.outputs.commit }}
+          AGAIN: ${{ steps.landed.outputs.again || github.ref != 'refs/heads/main' && inputs.suites || '' }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.preflight.outputs.base || steps.landed.outputs.commit || github.ref != 'refs/heads/main' && inputs.suites && github.sha || '' }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
       # What landed.py reads once this commit has landed on main. GitHub can
       # name a base older than the one it merged with, and then nothing is
