@@ -1,6 +1,6 @@
 use super::*;
 use crate::keys::Keys;
-use crate::report::Report;
+use crate::rules::tests::redacted;
 use crate::testing::{known, looks};
 
 fn rules(values: &[&str]) -> Rules {
@@ -14,15 +14,6 @@ fn rules(values: &[&str]) -> Rules {
         None,
     )
     .unwrap()
-}
-
-fn redacted(rules: &Rules, text: &str) -> (String, Report) {
-    let mut report = Report::default();
-    let redacted = rules.redacted(text.as_bytes(), 0, &mut report).map_or_else(
-        || text.to_owned(),
-        |bytes| String::from_utf8(bytes).unwrap(),
-    );
-    (redacted, report)
 }
 
 /// What `line` reads as with `escapes`, and where each byte was read from.
