@@ -46,6 +46,9 @@
  *   an app's key in an Android phone's keystore: the chain the keystore answers, checked to
  *   {@link ANDROID_ATTESTATION_ROOTS} or the caller's, for a key made with the server's challenge
  *   for an app it takes, kept at the {@link SecurityLevel} it takes or above.
+ * - {@link unverifiedKeyDescription}, what an Android phone says of a key, read out of the key's
+ *   certificate by itself for a server that checks the chain its own way: a claim, and no proof,
+ *   until what {@link KeyDescription} lists has been checked. {@link AndroidAttest} checks all of it.
  * - {@link AuthenticatorData}, the authenticator's data read within bounds.
  * - Each refusal is a {@link WebAuthnError} whose kind is the same in every language. The kinds are
  *   for the caller's logs: a person is shown one refusal whatever the kind, since one that tells a
@@ -110,6 +113,13 @@ export { Begun, Ceremony, type User } from './ceremony.ts';
 export type { Random } from '@nightworksio/lunarlight-shared';
 export type { Authenticated, Registered } from './check.ts';
 export { KINDS, type Kind, WebAuthnError, says } from './error.ts';
+export {
+    type AndroidPackage,
+    KEY_ORIGINS,
+    type KeyDescription,
+    type KeyOrigin,
+    unverifiedKeyDescription,
+} from './keyDescription.ts';
 export { METADATA_ROOT, METADATA_SIGNER, METADATA_URL, MetadataService } from './metadata.ts';
 export { METADATA_KINDS, MetadataError, type MetadataKind } from './metadataError.ts';
 export {

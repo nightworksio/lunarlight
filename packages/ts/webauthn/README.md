@@ -117,6 +117,12 @@ fetched it, refuses a chain any of whose certificates it names.
 did not boot verified: set it only where a key of a genuine phone,
 whatever app holds it, is enough.
 
+A server that never learns the challenge its app drew reads what the phone
+says of a key with `unverifiedKeyDescription(chain)`. That is a claim and
+no proof: whoever reads it has first to check the chain to Google's roots,
+the status list, the phone's boot, and a signature by the key itself over
+something of the server's own, as `KeyDescription` lists.
+
 ## Certain models only
 
 `Models` holds an attestation to the roots of the model it names, and
