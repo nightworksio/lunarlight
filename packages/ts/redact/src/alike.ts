@@ -10,7 +10,7 @@
 import { JSON_DEPTH, isWellFormed } from '@nightworksio/lunarlight-shared';
 
 import { Comparison } from './comparison.ts';
-import { type Compares, alikeOf } from './wasm.ts';
+import { type Compares, alikeOf, handable } from './wasm.ts';
 
 /**
  * Which values are held to their shape alone.
@@ -79,10 +79,13 @@ export class Alike {
      * it reads: one that holds what JSON cannot write (`undefined`, a number that is not finite, an
      * object that is no plain one, a list with a hole), half of a pair of surrogates, or lists and
      * objects more than 127 deep.
+     *
+     * @throws TypeError for one that is no JSON the module reads, where the module is required.
      */
     difference(held: unknown, taken: unknown): Difference | undefined {
         const pointers =
-            this.#module !== undefined && plain(held, JSON_DEPTH) && plain(taken, JSON_DEPTH)
+            this.#module !== undefined &&
+            handable(plain(held, JSON_DEPTH) && plain(taken, JSON_DEPTH), 'JSON')
                 ? (JSON.parse(
                       this.#module.difference(JSON.stringify(held), JSON.stringify(taken)),
                   ) as string[] | null)
