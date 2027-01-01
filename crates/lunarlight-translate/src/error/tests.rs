@@ -72,10 +72,10 @@ fn what_is_known_is_shown_after_the_reason() {
     assert_eq!(
         Says::said(&error).json(),
         concat!(
-            r#"{"id":"translate.part.words","arguments":{"what":{"id":"translate.part.wait","#,
+            r#"{"id":"http.answer.said","arguments":{"fault":{"id":"translate.part.wait","#,
             r#""arguments":{"what":{"id":"translate.part.text","arguments":{"what":"#,
             r#"{"id":"http.answer.status","arguments":{"fault":{"id":"translate.kind.rate_limited","#,
-            r#""arguments":{}},"status":429}},"index":3}},"seconds":30}},"words":null}}"#
+            r#""arguments":{}},"status":429}},"index":3}},"seconds":30}},"said":null}}"#
         )
     );
     let bare = Error::new(Kind::Quota);

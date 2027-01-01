@@ -117,11 +117,6 @@ message = "{$what}; wacht {$seconds :integer useGrouping=never}s"
 state = "draft"
 source = "b6372bea01e4306f"
 
-[part.words]
-message = "{$what}: {$words}"
-state = "draft"
-source = "571feff38bc74e73"
-
 [lost.dropped]
 message = "de dienst liet een deel weg dat behouden blijft"
 state = "draft"
@@ -136,16 +131,6 @@ source = "544bcff78cd6f776"
 message = "de dienst schreef opmaak die niet was verstuurd"
 state = "draft"
 source = "1a2839672d0f4aab"
-
-[explained.unasked]
-message = "Er is niets aan de dienst gevraagd."
-state = "draft"
-source = "a03b597393e2a598"
-
-[explained.unused]
-message = "Niets van wat de dienst antwoordde is gebruikt."
-state = "draft"
-source = "bb80abb3f3e1f7ab"
 
 [explained.written.what]
 message = "De dienst, of de gevraagde taal, is niet geschreven zoals de dienst het leest."
@@ -207,16 +192,6 @@ message = "Geef een sleutel of een token die de dienst heeft uitgegeven, met toe
 state = "draft"
 source = "015ec741e5eb91cb"
 
-[explained.wait.what]
-message = "De dienst vraagt een tijdje met rust gelaten te worden."
-state = "draft"
-source = "8fac84937d6b0fde"
-
-[explained.wait.todo]
-message = "Wacht zo lang als hij vroeg, en vraag het dan opnieuw."
-state = "draft"
-source = "cba9fbacfb266927"
-
 [explained.quota.what]
 message = "Het account heeft uitgegeven wat het mag."
 state = "draft"
@@ -256,31 +231,6 @@ source = "c27de432912a492f"
 message = "Lees wat de dienst zei en wijzig het verzoek."
 state = "draft"
 source = "5ff0215e68b4a8fe"
-
-[explained.unanswered.what]
-message = "De dienst antwoordde niet."
-state = "draft"
-source = "1de61317697b3ccf"
-
-[explained.unanswered.means]
-message = "Het verzoek is misschien wel, misschien niet aangekomen."
-state = "draft"
-source = "467b60642b39bd62"
-
-[explained.unanswered.todo]
-message = "Controleer dat de dienst van hieruit te bereiken is, en probeer het dan opnieuw."
-state = "draft"
-source = "5fae09d457ba82ce"
-
-[explained.unread.what]
-message = "Het antwoord van de dienst kan niet worden gelezen."
-state = "draft"
-source = "b1ef1a7b7603ca88"
-
-[explained.unread.todo]
-message = "Probeer het later opnieuw, en meld de dienst als hij hetzelfde antwoordt."
-state = "draft"
-source = "7967aafb20a50e44"
 
 [explained.lost.what]
 message = "De vertaling van de dienst bevat de delen niet die behouden blijven zoals ze zijn verstuurd."

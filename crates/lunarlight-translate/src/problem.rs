@@ -1,7 +1,7 @@
 //! A request that cannot be written, a service's answer that is no
 //! translation, or a translation that lost the parts it keeps, explained.
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind, Lost, messages};
@@ -10,8 +10,8 @@ impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         // Nothing was asked of the service where the caller's own input was
         // refused, and nothing it answered is used where it was asked.
-        let unasked = messages::explained_unasked();
-        let unused = messages::explained_unused();
+        let unasked = ServiceAnswer::explained_unasked();
+        let unused = ServiceAnswer::explained_unused();
         let (what, means, todo) = match self.reason() {
             Kind::BadUrl | Kind::BadProject | Kind::BadRegion | Kind::BadLanguage => (
                 messages::explained_written_what(),
@@ -45,11 +45,7 @@ impl Explain for Error {
                 unused,
                 messages::explained_unauthorized_todo(),
             ),
-            Kind::RateLimited | Kind::Overloaded => (
-                messages::explained_wait_what(),
-                unused,
-                messages::explained_wait_todo(),
-            ),
+            Kind::RateLimited | Kind::Overloaded => ServiceAnswer::explained_waiting(),
             Kind::Quota => (
                 messages::explained_quota_what(),
                 unused,
@@ -70,16 +66,8 @@ impl Explain for Error {
                 unused,
                 messages::explained_rejected_todo(),
             ),
-            Kind::Unanswered(_) => (
-                messages::explained_unanswered_what(),
-                messages::explained_unanswered_means(),
-                messages::explained_unanswered_todo(),
-            ),
-            _ => (
-                messages::explained_unread_what(),
-                unused,
-                messages::explained_unread_todo(),
-            ),
+            Kind::Unanswered(_) => ServiceAnswer::explained_unanswered(),
+            _ => ServiceAnswer::explained_unread(),
         };
         let problem = Problem::saying(code, &what, &means, &todo).detailed(self);
         match self.retry_after() {

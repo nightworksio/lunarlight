@@ -100,12 +100,6 @@ message = "{$what}; wait {$seconds :integer useGrouping=never}s"
 arguments.what = { kind = "message", shown = "public" }
 arguments.seconds = { kind = "whole", shown = "public" }
 
-[part.words]
-note = "What is one of the messages under `kind`, or one around it. The words are what the service said of it, in its own language."
-message = "{$what}: {$words}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.words = { kind = "text", shown = "private", holds = "words" }
-
 # Why a translation could not be read back with the parts of the text that are
 # kept as they were sent, such as a name or a placeholder.
 
@@ -122,14 +116,6 @@ note = "Markup is the tags a part that is kept is sent in, such as an HTML span 
 message = "the service wrote markup that was not sent"
 
 # In three sentences: what happened, what it means and what to do.
-
-[explained.unasked]
-note = "A translation service is asked to translate texts."
-message = "Nothing was asked of the service."
-
-[explained.unused]
-note = "A translation service is asked to translate texts."
-message = "Nothing the service answered was used."
 
 [explained.written.what]
 note = "The service is the one asked to translate. A language is asked for by its tag."
@@ -179,14 +165,6 @@ message = "The service refused the key."
 note = "The key or the token is what says who asks the translation service."
 message = "Give a key or a token the service issued, with access to translation."
 
-[explained.wait.what]
-note = "The service is the one asked to translate."
-message = "The service asks to be left alone for a while."
-
-[explained.wait.todo]
-note = "It is the service that asked to be left alone."
-message = "Wait as long as it asked, then ask again."
-
 [explained.quota.what]
 note = "The account is the one the translation service charges."
 message = "The account has spent what it may."
@@ -218,26 +196,6 @@ message = "The service refused the request as it is written."
 [explained.rejected.todo]
 note = "What the service said follows, in its own words."
 message = "Read what the service said and change the request."
-
-[explained.unanswered.what]
-note = "The service is the one asked to translate."
-message = "The service did not answer."
-
-[explained.unanswered.means]
-note = "The request is the one sent to the service."
-message = "The request may or may not have reached it."
-
-[explained.unanswered.todo]
-note = "The service is the one asked to translate."
-message = "Check that the service can be reached from here, then try again."
-
-[explained.unread.what]
-note = "The answer is the service's."
-message = "The service's answer cannot be read."
-
-[explained.unread.todo]
-note = "The service is the one asked to translate."
-message = "Try again later, and report the service if it answers the same."
 
 [explained.lost.what]
 note = "The parts that are kept are those of a text a service is told to leave as they were sent, such as a name or a placeholder."
