@@ -263,7 +263,7 @@ L0 base      .0 port · backoff · named · bytes · calendar · unicode
              .1 withheld · clock · lines · units · idna · glob · ip · cbor
                 textmark · forges
              .2 secret · rand · shown · places
-L1 values    .0 problem · directive
+L1 values    .0 problem · directive · vendors
              .1 http · locale · xml · json · yaml · toml · version · schedule
                 csv · ident · gitconfig · re2 · tar · gzip · url · merge
                 settings
@@ -490,7 +490,7 @@ Each layer's components are described in a file of their own:
   `csv`, `ident`, `gitconfig`, `re2`, `schema`, `typed`, `url`, `exposition`,
   `trace`, `cloudevents`, `tar`, `gzip`, `merge`, `directive`, `settings`,
   `crypto`, `crypto-rustcrypto`, `crypto-native`, `crypto-webcrypto`,
-  `log` and `wrangler`.
+  `log`, `wrangler` and `vendors`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [to clouds and
   registries](.docs/spec/l2-cloud.md), [to a
