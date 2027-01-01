@@ -42,11 +42,3 @@ export function stopTooDeep(limit: number | bigint): said.Message {
 export function stopSyntax(): said.Message {
     return new said.Message('jsonld.stop.syntax', 'the page ends inside a tag');
 }
-
-/** What is one of the messages under `stop`. The byte is where in the page it is, counted from 0. */
-export function atByte(what: said.Message, byte: number | bigint): said.Message {
-    return new said.Message('jsonld.at.byte', `${what.english}, at byte ${byte}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('byte', said.whole(byte)),
-    ]);
-}

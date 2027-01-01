@@ -124,7 +124,10 @@ export function read(html: string, options: Options = new Options()): Page {
     const limits = options.readWithin();
     const most = limits.mostPageBytes();
     if (longerThan(html, most)) {
-        return new Page([], new PageStop('too_large', most, most), options);
+        // As many characters as the limit has bytes are as many bytes or more, so the line of the
+        // limit is told from them and the rest of the page is left alone.
+        const held = utf8(html.slice(0, most));
+        return new Page([], new PageStop('too_large', held, most, most), options);
     }
     const bytes = utf8(html);
     const reader = new HtmlReader(bytes, limits.mostHtmlDepth());
@@ -139,7 +142,7 @@ export function read(html: string, options: Options = new Options()): Page {
         } catch (error) {
             // The reader throws nothing but where and why it stops, which a page says as its own.
             const refused = error as XmlError;
-            stop = new PageStop(refused.kind, refused.at, refused.limit);
+            stop = new PageStop(refused.kind, bytes, refused.at, refused.limit);
             break;
         }
         if (event.kind === 'eof') {
