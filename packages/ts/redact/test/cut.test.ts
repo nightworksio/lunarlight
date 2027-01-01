@@ -9,13 +9,14 @@ import { cut } from './answer.ts';
 import { numbers } from './numbers.ts';
 import { chunks, joined, known, streamed, utf8, whole } from './texts.ts';
 
-test('the text of a vector is answered the same wherever it is cut', () => {
+/** Each text is read twice for every place in it, which coverage makes minutes of. */
+const LONG = 600_000;
+
+test('the text of a vector is answered the same wherever it is cut', { timeout: LONG }, () => {
     // A stream stands a marker for a line too long to hold, which a whole text is read past.
     const vectors = vectorsOf('redact').filter(
         ({ input, expect }) =>
-            'text' in input &&
-            String(input['text']).length <= LONGEST &&
-            'ok' in fields(expect),
+            'text' in input && String(input['text']).length <= LONGEST && 'ok' in fields(expect),
     );
     expect(vectors.length).toBeGreaterThan(0);
     vectors.forEach(({ input }) => {

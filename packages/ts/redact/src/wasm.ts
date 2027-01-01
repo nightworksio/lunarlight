@@ -282,8 +282,7 @@ function written(
             proof,
             checksum,
         })),
-        known:
-            known === undefined ? undefined : plain.map(({ value, name }) => lent(value, name)),
+        known: known === undefined ? undefined : plain.map(({ value, name }) => lent(value, name)),
         replaced:
             replaced.length === 0
                 ? undefined

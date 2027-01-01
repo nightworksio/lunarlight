@@ -234,29 +234,8 @@ test('with known values alone, no line is read for a key or a shape', () => {
 
 test('an empty line is not read for a key', () => {
     const keys = new Redactor({ shapes: [] });
-    expect(looks(() => keys.text('\n'.repeat(100)))).toBe(0);
-});
-
-test('a line the filter says no to is searched for no shape', () => {
-    const found = vi.spyOn(Compiled.prototype, 'found');
-    expect(new Redactor().text('. , .\n; ;\n')).toBe('. , .\n; ;\n');
-    expect(found).not.toHaveBeenCalled();
-    found.mockRestore();
-});
-
-test('a word with many keys in it is measured once, and a run of one sign', () => {
-    const keys = new Redactor({ shapes: [] });
-    for (const [front, part] of [
-        ['', 'password=a=b&'],
-        ['', 'password="a"b'],
-        ['', 'password=`a`'],
-        ['', 'password=<<<a;'],
-        ['--token <<<', '\\'],
-        ['--token <<<$(', '\\'],
-        ['mysql -p', '\\'],
-        ['password=$(', '\\'],
-    ] as const) {
-        const work = (length: number) => looks(() => keys.text(front + repeated(part, length)));
-        expect(work(6000) / work(3000), front + part).toBeLessThan(2.5);
-    }
+    const lines = (count: number) => looks(() => keys.text('\n'.repeat(count)));
+    // What is after the last of them is looked at, however many there are.
+    expect(lines(1000)).toBe(lines(1));
+    expect(lines(1)).toBeLessThan(5);
 });

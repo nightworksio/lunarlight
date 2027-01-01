@@ -10,7 +10,11 @@ import { isBlank } from './bytes.ts';
 export const SHORTEST_MARKER = 3;
 
 /** Why a text that replaces a known value is refused. Not which, as it may hold one. */
-export const REPLACEMENT = `a text that replaces a known value cannot stand in its place; use one line of text, ${SHORTEST_MARKER} bytes or more, that holds no known value and neither begins nor ends as it or another marker does, such as [GONE]`;
+export const REPLACEMENT: string = [
+    'a text that replaces a known value cannot stand in its place;',
+    `use one line of text, ${SHORTEST_MARKER} bytes or more, that holds no known value`,
+    'and neither begins nor ends as it or another marker does, such as [GONE]',
+].join(' ');
 
 /**
  * Whether `marker` can be told from what is around it: one line of at least

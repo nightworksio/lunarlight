@@ -55,7 +55,7 @@ import {
 export const NESTED: string = String.raw`^[\[{][\[{ \t]*(?:\\*["']|:?[A-Za-z0-9_.-]+[:=])`;
 
 /** The setting after one that has no value. What begins a value, with nothing of it left, gives it none. */
-export const NEXT: string = '^[A-Za-z0-9_.-]+=(?:[^= \\t`<]|[`<]+[^`<({\\[])';
+export const NEXT = '^[A-Za-z0-9_.-]+=(?:[^= \\t`<]|[`<]+[^`<({\\[])';
 
 /** A number as JSON writes one, which goes as a quoted marker after a quoted key. */
 export const NUMBER: string = String.raw`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$`;
@@ -280,12 +280,19 @@ export function fieldsIn(
             : isEscapeSign(byte)
               ? [{ found: [escaped(line, at, keys, references)] }]
               : [
-                    separated(line, at, keys, references, { ...place, last, takes }, {
-                        query: query < at,
-                        double: double < at,
-                        single: single < at,
-                        apostrophe,
-                    }),
+                    separated(
+                        line,
+                        at,
+                        keys,
+                        references,
+                        { ...place, last, takes },
+                        {
+                            query: query < at,
+                            double: double < at,
+                            single: single < at,
+                            apostrophe,
+                        },
+                    ),
                 ];
         append(
             openers,
@@ -297,7 +304,9 @@ export function fieldsIn(
                 answered = rest?.value[0] ?? first.value[1];
                 append(
                     found,
-                    [first, rest].flatMap((one) => (one && one.value[0] < one.value[1] ? [one] : [])),
+                    [first, rest].flatMap((one) =>
+                        one && one.value[0] < one.value[1] ? [one] : [],
+                    ),
                 );
             }
         }
