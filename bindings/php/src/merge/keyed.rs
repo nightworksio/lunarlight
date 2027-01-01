@@ -71,12 +71,14 @@ impl Seen {
             return Err(failure::value_error(deep));
         }
         if array.has_sequential_keys() {
-            let items = array.values().map(|item| Self::read(item, depth + 1));
+            let items = array
+                .values()
+                .map(|item| Self::read(item, depth.saturating_add(1)));
             return Ok(Self::List(items.collect::<Result<_, _>>()?));
         }
         let mut entries = Vec::with_capacity(array.len());
         for (key, value) in array {
-            entries.push((key_bytes(&key), Self::read(value, depth + 1)?));
+            entries.push((key_bytes(&key), Self::read(value, depth.saturating_add(1))?));
         }
         Ok(Self::Map(entries))
     }

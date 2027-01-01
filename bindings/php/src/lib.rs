@@ -34,6 +34,10 @@
 //! principle 6). It holds it only where PHP's memory is read or written
 //! without a safe wrapper, and every block says why that is sound.
 
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
+
 #[cfg(feature = "activitypub")]
 mod activitypub;
 #[cfg(asked)]

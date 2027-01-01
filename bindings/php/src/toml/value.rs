@@ -266,24 +266,24 @@ fn entry_of(entry: &ZendHashTable) -> Option<(String, lunarlight_toml::Value)> {
 ///
 /// A `ValueError` where it nests deeper.
 fn within(value: lunarlight_toml::Value) -> Result<Value, PhpException> {
-    let most = MOST_DEPTH + 1;
+    const MOST: usize = MOST_DEPTH + 1;
     let past = failure::value_error(format!(
-        "a value nests at most {most} lists and tables deep"
+        "a value nests at most {MOST} lists and tables deep"
     ));
-    (depth(&value) <= most).then_some(Value(value)).ok_or(past)
+    (depth(&value) <= MOST).then_some(Value(value)).ok_or(past)
 }
 
 /// How many lists and tables `value` nests: none for a value of neither, and
 /// one for a list or a table of no other one.
 fn depth(value: &lunarlight_toml::Value) -> usize {
     match value {
-        lunarlight_toml::Value::List(items) => 1 + items.iter().map(depth).max().unwrap_or(0),
+        lunarlight_toml::Value::List(items) => {
+            let within = items.iter().map(depth).max().unwrap_or(0);
+            within.saturating_add(1)
+        }
         lunarlight_toml::Value::Table(entries) | lunarlight_toml::Value::Inline(entries) => {
-            1 + entries
-                .iter()
-                .map(|(_, value)| depth(value))
-                .max()
-                .unwrap_or(0)
+            let within = entries.iter().map(|(_, value)| depth(value)).max();
+            within.unwrap_or(0).saturating_add(1)
         }
         lunarlight_toml::Value::Text(_)
         | lunarlight_toml::Value::Integer(_)
