@@ -2,7 +2,8 @@
   "component": "ical",
   "case": "events/refused/duration-weeks-and-days",
   "input": {
-    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDURATION:P1W2D\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDURATION:P1W2D\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "strict": true
   },
   "expect": {
     "error": "value",

@@ -17,7 +17,7 @@
           "zone": "Custom/Cut"
         },
         "end": {
-          "zoned": "2025-12-31T14:00:00",
+          "zoned": "2025-12-31T13:00:00",
           "zone": "Custom/Cut"
         },
         "summary": "z"

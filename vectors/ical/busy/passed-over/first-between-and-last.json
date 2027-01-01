@@ -1,0 +1,44 @@
+{
+  "component": "ical",
+  "case": "busy/passed-over/first-between-and-last",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:bad@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:bad\r\nDTSTART:tomorrow\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:nine@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:nine\r\nDTSTART:20261224T090000Z\r\nDTEND:20261224T100000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:no@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:no\r\nDTSTART;TZID=Nowhere/Else:20261224T100000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:noon@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:noon\r\nDTSTART:20261224T120000Z\r\nDTEND:20261224T130000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:bad@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:bad\r\nDTSTART:tomorrow\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-24T00:00:00Z",
+    "until": "2026-12-26T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "periods": [
+        {
+          "type": "busy",
+          "from": "2026-12-24T09:00:00Z",
+          "until": "2026-12-24T10:00:00Z"
+        },
+        {
+          "type": "busy",
+          "from": "2026-12-24T12:00:00Z",
+          "until": "2026-12-24T13:00:00Z"
+        }
+      ],
+      "cut_short": false,
+      "unread": [
+        {
+          "error": "value",
+          "at": 133,
+          "line": 8
+        },
+        {
+          "error": "zone",
+          "at": 373,
+          "line": 21
+        },
+        {
+          "error": "value",
+          "at": 640,
+          "line": 34
+        }
+      ]
+    }
+  }
+}

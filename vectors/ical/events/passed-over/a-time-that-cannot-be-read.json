@@ -1,0 +1,47 @@
+{
+  "component": "ical",
+  "case": "events/passed-over/a-time-that-cannot-be-read",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:bad@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:bad\r\nDTSTART:tomorrow\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:nine@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:nine\r\nDTSTART:20261224T090000Z\r\nDTEND:20261224T100000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:bad@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:bad\r\nDTSTART:tomorrow\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:noon@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:noon\r\nDTSTART:20261224T120000Z\r\nDTEND:20261224T130000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": {
+      "events": [
+        {
+          "uid": "nine@example.com",
+          "stamp": "2026-01-01T00:00:00Z",
+          "start": {
+            "utc": "2026-12-24T09:00:00Z"
+          },
+          "end": {
+            "utc": "2026-12-24T10:00:00Z"
+          },
+          "summary": "nine"
+        },
+        {
+          "uid": "noon@example.com",
+          "stamp": "2026-01-01T00:00:00Z",
+          "start": {
+            "utc": "2026-12-24T12:00:00Z"
+          },
+          "end": {
+            "utc": "2026-12-24T13:00:00Z"
+          },
+          "summary": "noon"
+        }
+      ],
+      "unread": [
+        {
+          "error": "value",
+          "at": 133,
+          "line": 8
+        },
+        {
+          "error": "value",
+          "at": 375,
+          "line": 21
+        }
+      ]
+    }
+  }
+}
