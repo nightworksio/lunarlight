@@ -694,6 +694,67 @@ mod pieced {
         assert_eq!(small.beneath().len(), 7);
     }
 
+    /// A key that is only checked is held by its head, and keeps its pieces.
+    #[test]
+    fn a_batch_holds_what_it_checks_by_its_head_and_leaves_its_pieces() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        let was = done(store.set_if(&key(), long(4), None)).unwrap().unwrap();
+        let before = small.beneath();
+        let batch = |expected: Option<Versionstamp>| {
+            vec![
+                Write::Check {
+                    key: key(),
+                    expected,
+                },
+                Write::Check {
+                    key: at("notes/c"),
+                    expected: None,
+                },
+                Write::Set {
+                    key: at("notes/b"),
+                    value: long(3),
+                    expected: None,
+                },
+            ]
+        };
+        let moved = done(store.write_together(batch(None))).unwrap();
+        assert_eq!(moved, Together::moved(&batch(None), 0).unwrap());
+        assert_eq!(small.beneath(), before);
+        let Together::Written(stamps) =
+            done(store.write_together(batch(Some(was.clone())))).unwrap()
+        else {
+            panic!("the batch was not written");
+        };
+        let b = done(store.get(&at("notes/b"))).unwrap().unwrap();
+        assert_eq!(stamps, [None, None, Some(b.versionstamp)]);
+        let a = done(store.get(&key())).unwrap().unwrap();
+        assert_eq!((a.value, a.versionstamp), (long(4), was.clone()));
+        // Two heads, and four and three pieces.
+        assert_eq!(small.beneath().len(), 9);
+
+        // A head that moves after it was read moves the batch beneath.
+        small.hooked(|kv, call, at| {
+            if call == Call::Together && at == head() {
+                let held = done(kv.get(at)).unwrap().map(|held| held.versionstamp);
+                done(kv.set_if(at, vec![0], held)).unwrap().unwrap();
+            }
+        });
+        let raced = vec![
+            Write::Check {
+                key: key(),
+                expected: Some(was.clone()),
+            },
+            Write::Delete {
+                key: at("notes/b"),
+                expected: stamps[2].clone().unwrap(),
+            },
+        ];
+        let moved = done(store.write_together(raced.clone())).unwrap();
+        assert_eq!(moved, Together::moved(&raced, 0).unwrap());
+        assert!(done(store.get(&at("notes/b"))).unwrap().is_some());
+    }
+
     #[test]
     fn a_batch_whose_head_moved_before_it_was_read_writes_no_piece() {
         let small = Small::default();

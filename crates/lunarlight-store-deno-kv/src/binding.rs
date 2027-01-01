@@ -68,8 +68,9 @@ const MOST_VALUE: usize = 64 * 1024;
 /// of it.
 ///
 /// A batch of up to 100 writes is one atomic operation, a check and a set or a
-/// delete for each, which Deno commits whole or not at all. Its keys and values
-/// are up to 800 KiB together, and a larger batch is refused.
+/// delete for each, and the check alone for a key that was only read, which Deno
+/// commits whole or not at all. Its keys and values are up to 800 KiB together, and
+/// a larger batch is refused.
 pub struct DenoKv {
     store: SendWrapper<Store>,
 }
@@ -143,21 +144,24 @@ impl DenoKv {
                     .map_or(JsValue::NULL, |stamp| JsValue::from_str(&stamp.0));
                 let value = match write {
                     Write::Set { value, .. } => Some(Uint8Array::from(value.as_slice())),
-                    Write::Delete { .. } => None,
+                    Write::Delete { .. } | Write::Check { .. } => None,
                 };
-                (parts(write.key()), expected, value)
+                let deleted = matches!(write, Write::Delete { .. });
+                (parts(write.key()), expected, value, deleted)
             })
             .collect();
         let asked = SendWrapper::new(asked);
         SendWrapper::new(async move {
             let atomic = store.atomic().map_err(failed)?;
             let written = async {
-                for (key, expected, value) in asked.iter() {
+                for (key, expected, value, deleted) in asked.iter() {
                     atomic.check(&object(&[("key", key), ("versionstamp", expected)]))?;
-                    match value {
-                        Some(value) => atomic.set(key, value),
-                        None => atomic.delete(key),
-                    }?;
+                    if let Some(value) = value {
+                        atomic.set(key, value)?;
+                    }
+                    if *deleted {
+                        atomic.delete(key)?;
+                    }
                 }
                 atomic.commit().await
             };
@@ -173,9 +177,9 @@ impl DenoKv {
     /// What every key of `writes` is at against what it expects, read after
     /// Deno refused them: Deno says no more than that a check failed.
     ///
-    /// Where each key reads as expected, a key that was to be made was made
+    /// Where each key reads as expected, a key that was to be absent was made
     /// and deleted between, as no versionstamp is given again: the first that
-    /// was to be made is named.
+    /// was to be absent is named.
     async fn moved(&self, writes: &[Write]) -> Result<Together, StoreError> {
         if let Some(moved) = Together::found(self, writes).await? {
             return Ok(moved);
@@ -285,7 +289,7 @@ impl Kv for DenoKv {
         };
         let written = writes.iter().map(|write| match write {
             Write::Set { .. } => Some(committed.clone()),
-            Write::Delete { .. } => None,
+            Write::Delete { .. } | Write::Check { .. } => None,
         });
         Ok(Together::Written(written.collect()))
     }

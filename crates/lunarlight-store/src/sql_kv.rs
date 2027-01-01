@@ -39,6 +39,12 @@
 //! inserts a row with no epoch where it is not there. The column holds no
 //! `NULL`, so the database refuses either, and keeps none of the batch.
 //!
+//! A key that is only checked is held the same way: one that is to be there
+//! by the same update and the same look, which leave it as it was, and one
+//! that is to be absent by a row made and deleted again. That row is what
+//! another writer of the key waits for, or meets, so of two batches that
+//! each write what the other checks one is kept: a read would hold nothing.
+//!
 //! The update that checks a key also holds its row until the transaction
 //! ends, so no other writer moves it between the check and the write, on a
 //! database whose reads see what others committed since, as Postgres's do.
@@ -165,8 +171,8 @@ enum Kept {
     Made(usize),
     /// A value replaced, at this versionstamp.
     Replaced(Versionstamp),
-    /// A key deleted.
-    Deleted,
+    /// A key deleted, or only checked, which the batch gives none.
+    Unstamped,
 }
 
 impl Kept {
@@ -185,7 +191,7 @@ impl Kept {
                 }
             }
             Self::Replaced(versionstamp) => Ok(Some(versionstamp)),
-            Self::Deleted => Ok(None),
+            Self::Unstamped => Ok(None),
         }
     }
 }
@@ -306,72 +312,76 @@ impl<S: Sql> SqlKv<S> {
         at: usize,
     ) -> Result<Option<(Vec<Statement>, Kept)>, StoreError> {
         let mut params = vec![self.store.as_str().into(), name.into()];
-        let (value, expected) = match write {
-            Write::Set {
-                value,
-                expected: None,
-                ..
-            } => {
-                let made = format!(
-                    "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES ({}, {}, {}, {}, 1) RETURNING epoch",
-                    self.at(1),
-                    self.at(2),
-                    self.at(3),
-                    epoch(self.sql.dialect())
-                );
-                params.push(value.clone().into());
-                let made = Statement::query(made, params);
-                return Ok(Some((vec![made], Kept::Made(at))));
-            }
-            Write::Set {
-                value,
-                expected: Some(expected),
-                ..
-            } => (Some(value), expected),
-            Write::Delete { expected, .. } => (None, expected),
+        let Some(expected) = write.expected() else {
+            return Ok(Some(match write {
+                Write::Set { value, .. } => {
+                    (vec![self.unheld(params, value.clone())], Kept::Made(at))
+                }
+                _ => {
+                    let gone = format!("DELETE FROM lunarlight_kv WHERE {}", self.about());
+                    let made = self.unheld(params.clone(), Vec::new());
+                    (vec![made, Statement::change(gone, params)], Kept::Unstamped)
+                }
+            }));
         };
         let Some((epoch, version)) = parsed(expected) else {
             return Ok(None);
         };
-        let Some(value) = value else {
-            let held = format!(
-                "UPDATE lunarlight_kv SET epoch = {} WHERE {}",
-                self.held_at(3, 4),
+        if let Write::Set { value, .. } = write {
+            let next = version.checked_add(1).ok_or_else(spent)?;
+            let replaced = format!(
+                "UPDATE lunarlight_kv SET value = {}, version = {}, epoch = {} WHERE {}",
+                self.at(3),
+                self.at(4),
+                self.held_at(5, 6),
                 self.about()
             );
+            params.extend([
+                value.clone().into(),
+                next.into(),
+                epoch.into(),
+                version.into(),
+            ]);
+            let statements = vec![
+                Statement::change(replaced, params),
+                self.there(name, epoch, next),
+            ];
+            return Ok(Some((statements, Kept::Replaced(stamp(epoch, next)))));
+        }
+        let held = format!(
+            "UPDATE lunarlight_kv SET epoch = {} WHERE {}",
+            self.held_at(3, 4),
+            self.about()
+        );
+        params.extend([epoch.into(), version.into()]);
+        let mut statements = vec![
+            Statement::change(held, params.clone()),
+            self.there(name, epoch, version),
+        ];
+        if matches!(write, Write::Delete { .. }) {
             let deleted = format!(
                 "DELETE FROM lunarlight_kv WHERE {} AND epoch = {} AND version = {}",
                 self.about(),
                 self.at(3),
                 self.at(4)
             );
-            params.extend([epoch.into(), version.into()]);
-            let statements = vec![
-                Statement::change(held, params.clone()),
-                self.there(name, epoch, version),
-                Statement::change(deleted, params),
-            ];
-            return Ok(Some((statements, Kept::Deleted)));
-        };
-        let next = version.checked_add(1).ok_or_else(spent)?;
-        let replaced = format!(
-            "UPDATE lunarlight_kv SET value = {}, version = {}, epoch = {} WHERE {}",
+            statements.push(Statement::change(deleted, params));
+        }
+        Ok(Some((statements, Kept::Unstamped)))
+    }
+
+    /// The statement that makes a key with `value` and answers its epoch,
+    /// and that fails where the key holds one: `params` name the key.
+    fn unheld(&self, mut params: Vec<Value>, value: Vec<u8>) -> Statement {
+        let made = format!(
+            "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES ({}, {}, {}, {}, 1) RETURNING epoch",
+            self.at(1),
+            self.at(2),
             self.at(3),
-            self.at(4),
-            self.held_at(5, 6),
-            self.about()
+            epoch(self.sql.dialect())
         );
-        params.extend([
-            value.clone().into(),
-            next.into(),
-            epoch.into(),
-            version.into(),
-        ]);
-        let statements = vec![
-            Statement::change(replaced, params),
-            self.there(name, epoch, next),
-        ];
-        Ok(Some((statements, Kept::Replaced(stamp(epoch, next)))))
+        params.push(value.into());
+        Statement::query(made, params)
     }
 
     /// Makes `key` with `value` where it holds none, and answers the new

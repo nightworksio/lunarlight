@@ -204,6 +204,9 @@ impl Flawed {
                 Write::Delete { key, expected } => {
                     self.0.delete_if(&key, expected).await?.then_some(None)
                 }
+                Write::Check { key, expected } => {
+                    (self.current(&key).await? == expected).then_some(None)
+                }
             };
             match made {
                 Some(versionstamp) => written.push(versionstamp),
@@ -227,6 +230,10 @@ impl Flawed {
                 Write::Delete { key, expected } => Write::Delete {
                     key,
                     expected: current.unwrap_or(expected),
+                },
+                Write::Check { key, .. } => Write::Check {
+                    key,
+                    expected: current,
                 },
             });
         }

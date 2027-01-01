@@ -447,7 +447,8 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
     }
 
     /// One `TransactWriteItems`, of a put or a delete for each write, each
-    /// with the condition its own `PutItem` or `DeleteItem` has. DynamoDB
+    /// with the condition its own `PutItem` or `DeleteItem` has, and a
+    /// `ConditionCheck` of the same condition for a key only read. DynamoDB
     /// cancels a transaction with a reason for each item, in the order they
     /// were sent, so the write whose condition did not hold is the one it
     /// names.
@@ -588,6 +589,12 @@ impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
                 merge(&mut deleted, table);
                 merge(&mut deleted, json!({"Key": item(key)?}));
                 Ok((json!({"Delete": deleted}), None))
+            }
+            Write::Check { key, expected } => {
+                let mut checked = expected.as_ref().map_or_else(absent, holding);
+                merge(&mut checked, table);
+                merge(&mut checked, json!({"Key": item(key)?}));
+                Ok((json!({"ConditionCheck": checked}), None))
             }
         }
     }
