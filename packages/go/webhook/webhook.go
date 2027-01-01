@@ -39,11 +39,7 @@ func Vendors(ctx context.Context) ([]string, error) {
 	defer vendors.Unlock()
 	if vendors.names == nil {
 		names, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
-			if _, err := f.Call("lunarlight_webhook_vendors", f.OutBuffer()); err != nil {
-				return nil, err
-			}
-			names := []string{}
-			return names, f.TakeJSON(&names)
+			return native.JSONOf[[]string](f, "lunarlight_webhook_vendors")
 		})
 		if err != nil {
 			return nil, err
@@ -428,51 +424,27 @@ type Verified struct {
 	digest *string
 }
 
+// proof is what proved a delivery, as the engine writes it.
+type proof struct {
+	Scheme string     `json:"scheme"`
+	Proof  string     `json:"proof"`
+	ID     *string    `json:"id"`
+	Until  *time.Time `json:"until"`
+	Key    *string    `json:"key"`
+	Digest *string    `json:"digest"`
+}
+
+// of is the delivery handle holds, with what proved it.
+func (p proof) of(handle *native.Handle) *Verified {
+	return &Verified{handle: handle, scheme: p.Scheme, proof: p.Proof, id: p.ID, until: p.Until, key: p.Key, digest: p.Digest}
+}
+
 // verified is the delivery the call that wrote OutHandle answers, with
 // what proved it.
 func verified(f *native.Frame) (*Verified, error) {
-	handle, err := f.TakeHandle("lunarlight_verified_free")
-	if err != nil {
-		return nil, err
-	}
-	if handle == nil {
-		return nil, native.Fault("the engine answered no delivery")
-	}
-	if _, err := f.Call("lunarlight_verified_proven", f.Handle(handle), f.OutBuffer()); err != nil {
-		f.Free(handle)
-		return nil, err
-	}
-	made, err := proven(f, handle)
-	if err != nil {
-		f.Free(handle)
-		return nil, err
-	}
-	return made, nil
-}
-
-// proven is the delivery handle holds, with what proved it as the call
-// that wrote OutBuffer answers it.
-func proven(f *native.Frame, handle *native.Handle) (*Verified, error) {
-	var said struct {
-		Scheme string  `json:"scheme"`
-		Proof  string  `json:"proof"`
-		ID     *string `json:"id"`
-		Until  *string `json:"until"`
-		Key    *string `json:"key"`
-		Digest *string `json:"digest"`
-	}
-	if err := f.TakeJSON(&said); err != nil {
-		return nil, err
-	}
-	made := &Verified{handle: handle, scheme: said.Scheme, proof: said.Proof, id: said.ID, key: said.Key, digest: said.Digest}
-	if said.Until != nil {
-		until, err := time.Parse(time.RFC3339Nano, *said.Until)
-		if err != nil {
-			return nil, native.Fault("the engine wrote an instant that is not RFC 3339")
-		}
-		made.until = &until
-	}
-	return made, nil
+	handle := f.Handed("lunarlight_verified_free")
+	proven, err := native.JSONOf[proof](f, "lunarlight_verified_proven", f.Handle(handle))
+	return proven.of(handle), err
 }
 
 // Scheme is the name of the scheme it was checked under: a vendor's of the
@@ -536,40 +508,26 @@ func (v *Verified) Close() { v.handle.Close() }
 // store said.
 func (v *Verified) Once(ctx context.Context, seen Seen, until time.Time) (*Verified, error) {
 	var failed error
-	ask := func(question []byte) ([]byte, error) {
-		var asked struct {
-			ID    string `json:"id"`
-			Until string `json:"until"`
-		}
-		if err := native.Unmarshal(question, &asked); err != nil {
-			return nil, err
-		}
-		at, err := time.Parse(time.RFC3339Nano, asked.Until)
-		if err != nil {
-			return nil, native.Fault("the engine asked of an instant that is not RFC 3339")
-		}
-		fresh, err := seen.Insert(ctx, asked.ID, at)
+	type delivery struct {
+		ID    string    `json:"id"`
+		Until time.Time `json:"until"`
+	}
+	ask := native.Answering(func(asked delivery) (any, error) {
+		fresh, err := seen.Insert(ctx, asked.ID, asked.Until)
 		if err != nil {
 			// What a store says of its failure is never quoted.
 			failed = err
-			return native.Marshal(map[string]string{"error": string(Unkept)})
+			return map[string]string{"error": string(Unkept)}, nil
 		}
-		return native.Marshal(map[string]bool{"ok": fresh})
-	}
-	once, err := native.Run(ctx, component, func(f *native.Frame) (*Verified, error) {
-		status, err := f.Call("lunarlight_verified_once", f.Handle(v.handle), f.Text(instant(until)), f.OutBuffer(), f.OutTask())
-		if err != nil {
-			return nil, err
-		}
-		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
-			return nil, err
-		}
-		return proven(f, v.handle)
+		return map[string]bool{"ok": fresh}, nil
+	})
+	once, err := native.Run(ctx, component, func(f *native.Frame) (proof, error) {
+		return native.JSONAsking[proof](f, ask, "lunarlight_verified_once", f.Handle(v.handle), f.Text(instant(until)))
 	})
 	if err != nil {
 		return nil, refused(err, failed)
 	}
-	return once, nil
+	return once.of(v.handle), nil
 }
 
 // Release forgets the delivery in seen, asked in ctx, which [Verified.Once]
@@ -582,30 +540,19 @@ func (v *Verified) Once(ctx context.Context, seen Seen, until time.Time) (*Verif
 // be remembered.
 func (v *Verified) Release(ctx context.Context, seen Seen) error {
 	var failed error
-	ask := func(question []byte) ([]byte, error) {
-		var asked struct {
-			ID string `json:"id"`
-		}
-		if err := native.Unmarshal(question, &asked); err != nil {
-			return nil, err
-		}
+	type delivery struct {
+		ID string `json:"id"`
+	}
+	ask := native.Answering(func(asked delivery) (any, error) {
 		if err := seen.Release(ctx, asked.ID); err != nil {
 			// What a store says of its failure is never quoted.
 			failed = err
-			return native.Marshal(map[string]string{"error": string(Unkept)})
+			return map[string]string{"error": string(Unkept)}, nil
 		}
-		return native.Marshal(map[string]any{"ok": nil})
-	}
-	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
-		status, err := f.Call("lunarlight_verified_release", f.Handle(v.handle), f.OutBuffer(), f.OutTask())
-		if err != nil {
-			return struct{}{}, err
-		}
-		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
-			return struct{}{}, err
-		}
-		var released any
-		return struct{}{}, f.TakeJSON(&released)
+		return map[string]any{"ok": nil}, nil
+	})
+	_, err := native.Run(ctx, component, func(f *native.Frame) (any, error) {
+		return native.JSONAsking[any](f, ask, "lunarlight_verified_release", f.Handle(v.handle))
 	})
 	return refused(err, failed)
 }
@@ -762,11 +709,7 @@ func Sign(ctx context.Context, signing Signing) ([]Header, error) {
 		request["scheme"] = signing.Scheme.written
 	}
 	pairs, err := native.Run(ctx, component, func(f *native.Frame) ([][2]string, error) {
-		if _, err := f.Call("lunarlight_webhook_sign", f.JSON(request), f.Bytes(signing.Body), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		var pairs [][2]string
-		return pairs, f.TakeJSON(&pairs)
+		return native.JSONOf[[][2]string](f, "lunarlight_webhook_sign", f.JSON(request), f.Bytes(signing.Body), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return nil, unsigned(err)

@@ -84,7 +84,10 @@ func FromIDToken(ctx context.Context, token *openid.IDToken) (*Verified, error) 
 		}
 		return verified(f)
 	})
-	return made, refused(err, nil)
+	if err != nil {
+		return nil, refused(err, nil)
+	}
+	return made, nil
 }
 
 // Activity is what a channel posted to a bot through the Bot Framework:
@@ -165,18 +168,12 @@ func (e Endorsement) PassesOver(keyID string) bool {
 // publish from one signed by a key it publishes for another channel. It
 // refuses a set that is not one as [UnusableKey], with a [*RefusedError].
 func BotFrameworkEndorsement(ctx context.Context, jwks []byte, channel string) (Endorsement, error) {
-	endorsement, err := native.Run(ctx, component, func(f *native.Frame) (Endorsement, error) {
-		if _, err := f.Call("lunarlight_webhook_bot_framework_endorsement", f.Bytes(jwks), f.Text(channel), f.OutBuffer()); err != nil {
-			return Endorsement{}, err
-		}
-		var said struct {
-			Endorsed   []*string `json:"endorsed"`
-			PassedOver []string  `json:"passed_over"`
-		}
-		if err := f.TakeJSON(&said); err != nil {
-			return Endorsement{}, err
-		}
-		return Endorsement{Endorsed: said.Endorsed, PassedOver: said.PassedOver}, nil
+	type endorsement struct {
+		Endorsed   []*string `json:"endorsed"`
+		PassedOver []string  `json:"passed_over"`
+	}
+	said, err := native.Run(ctx, component, func(f *native.Frame) (endorsement, error) {
+		return native.JSONOf[endorsement](f, "lunarlight_webhook_bot_framework_endorsement", f.Bytes(jwks), f.Text(channel))
 	})
-	return endorsement, refused(err, nil)
+	return Endorsement(said), refused(err, nil)
 }

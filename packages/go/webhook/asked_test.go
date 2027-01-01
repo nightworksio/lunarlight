@@ -1,0 +1,31 @@
+package webhook
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+	"testing"
+
+	lunarlight "github.com/nightworksio/lunarlight-go"
+)
+
+func TestARefusalToSignIsTypedAndAnyOtherFailureIsNot(t *testing.T) {
+	said := lunarlight.NewError("wrong_key", "the scheme signs with another", nil)
+	var typed *UnsignedError
+	if !errors.As(unsigned(said), &typed) || typed.Kind() != "wrong_key" || typed.Error() != said.Error() || !errors.Is(typed, said) {
+		t.Errorf("a refusal to sign is answered %v", unsigned(said))
+	}
+	for _, failed := range []error{errors.New("plain"), lunarlight.NewError(lunarlight.Fault, "fault", nil)} {
+		if unsigned(failed) != failed {
+			t.Errorf("%v is answered %v", failed, unsigned(failed))
+		}
+	}
+}
+
+func TestTheHeadersOfARequestKeepEachOfTheirValues(t *testing.T) {
+	headers := HeadersOf(http.Header{"X-Signature": {"b", "a"}, "Content-Type": {"text/plain"}})
+	want := []Header{{"Content-Type", "text/plain"}, {"X-Signature", "b"}, {"X-Signature", "a"}}
+	if !slices.Equal(headers, want) {
+		t.Errorf("the headers are %d, and not the %d there are", len(headers), len(want))
+	}
+}
