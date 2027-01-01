@@ -169,6 +169,16 @@ pub(crate) async fn open(
 }
 
 impl NativeSocket {
+    /// Writes what was given up on before anything joins it, so a caller that
+    /// tries again against a server that reads nothing leaves one message to
+    /// wait and not one for each time it tried.
+    async fn ready(&mut self) -> Result<(), SocketError> {
+        if self.session.unwritten().is_some() {
+            self.drain().await?;
+        }
+        Ok(())
+    }
+
     /// Writes every frame the session holds, each from where the last write
     /// stopped.
     async fn drain(&mut self) -> Result<(), SocketError> {
@@ -186,11 +196,13 @@ impl NativeSocket {
 
 impl WebSocket for NativeSocket {
     async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
+        self.ready().await?;
         self.session.send(&text)?;
         self.drain().await
     }
 
     async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
+        self.ready().await?;
         self.session.send_binary(bytes)?;
         self.drain().await
     }
@@ -216,6 +228,7 @@ impl WebSocket for NativeSocket {
     }
 
     async fn ping(&mut self) -> Result<bool, SocketError> {
+        self.ready().await?;
         self.session.ping()?;
         self.drain().await.map(|()| true)
     }
