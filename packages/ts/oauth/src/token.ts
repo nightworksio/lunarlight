@@ -53,8 +53,8 @@ export class Token {
      * A success that holds an `error` and no `access_token` is a refusal, as some services answer
      * one with `200`. A member whose value is `null` is read as absent.
      *
-     * It throws `busy` for `429` and `503`; `refused` for any other status that is no success, or a
-     * success that names an error; `too_large` where the body is longer than
+     * It throws `rate_limited` for `429` and `busy` for `503`; `refused` for any other status that is
+     * no success, or a success that names an error; `too_large` where the body is longer than
      * {@link MOST_ANSWER_BYTES} or was dropped for being so; `malformed` where it is not one JSON
      * object, each member once, of the types RFC 6749 gives them; and `tokenless` where it holds no
      * `access_token`, or one that cannot be sent in a header: empty, or with a byte that is not

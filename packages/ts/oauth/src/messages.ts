@@ -20,6 +20,11 @@ export function reasonRefused(): said.Message {
     return new said.Message('oauth.reason.refused', 'the service refused');
 }
 
+/** A rate limit is how many requests a service takes of one program in a time. */
+export function reasonRateLimited(): said.Message {
+    return new said.Message('oauth.reason.rate_limited', "the service's rate limit was reached");
+}
+
 /** The service is the one that gives out the tokens. */
 export function reasonBusy(): said.Message {
     return new said.Message('oauth.reason.busy', 'the service asked to be asked again later');

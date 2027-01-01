@@ -163,8 +163,8 @@ export class Metadata {
      * The metadata `response` gives for `issuer`, which must name it as it was written, code point
      * for code point.
      *
-     * It throws `busy`, `refused` and `too_large` as {@link Token.read} answers them; `malformed`
-     * where it is not one JSON object, each member once, whose endpoints are strings and whose
+     * It throws `rate_limited`, `busy`, `refused` and `too_large` as {@link Token.read} answers them;
+     * `malformed` where it is not one JSON object, each member once, whose endpoints are strings and whose
      * lists are lists of strings; `wrong_issuer` where it names no issuer or another; and `bad_url`
      * where an endpoint is not one a credential may be sent to. Either of the last two names the
      * endpoint and, for a URL, its fault.

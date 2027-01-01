@@ -22,6 +22,12 @@ test.each([
         {},
     ],
     [messages.reasonRefused(), 'the service refused', 'oauth.reason.refused', {}],
+    [
+        messages.reasonRateLimited(),
+        "the service's rate limit was reached",
+        'oauth.reason.rate_limited',
+        {},
+    ],
     [messages.reasonBusy(), 'the service asked to be asked again later', 'oauth.reason.busy', {}],
     [messages.reasonTooLarge(), 'the answer is longer than is read', 'oauth.reason.too_large', {}],
     [

@@ -331,7 +331,7 @@ describe("a provider's keys", () => {
         for (const [status, kind] of [
             [302, 'refused'],
             [404, 'refused'],
-            [429, 'busy'],
+            [429, 'rate_limited'],
             [503, 'busy'],
         ] as const) {
             const world = new World([{ status, headers: [], body: setOf(ed25519('one')) }]);
