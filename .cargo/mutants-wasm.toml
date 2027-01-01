@@ -163,7 +163,7 @@ files = [
 
 # What every host of Moth over Fetch does with a request: its body asked
 # for, its answer written, the ports and what is handed in with an event,
-# and the console, which each host's suite asks of a module.
+# the turns its work is run by, and the console, which each host's suite asks of a module.
 [[crate]]
 package = "lunarlight-moth-fetch-handler"
 tests = "workerd"
@@ -172,6 +172,7 @@ files = [
     "crates/lunarlight-moth-fetch-handler/src/asked.rs",
     "crates/lunarlight-moth-fetch-handler/src/given.rs",
     "crates/lunarlight-moth-fetch-handler/src/ports.rs",
+    "crates/lunarlight-moth-fetch-handler/src/turns.rs",
     "crates/lunarlight-moth-fetch-handler/src/voice.rs",
     "crates/lunarlight-moth-fetch-handler/src/written.rs",
 ]
