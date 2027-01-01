@@ -151,6 +151,21 @@ pub unsafe extern "C" fn lunarlight_redactor_taken(
     })
 }
 
+/// The names of the known values the redactor does not look for, as each is
+/// shorter than the `shortest_known` of its rules, as a JSON list: null for one
+/// without a name, and never a value. A host warns of them, as each is shown
+/// wherever it is written.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_redactor_left_out(
+    redactor: Option<&LunarlightRedactor>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out], held[redactor "the redactor"] => {
+        Ok(answered(out, redactor.0.left_out()))
+    })
+}
+
 /// Each secret the rules find in the text at `text`, as a JSON list of
 /// `{ "rule", "offset", "line" }`, in the order they stand: the rule that
 /// found it, the byte it starts at and the line that is on, from 1, and

@@ -4,7 +4,9 @@
 //!
 //! Every call that sets something of the values learned answers a handle of
 //! the same values, which the host frees as it frees the one it called, so
-//! calls chain as they do in the packages.
+//! calls chain as they do in the packages. It is refused, as a failure of kind
+//! `request`, once a value is learned or anything is asked of them but how
+//! many are many.
 
 use std::mem::MaybeUninit;
 
@@ -145,7 +147,7 @@ pub extern "C" fn lunarlight_learned_told(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], held[learned "the learned handle", told "the clock"] => {
-        Ok(handed(out, LunarlightLearned::of(learned.0.told(&told.0))))
+        Ok(handed(out, LunarlightLearned::of(learned.0.told(&told.0)?)))
     })
 }
 
@@ -205,7 +207,7 @@ pub extern "C" fn lunarlight_learned_spelled(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], held[learned "the learned handle"] => {
-        Ok(handed(out, LunarlightLearned::of(learned.0.spelled())))
+        Ok(handed(out, LunarlightLearned::of(learned.0.spelled()?)))
     })
 }
 
