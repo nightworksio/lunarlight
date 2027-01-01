@@ -281,9 +281,10 @@ fn a_count_of_periods_that_each_hold_as_many_times_is_reached_by_division() {
 #[test]
 fn a_period_before_the_window_is_one_step_once_one_of_its_shape_was_examined() {
     // The 29th of February is in some years and not others, so the years
-    // from 1981 to 2027 are examined until one of each of their 28 shapes
-    // was, of 10,227 days, and the other 19 are a step each: with the time
-    // of day, 1980, the start's, and 2028, in the window.
+    // from 1981 to 2027 are examined until one of each of the 27 shapes
+    // that are not 1980's was, of 9,861 days, and the other 20 are a step
+    // each: with the time of day, 1980, the start's, and 2028, in the
+    // window.
     let window = ends((2028, 12, 31), Some(date(2028, 1, 1).at(0, 0, 0, 0)));
     let (steps, walked) = stepped(
         "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=100",
@@ -291,8 +292,8 @@ fn a_period_before_the_window_is_one_step_once_one_of_its_shape_was_examined() {
         &window,
     );
     assert_eq!(walked.times, [date(2028, 2, 29).at(0, 0, 0, 0)]);
-    assert_eq!(steps, 1 + 366 + 10_227 + 19 + 366);
-    assert_eq!(walked.checked, 366 + 10_227 + 366);
+    assert_eq!(steps, 1 + 366 + 9_861 + 20 + 366);
+    assert_eq!(walked.checked, 366 + 9_861 + 366);
     // Each year holds one time on the 1st of January: the start's year is
     // examined, the 45 after it are counted, and 2026 is examined.
     let (steps, walked) = stepped(
@@ -331,7 +332,7 @@ fn a_period_before_the_window_is_one_step_once_one_of_its_shape_was_examined() {
 fn rules_of_centuries_ago_that_name_nothing_pay_for_every_day_they_look_at() {
     // February has no 30th, so no year is counted by division: those from
     // 1701 to 2025 are examined until one of each shape was, and the rest
-    // are a step each, 11,255 steps for 10,957 days. 415 of them are
+    // are a step each, 10,891 steps for 10,592 days. 429 of them are
     // walked whole, and the budget cuts short each after them, every day
     // a rule looked at a step taken before.
     let start = date(1700, 2, 1).at(0, 0, 0, 0);
@@ -346,17 +347,17 @@ fn rules_of_centuries_ago_that_name_nothing_pay_for_every_day_they_look_at() {
         assert!(walked.checked <= before - budget.steps);
         if !walked.cut_short {
             whole += 1;
-            assert_eq!((walked.checked, before - budget.steps), (10_957, 11_255));
+            assert_eq!((walked.checked, before - budget.steps), (10_592, 10_891));
         }
         checked += walked.checked;
     }
-    assert_eq!(whole, 415);
+    assert_eq!(whole, 429);
     assert!(checked <= MOST_STEPS_OF_AN_EXPANSION);
 }
 
 #[test]
 fn a_period_past_the_until_is_examined_and_ends_the_walk() {
-    // Each year to 2032 is counted, 4 of them from one of their shape; a
+    // Each year to 2032 is counted, 5 of them from one of their shape; a
     // year past the until is examined, though 2036 is of 2008's shape, and
     // its 29th of February ends the walk.
     let until = |wall: DateTime| wall > date(2032, 12, 31).at(23, 59, 59, 0);
@@ -372,8 +373,8 @@ fn a_period_past_the_until_is_examined_and_ends_the_walk() {
     );
     assert_eq!(walked.times, []);
     assert!(!walked.cut_short);
-    assert_eq!(steps, 1 + 366 + 10_231 + 3 * 365 + 366);
-    assert_eq!(walked.checked, 366 + 10_227 + 3 * 365 + 366);
+    assert_eq!(steps, 1 + 366 + 9_866 + 3 * 365 + 366);
+    assert_eq!(walked.checked, 366 + 9_861 + 3 * 365 + 366);
 }
 
 #[test]
@@ -388,7 +389,7 @@ fn a_count_reached_in_a_period_counted_from_its_shape_ends_the_walk_there() {
     );
     assert_eq!(walked.times, []);
     assert!(!walked.cut_short);
-    assert_eq!((steps, walked.checked), (10_598, 10_593));
+    assert_eq!((steps, walked.checked), (10_233, 10_227));
 }
 
 #[test]
