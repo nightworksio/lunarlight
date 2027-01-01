@@ -120,7 +120,8 @@ What is here:
   message.
 - A request's `Target` held to the one normal form every reader of it
   agrees on, so a gate that checks a path and the service that serves
-  it read the same one.
+  it read the same one, its query held to that form too or, by a
+  `QueryReading`, left as its client wrote it.
 - `Capped`, a body read a piece at a time and refused once it is
   longer than a request reads, for the client that reads a stream, and
   not read at all where the length a response announces
@@ -198,7 +199,8 @@ What is here:
   `Session::for_hosts` names, and no client sends it elsewhere.
 - `Http`, the port a request is sent through, with `DynHttp` for the
   caller that needs it as a trait object, and `HttpError` for why
-  nothing answered.
+  nothing answered, with an `UnconnectedKind` where no connection was
+  made.
 
 With the `http` feature, which is off by default, a server built on the
 `http` crate hands its requests and answers through as this crate's.

@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "target/read/refused/as-written-control-byte",
+  "input": {
+    "target": "/items?q=a\r\nHost: b",
+    "query_reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 10
+    }
+  }
+}

@@ -243,9 +243,13 @@
 //!   "refused_before_sending", "connected" } }`, whether the request never
 //!   left, was refused before it left, and made a connection.
 //! - `unanswered/error/…`: `input` adds `url`, the URL as plain text,
-//!   `reason`, the client's words, and `attempts`. `expect` is
-//!   `{ "ok": { "kind", "url", "reason", "attempts", "connected" } }`: the
-//!   URL and the reason with every credential withheld.
+//!   `reason`, the client's words, and `attempts`, and may add
+//!   `unconnected`, why no connection was made: `timed_out`, `untrusted` or
+//!   `other`. `expect` is `{ "ok": { "kind", "url", "reason", "attempts",
+//!   "connected", "unconnected" } }`: the URL and the reason with every
+//!   credential withheld, and why no connection was made, which is `other`
+//!   where a client that made none does not tell, and `null` for every
+//!   other kind.
 //!
 //! A case of `call/` is a call to a JSON API.
 //!
@@ -326,7 +330,8 @@
 //!   and `refused` is what `Request::misdirected_to` answers for it.
 //!
 //! A case of `target/read/` has `target` in its `input`, a request's
-//! target as its bytes arrived. `expect` is `{ "ok": { "path", "query",
+//! target as its bytes arrived, and may say `query_reading`, how its query
+//! is read: `strict`, as where it is left out, or `as_written`. `expect` is `{ "ok": { "path", "query",
 //! "segments", "pairs" } }` where it is in the normal form: its path and
 //! its query as they arrived, the query `null` where there is no `?`, each
 //! segment of the path decoded once, and each query parameter as its name
@@ -571,12 +576,13 @@ mod runner {
         graphql_endpoint, has_login, host_and_port, origin_of, without_login,
     };
     use lunarlight_http::reference::resolve;
+    use lunarlight_http::target::MOST_BYTES;
     use lunarlight_http::{
         Base, Headers, HostName, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
         mail_date, write_http_date,
     };
     use lunarlight_http::{Form, form, host, percent};
-    use lunarlight_http::{HttpError, Target, UnansweredKind};
+    use lunarlight_http::{HttpError, QueryReading, Target, UnansweredKind, UnconnectedKind};
     use lunarlight_http::{IdempotencyKey, Refusal};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
@@ -786,7 +792,12 @@ mod runner {
     /// The answer to a vector below `target/`.
     fn target(input: &Input) -> Json {
         let raw = input.target.as_deref().expect("the vector names a target");
-        match Target::read(raw) {
+        let query = match input.query_reading.as_deref() {
+            None | Some("strict") => QueryReading::Strict,
+            Some("as_written") => QueryReading::AsWritten,
+            Some(other) => panic!("no way to read a query: {other}"),
+        };
+        match Target::read_as(raw, MOST_BYTES, query) {
             Ok(target) => json!({ "ok": {
                 "path": target.path(),
                 "query": target.query(),
@@ -815,13 +826,23 @@ mod runner {
         let url = SecretText::plain(input.url.clone().expect("the vector names a URL"));
         let reason = input.reason.as_deref().expect("the vector names a reason");
         let attempts = input.attempts.expect("the vector names the attempts");
-        let error = HttpError::new(kind, &url, reason).after(attempts);
+        let why = input.unconnected.as_deref();
+        let why = why.map(|name| UnconnectedKind::named(name).expect("a known reason"));
+        let error = match why {
+            Some(why) => {
+                assert_eq!(kind, UnansweredKind::Unconnected, "{case}");
+                HttpError::unconnecting(&url, why, reason)
+            }
+            None => HttpError::new(kind, &url, reason),
+        };
+        let error = error.after(attempts);
         json!({ "ok": {
             "kind": error.kind(),
             "url": error.url(),
             "reason": error.reason(),
             "attempts": error.attempts(),
             "connected": error.connected(),
+            "unconnected": error.unconnected().map(UnconnectedKind::name),
         } })
     }
 

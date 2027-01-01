@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "target/read/refused/as-written-bar-in-the-path",
+  "input": {
+    "target": "/a|b?q=a|b",
+    "query_reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 2
+    }
+  }
+}

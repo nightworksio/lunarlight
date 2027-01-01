@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "target/read/as-written/every-other-seen-byte",
+  "input": {
+    "target": "/items?q={\"a\":\"<b>\"}\\^`",
+    "query_reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "path": "/items",
+      "query": "q={\"a\":\"<b>\"}\\^`",
+      "segments": [
+        "items"
+      ],
+      "pairs": [
+        [
+          "q",
+          "{\"a\":\"<b>\"}\\^`"
+        ]
+      ]
+    }
+  }
+}

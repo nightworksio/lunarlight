@@ -13,7 +13,8 @@
       "url": "https://api.example/v1/items",
       "reason": "there is no address it may connect to",
       "attempts": 1,
-      "connected": false
+      "connected": false,
+      "unconnected": null
     }
   }
 }
