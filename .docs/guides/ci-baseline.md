@@ -331,7 +331,6 @@ The linker is the toolchain's own `lld`, its default on
 [release notes](https://github.com/rust-lang/rust/blob/main/RELEASES.md#version-1900-2025-09-18)
 say ([rust-lang/rust#140525](https://github.com/rust-lang/rust/pull/140525)).
 
-
 The library is built as an `rlib` beside the `cdylib` because cargo builds it
 before its tests only then.
 
