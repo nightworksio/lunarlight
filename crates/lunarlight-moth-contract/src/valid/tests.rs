@@ -132,6 +132,35 @@ fn a_body_off_its_type_is_answered_with_every_place_at_once() {
     assert_eq!(text, format!("{}{places}", blank("4 places")));
 }
 
+/// How often [`Costly`] was read from a body.
+static READ: AtomicUsize = AtomicUsize::new(0);
+
+/// A body that says how often it is read.
+struct Costly;
+
+impl<'de> Deserialize<'de> for Costly {
+    fn deserialize<D: serde::Deserializer<'de>>(read: D) -> Result<Self, D::Error> {
+        READ.fetch_add(1, Ordering::SeqCst);
+        serde::de::IgnoredAny::deserialize(read).map(|_| Self)
+    }
+}
+
+impl Typed for Costly {
+    const NAME: &str = "Costly";
+    const SCHEMA: &str = r#"{"type": "object", "required": ["text"]}"#;
+}
+
+#[test]
+fn a_body_off_its_type_is_read_into_nothing() {
+    let take = |Valid(_): Valid<Costly>| async { "read" };
+    let app = App::new(()).post("/notes", take).unwrap();
+    assert_eq!(posted(&app, "{}").0, 422);
+    assert_eq!(posted(&app, "{").0, 400);
+    assert_eq!(READ.load(Ordering::SeqCst), 0);
+    assert_eq!(posted(&app, r#"{"text":1}"#), (200, "read".to_owned()));
+    assert_eq!(READ.load(Ordering::SeqCst), 1);
+}
+
 #[test]
 fn one_place_is_one_place_and_a_missing_member_is_named_by_its_pointer() {
     let (status, text) = posted(&notes(), "{}");

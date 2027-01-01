@@ -909,6 +909,7 @@ dependencies = [
  "lunarlight-said",
  "lunarlight-schema",
  "lunarlight-typed",
+ "serde",
 ]
 
 [[package]]
