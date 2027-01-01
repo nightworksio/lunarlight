@@ -210,7 +210,7 @@ describe('an error', () => {
             retryAfter: 1500.5,
         });
         expect(error.message).toBe(
-            'the platform refused the token or the request for a connection, at byte 7, with close code 4004, with status 200, saying invalid_auth, for 1501 ms more',
+            'the platform refused the token or the request for a connection, at byte 7, with close code 4004 (200): invalid_auth, for 1501 ms more',
         );
         expect([
             error.name,

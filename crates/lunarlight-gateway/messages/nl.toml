@@ -97,16 +97,6 @@ message = "{$what}, met sluitcode {$code :integer useGrouping=never}"
 state = "draft"
 source = "14d6aad165118d9b"
 
-[part.status]
-message = "{$what}, met status {$status :integer useGrouping=never}"
-state = "draft"
-source = "60a72501202d0f11"
-
-[part.said]
-message = "{$what}, met de melding {$said}"
-state = "draft"
-source = "811eb397311ec15f"
-
 [part.wait]
 message = "{$what}, nog {$millis :integer useGrouping=never} ms"
 state = "draft"

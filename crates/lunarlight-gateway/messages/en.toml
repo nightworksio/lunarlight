@@ -84,18 +84,6 @@ message = "{$what}, with close code {$code :integer useGrouping=never}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.code = { kind = "whole", shown = "public" }
 
-[part.status]
-note = "What is one of the messages under `reason`, or one around it. The status is the number the platform answered with."
-message = "{$what}, with status {$status :integer useGrouping=never}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
-
-[part.said]
-note = "What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as `invalid_auth`, and stays as it is."
-message = "{$what}, saying {$said}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.said = { kind = "text", shown = "private", holds = "name" }
-
 [part.wait]
 note = "What is one of the messages under `reason`, or one around it. The milliseconds are how long until the rate limit lets one more through."
 message = "{$what}, for {$millis :integer useGrouping=never} ms more"

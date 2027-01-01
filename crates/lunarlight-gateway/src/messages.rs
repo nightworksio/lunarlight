@@ -110,23 +110,6 @@ pub(crate) fn part_code(what: &dyn Says, code: impl Into<Whole>) -> Message<'_> 
         .public("code", code)
 }
 
-/// What is one of the messages under `reason`, or one around it. The status is the number the platform answered with.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what}, with status {status}");
-    Message::new("gateway.part.status", english)
-        .public("what", what.said())
-        .public("status", status)
-}
-
-/// What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as `invalid_auth`, and stays as it is.
-pub(crate) fn part_said<'m>(what: &'m dyn Says, said: &'m str) -> Message<'m> {
-    let english = format!("{what}, saying {said}");
-    Message::new("gateway.part.said", english)
-        .public("what", what.said())
-        .private("said", said)
-}
-
 /// What is one of the messages under `reason`, or one around it. The milliseconds are how long until the rate limit lets one more through.
 pub(crate) fn part_wait(what: &dyn Says, millis: impl Into<Whole>) -> Message<'_> {
     let millis: Whole = millis.into();
