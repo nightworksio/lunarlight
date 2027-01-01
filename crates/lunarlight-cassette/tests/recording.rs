@@ -224,6 +224,7 @@ mod tests {
             assert!(answered(recorder.send(asking())).unwrap().is_ok());
             let made = recorder.cassette().unwrap();
             assert_eq!(made.exchanges.len(), 1);
+            assert_eq!(http.finish(), Ok(()));
             made.recorded_at.map(|at| at.to_string())
         };
         assert_eq!(dated("-009999-01-02T01:59:59Z"), None);
