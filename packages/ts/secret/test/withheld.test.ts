@@ -355,3 +355,15 @@ test('what the rules withhold, a strict reading withholds too', () => {
         }
     }
 });
+
+test('a front of a project’s own marker is a value', () => {
+    const hidden = Withholder.of('hidden');
+    expect(hidden?.withheld('password: hid')).toBe('password: hidden');
+    expect(hidden?.withheld('refused: api_key=h')).toBe('refused: api_key=hidden');
+    expect(hidden?.withheld('password: hidden')).toBe('password: hidden');
+    // White space around a marker is no part of what is read back.
+    const spaced = Withholder.of(' not shown ');
+    const line = 'refused: api_key: not shown twice';
+    expect(spaced?.withheld('password: not shown')).toBe('password: not shown');
+    expect(spaced?.withheld(line)).toBe(line);
+});
