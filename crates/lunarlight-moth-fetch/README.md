@@ -170,15 +170,30 @@ has no `cloudflare:sockets` and looks names up by itself:
 ```text
 import { connect, outward } from "./sockets.js";
 
-// Servers you name yourself, on your own network among them:
-const ports = { fetch, connect };
-// Places anybody else may name, a webhook's or a feed's:
-const ports = { ...outward(app) };
+// The runtime's own `fetch` and a `connect` for the servers you name yourself, on
+// your own network among them, and beside them a `fetch` for the places anybody
+// else may name, a webhook's or a feed's.
+const { fetch: checked } = outward(app);
+const ports = { fetch, connect, checked };
+```
+
+An application is handed both, and takes each by its name under the policy
+it is for:
+
+```rust
+let own = ports.http(Policy::STANDARD.outward(Outward::InternalAllowed))?;
+let named = ports.http_named("checked", Policy::STANDARD.outward(Outward::NamesUnchecked))?;
 ```
 
 `connect(address, { secureTransport })` is for all three, and is what a mail
 server, a database or a chat service is spoken to through. `outward(app)`
-is such a `connect`, and a `fetch` for Node alone.
+is such a `connect`, and a `fetch` for Node and Deno.
+
+In Bun that `fetch` refuses every request, by name, and sends none. It sends
+over the connection whose address was checked, which the runtime's
+`node:http` has to take as it is handed one; Node's and Deno's do, and of
+Bun's that is not known. One that connected by itself would look the name up
+again, past the check.
 
 - **Turning to TLS in place**, as STARTTLS does, goes on over TLS or not at
   all. Where the other side sent more than was read, a read still waits, or
@@ -197,8 +212,8 @@ is such a `connect`, and a `fetch` for Node alone.
   `mothPublic`, so the JavaScript keeps no list of its own: IPv4, IPv6, each
   form one carries the other in, and every special-purpose range.
 
-The policy an application hands `Ports::http` still says
-`Outward::NamesUnchecked`, as what a `fetch` checks is not its to know.
+The policy of the checked `fetch` still says `Outward::NamesUnchecked`, as
+what a `fetch` checks is not its to know.
 `fetch` sends each request over a connection of its own, and reads a
 request's body whole first.
 
@@ -330,7 +345,43 @@ earliest:
   runs what it kept. One let go of as a job runs has that job run again, as
   one that failed.
 
-So a job that is woken runs at least once, and is one that may run twice.
+So a job that is woken runs at least once, and is one that may run twice. One
+woken again as it runs, for the same instant too, runs again.
+
+### One alarm, and a use of your own for it
+
+An object has one alarm, and setting it moves it. A class that extends this
+one may have methods and an `alarm` of its own. The wakes set the alarm only
+where there is none or a later one, and never clear it. `super.alarm(info)`
+runs what is due and answers `{ ran, next }`: each job it ran as `{ job, at,
+failed }`, none where the alarm was for something else, and when the next
+wake is due, where one waits. One that holds something every 60 seconds
+beside the wakes:
+
+```text
+export class Held extends object(DurableObject, app, portsOf) {
+  async alarm(info) {
+    await super.alarm(info);
+    const { storage } = this.ctx;
+    // An alarm for a wake is none for what is held, so its own instant is kept.
+    let held = (await storage.get("held")) ?? Date.now();
+    if (held <= Date.now()) {
+      await this.hold();
+      held = Date.now() + 60_000;
+      await storage.put("held", held);
+    }
+    const set = await storage.getAlarm();
+    if (set === null || set > held) await storage.setAlarm(held);
+  }
+}
+```
+
+It asks `getAlarm()` right before it sets its own, and leaves one that is
+sooner, as a wake may be left while it holds: one set by `next` alone would
+move that wake's alarm later. A method that sets the alarm does the same.
+
+One that sets its own first and then asks `super.alarm` needs no more: a
+wake that is sooner takes the alarm, and one that is later leaves it.
 
 ## Scheduled jobs
 

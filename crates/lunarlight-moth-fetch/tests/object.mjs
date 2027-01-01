@@ -46,6 +46,14 @@ class Storage {
     return new Map(structuredClone(found.slice(0, limit)));
   }
 
+  async getAlarm() {
+    return this.alarm;
+  }
+
+  async setAlarm(at) {
+    this.alarm = at;
+  }
+
   async transaction(closure) {
     if (this.broken) throw new Error("the storage is down");
     const before = [new Map(this.entries), this.alarm];
@@ -54,8 +62,9 @@ class Storage {
         list: (options) => this.list(options),
         put: async (key, value) => void this.entries.set(key, structuredClone(value)),
         delete: async (key) => this.entries.delete(key),
-        setAlarm: async (at) => void (this.alarm = at),
-        deleteAlarm: async () => void (this.alarm = null),
+        getAlarm: () => this.getAlarm(),
+        setAlarm: (at) => this.setAlarm(at),
+        deleteAlarm: () => this.setAlarm(null),
       });
     } catch (error) {
       [this.entries, this.alarm] = before;
@@ -105,11 +114,12 @@ const made = (storage) => new Woken({ storage, waitUntil: (work) => waited.push(
 
 // The alarm of `storage` fired on `kept` as the platform does: once its instant came,
 // and cleared as its work begins.
+let answered;
 const fired = async (storage, kept, info = { retryCount: 0 }) => {
   check(`an alarm is fired at its instant, ${storage.alarm}, not at ${now}`, storage.alarm !== null && storage.alarm <= now);
   storage.alarm = null;
   ran.length = 0;
-  await kept.alarm(info);
+  answered = await kept.alarm(info);
   return structuredClone(ran);
 };
 
@@ -176,6 +186,8 @@ const fired = async (storage, kept, info = { retryCount: 0 }) => {
   now += 1;
   same("a job that failed holds no other back", await fired(storage, kept), [["fails", at], ["other", at + 1]]);
   check(`the failure is said: ${lines.at(-1)}`, lines.at(-1).includes("the job `fails`, which was woken, failed, and is run again in 2 s"));
+  const told = [["fails", at, true], ["other", at + 1, false]].map(([job, at, failed]) => ({ job, at, failed }));
+  same("what the alarm did", answered, { ran: told, next: storage.alarm });
   const waits = [];
   for (let tried = 0; storage.alarm !== null && tried < 10; tried += 1) {
     waits.push(storage.alarm - now);
@@ -233,8 +245,13 @@ const fired = async (storage, kept, info = { retryCount: 0 }) => {
   void cut.alarm({ retryCount: 0 });
   while (ran.length === 0) await new Promise(setImmediate);
   same("a job is run by an object made again", ran, [["slow", at]]);
-  same("a job that runs is kept to run again", [storage.entries.size, storage.alarm], [1, at + 2_000]);
+  same("a job that runs is kept to run again", [...storage.entries.values()].map(({ failed }) => failed), [1]);
   never = false;
+  // The platform fires an alarm that was cut again, here before the wait is over.
+  const early = made(storage);
+  ran.length = 0;
+  same("a job whose run was cut waits as one that failed", await early.alarm({ retryCount: 1 }), { ran: [], next: at + 2_000 });
+  same("it is not run sooner", ran, []);
   now = storage.alarm;
   same("a job whose run was cut is run again", await fired(storage, made(storage)), [["slow", at]]);
   same("and then done", [storage.entries.size, storage.alarm], [0, null]);
@@ -246,6 +263,7 @@ const fired = async (storage, kept, info = { retryCount: 0 }) => {
   never = true;
   now += 1;
   ran.length = 0;
+  storage.alarm = null;
   void last.alarm({ retryCount: 0 });
   while (ran.length === 0) await new Promise(setImmediate);
   same("one cut at its last try is given up on", [storage.entries.size, storage.alarm], [0, null]);
@@ -310,6 +328,95 @@ const fired = async (storage, kept, info = { retryCount: 0 }) => {
   holds("one a run wakes too many", lines.join(), "is not kept");
   same("the run is done", [...storage.entries.values()].some(({ job }) => job === "chime"), false);
   delete does.chime;
+}
+
+// A job woken as it runs runs again: for a later instant, and for the one it runs for.
+{
+  const storage = new Storage();
+  const kept = made(storage);
+  const at = now;
+  for (const again of [at, at + 300]) {
+    let once = true;
+    does.tick = async () => {
+      if (once) await kept.wake("tick", again);
+      once = false;
+    };
+    await kept.wake("tick", at);
+    now += 1;
+    same(`a job woken for ${again - at} as it runs`, await fired(storage, kept), [["tick", at]]);
+    same("is kept to run again", storage.entries.size, 1);
+    now = Math.max(now + 1, again);
+    same("and runs again", await fired(storage, kept), [["tick", again]]);
+    same("once", [storage.entries.size, storage.alarm], [0, null]);
+  }
+  delete does.tick;
+}
+
+// A class that extends it has the object's one alarm for a use of its own, every 60
+// seconds here, whether it sets its own before the wakes' or after it.
+const MINUTE = 60_000;
+for (const order of ["after", "before"]) {
+  const held = [];
+  let during;
+  const Held = class extends Woken {
+    async hold() {
+      let due = (await this.ctx.storage.getHeld()) ?? now;
+      if (due <= now) {
+        held.push(now);
+        await during?.();
+        due = now + MINUTE;
+        this.ctx.storage.held = due;
+      }
+      return due;
+    }
+
+    async alarm(info) {
+      if (order === "before") {
+        await this.ctx.storage.setAlarm(await this.hold());
+        this.told = await super.alarm(info);
+        return;
+      }
+      this.told = await super.alarm(info);
+      const due = await this.hold();
+      const set = await this.ctx.storage.getAlarm();
+      if (set === null || set > due) await this.ctx.storage.setAlarm(due);
+    }
+  };
+  const storage = new Storage();
+  storage.getHeld = async () => storage.held;
+  const both = new Held({ storage, waitUntil: () => {} }, { NAME: "notes" });
+  const began = now;
+  storage.alarm = now;
+  same(`${order}: an alarm of the class's own alone`, await fired(storage, both), []);
+  same("what it is told of it", both.told, { ran: [], next: undefined });
+  same("its own alarm stands", [held, storage.alarm], [[began], began + MINUTE]);
+
+  // A wake sooner than its own, and one later: its own is neither lost nor moved later.
+  await both.wake("late", began + MINUTE + 5_000);
+  same("a later wake moves its alarm nowhere", storage.alarm, began + MINUTE);
+  await both.wake("soon", began + 10_000);
+  same("a sooner one has the alarm", storage.alarm, began + 10_000);
+  now = began + 10_000;
+  same("the sooner runs", await fired(storage, both), [["soon", now]]);
+  const ran = [{ job: "soon", at: now, failed: false }];
+  same("what it is told of that", both.told, { ran, next: began + MINUTE + 5_000 });
+  same("its own is next, and nothing was held meanwhile", [held.length, storage.alarm], [1, began + MINUTE]);
+  now = began + MINUTE;
+  same("its own fires for itself", await fired(storage, both), []);
+  same("the wake left is next", [held.length, storage.alarm], [2, began + MINUTE + 5_000]);
+  now = storage.alarm;
+  same("and runs", await fired(storage, both), [["late", now]]);
+  same("its own goes on with no wake left", [held.length, storage.alarm], [2, began + 2 * MINUTE]);
+
+  // A wake left while the class is at work of its own.
+  now = storage.alarm;
+  during = () => both.wake("meanwhile", now + 1_000);
+  await fired(storage, both);
+  same("a wake left as it holds has the alarm", storage.alarm, now + 1_000);
+  now = storage.alarm;
+  during = undefined;
+  same("and runs at its instant", await fired(storage, both), [["meanwhile", now]]);
+  same("its own is next again", [held.length, storage.alarm], [3, began + 3 * MINUTE]);
 }
 
 // An alarm whose storage is down throws, and its wakes stay; the last time it says so.

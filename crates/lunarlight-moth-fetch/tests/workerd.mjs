@@ -47,7 +47,12 @@ const portsOf = (env) => ({
 });
 
 // The jobs an answer woke, kept by an object, whose own application runs them.
-export class Woken extends object(DurableObject, app, portsOf) {}
+export class Woken extends object(DurableObject, app, portsOf) {
+  async alarm(info) {
+    const { ran, next } = await super.alarm(info);
+    console.log("the alarm ran " + ran.map(({ job, failed }) => job + " " + failed) + ", next " + next);
+  }
+}
 
 let served;
 export default {
@@ -116,10 +121,11 @@ try {
     const token = await get("/token");
     if (token.body !== "7") failures.push(`the secret a Worker hands in: ${token.status} ${token.body}`);
     const probed = await get("/ports");
-    const told = "Ports { .. }\npacks true\nunbound ai unbound: no port `ai` was handed in\nunbound streams unbound: no port `streams` was handed in\nunbound sql(d1) unbound: no port `sql(d1)` was handed in\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\nunbound kv(deno) unbound: no port `kv(deno)` was handed in\nunported unbound true: no port `connect` was handed in\nunbound secret(LATER) unbound: no port `secret(LATER)` was handed in\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
+    const told = "Ports { .. }\npacks true\nunbound ai unbound: no port `ai` was handed in\nunbound streams unbound: no port `streams` was handed in\nunbound sql(d1) unbound: no port `sql(d1)` was handed in\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\nunbound kv(deno) unbound: no port `kv(deno)` was handed in\nunported unbound true: no port `connect` was handed in\nunported unbound true: no port `checked` was handed in\nunported unbound true: no port `dialled` was handed in\nunbound secret(LATER) unbound: no port `secret(LATER)` was handed in\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
     if (probed.body !== told) failures.push(`each other port a Worker hands in: ${probed.status} ${JSON.stringify(probed.body)}`);
     // The jobs an answer and a job wake, kept by the object and run by its alarm.
     failures.push(...(await waking(send, () => log)), ...(await wakingLeft(send, () => log)));
+    if (!log.includes("the alarm ran tick false, next undefined")) failures.push("the class that extends the object's is told what its alarm did");
     said(failures);
   } finally {
     await worker.dispose();

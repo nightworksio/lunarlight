@@ -85,12 +85,12 @@ try {
     const token = await get("/token");
     check(`the secret handed in: ${token.status} ${token.body}`, token.status === 200 && token.body === "7");
     const probed = await get("/ports");
-    const told = "Ports { .. }\npacks false\na model\nunbound streams unbound: no port `streams` was handed in\na database\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\na store\nunported unbound true: no port `connect` was handed in\n13\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
+    const told = "Ports { .. }\npacks false\na model\nunbound streams unbound: no port `streams` was handed in\na database\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\na store\nunported unbound true: no port `connect` was handed in\nunported unbound true: no port `checked` was handed in\nunported unbound true: no port `dialled` was handed in\n13\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
     check(`each other port: ${probed.status} ${JSON.stringify(probed.body)}`, probed.status === 200 && probed.body === told);
 
     // The sockets handed in, and the module's own rules of what is out on the internet.
-    const dialling = await (await host(app, { ...ports, connect }).fetch(new Request("http://localhost/ports"), {})).text();
-    check(`the sockets handed in: ${dialling}`, dialling.includes("\nmade\n"));
+    const dialling = await (await host(app, { ...ports, connect, checked: outward(app).fetch, dialled: outward(app).connect }).fetch(new Request("http://localhost/ports"), {})).text();
+    check(`the sockets handed in: ${dialling}`, dialling.includes("\nmade\nmade\nmade\n"));
     const addresses = ["1.1.1.1", "2606:4700::1111", "10.0.0.7", "::1", "::ffff:10.0.0.7", "169.254.169.254", "localhost", ""];
     const judged = addresses.map((address) => app.mothPublic(address));
     check(`which addresses are out on the internet: ${judged}`, `${judged}` === "true,true,false,false,false,false,false,false");

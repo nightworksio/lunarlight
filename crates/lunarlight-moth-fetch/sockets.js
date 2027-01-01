@@ -1,10 +1,11 @@
 // The sockets of Node, Bun and Deno, in the shapes lunarlight-moth-fetch takes them in
 // as ports: `connect`, as the one of `cloudflare:sockets` is, over their `node:net` and
-// `node:tls`; and `outward(app)`, a `connect` and, for Node, a `fetch` that reach
-// addresses out on the internet alone.
+// `node:tls`; and `outward(app)`, a `connect` and, for Node and Deno, a `fetch` that
+// reach addresses out on the internet alone.
 //
-//     const ports = { connect };             // a server of your own network
-//     const ports = { ...outward(app) };     // what anybody else may name
+//     const { fetch: checked } = outward(app);
+//     // `fetch` and `connect` for servers of your own, `checked` for what others name.
+//     const ports = { fetch, connect, checked };
 //
 // What `outward` holds to, so that a name somebody else wrote leads nowhere within:
 //
@@ -14,7 +15,10 @@
 //   none is looked up again and a name that stands for another address a moment later
 //   leads nowhere new; and the address that was connected to is judged once more before
 //   anything is written to it.
-// - `fetch` does all of this again at each redirect.
+// - `fetch` does all of this again at each redirect. It sends over the connection that
+//   was judged, which `node:http` has to take as it is handed one. Node's and Deno's do,
+//   which the tests hold; of Bun's it is not known, so there it is refused, by name, and
+//   sends nothing.
 //
 // TLS is agreed with a certificate that is trusted and names the host, whatever
 // `NODE_TLS_REJECT_UNAUTHORIZED` says.
@@ -325,6 +329,7 @@ const responded = ({ status, statusText, headers, incoming }, url, method, redir
 // It is the one of Fetch as a server asks it: each request over a connection of its own,
 // its body read whole before it is sent, with no cache, no cookies and no proxy.
 const fetcher = (reaches) => async (input, init) => {
+  if (globalThis.Bun !== undefined) throw new Error("the `fetch` of `outward` is not for Bun, whose own would not be held to the addresses that were checked");
   const request = new Request(input, init);
   const { signal, redirect } = request;
   signal.throwIfAborted();
@@ -369,9 +374,10 @@ const fetcher = (reaches) => async (input, init) => {
 // `connect(address, { secureTransport, allowHalfOpen })`, for Node, Bun and Deno.
 export const connect = opener(() => true);
 
-// A `connect` for Node, Bun and Deno and a `fetch` for Node that reach addresses out on
-// the internet alone, by the rules of the glue `app`.
+// A `connect` for Node, Bun and Deno and a `fetch` for Node and Deno that reach addresses
+// out on the internet alone, by the rules of the glue `app`. A connection whose address
+// the runtime does not tell is to none of them.
 export const outward = (app) => {
-  const reaches = (address) => app.mothPublic(address) === true;
+  const reaches = (address) => typeof address === "string" && app.mothPublic(address) === true;
   return { connect: opener(reaches), fetch: fetcher(reaches) };
 };

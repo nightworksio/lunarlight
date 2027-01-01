@@ -33,10 +33,12 @@ mod module {
     use std::hint::black_box;
     use std::time::{Duration, UNIX_EPOCH};
 
-    use lunarlight_egress::Policy;
+    use lunarlight_egress::{Outward, Policy};
 
     use lunarlight_moth::{Fired, Query, Refusal, conformance};
-    use lunarlight_moth_fetch::{Console, Fetch, Ports, SystemClock, SystemRandom, Unbound, serve};
+    use lunarlight_moth_fetch::{
+        Console, Fetch, Ports, SystemClock, SystemRandom, Unbound, Unported, serve,
+    };
     use lunarlight_redact::Redactor;
     use lunarlight_secret::Secret;
     use lunarlight_store::{Limiter, MemoryKv, Once};
@@ -58,6 +60,18 @@ mod module {
         }
     }
 
+    /// Whether `client` was made, or the port it was handed none of, by its
+    /// kind, whether it has a source, and its words.
+    fn made<T>(client: Result<T, Unported>) -> String {
+        match client {
+            Ok(_) => "made".to_owned(),
+            Err(unported) => {
+                let source = unported.source().is_some();
+                format!("unported {} {source}: {unported}", unported.kind())
+            }
+        }
+    }
+
     /// Panics with what `query` has it say.
     async fn panics(query: Query) -> Result<&'static str, Refusal> {
         let said: String = query.parse("say")?;
@@ -67,13 +81,7 @@ mod module {
 
     /// What each port answers, a line each, as `/ports` sends it.
     fn probed(ports: &Ports) -> String {
-        let sockets = match ports.sockets(Policy::STANDARD) {
-            Ok(_) => "made".to_owned(),
-            Err(unported) => {
-                let source = unported.source().is_some();
-                format!("unported {} {source}: {unported}", unported.kind())
-            }
-        };
+        let policy = || Policy::STANDARD.outward(Outward::NamesUnchecked);
         [
             format!("{ports:?}"),
             format!("packs {}", ports.packs()),
@@ -82,7 +90,9 @@ mod module {
             told(ports.sql("d1"), |sql| sql.as_string()),
             told(ports.sql("pg"), |sql| sql.as_string()),
             told(ports.kv("deno"), |kv| kv.as_string()),
-            sockets,
+            made(ports.sockets(policy())),
+            made(ports.http_named("checked", policy())),
+            made(ports.sockets_named("dialled", policy())),
         ]
         .join("\n")
     }

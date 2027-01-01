@@ -305,8 +305,10 @@ every(served);
 In Node, Bun and Deno, `sockets.js` holds a `connect` to hand in, which a mail
 server or a database is spoken to through and which turns to TLS in place.
 Where anybody else may name the place, a webhook's or a feed's, hand in
-`outward(app)`: a `connect`, and a `fetch` for Node, that look a name up once
-and reach addresses out on the internet alone.
+`outward(app)`'s: a `connect`, and a `fetch` for Node and Deno, that look a name
+up once and reach addresses out on the internet alone. Hand both in side by
+side, `{ fetch, connect, checked: outward(app).fetch }`, and take the second with
+`ports.http_named("checked", policy)`.
 
 Each request is handed in with `given`: `client`, who sent it,
 `waitUntil(promise)`, which the work after its answer is handed to, and
@@ -317,7 +319,8 @@ Each request is handed in with `given`: `client`, who sent it,
 On a Worker, `object.js` is the class of a Durable Object that keeps the
 jobs that were woken and runs each by its alarm, and `waker(env.WAKES)` the
 `wake` that leaves one with it. A job that fails is run again, six times at
-most, so it is one that may run twice.
+most, so it is one that may run twice. Your own class may extend it and share
+its one alarm: `super.alarm(info)` answers when the next wake is due.
 
 The runtime has no cron of the application's own: `jobs()` names each
 job with its period, `run(job, at)` runs one, and `every(served)` runs
