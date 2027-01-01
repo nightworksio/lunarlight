@@ -23,7 +23,7 @@ fn status() -> Registered {
 #[test]
 fn each_kind_of_option_is_named_as_a_vector_names_it() {
     assert_eq!(Takes::ALL.map(Takes::name), ["text", "integer", "boolean"]);
-    assert_eq!(Takes::ALL.map(Takes::discord), ["3", "4", "5"]);
+    assert_eq!(Takes::ALL.map(Takes::discord), [3, 4, 5]);
 }
 
 #[test]
