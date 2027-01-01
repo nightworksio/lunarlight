@@ -46,15 +46,13 @@ fn get<'s>(site: &'s Site, path: &str, headers: &[(&str, &str)]) -> Answer<'s> {
 
 /// The names of an answer's headers but the security ones, in order.
 fn names(answer: &Answer<'_>, site: &Site) -> Vec<&'static str> {
-    let own = answer
-        .headers()
-        .len()
-        .saturating_sub(site.security_headers().len());
-    assert_eq!(&answer.headers()[own..], site.security_headers());
-    answer.headers()[..own]
-        .iter()
-        .map(|(name, _)| *name)
-        .collect()
+    let security = site.security_headers().iter();
+    let security: Vec<_> = security
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let headers: Vec<_> = answer.headers().collect();
+    let own = headers.strip_suffix(security.as_slice()).unwrap();
+    own.iter().map(|(name, _)| *name).collect()
 }
 
 fn refused(spa: Spa) -> (Kind, String) {
@@ -137,14 +135,32 @@ fn each_coding_is_a_version_of_its_own() {
 }
 
 #[test]
+fn what_is_the_same_in_each_answer_is_lent_and_not_written_again() {
+    let site = site();
+    let answers = [get(&site, SCRIPT, &[]), get(&site, SCRIPT, &[])];
+    for name in [
+        "cache-control",
+        "content-security-policy",
+        "content-type",
+        "etag",
+        "vary",
+    ] {
+        let lent = answers
+            .each_ref()
+            .map(|answer| answer.header(name).unwrap().as_ptr());
+        assert_eq!(lent[0], lent[1], "{name}");
+    }
+}
+
+#[test]
 fn a_head_is_a_get_without_its_bytes_and_any_other_method_is_refused() {
     let site = site();
     let none = Headers::new();
     let get = site.answer("GET", SCRIPT, &none).unwrap();
     let head = site.answer("HEAD", SCRIPT, &none).unwrap();
     assert_eq!(
-        (head.status(), head.headers()),
-        (get.status(), get.headers())
+        (head.status(), head.headers().collect::<Vec<_>>()),
+        (get.status(), get.headers().collect::<Vec<_>>())
     );
     assert_eq!(head.body(), b"");
     let range = asked(&[("Range", "bytes=0-1")]);

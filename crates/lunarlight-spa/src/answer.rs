@@ -1,5 +1,6 @@
 //! What a request is answered with.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -7,15 +8,25 @@ use std::sync::Arc;
 use crate::content::Coding;
 
 /// The answer to a request for a file or for the page: a status, its headers
-/// and the bytes of it, which are the app's own and are not copied.
+/// and the bytes of it.
+///
+/// The bytes are the app's own and are not copied, and nor are the headers
+/// that are the same in each answer, such as the policy of its page: they are
+/// written once, as the app is built, and lent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer<'s> {
     status: u16,
-    headers: Vec<(&'static str, String)>,
+    headers: Vec<Header<'s>>,
+    /// The security headers of its site, after its own.
+    security: &'s [(&'static str, String)],
     body: &'s [u8],
     kept: Kept,
     whole: Option<Whole<'s>>,
 }
+
+/// A header of an answer's own: one of its site's, lent, or one written for
+/// the request.
+pub(crate) type Header<'s> = (&'static str, Cow<'s, str>);
 
 /// The bytes of an answer as its site keeps them, for a host that sends
 /// them from there: every answer of a file shares them, and none copies
@@ -66,10 +77,11 @@ pub struct Whole<'s> {
 
 impl<'s> Answer<'s> {
     /// The answer of `status` with `headers` and no body.
-    pub(crate) const fn new(status: u16, headers: Vec<(&'static str, String)>) -> Self {
+    pub(crate) const fn new(status: u16, headers: Vec<Header<'s>>) -> Self {
         Self {
             status,
             headers,
+            security: &[],
             body: &[],
             kept: Kept::Lasting(&[]),
             whole: None,
@@ -89,9 +101,9 @@ impl<'s> Answer<'s> {
         self
     }
 
-    /// The same, with `headers` after its own.
-    pub(crate) fn with(mut self, headers: &[(&'static str, String)]) -> Self {
-        self.headers.extend(headers.iter().cloned());
+    /// The same, with the security headers `security` after its own.
+    pub(crate) const fn with(mut self, security: &'s [(&'static str, String)]) -> Self {
+        self.security = security;
         self
     }
 
@@ -101,17 +113,19 @@ impl<'s> Answer<'s> {
         self.status
     }
 
-    /// Its headers, each name in lower case and once.
-    #[must_use]
-    pub fn headers(&self) -> &[(&'static str, String)] {
-        &self.headers
+    /// Its headers, each name in lower case and once: its own, and then its
+    /// site's [`security_headers`](crate::Site::security_headers).
+    pub fn headers(&self) -> impl Iterator<Item = (&'static str, &str)> {
+        let own = self.headers.iter().map(|(name, value)| (*name, &**value));
+        let security = self.security.iter();
+        own.chain(security.map(|(name, value)| (*name, value.as_str())))
     }
 
     /// The value of its header `name`, in lower case, where it has one.
     #[must_use]
     pub fn header(&self, name: &str) -> Option<&str> {
-        let header = self.headers.iter().find(|(named, _)| *named == name);
-        header.map(|(_, value)| value.as_str())
+        let header = self.headers().find(|(named, _)| *named == name);
+        header.map(|(_, value)| value)
     }
 
     /// Its bytes: none to a `HEAD`, whose `content-length` says how many a
