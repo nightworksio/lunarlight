@@ -23,6 +23,7 @@ import {
     replacing,
     unsendable,
 } from '@nightworksio/lunarlight-http';
+import { Asking } from '@nightworksio/lunarlight-shared';
 
 import type { Api } from './api.ts';
 import type { InstallationToken } from './app.ts';
@@ -163,7 +164,7 @@ export class Renewing {
     readonly #before: number;
     #held: Held | undefined;
     /** What the source is being asked, where it is. */
-    #asking: Promise<Held> | undefined;
+    readonly #asking = new Asking<Held>();
 
     private constructor(
         forge: Forge,
@@ -272,14 +273,19 @@ export class Renewing {
      * is none, or it is `refused`, the one the forge refused.
      */
     async #lent(refused?: Held): Promise<Held> {
-        const held = this.#fresh();
-        if (held !== undefined && held !== refused) {
-            return held;
+        for (;;) {
+            const held = this.#fresh();
+            if (held !== undefined && held !== refused) {
+                return held;
+            }
+            if (!this.#asking.under) {
+                return this.#asking.begin(() => this.#asked(refused !== undefined));
+            }
+            const lent = await this.#asking.ended();
+            if (lent !== undefined) {
+                return lent.value;
+            }
         }
-        this.#asking ??= this.#asked(refused !== undefined).finally(() => {
-            this.#asking = undefined;
-        });
-        return this.#asking;
     }
 
     /** What the source lends, held from then on; where it lends none, none is. */
