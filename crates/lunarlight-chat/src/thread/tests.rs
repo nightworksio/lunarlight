@@ -790,7 +790,7 @@ fn a_profile_that_does_not_keep_what_the_vendor_s_keeps_is_refused() {
     refused(&slack(), &Vendor::Slack.profile().html());
     refused(
         &matrix(),
-        &Profile::new(Escape::Neutral, Links::Spelled).mentions(&[crate::vendor::MATRIX_TO]),
+        &Profile::new(Escape::Neutral, Links::Spelled).mentions(&crate::vendor::MATRIX_MENTIONS),
     );
     // A sigil left whole, or a mention's link kept as a link.
     refused(
@@ -809,7 +809,9 @@ fn a_profile_that_does_not_keep_what_the_vendor_s_keeps_is_refused() {
             .cut_with(&text, &Vendor::Slack.profile().sigils(&more))
             .is_ok()
     );
-    let prefixes = [crate::vendor::MATRIX_TO, "https://chat.example/@"];
+    let [tls, plain] = crate::vendor::MATRIX_MENTIONS;
+    refused(&matrix(), &Vendor::Matrix.profile().mentions(&[tls]));
+    let prefixes = [tls, plain, "https://chat.example/@"];
     assert!(
         matrix()
             .cut_with(&text, &Vendor::Matrix.profile().mentions(&prefixes))
