@@ -944,7 +944,9 @@ in [L1 names](l1-names.md), the readers of archives in
   unit its name does not end with. One fault refuses the whole text, by a
   `Kind`, its byte and its line, with no part of the text.
 - A bucket's bound and a summary's quantile are respelled as OpenMetrics
-  spells them, `1.0` for `1`, which is what Prometheus stores.
+  spells them, `1.0` for `1`, which is what Prometheus stores since its
+  version 3, whichever format a scrape is in. `Reading::as_written` leaves
+  both as the exporter wrote them.
 - `Limits`: 16 MiB, 20 000 families, 200 000 samples, 64 labels of a sample
   and 16 KiB of one text by default, each checked before the memory it
   bounds.

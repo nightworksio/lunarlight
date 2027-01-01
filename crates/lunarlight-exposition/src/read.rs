@@ -19,8 +19,77 @@ pub(crate) const NAME: &str = "__name__";
 /// What ends a text of `OpenMetrics`.
 const END: &str = "# EOF";
 
+/// How a text is read: in which format, within which limits, and how a
+/// bucket's bound and a quantile are spelled.
+///
+/// [`read`] is the same with the spelling Prometheus stores.
+///
+/// ```
+/// use lunarlight_exposition::{Format, Reading};
+///
+/// let text = b"# TYPE wait histogram\nwait_bucket{le=\"10\"} 3\n";
+/// let reading = Reading::new(Format::Text);
+/// let stored = reading.read(text)?;
+/// assert_eq!(stored[0].samples()[0].labels()[0].1, "10.0");
+///
+/// let written = reading.as_written().read(text)?;
+/// assert_eq!(written[0].samples()[0].labels()[0].1, "10");
+/// # Ok::<(), lunarlight_exposition::Error>(())
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Reading {
+    format: Format,
+    limits: Limits,
+    as_written: bool,
+}
+
+impl Reading {
+    /// A text in `format`, within the reader's own limits, with the bound of
+    /// a bucket and a quantile spelled as Prometheus stores them.
+    #[must_use]
+    pub const fn new(format: Format) -> Self {
+        Self {
+            format,
+            limits: Limits::new(),
+            as_written: false,
+        }
+    }
+
+    /// The same, within `limits`.
+    #[must_use]
+    pub const fn limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// The same, with every label as the exporter wrote it, a bucket's `le`
+    /// and a summary's `quantile` too: `10` stays `10`.
+    ///
+    /// Prometheus respells the two since its version 3, as it stored `10` of
+    /// a scrape in text and `10.0` of the same one in protocol buffers, and
+    /// one series had two names. What keeps series under the names a scrape
+    /// gave them, as Prometheus 2 did of a text, asks for this.
+    #[must_use]
+    pub const fn as_written(mut self) -> Self {
+        self.as_written = true;
+        self
+    }
+
+    /// `text` as the families it holds, as [`read`] answers them.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`], as [`read`] answers it.
+    pub fn read(self, text: &[u8]) -> Result<Vec<Family>, Error> {
+        families(text, self)
+    }
+}
+
 /// `text`, in `format`, as the families it holds, in the order each is
 /// first named, read within `limits`.
+///
+/// The bound of a bucket and the quantile of a summary are spelled as
+/// Prometheus stores them; [`Reading::as_written`] leaves them.
 ///
 /// A family named again later in the text is the same family. A blank or a
 /// line end that `format` takes is as Prometheus' readers take it, and so
@@ -32,6 +101,12 @@ const END: &str = "# EOF";
 /// [`Error`], which names the byte and its line, at the first fault.
 /// Prometheus takes nothing from a text with one, so nothing is answered.
 pub fn read(text: &[u8], format: Format, limits: Limits) -> Result<Vec<Family>, Error> {
+    Reading::new(format).limits(limits).read(text)
+}
+
+/// `text` as `reading` reads it.
+fn families(text: &[u8], reading: Reading) -> Result<Vec<Family>, Error> {
+    let limits = reading.limits;
     if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
             most: limits.most_bytes(),
@@ -43,8 +118,9 @@ pub fn read(text: &[u8], format: Format, limits: Limits) -> Result<Vec<Family>, 
     let mut reader = Reader {
         text,
         at: 0,
-        format,
+        format: reading.format,
         limits,
+        as_written: reading.as_written,
         families: Vec::new(),
         named: BTreeMap::new(),
         current: None,
@@ -66,6 +142,8 @@ struct Reader<'t> {
     at: usize,
     format: Format,
     limits: Limits,
+    /// Whether a bound and a quantile stay as they are spelled.
+    as_written: bool,
     families: Vec<Family>,
     /// Where in `families` each name is.
     named: BTreeMap<String, usize>,
@@ -391,7 +469,10 @@ impl<'t> Reader<'t> {
                 (family.kind, name.as_str()),
                 (MetricType::Histogram, "le") | (MetricType::Summary, "quantile")
             );
-            if bound && let Some(read) = number::read(value) {
+            if bound
+                && !self.as_written
+                && let Some(read) = number::read(value)
+            {
                 *value = number::bound(read);
             }
         }

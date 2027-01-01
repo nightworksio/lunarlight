@@ -32,7 +32,8 @@ taken. A refusal names the byte and the line, and never the text.
 The bound of a bucket and the quantile of a summary are written in one
 way in every sample read, `OpenMetrics`' own, `10.0` for `10`, as
 Prometheus stores them, so that a series keeps its name when its process
-changes format.
+changes format. `Reading::as_written` leaves them as the exporter wrote
+them, for what keeps a series under the name its scrape gave it.
 
 Neither format has native histograms in its stable version, and a text
 that holds one is refused. `OpenMetrics` 2.0, which is experimental, and

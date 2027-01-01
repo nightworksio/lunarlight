@@ -13,7 +13,9 @@
 //!   `{ "ok": "text" }` or `{ "ok": "open_metrics" }`.
 //! - `read/…`: `input` is `{ "format", "text" }`, or `"base64"` in place of
 //!   `"text"` for bytes that are no text, with `"limits"`, any of `bytes`,
-//!   `families`, `samples`, `labels` and `text_bytes`. `expect` is
+//!   `families`, `samples`, `labels` and `text_bytes`, and with
+//!   `"as_written": true` where a bound and a quantile stay as they are
+//!   spelled. `expect` is
 //!   `{ "ok": [ … ] }`, every family, each value as Go's `%g` writes it, a
 //!   text so that it may be `NaN` or infinite.
 //! - `write/…`: `input` is `{ "format", "families" }`, with `"utf8": true`
@@ -38,7 +40,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_exposition::{
-        Exemplar, Family, Format, Limits, MetricType, Part, Sample, Value, Writing, number, read,
+        Exemplar, Family, Format, Limits, MetricType, Part, Reading, Sample, Value, Writing, number,
     };
     use lunarlight_testkit::vectors::{Vector, described::unbase64, error_on_line};
     use serde::Deserialize;
@@ -52,10 +54,12 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Reading {
+    struct ReadCase {
         format: String,
         text: Option<String>,
         base64: Option<String>,
+        #[serde(default)]
+        as_written: bool,
         #[serde(default)]
         limits: Bounds,
     }
@@ -208,6 +212,16 @@ mod runner {
         described
     }
 
+    /// An instant, tagged where it is past what a double holds apart from its
+    /// neighbour.
+    fn instant(at: i64) -> Json {
+        if at.unsigned_abs() < 1 << 53 {
+            json!(at)
+        } else {
+            json!({ "$integer": at.to_string() })
+        }
+    }
+
     fn shown(family: &Family) -> Json {
         let samples: Vec<Json> = family
             .samples()
@@ -223,10 +237,10 @@ mod runner {
                         "labels": exemplar.labels(),
                         "value": number::general(exemplar.value()),
                     });
-                    with(described, "at", exemplar.measured_at())
+                    with(described, "at", exemplar.measured_at().map(instant))
                 });
                 with(
-                    with(described, "at", sample.measured_at()),
+                    with(described, "at", sample.measured_at().map(instant)),
                     "exemplar",
                     exemplar,
                 )
@@ -245,13 +259,17 @@ mod runner {
     }
 
     fn read_case(input: Json) -> Json {
-        let reading: Reading = serde_json::from_value(input).unwrap();
+        let reading: ReadCase = serde_json::from_value(input).unwrap();
         let bytes = match (&reading.text, &reading.base64) {
             (Some(text), None) => text.clone().into_bytes(),
             (None, Some(encoded)) => unbase64(encoded).unwrap(),
             _ => panic!("give `text` or `base64`"),
         };
-        match read(&bytes, format(&reading.format), reading.limits.limits()) {
+        let mut told = Reading::new(format(&reading.format)).limits(reading.limits.limits());
+        if reading.as_written {
+            told = told.as_written();
+        }
+        match told.read(&bytes) {
             Ok(families) => json!({ "ok": families.iter().map(shown).collect::<Vec<_>>() }),
             Err(error) => error_on_line(error.kind(), Some(error.line())),
         }

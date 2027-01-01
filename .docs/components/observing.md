@@ -230,6 +230,10 @@ assert!(written.contains("# TYPE jobs counter\njobs_total{queue=\"mail\"} 3\n"))
 assert!(written.ends_with("# EOF\n"));
 ```
 
+A bucket's `le` and a summary's `quantile` are read as Prometheus stores them,
+`10.0` for `10`. `Reading::new(format).as_written()` reads them as the exporter
+spelled them.
+
 Exemplars, units, the moment a counter began and names in UTF-8 are read and
 written where the format has them. Native histograms are in no stable text
 format, so they are not. See the
