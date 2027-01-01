@@ -88,10 +88,10 @@ compressed container, or where it is no text and opens as gzip, zlib,
 zip, zstd, xz, bzip2 or 7-Zip does.
 
 The gate is `lunarlight_redact::Gate`, which shares no code with what
-removes credentials, and reads a text as JSON, URLs, XML, Base64 and
-hexadecimal write one. A secret that nobody named, in a place nothing
-tells of, is found by neither: read a new recording before it is
-committed.
+removes credentials, and reads a text as JSON, URLs, XML, Base64,
+hexadecimal, quoted-printable and UTF-16 write one. A secret that nobody
+named, in a place nothing tells of, is found by neither: read a new
+recording before it is committed.
 
 With the `problem` feature, which is off by default, a `ReadError` and a
 `Refused` each explain themselves as a `lunarlight_problem::Problem`.
