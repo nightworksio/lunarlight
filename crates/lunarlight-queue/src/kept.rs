@@ -7,7 +7,7 @@
 //!
 //! Each key begins with its queue's name, and then the prefix the queues are
 //! kept under, `lunarlight-queue` where none other is told. A store that makes
-//! a key's first part its partition, as DynamoDB's does, so keeps each queue in
+//! a key's first part its partition, as `DynamoDB`'s does, so keeps each queue in
 //! a partition of its own, whose throughput no other queue's claims and
 //! sendings take. Nothing else in the store is to be kept under a first part
 //! that is a queue's name: a listing of it would answer the queue's keys too.
@@ -355,14 +355,14 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         let (mut names, mut after) = (Vec::new(), None);
         loop {
             let page = self.kv.page(&under, after, size).await?;
-            let named = page
+            let read = page
                 .keys
                 .iter()
                 .filter_map(|key| match key.strip_prefix(&under[..]) {
                     Some([name]) => QueueName::new(name).ok(),
                     _ => None,
                 });
-            names.extend(named);
+            names.extend(read);
             after = page.next;
             if after.is_none() {
                 return Ok(names);
