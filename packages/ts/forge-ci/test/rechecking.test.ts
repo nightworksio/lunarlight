@@ -84,6 +84,19 @@ describe("a commit's checks asked again by their validators", () => {
         }
     });
 
+    test('listings that ended with the pages named ask for none past them, on every run', () => {
+        const rechecking = checksRelisted(github(), KNOWN).ended();
+        for (let time = 0; time < 2; time += 1) {
+            expect(read(rechecking, [UNCHANGED, UNCHANGED])).toEqual([
+                'unchanged',
+                [
+                    [RUNS, '"r1"'],
+                    [STATUS, '"s1"'],
+                ],
+            ]);
+        }
+    });
+
     test('check runs that changed read the statuses whole', () => {
         expect(
             read(checksRelisted(github(), KNOWN), [page('"r2"', RUN), page('"s2"', STATUSES)]),

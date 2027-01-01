@@ -315,15 +315,13 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return writtenAs(pipelineChecks(asked, text(sha), number(pipeline)), checked);
         }
         case 'checks_relisted': {
-            const held = fields(value, ['sha', 'runs', 'statuses']);
+            const held = fields(value, ['sha', 'runs', 'statuses', 'ended']);
             const validators = new CheckValidators(
                 validatorsOf(held['runs']),
                 validatorsOf(held['statuses']),
             );
-            return writtenAs(
-                checksRelisted(asked.checks(text(held['sha'])), validators),
-                rechecked,
-            );
+            const rechecking = checksRelisted(asked.checks(text(held['sha'])), validators);
+            return writtenAs(held['ended'] === true ? rechecking.ended() : rechecking, rechecked);
         }
         case 'verified':
             return writtenAs(asked.commit(text(value)), verified);
