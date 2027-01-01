@@ -2,7 +2,7 @@ import type { Said, Says } from '@nightworksio/lunarlight-said';
 import { inspectedAs, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
 import { bytesOf } from './body.ts';
-import { type Answered, type Exchange, shown } from './cassette.ts';
+import { type Answered, type Exchange, shown, why } from './cassette.ts';
 import type { Cassette } from './file.ts';
 import { listed } from './leak.ts';
 import { Matching } from './matching.ts';
@@ -123,7 +123,7 @@ export class Replay {
         }
         const { answer } = exchange;
         if (typeof answer === 'string') {
-            throw new Unanswered(answer, 'it was recorded as unanswered');
+            throw new Unanswered(answer, 'it was recorded as unanswered', why(exchange));
         }
         return played(answer);
     };

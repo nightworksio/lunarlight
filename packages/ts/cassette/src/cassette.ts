@@ -1,5 +1,5 @@
 import { cut, same } from '@nightworksio/lunarlight-shared';
-import { type Unanswered, withoutLogin } from '@nightworksio/lunarlight-http';
+import { type Unanswered, type Unconnected, withoutLogin } from '@nightworksio/lunarlight-http';
 import { inspectedAs, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
 import type { Body } from './body.ts';
@@ -104,6 +104,12 @@ export interface Exchange {
     readonly request: Asked;
     /** The response, or how far the request got that nothing answered. */
     readonly answer: Answered | Failure;
+    /**
+     * Why no connection was made, where the request went unanswered as `unconnected` and the client
+     * that sent it told why. Nothing where it did not: `other` says no more than that, so it is not
+     * written, and a file that holds it is read as one that holds none.
+     */
+    readonly unconnected?: Unconnected | undefined;
     /** How many milliseconds the answer took, where the recorder was told to keep that. */
     readonly latencyMs?: number | undefined;
 }
@@ -134,12 +140,20 @@ function sameMessage(one: Asked | Answered, other: Asked | Answered): boolean {
     );
 }
 
+/**
+ * Why no connection was made in `exchange`, as the format says it: where no connection was the
+ * failure, and for a reason that tells something.
+ */
+export function why({ answer, unconnected }: Exchange): Unconnected | undefined {
+    return answer === 'unconnected' && unconnected !== 'other' ? unconnected : undefined;
+}
+
 /** Whether `one` and `other` are the same exchange, however long either took. */
 export function sameExchange(one: Exchange, other: Exchange): boolean {
     const [mine, theirs] = [one.answer, other.answer];
     const answered =
         typeof mine === 'string' || typeof theirs === 'string'
-            ? mine === theirs
+            ? mine === theirs && one.unconnected === other.unconnected
             : mine.status === theirs.status && sameMessage(mine, theirs);
     return (
         one.request.method === other.request.method &&

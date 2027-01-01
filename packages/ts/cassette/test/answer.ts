@@ -36,7 +36,7 @@ function body(held: Body): object {
 function read(cassette: Cassette): object {
     return {
         recorded_at: cassette.recordedAt?.toISOString().replace('.000Z', 'Z') ?? null,
-        exchanges: cassette.exchanges.map(({ request, answer, latencyMs }) => ({
+        exchanges: cassette.exchanges.map(({ request, answer, unconnected, latencyMs }) => ({
             request: {
                 method: request.method,
                 url: request.url,
@@ -53,6 +53,7 @@ function read(cassette: Cassette): object {
                       },
                   }),
             latency_ms: latencyMs ?? null,
+            ...(unconnected === undefined ? {} : { unconnected }),
         })),
     };
 }
