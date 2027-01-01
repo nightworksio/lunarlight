@@ -1,0 +1,46 @@
+{
+  "component": "store",
+  "case": "together/a-key-checked-at-another-versionstamp-moves-the-batch",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "writes": [
+      {
+        "set": [
+          "notes",
+          "b"
+        ],
+        "value": "b",
+        "expected": "absent"
+      },
+      {
+        "check": [
+          "notes",
+          "a"
+        ],
+        "expected": "other"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "moved": 1,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        }
+      ]
+    }
+  }
+}

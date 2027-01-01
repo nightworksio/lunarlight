@@ -1,0 +1,72 @@
+{
+  "component": "store",
+  "case": "records/one-that-was-absent-was-made-and-all-are-read-again",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "together": 100,
+    "attempts": 3,
+    "records": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "change": {
+          "append": " again"
+        }
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "change": "leave"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "change": "leave"
+      }
+    ],
+    "raced": [
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "value": "made"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": 2,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a again"
+        },
+        {
+          "key": [
+            "notes",
+            "b"
+          ],
+          "value": "made"
+        }
+      ]
+    }
+  }
+}

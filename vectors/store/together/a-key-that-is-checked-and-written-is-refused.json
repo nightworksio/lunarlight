@@ -1,0 +1,35 @@
+{
+  "component": "store",
+  "case": "together/a-key-that-is-checked-and-written-is-refused",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "writes": [
+      {
+        "check": [
+          "notes",
+          "a"
+        ],
+        "expected": "held"
+      },
+      {
+        "set": [
+          "notes",
+          "a"
+        ],
+        "value": "a again",
+        "expected": "held"
+      }
+    ]
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

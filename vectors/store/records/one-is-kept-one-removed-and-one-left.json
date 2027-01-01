@@ -1,0 +1,78 @@
+{
+  "component": "store",
+  "case": "records/one-is-kept-one-removed-and-one-left",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "value": "b"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "value": "c"
+      }
+    ],
+    "together": 100,
+    "attempts": 3,
+    "records": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "change": {
+          "append": " again"
+        }
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "change": "remove"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "change": "leave"
+      }
+    ],
+    "raced": []
+  },
+  "expect": {
+    "ok": {
+      "asked": 1,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a again"
+        },
+        {
+          "key": [
+            "notes",
+            "c"
+          ],
+          "value": "c"
+        }
+      ]
+    }
+  }
+}

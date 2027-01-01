@@ -1,0 +1,64 @@
+{
+  "component": "store",
+  "case": "together/a-key-that-is-checked-is-left-as-it-was",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "writes": [
+      {
+        "check": [
+          "notes",
+          "a"
+        ],
+        "expected": "held"
+      },
+      {
+        "check": [
+          "notes",
+          "b"
+        ],
+        "expected": "absent"
+      },
+      {
+        "set": [
+          "notes",
+          "c"
+        ],
+        "value": "c",
+        "expected": "absent"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "written": [
+        "checked",
+        "checked",
+        "set"
+      ],
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        },
+        {
+          "key": [
+            "notes",
+            "c"
+          ],
+          "value": "c"
+        }
+      ]
+    }
+  }
+}
