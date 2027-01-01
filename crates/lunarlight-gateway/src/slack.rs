@@ -20,9 +20,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_backoff::Backoff;
 use lunarlight_clock::later;
-use lunarlight_http::{
-    Credential, Headers, HostName, HttpError, Method, Request, Response, status,
-};
+use lunarlight_http::{Credential, Headers, HostName, HttpError, Method, Request, Response};
 use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse, parse_frame};
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::{Secret, SecretText};
@@ -850,15 +848,15 @@ impl<R: Random> Session<R> {
             status: response.status,
             said: said.map(Quoted::new),
         };
-        match response.status {
-            status::UNAUTHORIZED | status::FORBIDDEN => {
+        match response.refusal() {
+            Some(lunarlight_http::Refusal::Unauthorized) => {
                 return Opened::Stop(Error::refused(response.status, None));
             }
-            status::TOO_MANY_REQUESTS => {
+            Some(lunarlight_http::Refusal::RateLimited) => {
                 return Opened::Again(response.retry_after(), unaddressed(None));
             }
-            _ if !response.succeeded() => return Opened::Again(None, unaddressed(None)),
-            _ => {}
+            Some(_) => return Opened::Again(None, unaddressed(None)),
+            None => {}
         }
         let Some(document) = response
             .body

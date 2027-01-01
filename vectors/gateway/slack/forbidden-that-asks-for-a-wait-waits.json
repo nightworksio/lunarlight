@@ -1,0 +1,63 @@
+{
+  "component": "gateway",
+  "case": "slack/forbidden-that-asks-for-a-wait-waits",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 403,
+          "headers": [
+            [
+              "Retry-After",
+              "30"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 30100,
+        "out": [
+          {
+            "lost": {
+              "cause": "unaddressed",
+              "link": null,
+              "said": null,
+              "status": 403,
+              "wait_ms": 30000
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
