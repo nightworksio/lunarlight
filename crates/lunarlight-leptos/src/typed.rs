@@ -13,8 +13,9 @@ use web_sys::Window;
 
 /// What a field calls with its text and the moment it was typed, for
 /// `asking` to be told and `act` to do what comes of it: at once, and again
-/// when the person paused. The wait is dropped with the current owner, so a
-/// field that is taken away asks nothing.
+/// when the person paused. The wait is dropped where the next text asks for
+/// none, and with the current owner, so a field that is emptied or taken away
+/// asks nothing.
 ///
 /// An answer is told to the signal itself, by `Asking::answered`.
 ///
