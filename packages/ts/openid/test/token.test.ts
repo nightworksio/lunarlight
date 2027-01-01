@@ -2,6 +2,7 @@
 import { JwsError, x509 } from '@nightworksio/lunarlight-crypto';
 import { expect, test } from 'vitest';
 
+import { thrown } from '../../tools/thrown.ts';
 import { Refused } from '../src/index.ts';
 import {
     asked,
@@ -14,16 +15,6 @@ import {
     time,
     writtenAt,
 } from '../src/token.ts';
-
-/** What `call` throws. */
-function thrown(call: () => unknown): unknown {
-    try {
-        call();
-    } catch (error) {
-        return error;
-    }
-    throw new Error('nothing was thrown');
-}
 
 test('each refusal of crypto is one of the package, and one it does not name is of the form', () => {
     const refusal = (error: JwsError) =>
