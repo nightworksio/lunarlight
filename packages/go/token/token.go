@@ -56,10 +56,7 @@ type place struct {
 // among is the one of handed, the secrets the engine handed over, that p
 // names, or a fault where it names none of them.
 func (p place) among(handed []string) (string, error) {
-	if p.Secret < 0 || p.Secret >= len(handed) {
-		return "", native.Fault("the engine named a secret it did not hand over")
-	}
-	return handed[p.Secret], nil
+	return native.At(handed, p.Secret)
 }
 
 // at is the instant of seconds since the Unix epoch, in UTC.
@@ -72,19 +69,8 @@ func at(seconds int64) time.Time {
 // call is handed random bytes, and lent secrets, which request names.
 func made(ctx context.Context, name string, request map[string]any, random []byte, secrets []secret.Secret, v any, where func() place) (secret.Secret, error) {
 	value, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call(name, f.JSON(request), f.Bytes(random), lend.Secrets(f, secrets), f.OutBuffer(), f.OutHandle()); err != nil {
-			return "", err
-		}
-		// The answer is read before the secrets, whose reading writes over
-		// the buffer it is handed in.
-		if err := f.TakeJSON(v); err != nil {
-			return "", err
-		}
-		handed, err := lend.Taken(f)
-		if err != nil {
-			return "", err
-		}
-		return where().among(handed)
+		named := func(handed []string) (string, error) { return where().among(handed) }
+		return lend.Drawn(f, name, v, named, f.JSON(request), f.Bytes(random), lend.Secrets(f, secrets))
 	})
 	return secret.New(value), raised(err)
 }
@@ -261,24 +247,14 @@ func Random(ctx context.Context, random []byte) (Drawn, error) {
 		Token place  `json:"token"`
 		Hash  string `json:"hash"`
 	}
-	drawn, err := native.Run(ctx, component, func(f *native.Frame) (Drawn, error) {
-		if _, err := f.Call("lunarlight_token_random", f.Bytes(random), f.OutBuffer(), f.OutHandle()); err != nil {
-			return Drawn{}, err
-		}
-		if err := f.TakeJSON(&read); err != nil {
-			return Drawn{}, err
-		}
-		handed, err := lend.Taken(f)
-		if err != nil {
-			return Drawn{}, err
-		}
-		value, err := read.Token.among(handed)
-		if err != nil {
-			return Drawn{}, err
-		}
-		return Drawn{Token: secret.New(value), Hash: read.Hash}, nil
+	value, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
+		named := func(handed []string) (string, error) { return read.Token.among(handed) }
+		return lend.Drawn(f, "lunarlight_token_random", &read, named, f.Bytes(random))
 	})
-	return drawn, raised(err)
+	if err != nil {
+		return Drawn{}, raised(err)
+	}
+	return Drawn{Token: secret.New(value), Hash: read.Hash}, nil
 }
 
 // HashOf is the hash token is kept by.
