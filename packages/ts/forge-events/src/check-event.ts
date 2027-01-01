@@ -44,7 +44,11 @@ export class CheckEvent extends HappenedIn {
         source: RepositoryInfo,
         told: Told,
         check: Check,
-        [sha, changed, branches]: readonly [string, Moment | undefined, readonly string[]?],
+        [sha, changed, branches]: readonly [
+            string,
+            Moment | undefined,
+            readonly string[] | undefined,
+        ],
     ) {
         super(source, told);
         this.#check = check;
@@ -67,6 +71,7 @@ export class CheckEvent extends HappenedIn {
             return new CheckEvent(source, hubTold(forge, found), Check.run(written), [
                 text(ran, 'head_sha'),
                 latest(maybeText(ran, 'completed_at'), maybeText(ran, 'started_at')),
+                undefined,
             ]);
         }
         const branches = maybe(found, 'branches');
