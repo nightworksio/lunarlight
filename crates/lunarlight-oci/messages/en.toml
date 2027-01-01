@@ -133,14 +133,6 @@ arguments.seconds = { kind = "whole", shown = "public" }
 
 # In three sentences: what happened, what it means and what to do.
 
-[explained.unasked]
-note = "A registry is where images are kept."
-message = "Nothing was asked of the registry."
-
-[explained.refused]
-note = "A registry is where images are kept."
-message = "Nothing the registry answered was used."
-
 [explained.written.what]
 note = "An image is named by a reference, at a registry, for a platform."
 message = "The image, the registry or the platform is not written as a registry reads it."
@@ -204,23 +196,3 @@ message = "The registry lists more tags or repositories than are read."
 [explained.too_many.todo]
 note = "A tag names a version of an image, and a repository holds those versions."
 message = "Raise the limit on tags or repositories, or name another repository."
-
-[explained.unanswered.what]
-note = "A registry is where images are kept."
-message = "The registry did not answer."
-
-[explained.unanswered.means]
-note = "The request is the one sent to the registry."
-message = "The request may or may not have reached it."
-
-[explained.unanswered.todo]
-note = "A registry is where images are kept."
-message = "Check that the registry can be reached from here, then try again."
-
-[explained.unread.what]
-note = "The answer is the registry's."
-message = "The registry's answer cannot be read."
-
-[explained.unread.todo]
-note = "A registry is where images are kept."
-message = "Try again later, and report the registry if it answers the same."

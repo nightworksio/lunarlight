@@ -1,6 +1,7 @@
 //! A reference that cannot be read, or a registry that cannot be read from
 //! or pushed to, explained.
 
+use lunarlight_http::ServiceAnswer;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind, messages};
@@ -9,8 +10,8 @@ impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         // Nothing was asked of the registry where the caller's own input was
         // refused, and nothing it answered was used where it was asked.
-        let unasked = messages::explained_unasked();
-        let refused = messages::explained_refused();
+        let unasked = ServiceAnswer::explained_unasked();
+        let refused = ServiceAnswer::explained_unused();
         let (what, means, todo) = match self.reason() {
             Kind::Empty
             | Kind::TooLong
@@ -60,16 +61,8 @@ impl Explain for Error {
                 refused,
                 messages::explained_too_many_todo(),
             ),
-            Kind::Unanswered(_) => (
-                messages::explained_unanswered_what(),
-                messages::explained_unanswered_means(),
-                messages::explained_unanswered_todo(),
-            ),
-            _ => (
-                messages::explained_unread_what(),
-                refused,
-                messages::explained_unread_todo(),
-            ),
+            Kind::Unanswered(_) => ServiceAnswer::explained_unanswered(),
+            _ => ServiceAnswer::explained_unread(),
         };
         Problem::saying(code, &what, &means, &todo).detailed(self)
     }
@@ -88,8 +81,8 @@ mod tests {
 
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
-        let unasked = "Nothing was asked of the registry.";
-        let refused = "Nothing the registry answered was used.";
+        let unasked = "Nothing was asked of the service.";
+        let refused = "Nothing the service answered was used.";
         let unanswered = "The request may or may not have reached it.";
         for (kind, what, means) in [
             (Kind::BadTag, "The image, the registry", unasked),
@@ -122,12 +115,12 @@ mod tests {
             ),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
-                "The registry did not answer",
+                "The service did not answer",
                 unanswered,
             ),
             (
                 Kind::Malformed,
-                "The registry's answer cannot be read",
+                "The service's answer cannot be read",
                 refused,
             ),
         ] {
