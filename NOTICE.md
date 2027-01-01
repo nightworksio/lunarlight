@@ -107,7 +107,8 @@ for the first and the last two, which name theirs in their own text.
 - **Examples of RFCs**, © the IETF Trust and the persons named as their authors,
   under the Revised BSD licence of the
   [Trust's Legal Provisions](https://trustee.ietf.org/license-info): the keys and
-  signatures in `crates/lunarlight-crypto/fixtures/`.
+  signatures in `crates/lunarlight-crypto/fixtures/`, four of which
+  `crates/lunarlight-testkit/fixtures/` holds too.
 - **NIST's ACVP test vectors**, a work of the United States government and in the
   public domain: the ML-DSA cases in
   `crates/lunarlight-crypto-rustcrypto/fixtures/`.
