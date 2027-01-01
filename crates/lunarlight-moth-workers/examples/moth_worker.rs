@@ -9,8 +9,9 @@
 //! health: liveness, readiness over D1, and doctor's report past an
 //! operator's bearer token; a counter of its own, written to an Analytics
 //! Engine dataset once each request is answered; the webhooks it sends,
-//! kept in D1; a change that is finished where its client hangs up; and how
-//! its glue shows itself, none of it with a binding.
+//! kept in D1; a change that is finished where its client hangs up; a panic,
+//! whose line is on the console; and how its glue shows itself, none of it with
+//! a binding.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 #[path = "held/object.rs"]
@@ -23,6 +24,7 @@ mod orders;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use std::error::Error;
+    use std::hint::black_box;
     use std::num::NonZeroUsize;
     use std::sync::{Arc, OnceLock};
     use std::time::{Duration, UNIX_EPOCH};
@@ -287,6 +289,12 @@ mod worker {
     async fn show(notes: Arc<Notes>) -> String {
         let built = notes.shown.get().map_or("", String::as_str);
         format!("{built}\n{:?}\n{:?}", notes.queues, notes.flows)
+    }
+
+    /// Panics, saying a password, which the line of it on the console withholds.
+    async fn panics() -> &'static str {
+        assert!(black_box(false), "it broke, password=hunter2");
+        "calm"
     }
 
     /// Answers, having written a line at each level, which the console
@@ -695,14 +703,16 @@ mod worker {
     }
 
     /// `app`, answering its liveness, its readiness over `db`, and doctor's
-    /// report to a bearer token of its operator's.
+    /// report to a bearer token of its operator's, and broken by a request for
+    /// `/panics`.
     fn checked(app: App<Notes>, db: &Arc<D1>) -> Result<App<Notes>, RouteError> {
         let health = Health::new("moth worker doctor")
             .ready(D1Answers(Arc::clone(db)))
             .reported(TokenKey);
         app.liveness("/livez")?
             .readiness("/readyz", &health)?
-            .doctor::<Bearer>("/doctor", &health)
+            .doctor::<Bearer>("/doctor", &health)?
+            .get("/panics", panics)
     }
 
     /// The store sessions are kept in, in `db`.

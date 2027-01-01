@@ -744,6 +744,17 @@ try {
     check(`it is given the answer when it asks again, not ${answer.status}`, answer.status === 201);
     await answer.arrayBuffer();
     check("and it is done once", (await written()) === 1);
+
+    // A panic is a line on the console, with the password it says withheld. It traps, and
+    // leaves the isolate with what it left, so it is asked last.
+    const broke = () => logged.filter(({ message }) => message.includes("it broke, password="));
+    await within(ask("/panics").then(({ status }) => status, () => undefined));
+    await eventually(() => broke().length > 0);
+    const lines = broke().map(({ level, message }) => `${level} ${message}`);
+    check(
+      `a panic is said at the console's error, its password withheld, not ${JSON.stringify(lines)}`,
+      lines.length > 0 && lines.every((line) => line.startsWith("error ") && !line.includes("hunter2")),
+    );
   } finally {
     await worker.dispose();
   }
