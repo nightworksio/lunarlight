@@ -61,7 +61,7 @@ impl<'a> Document<'a> {
     /// `limits`.
     pub fn read_prefix(bytes: &'a [u8], limits: Limits) -> Result<Self, Error> {
         if bytes.len() > limits.most_bytes() {
-            return Err(Error::too_long());
+            return Err(Error::too_long(limits.most_bytes()));
         }
         let mut nodes: Vec<Node<'a>> = Vec::new();
         let mut open: Vec<Open> = Vec::new();
@@ -69,8 +69,9 @@ impl<'a> Document<'a> {
         loop {
             let head = Head::read(bytes, at)?;
             head.check(at)?;
-            if nodes.len() >= limits.most_items() {
-                return Err(Error::at(Reason::Items, at));
+            let most = limits.most_items();
+            if nodes.len() >= most {
+                return Err(Error::at(Reason::Items { most }, at));
             }
             let (shape, end) = shape(bytes, head, at, open.len(), limits)?;
             let index = nodes.len();
@@ -175,8 +176,9 @@ fn shape(
             Ok((Shape::Text(text), end))
         }
         4 | 5 => {
-            if depth >= limits.most_depth() {
-                return Err(Error::at(Reason::Depth, at));
+            let most = limits.most_depth();
+            if depth >= most {
+                return Err(Error::at(Reason::Depth { most }, at));
             }
             let length = length()?;
             let map = head.major == 5;

@@ -68,6 +68,12 @@ namespace Lunarlight\Cbor {
          */
         public readonly ?int $at;
 
+        /**
+         * The limit the bytes passed, for a reason that is one: in bytes, in levels of maps and
+         * arrays, or in items.
+         */
+        public readonly ?int $most;
+
         private function __construct()
         {
         }

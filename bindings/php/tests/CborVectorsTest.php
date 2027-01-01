@@ -43,9 +43,12 @@ final class CborVectorsTest extends VectorsTestCase
                 ? Document::readPrefix($bytes, $limits)
                 : Document::read($bytes, $limits);
         } catch (CborError $refused) {
-            return $refused->at === null
-                ? ['error' => $refused->kind()]
-                : ['error' => $refused->kind(), 'at' => $refused->at];
+            $places = ['at' => $refused->at, 'most' => $refused->most];
+
+            return [
+                'error' => $refused->kind(),
+                ...array_filter($places, static fn(?int $place): bool => $place !== null),
+            ];
         }
 
         return ['ok' => ['value' => self::value($document->root()), 'length' => $document->length()]];
