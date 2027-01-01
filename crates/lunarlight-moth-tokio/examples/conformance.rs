@@ -12,7 +12,8 @@ use std::error::Error;
 use std::future::pending;
 use std::io::{stderr, stdin};
 
-use lunarlight_moth::{Line, conformance};
+use lunarlight_log::Line;
+use lunarlight_moth::conformance;
 use lunarlight_moth_files::conformance::serving;
 use lunarlight_moth_tokio::{Backend, Config, Host};
 use lunarlight_rand::SystemRandom;

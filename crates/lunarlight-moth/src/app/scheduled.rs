@@ -12,9 +12,9 @@ use lunarlight_schedule::When;
 use super::App;
 use crate::held::Hold;
 use crate::jobs::{self, Fired, Job, JobError};
-use crate::log::{Level, field};
 use crate::wake::{Done, Wake};
 use crate::watch::{self, Ended};
+use lunarlight_log::{Level, field};
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The application, with the job `name` doing `job` at each instant of

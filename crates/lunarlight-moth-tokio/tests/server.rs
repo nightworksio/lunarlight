@@ -6,7 +6,8 @@ mod server {
     use std::io;
     use std::time::Duration;
 
-    use lunarlight_moth::{App, Limits, Line, StreamBounds, conformance};
+    use lunarlight_log::Line;
+    use lunarlight_moth::{App, Limits, StreamBounds, conformance};
     use lunarlight_moth_tokio::{Beside, Server, ToTls};
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use tokio::net::{TcpListener, TcpStream};

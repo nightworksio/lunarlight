@@ -35,6 +35,8 @@ lunarlight-store.workspace = true
 lunarlight-workflow.workspace = true
 
 [dev-dependencies]
+# The lines a test reads back.
+lunarlight-log.workspace = true
 # The fakes: a key-value store in memory, a clock, draws the tests know, a
 # schedule on UTC's wall clock, and the check that a future answers at
 # once.

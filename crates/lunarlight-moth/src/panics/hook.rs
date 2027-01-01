@@ -15,7 +15,8 @@ use std::sync::{Arc, PoisonError, RwLock, Weak};
 use lunarlight_redact::Redactor;
 
 use super::words;
-use crate::log::{Level, Line, Logs, host_line};
+use crate::log::{Logs, host_line};
+use lunarlight_log::{Level, Line};
 
 /// What is said in place of a panic's words that the applications of one process
 /// would each write differently.

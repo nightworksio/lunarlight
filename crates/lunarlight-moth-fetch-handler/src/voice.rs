@@ -5,7 +5,8 @@
 
 use std::fmt;
 
-use lunarlight_moth::{Level, Line, Log, LogForm, host_line};
+use lunarlight_log::{Level, Line, Log, LogForm};
+use lunarlight_moth::host_line;
 use lunarlight_redact::Redactor;
 use wasm_bindgen::JsValue;
 use web_sys::console;

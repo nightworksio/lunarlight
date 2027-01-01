@@ -8,8 +8,9 @@ use lunarlight_port::poll_once;
 use super::*;
 use crate::extract::{Body, Holds, Part, Path, Query, Text};
 use crate::json::Json;
-use crate::log::{Line, Logger, kept};
+use crate::log::{Logger, kept};
 use crate::testing::answered;
+use lunarlight_log::Line;
 
 /// The application's context in these tests: a greeting it holds, and how
 /// many times a handler ran.
@@ -368,7 +369,7 @@ fn an_application_with_a_clock_times_its_lines_and_its_requests() {
         })
         .collect();
     assert_eq!(took, [None, Some("0".to_owned())]);
-    let said = app.host_line(crate::Level::Info, "listening");
+    let said = app.host_line(lunarlight_log::Level::Info, "listening");
     assert_eq!(said.time(), "2026-12-14T09:00:00Z".parse().ok());
 }
 
@@ -416,7 +417,7 @@ fn a_host_s_line_passes_through_the_application_s_redactor() {
         .build()
         .unwrap();
     let app = app().redactor(redactor).without(Stage::Logs);
-    let line = app.host_line(crate::Level::Warning, "the database said hunter2");
+    let line = app.host_line(lunarlight_log::Level::Warning, "the database said hunter2");
     assert_eq!(line.to_string(), "warning the database said [REDACTED]");
 }
 

@@ -5,7 +5,8 @@
 use std::fmt::Display;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Level, Line, Unserved, run};
+use lunarlight_log::{Level, Line};
+use lunarlight_moth::{App, Unserved, run};
 use lunarlight_moth_wasi_http::{
     Exchange, answer, noting_panics, panicked, shipped, started as begun, worked, write,
 };

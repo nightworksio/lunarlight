@@ -16,7 +16,7 @@ use super::*;
 use crate::connections::{Connections, Protocols};
 use crate::doors::Through;
 use crate::socket::tests::HANDSHAKE;
-use lunarlight_moth::Line;
+use lunarlight_log::Line;
 
 mod ahead;
 mod crowding;

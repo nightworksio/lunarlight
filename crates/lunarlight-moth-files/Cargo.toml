@@ -38,6 +38,8 @@ lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 
 [dev-dependencies]
+# The lines a test reads back.
+lunarlight-log.workspace = true
 # The files in memory, a clock, and the cases of the hosts' shared suite.
 lunarlight-testkit = { workspace = true, features = ["clock", "files", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }

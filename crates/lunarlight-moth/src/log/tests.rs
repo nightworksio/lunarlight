@@ -1,3 +1,4 @@
+use lunarlight_log::field;
 use lunarlight_secret::{REDACTED, Secret};
 use lunarlight_testkit::StoppedClock;
 use lunarlight_trace::Value;

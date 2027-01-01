@@ -42,7 +42,7 @@ use lunarlight_http::{Headers, Method, Response};
 use lunarlight_moth::{App, Then};
 use lunarlight_moth_otel::{AppOtel, Trace};
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::{StoppedClock, FakeRandom, ScriptedHttp, answered};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered};
 use lunarlight_trace::{Endpoint, Kind, Tracing};
 
 async fn show(trace: Trace) -> &'static str {
@@ -168,11 +168,11 @@ line writes it to its host's own log as well.
 ```rust
 use std::sync::Arc;
 
-use lunarlight_http::{Headers, Method, Response};
-use lunarlight_moth::{App, Logger, Then, field};
+use lunarlight_log::field;
+use lunarlight_moth::{App, Logger, Then};
 use lunarlight_moth_otel::AppOtel;
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 use lunarlight_trace::{Endpoint, Logging};
 
 async fn order(logger: Logger) -> &'static str {

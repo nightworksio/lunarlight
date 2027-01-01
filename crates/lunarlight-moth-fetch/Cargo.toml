@@ -21,6 +21,8 @@ crate-type = ["cdylib"]
 # The time and random bytes the application is handed, which each request's
 # id is drawn from as well; on wasm each reaches the JavaScript host.
 lunarlight-clock.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 lunarlight-rand = { workspace = true, features = ["system"] }
 # The application, its scheduled jobs and the job an answer wakes.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }

@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Hold, Level, Then};
+use lunarlight_log::Level;
+use lunarlight_moth::{App, Hold, Then};
 use lunarlight_native::clients::given_up;
 use lunarlight_port::{Raced, first};
 use lunarlight_stop_tokio::signalled;

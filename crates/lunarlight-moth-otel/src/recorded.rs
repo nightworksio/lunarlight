@@ -2,7 +2,8 @@
 //! OpenTelemetry's, in the trace and the span it was written in.
 
 use lunarlight_http::Http;
-use lunarlight_moth::{App, Hold, Line, Log};
+use lunarlight_log::{Line, Log};
+use lunarlight_moth::{App, Hold};
 use lunarlight_trace::Logger;
 
 use crate::sending::Sending;

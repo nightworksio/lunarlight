@@ -8,7 +8,8 @@ use lunarlight_trace::Value;
 
 use super::*;
 use crate::app::App;
-use crate::log::{Level, Line, Logs, kept};
+use crate::log::{Logs, kept};
+use lunarlight_log::{Level, Line};
 
 /// A job's error, which quotes what it connected to.
 #[derive(Debug)]

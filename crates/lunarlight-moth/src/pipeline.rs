@@ -21,7 +21,7 @@ use crate::forms::{Explainer, Forms, Writer};
 use crate::group::Going;
 use crate::held;
 use crate::ids::{Ids, RequestId};
-use crate::log::{Level, LogField, Logger, Logs, field};
+use crate::log::{Logger, Logs};
 use crate::method::method_name;
 #[cfg(feature = "compression")]
 use crate::packed::Compression;
@@ -31,6 +31,7 @@ use crate::refusal::Refusal;
 use crate::stream::{BodyFault, StreamBounds};
 use crate::taken;
 use crate::watch::{Watch, Watching};
+use lunarlight_log::{Level, LogField, field};
 
 /// A part of the pipeline every request passes through. Each is on unless
 /// the application takes it out by its name with `App::without`.

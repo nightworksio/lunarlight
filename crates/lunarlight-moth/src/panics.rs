@@ -22,9 +22,9 @@ use http::StatusCode;
 use crate::app::App;
 use crate::feature::FeatureRefusal;
 use crate::held::Hold;
-use crate::log::Line;
 use crate::messages;
 use crate::refusal::Refusal;
+use lunarlight_log::Line;
 
 /// What is said of a panic that says nothing, one whose payload is no text.
 const WORDLESS: &str = "it said nothing";
@@ -115,9 +115,9 @@ impl From<Panicked> for Refusal {
 }
 
 /// Has each panic of the process written by `write`, as a line at
-/// [`Level::Error`](crate::Level::Error) that says where it was and what it said,
-/// through a redactor of the rules that ship, in place of what the standard library
-/// writes of it, which withholds nothing.
+/// [`Level::Error`](lunarlight_log::Level::Error) that says where it was and
+/// what it said, through a redactor of the rules that ship, in place of what
+/// the standard library writes of it, which withholds nothing.
 ///
 /// It is a host's to call before it builds its application. Once one has started,
 /// [`App::note_panics`] has each pass through the rules of that one, and this has no
@@ -144,9 +144,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// Has each panic of the process written by `write`, as a line at
-    /// [`Level::Error`](crate::Level::Error) that says where it was and what it
-    /// said, through the redactor the application's lines pass through, unless it
-    /// is [`keeping_panic_hook`](Self::keeping_panic_hook).
+    /// [`Level::Error`](lunarlight_log::Level::Error) that says where it was
+    /// and what it said, through the redactor the application's lines pass
+    /// through, unless it is [`keeping_panic_hook`](Self::keeping_panic_hook).
     ///
     /// Its host calls it once the application started. The standard library writes
     /// a panic to the standard error as it is, a password it quotes among it, before

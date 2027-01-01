@@ -17,6 +17,8 @@ categories = ["web-programming::http-server", "wasm"]
 http.workspace = true
 # The timer a body is read and written within, as the host hands it over.
 lunarlight-clock.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application, its scheduled jobs, the job an answer wakes, and the
 # streams of events it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }

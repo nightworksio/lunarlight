@@ -9,10 +9,11 @@ use http::{Method, Request, StatusCode};
 use super::*;
 use crate::extract::{Extract, Path};
 use crate::incoming::Incoming;
-use crate::log::{Line, kept};
+use crate::log::kept;
 use crate::refusal::Refusal;
 use crate::testing::{Counting, answered, kind, listening, reading};
 use crate::{Answer, Cors, Group, Limits, before_fn};
+use lunarlight_log::Line;
 
 /// A request of `method` to `uri` with `body`.
 fn request(method: Method, uri: &str, body: &[u8]) -> Request<Vec<u8>> {

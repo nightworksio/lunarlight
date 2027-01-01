@@ -10,9 +10,10 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::incoming::Incoming;
-use crate::log::{Level, Line, kept};
+use crate::log::kept;
 use crate::testing::answered;
 use crate::wiring::Wiring;
+use lunarlight_log::{Level, Line};
 
 /// The check `id`, which finds `finding`, and how often it was asked.
 fn counted(id: &'static str, finding: Finding) -> (FakeCheck, Arc<AtomicUsize>) {

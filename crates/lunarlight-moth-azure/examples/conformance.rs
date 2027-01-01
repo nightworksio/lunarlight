@@ -13,7 +13,8 @@ use std::future::pending;
 use std::io::stderr;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{Line, conformance};
+use lunarlight_log::Line;
+use lunarlight_moth::conformance;
 use lunarlight_moth_azure::Azure;
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::{Limiter, MemoryKv, Once};

@@ -21,6 +21,8 @@ lunarlight-clock.workspace = true
 # Which of the scheduled jobs is due, and which tick of several runs it,
 # kept in a table of the database.
 lunarlight-ledger.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application, its pipeline and its scheduled jobs.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The consumers an application keeps for its queues.

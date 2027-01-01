@@ -6,7 +6,8 @@ mod tests {
     use std::panic::{catch_unwind, panic_any, set_hook};
     use std::sync::{Arc, Mutex};
 
-    use lunarlight_moth::{App, Feature, Level, Line, Logger, Runs, note_panics};
+    use lunarlight_log::{Level, Line};
+    use lunarlight_moth::{App, Feature, Logger, Runs, note_panics};
     use lunarlight_redact::Redactor;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::answered;

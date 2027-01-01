@@ -4,7 +4,8 @@
 
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Command, value_parser};
-use lunarlight_moth::{Level, host_line};
+use lunarlight_log::Level;
+use lunarlight_moth::host_line;
 use lunarlight_moth_sql::{Listed, Migrating};
 use lunarlight_port::Boxed;
 use lunarlight_redact::Redactor;

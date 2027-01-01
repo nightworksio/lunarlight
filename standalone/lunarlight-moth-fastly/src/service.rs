@@ -4,7 +4,8 @@
 use std::fmt;
 use std::sync::Arc;
 
-use lunarlight_moth::{App, Level, Line, run};
+use lunarlight_log::{Level, Line};
+use lunarlight_moth::{App, run};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Backlog, DynBacklog, Polled, Queues};
 

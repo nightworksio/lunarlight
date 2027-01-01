@@ -36,6 +36,8 @@ lunarlight-egress-reqwest.workspace = true
 lunarlight-http = { workspace = true, features = ["http"] }
 # SQS's events read, and what is asked of SQS written.
 lunarlight-json.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application, its routes answered and its jobs fired.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The boxed future a queue's delivery answers.

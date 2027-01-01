@@ -44,15 +44,15 @@ mod module {
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::{Duration, UNIX_EPOCH};
 
+    use lunarlight_clock::SystemClock;
     use lunarlight_egress::{Outward, Policy, Timer as _};
     use lunarlight_egress_fetch::FetchTimer;
     use lunarlight_moth::{
         App, Fired, Group, Idempotent, Peer, Query, Refusal, RouteError, conformance,
     };
-    use lunarlight_moth_fetch::{
-        Console, Fetch, Ports, SystemClock, SystemRandom, Unbound, Unported, serve,
-    };
+    use lunarlight_moth_fetch::{Console, Fetch, Ports, Unbound, Unported, serve};
     use lunarlight_pace::Gate;
+    use lunarlight_rand::SystemRandom;
     use lunarlight_redact::Redactor;
     use lunarlight_secret::Secret;
     use lunarlight_store::{Limiter, MemoryKv, Once};

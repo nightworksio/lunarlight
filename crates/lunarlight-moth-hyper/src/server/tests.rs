@@ -1,4 +1,4 @@
-use lunarlight_moth::Level;
+use lunarlight_log::Level;
 use lunarlight_queue::{Consumer, Failure, KvQueue, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_secret::Secret;

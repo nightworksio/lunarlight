@@ -20,10 +20,10 @@ mod served {
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_doctor::{Check, Finding};
-    use lunarlight_http::proxy::Forwarding;
-    use lunarlight_http::{HostName, Listening};
+    use lunarlight_http::{HostName, Listening, proxy::Forwarding};
+    use lunarlight_log::Line;
     use lunarlight_moth::{
-        App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies,
+        App, Body, Fails, Feature, Health, Limits, Peer, RateLimits, TrustedProxies,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_otel::AppOtel as _;

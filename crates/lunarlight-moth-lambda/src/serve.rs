@@ -9,7 +9,8 @@ use lunarlight_clock::{SystemClock, Timeout};
 use lunarlight_egress::{Egress, Outward, Policy};
 use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, SystemResolver, client};
 use lunarlight_http::Http;
-use lunarlight_moth::{Log as _, LogForm, LogLines, Then};
+use lunarlight_log::{Log as _, LogForm, LogLines};
+use lunarlight_moth::Then;
 use lunarlight_rand::SystemRandom;
 use lunarlight_withheld::Quoted;
 

@@ -65,6 +65,8 @@ lunarlight-clock = { path = "../../crates/lunarlight-clock", version = "0.0.0" }
 lunarlight-egress-fastly = { path = "../lunarlight-egress-fastly", version = "0.0.0" }
 # The files port in a bucket of S3's, reached through the egress client.
 lunarlight-files-s3 = { path = "../../crates/lunarlight-files-s3", version = "0.0.0" }
+# The lines the application and its host write.
+lunarlight-log = { path = "../../crates/lunarlight-log", version = "0.0.0" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand", version = "0.0.0", features = ["system"] }
 lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv", version = "0.0.0" }
 # The queue a service keeps in its KV store, and the consumers of the

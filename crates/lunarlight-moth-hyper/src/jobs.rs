@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_clock::{Clock, SystemClock, Timer, Timestamp};
-use lunarlight_moth::{App, Hold, LOOK_EVERY, Level, next_look};
+use lunarlight_log::Level;
+use lunarlight_moth::{App, Hold, LOOK_EVERY, next_look};
 use lunarlight_port::{Raced, first};
 use lunarlight_schedule::When;
 use tokio::sync::watch;

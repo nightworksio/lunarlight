@@ -90,7 +90,7 @@ async fn work_a_handler_left_that_panics_is_told_and_logged_and_the_process_goes
     let (undone, mut told) = mpsc::unbounded_channel();
     let (logged, mut log) = mpsc::unbounded_channel();
     let app = leaving(|| async { panic!("the delivery panicked") }, undone);
-    let app = app.log(move |line: &lunarlight_moth::Line| {
+    let app = app.log(move |line: &lunarlight_log::Line| {
         logged.send(line.text().to_owned()).ok();
     });
     let (client, server) = connected(LEAVING).await;

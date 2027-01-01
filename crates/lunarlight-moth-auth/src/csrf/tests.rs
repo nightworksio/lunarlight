@@ -1,7 +1,8 @@
 use std::sync::Mutex;
 
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
-use lunarlight_moth::{App, BodyStream, Line};
+use lunarlight_log::Line;
+use lunarlight_moth::{App, BodyStream};
 use lunarlight_signin::Sessions;
 
 use super::*;

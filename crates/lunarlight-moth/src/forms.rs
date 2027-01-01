@@ -12,10 +12,10 @@ use lunarlight_problem::{Problem, Wire};
 
 use crate::answer::{Answered, Outcome, Response, allow, empty};
 use crate::document;
-use crate::log::{Level, LogField, field};
 use crate::panics::caught_at_once;
 use crate::reader::{self, Reader, in_one};
 use crate::refusal::Refusal;
+use lunarlight_log::{Level, LogField, field};
 
 /// What turns a refusal into the application's own problem, where it names
 /// a code for it.

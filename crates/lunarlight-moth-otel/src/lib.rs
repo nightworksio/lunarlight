@@ -168,8 +168,8 @@
 //! ```
 //! use std::sync::Arc;
 //!
-//! use lunarlight_http::{Headers, Method, Response};
-//! use lunarlight_moth::{App, Logger, Then, field};
+//! use lunarlight_log::field;
+//! use lunarlight_moth::{App, Logger, Then};
 //! use lunarlight_moth_otel::AppOtel;
 //! use lunarlight_redact::Redactor;
 //! use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};

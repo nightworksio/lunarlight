@@ -26,9 +26,10 @@ async fn order(logger: Logger) -> &'static str {
 }
 ```
 
-`LogLines` writes lines as text or as JSON lines, and each host has a sink
-for what its platform reads best. On a native process, `Queued` writes them
-on a thread of its own, so a slow output holds no request up:
+The lines and their fields are `lunarlight-log`'s. Its `LogLines` writes
+them as text or as JSON lines, and each host has a sink for what its platform
+reads best. On a native process, `Queued` writes them on a thread of its own,
+so a slow output holds no request up:
 
 <!-- from: crates/lunarlight-moth-hyper/src/queued.rs -->
 

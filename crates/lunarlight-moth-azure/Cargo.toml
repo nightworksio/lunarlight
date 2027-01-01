@@ -22,6 +22,8 @@ jiff.workspace = true
 lunarlight-clock.workspace = true
 # The body of an invocation, read, and the body of its answer, written.
 lunarlight-json.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application served, and its scheduled jobs, which a timer fires.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
 # What every native host does alike, which the handler is served by.

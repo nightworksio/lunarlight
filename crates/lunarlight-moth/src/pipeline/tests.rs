@@ -9,9 +9,10 @@ use crate::App;
 use crate::answer::Answer;
 use crate::document;
 use crate::forms::level;
-use crate::log::{Line, kept};
+use crate::log::kept;
 use crate::taken::tests::announcing;
 use crate::testing::answered;
+use lunarlight_log::Line;
 
 /// The head of a request, for what writes a refusal.
 fn head() -> Parts {

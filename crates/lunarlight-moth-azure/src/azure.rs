@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Hold, Line, Runs};
+use lunarlight_log::Line;
+use lunarlight_moth::{App, Hold, Runs};
 use lunarlight_moth_hyper::jobs::{self, Jobs};
 use lunarlight_moth_hyper::serve::{self, Background};
 use lunarlight_moth_hyper::{Connections, GRACE, HostError, Notes, Opening, Terms};

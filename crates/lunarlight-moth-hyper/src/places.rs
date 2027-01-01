@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use lunarlight_moth::Level;
+use lunarlight_log::Level;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::connections::Full;

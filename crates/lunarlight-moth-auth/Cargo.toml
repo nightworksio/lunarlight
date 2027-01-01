@@ -70,6 +70,8 @@ lunarlight-client.workspace = true
 # The signature of a bearer token made in the tests, in HMAC, and what a
 # second factor's secret is sealed with.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["seal"] }
+# The lines a test reads back.
+lunarlight-log.workspace = true
 # Doctor's report behind a bearer token, the guard its route is mounted
 # with.
 lunarlight-moth = { workspace = true, features = ["health"] }

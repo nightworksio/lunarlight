@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use http::request::Parts;
 use lunarlight_clock::{Clock, SystemClock};
-use lunarlight_moth::{App, Hold, JobError, Line, Log as _, StartError, Unheld, Wake, note_panics};
+use lunarlight_log::{Line, Log as _};
+use lunarlight_moth::{App, Hold, JobError, StartError, Unheld, Wake, note_panics};
 use lunarlight_moth_fetch_handler::{Build, Console, Erased, Gate, told};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Backlog, Once};

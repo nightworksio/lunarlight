@@ -8,10 +8,11 @@ use super::*;
 use crate::admission::Admission;
 use crate::answer::{Answered, Response};
 use crate::ids::RequestId;
-use crate::log::{Level, kept};
+use crate::log::kept;
 use crate::testing::{Following, answered, kind, reading};
 use crate::watch::{Watch, Watching};
 use crate::{Group, before_fn};
+use lunarlight_log::Level;
 
 /// What the tests' panics say: a password of a user's among it.
 const SAID: &str = "no row for password=hunter2\nerror r-2 forged";
@@ -240,14 +241,14 @@ fn what_a_panic_says_is_one_line_of_a_bounded_length() {
     assert_eq!(caught_at_once(|| 7).ok(), Some(7));
     let forged = written("ada-lovelace", "a\u{7}b\r\nerror r-2 forged").to_string();
     assert!(!forged.contains(['\u{7}', '\r', '\n']), "{forged}");
-    let long = written("ada-lovelace", &"a ".repeat(crate::MOST_LOG_TEXT));
-    assert_eq!(long.text().len(), crate::MOST_LOG_TEXT);
+    let long = written("ada-lovelace", &"a ".repeat(lunarlight_log::MOST_LOG_TEXT));
+    assert_eq!(long.text().len(), lunarlight_log::MOST_LOG_TEXT);
 }
 
 #[test]
 fn a_secret_a_panic_says_is_withheld_wherever_it_stands_and_over_several_lines() {
     let secret = "staple horse\nbattery ada lovelace";
-    for before in [0, 490, crate::MOST_LOG_TEXT.saturating_sub(40)] {
+    for before in [0, 490, lunarlight_log::MOST_LOG_TEXT.saturating_sub(40)] {
         let line = written(secret, &format!("{} {secret}", "-".repeat(before)));
         for part in ["staple", "battery", "lovelace"] {
             assert!(!line.text().contains(part), "{before}: {line}");

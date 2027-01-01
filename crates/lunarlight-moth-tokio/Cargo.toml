@@ -64,6 +64,8 @@ lunarlight-ip.workspace = true
 # Which of the scheduled jobs is due, and which of the processes that share
 # a database runs it, kept in a table of that database.
 lunarlight-ledger = { workspace = true, optional = true }
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application served, its scheduled jobs, which this host fires, and
 # the streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }

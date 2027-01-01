@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use lunarlight_http::{Headers, Method, Response};
-use lunarlight_moth::{Logger as Lines, Then, field};
+use lunarlight_log::field;
+use lunarlight_moth::{Logger as Lines, Then};
 use lunarlight_redact::Redactor;
 use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 use lunarlight_trace::{Endpoint, Logging};

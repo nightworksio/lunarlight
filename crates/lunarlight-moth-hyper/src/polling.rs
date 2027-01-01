@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_clock::Timer;
-use lunarlight_moth::Level;
+use lunarlight_log::Level;
 use lunarlight_port::{Raced, first};
 use lunarlight_queue::{Backlog, Queues};
 
