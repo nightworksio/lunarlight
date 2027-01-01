@@ -1,0 +1,255 @@
+//! What each part of a source opens, and what it leaves open.
+
+use super::*;
+
+/// The most that is open at once in `source`, which is PHP from its start.
+fn heaviest(source: &str) -> usize {
+    let mut depth = Depth::new(0);
+    let mut lexer = Lexer::new_at(source, 0);
+    let mut most = 0;
+    loop {
+        let token = lexer.next_token();
+        let bytes = token.span.start as usize..token.span.end as usize;
+        assert!(depth.take(token.kind, &source[bytes]), "{source}");
+        most = most.max(depth.weight());
+        if token.kind == TokenKind::Eof {
+            return most;
+        }
+    }
+}
+
+/// How much one more `part` adds to a row of them.
+fn added(part: &str) -> usize {
+    let ten = heaviest(&part.repeat(20)) - heaviest(&part.repeat(10));
+    assert_eq!(ten % 10, 0, "{part}");
+    ten / 10
+}
+
+#[test]
+fn what_is_inside_the_one_before_it_adds_up() {
+    for (part, each) in [
+        ("(", 1),
+        ("[", 1),
+        ("{", 1),
+        ("f(", 1),
+        ("#[A(", 2),
+        ("$a->{", 1),
+        ("${", 2),
+        ("match(1) { 1 => ", 1),
+        ("new class { function f() {", 4),
+        ("fn() => ", 1),
+        ("fn($a): ?int => ", 1),
+        ("static fn() => ", 1),
+        ("#[A] fn() => ", 1),
+        ("function() {", 2),
+        ("if (1) ", 1),
+        ("while (1) ", 1),
+        ("for (;;) ", 1),
+        ("foreach ($a as $b) ", 1),
+        ("declare(a=1) ", 1),
+        ("do ", 1),
+        ("else if (1) {} ", 1),
+        ("if (1) $a; else ", 1),
+        ("if (1) {} elseif (1) ", 1),
+        ("if (1): ", 2),
+        ("while (1): ", 2),
+        ("for (;;): ", 2),
+        ("foreach ($a as $b): ", 2),
+        ("switch (1): case 1: ", 2),
+        ("declare(a=1): ", 2),
+        ("if (1): $a; else if (1): ", 4),
+        ("$a = ", 1),
+        ("$a .= ", 1),
+        ("-$a = ", 2),
+        ("$a = $b++ . ", 2),
+        ("$a = $b->{'c'}++ . ", 2),
+        ("$a = ${'c'}++ . ", 2),
+        ("1 ** ", 1),
+        ("1 ?? ", 1),
+        ("1 ? ", 1),
+        ("1 ? 2 : $a = ", 2),
+        ("$a ? function(): T {} : $b = ", 2),
+        ("$a ? fn(): T => 1 : $b = ", 2),
+        ("$", 1),
+        ("@", 1),
+        ("! @", 2),
+        ("clone ", 1),
+        ("new ", 1),
+        ("print ", 1),
+        ("throw ", 1),
+        ("include ", 1),
+        ("include_once ", 1),
+        ("require ", 1),
+        ("require_once ", 1),
+        ("yield ", 1),
+        ("yield from ", 1),
+        ("yield 1 => ", 1),
+        ("1 + yield match(1) {} + ", 2),
+        ("(int) ", 1),
+        ("(ARRAY)", 1),
+        ("(void) 1 + ", 2),
+    ] {
+        assert_eq!(added(part), each, "{part}");
+    }
+}
+
+#[test]
+fn what_is_beside_the_one_before_it_does_not() {
+    for (part, most) in [
+        ("!", 1),
+        ("--", 1),
+        ("$a; ", 0),
+        ("$a++; ", 0),
+        ("?> <?php ", 0),
+        ("a: ", 0),
+        ("$a++ + ", 1),
+        ("$a ?: ", 1),
+        ("!$a && !$b && ", 2),
+        ("(int) $a . (string) $b . ", 2),
+        ("$a ? 1 : 2 ? 3 : 4 . ", 2),
+        ("$a instanceof B || ", 2),
+        ("$a instanceof static . ", 2),
+        ("new A . ", 2),
+        ("$$a . ", 2),
+        ("!$a[1] . ", 3),
+        ("!A\\B() . ", 3),
+        ("f(int)", 1),
+        ("[int]", 1),
+        ("$a->b()", 1),
+        ("$a->clone()", 1),
+        ("$a->print . ", 1),
+        ("A::b . ", 1),
+        ("$a->{'b'} . ", 2),
+        ("f(!1, -2, $a = 3), ", 2),
+        ("f(if: 1, else: 2, for: 3), ", 3),
+        ("[1 => !2, 3 => fn() => 4], ", 3),
+        ("&$a, ", 1),
+        ("yield 1; ", 1),
+        ("static $a = 1; ", 1),
+        ("case A|B: ", 1),
+        ("case -1: ", 1),
+        ("if (1) $a; ", 2),
+        ("if (1) {} ", 2),
+        ("if (1) {} elseif (1) {} else {} ", 2),
+        ("while (1) $a; ", 2),
+        ("while (1) {} ", 2),
+        ("do $a; while (1); ", 2),
+        ("do {} while (1); ", 2),
+        ("for (;;): endfor; ", 2),
+        ("if (1): while (1): $a; endwhile; endif; ", 4),
+        (
+            "if (1): foreach ($a as $b) {} elseif (1): $c; else: $d; endif; ",
+            4,
+        ),
+        ("switch (1) { case -1: case -2: default: break; } ", 3),
+        ("switch (1): case -1: endswitch; ", 3),
+        ("foreach ($a as $b): endforeach; ", 2),
+        ("declare(a=1): enddeclare; ", 3),
+        ("try {} catch (A $a) {} finally {} ", 1),
+        ("function f(): A|B { return -1; } ", 4),
+        ("$a = function() use ($b): ?A {}; ", 3),
+        ("#[A] #[B(1)] final class A extends B implements C {} ", 2),
+    ] {
+        assert_eq!(
+            (added(part), heaviest(&part.repeat(10))),
+            (0, most),
+            "{part}"
+        );
+    }
+}
+
+#[test]
+fn a_bracket_closes_no_block_that_is_in_it() {
+    // The parser skips each of these that closes nothing, and goes on inside.
+    for (part, each) in [("({)", 2), ("(if (1):)", 3), ("{if (1):}", 3)] {
+        assert_eq!(added(part), each, "{part}");
+    }
+    assert_eq!(added("if (1): endwhile; "), 2);
+    assert_eq!(heaviest(")]}".repeat(10).as_str()), 0);
+    assert_eq!(heaviest("([)[("), 2);
+}
+
+#[test]
+fn an_operator_ends_what_binds_tighter() {
+    let rising = [
+        "or",
+        "xor",
+        "and",
+        "||",
+        "&&",
+        "|",
+        "^",
+        "&",
+        "==",
+        "<",
+        "|>",
+        ".",
+        "<<",
+        "+",
+        "*",
+        "instanceof",
+    ];
+    // Each is inside the one before it.
+    let row: String = rising.map(|operator| format!("a {operator} ")).concat();
+    assert_eq!(heaviest(&row), rising.len());
+    // Each is beside the one before it, and ends those that bind tighter.
+    for operator in rising {
+        assert_eq!(heaviest(&format!("a {operator} ").repeat(10)), 1);
+    }
+    for (place, operator) in rising.iter().enumerate() {
+        let after = format!("{row}a {operator} {}", "(".repeat(rising.len()));
+        assert_eq!(
+            heaviest(&after),
+            place + 1 + rising.len(),
+            "after {operator}"
+        );
+    }
+    for alike in ["== != === !== <=>", "< > <= >=", "<< >>", "+ -", "* / %"] {
+        let row: String = alike.split(' ').map(|one| format!("a {one} ")).collect();
+        assert_eq!(heaviest(&row), 1, "{alike}");
+    }
+}
+
+/// Whether `source` is read whole.
+fn whole(source: &str) -> bool {
+    fits(source, 0, 0)
+}
+
+#[test]
+fn a_source_may_weigh_the_most_and_no_more() {
+    assert!(whole(&"[".repeat(MOST)));
+    assert!(!whole(&"[".repeat(MOST + 1)));
+    let inserted = |around: usize| whole(&format!("{}\"{{$a}}\"", "[".repeat(around)));
+    assert!(inserted(MOST - INSERTED));
+    assert!(!inserted(MOST - INSERTED + 1));
+}
+
+#[test]
+fn the_code_inside_a_string_weighs_too() {
+    let deep = format!("[{}", "[".repeat(MOST));
+    for (before, after, read) in [
+        ("\"{$a", "}\"", false),
+        ("\"${a", "}\"", false),
+        ("\"{$b} {$a", "}\"", false),
+        ("\"\\\\{$a", "}\"", false),
+        ("\"{$a", "", false),
+        ("`{$a", "}`", false),
+        ("<<<A\n{$a", "}\nA", false),
+        ("\"\\{$a", "}\"", true),
+        ("\"$a", "\"", true),
+        ("\"{$a /*", "*/}\"", true),
+        ("'{$a", "}'", true),
+        ("<<<'A'\n{$a", "}\nA", true),
+    ] {
+        assert_eq!(whole(&format!("{before}{deep}{after}")), read, "{before}");
+    }
+}
+
+#[test]
+fn a_string_inside_a_string_weighs_more_than_a_bracket() {
+    let nested =
+        |often: usize| (0..often).fold("$a".to_owned(), |inner, _| format!("\"{{$a {inner}}}\""));
+    let most = MOST / INSERTED;
+    assert!(whole(&nested(most)));
+    assert!(!whole(&nested(most + 1)));
+}

@@ -4,20 +4,13 @@ use std::ops::Range;
 
 use php_lexer::{Lexer, TokenKind};
 
+use super::depth::Depth;
 use crate::CommentKind;
-
-/// The brackets that may be open at once.
-///
-/// The parser bounds its own recursion, at a depth that takes up to four
-/// megabytes of stack. A thread has two and a wasm module has one, and past
-/// its stack a process ends. At this depth everything the parser reads fits
-/// in both. Code that people write stays below twenty.
-pub(super) const MOST: usize = 64;
 
 /// What the tokens of a source say.
 pub(super) struct Tokens<'source> {
     /// As much of the source as does not nest too deep: all of it, or what is
-    /// before the first bracket that is one too many. The parser reads a
+    /// before the first token that is one level too many. The parser reads a
     /// source that stops halfway, so what is before it is not lost.
     pub(super) readable: &'source str,
     /// Where the `class` of each class with modifiers starts, and where the
@@ -38,27 +31,20 @@ impl<'source> Tokens<'source> {
         let mut classes = Vec::new();
         let mut comments = Vec::new();
         let mut modifier = None;
-        let mut open = 0_usize;
+        let mut depth = Depth::new(0);
         let mut lexer = Lexer::new(source);
         loop {
             let token = lexer.next_token();
             let start = token.span.start;
+            let bytes = start as usize..token.span.end as usize;
+            let written = source.get(bytes.clone()).unwrap_or_default();
+            if !token.kind.is_comment() && !depth.take(token.kind, written) {
+                readable = source.get(..bytes.start).unwrap_or_default();
+                break;
+            }
             let before = modifier.take();
             match token.kind {
                 TokenKind::Eof => break,
-                TokenKind::LeftParen
-                | TokenKind::LeftBracket
-                | TokenKind::LeftBrace
-                | TokenKind::HashBracket => {
-                    if open == MOST {
-                        readable = source.get(..start as usize).unwrap_or_default();
-                        break;
-                    }
-                    open = open.saturating_add(1);
-                }
-                TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
-                    open = open.saturating_sub(1);
-                }
                 TokenKind::Abstract | TokenKind::Final | TokenKind::Readonly => {
                     modifier = before.or(Some(start));
                 }
@@ -71,7 +57,7 @@ impl<'source> Tokens<'source> {
                         TokenKind::DocComment => (CommentKind::Doc, ("/**", "*/")),
                         _ => (CommentKind::Block, ("/*", "*/")),
                     };
-                    comments.push((kind, marks, start as usize..token.span.end as usize));
+                    comments.push((kind, marks, bytes));
                 }
                 _ => {}
             }
