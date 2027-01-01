@@ -3,6 +3,9 @@ prefix = "http"
 # What a refusal says to whoever sent the request, in English.
 sentences = ["cache_control", "explained", "form", "multipart"]
 
+[features]
+"explained.name" = ["problem"]
+
 [[written]]
 language = "rust"
 file = "src/messages.rs"
