@@ -44,7 +44,7 @@ pub(super) async fn answer<H: Http>(
             let reading = repository.release(name).map_err(|error| unasked(&error))?;
             one(
                 run(reading, http).await,
-                messages::explained_missing_release(),
+                &messages::explained_missing_release(),
                 release,
             )
         }
@@ -53,7 +53,7 @@ pub(super) async fn answer<H: Http>(
             let reading = repository.tag(name).map_err(|error| unasked(&error))?;
             one(
                 run(reading, http).await,
-                messages::explained_missing_tag(),
+                &messages::explained_missing_tag(),
                 tag,
             )
         }
@@ -67,7 +67,7 @@ pub(super) async fn answer<H: Http>(
             let reading = repository.commit(name).map_err(|error| unasked(&error))?;
             one(
                 run(reading, http).await,
-                messages::explained_missing_commit(),
+                &messages::explained_missing_commit(),
                 commit,
             )
         }
@@ -78,7 +78,7 @@ pub(super) async fn answer<H: Http>(
                 .map_err(|error| unasked(&error))?;
             one(
                 run(reading, http).await,
-                messages::explained_missing_issue(),
+                &messages::explained_missing_issue(),
                 issue,
             )
         }
@@ -89,7 +89,7 @@ pub(super) async fn answer<H: Http>(
                 .map_err(|error| unasked(&error))?;
             one(
                 run(reading, http).await,
-                messages::explained_missing_pull(),
+                &messages::explained_missing_pull(),
                 pull,
             )
         }
@@ -103,7 +103,7 @@ pub(super) async fn answer<H: Http>(
                 .map_err(|error| unasked(&error))?;
             one(
                 run(reading, http).await,
-                messages::explained_missing_file(),
+                &messages::explained_missing_file(),
                 file,
             )
         }
@@ -113,7 +113,7 @@ pub(super) async fn answer<H: Http>(
                 .map_err(|error| unasked(&error))?;
             one(
                 run(reading, http).await,
-                messages::explained_missing_compared(),
+                &messages::explained_missing_compared(),
                 |compared| json!(compared),
             )
         }
@@ -162,7 +162,7 @@ fn which(call: &Call) -> Result<Which, Problem> {
     match call.one(STATE) {
         None | Some("open") => Ok(Which::Open),
         Some("all") => Ok(Which::All),
-        Some(_) => Err(usage(&messages::explained_usage_state())),
+        Some(_) => Err(usage(&messages::explained_usage_states())),
     }
 }
 
@@ -188,11 +188,11 @@ fn listed<T>(
 /// One thing, as `shown` shows it, or that there is no such `what`.
 fn one<T>(
     found: Result<Option<T>, Error>,
-    what: Sentence<'static>,
+    what: &Sentence<'static>,
     shown: fn(&T) -> Value,
 ) -> Result<Value, Problem> {
     let found = found.map_err(|error| told(&error))?;
-    found.as_ref().map(shown).ok_or_else(|| missing(&what))
+    found.as_ref().map(shown).ok_or_else(|| missing(what))
 }
 
 /// `at` as RFC 3339 writes it, where it is known.

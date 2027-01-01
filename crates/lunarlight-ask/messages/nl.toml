@@ -22,7 +22,7 @@ message = "Een forge is `github`, `gitlab` of `forgejo`."
 state = "draft"
 source = "8189bfe5da91fe65"
 
-[explained.usage.state]
+[explained.usage.states]
 message = "`--state` is `open` of `all`."
 state = "draft"
 source = "864de623a2d6577e"

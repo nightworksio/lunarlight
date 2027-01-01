@@ -19,7 +19,7 @@ message = "A service is reached over HTTPS, but for a host `--inside` names."
 note = "A forge is a service that holds repositories; the names are written as they are."
 message = "A forge is `github`, `gitlab` or `forgejo`."
 
-[explained.usage.state]
+[explained.usage.states]
 note = "--state says which issues or pull requests are listed."
 message = "`--state` is `open` or `all`."
 

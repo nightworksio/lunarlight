@@ -1,7 +1,7 @@
 //! What this crate says to a person, each message a function of its arguments.
 //!
-//! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
-//! fails where the two differ.
+//! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
+//! where the two differ.
 
 #[cfg(feature = "problem")]
 use lunarlight_said::{Sentence, Whole};
@@ -32,8 +32,8 @@ pub(crate) const fn explained_usage_forge() -> Sentence<'static> {
 
 /// --state says which issues or pull requests are listed.
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_usage_state() -> Sentence<'static> {
-    Sentence::plain("ask.explained.usage.state", "`--state` is `open` or `all`.")
+pub(crate) const fn explained_usage_states() -> Sentence<'static> {
+    Sentence::plain("ask.explained.usage.states", "`--state` is `open` or `all`.")
 }
 
 /// An issue and a pull request are those of a forge.
