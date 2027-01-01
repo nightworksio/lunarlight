@@ -228,6 +228,9 @@ def answer(case: str, given: dict[str, Any]) -> Any:
         return {"ok": redaction(name)}
     if kind == "expired":
         return {"ok": expired(given)}
+    if kind == "same":
+        held, presented = fields(given, "held", "presented")
+        return {"ok": {"matches": Secret(held).matches(presented)}}
     raise AssertionError(f"{case}: no such kind of case")
 
 

@@ -85,6 +85,10 @@ final class SecretVectorTests: XCTestCase {
             var secret = Secret("hunter2", named: "TOKEN")
             if let expires = input["expires"]?.asText { secret = secret.expiring(at: try moment(expires)) }
             return .ok(["expired": .bool(secret.hasExpired(at: try moment(try input.string("at"))))])
+        case "same":
+            try only(["held", "presented"], input)
+            let held = Secret(try input.string("held"))
+            return .ok(["matches": .bool(held.matches(try input.string("presented").utf8))])
         default: throw Unanswerable("\(vector.name) is of no kind")
         }
     }
