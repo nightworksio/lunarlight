@@ -109,7 +109,6 @@ carries: a client could pick its trace id or hide its requests from
 tracing. Where your callers are services of your own, `traced_trusting`
 takes their networks, and their traces carry on through yours.
 
-
 The span of a request is named by its route's template, `GET /notes/{id}`,
 never by the path a client wrote. The kit's
 [`lunarlight-trace`](../components/observing.md#trace) writes OTLP, and
