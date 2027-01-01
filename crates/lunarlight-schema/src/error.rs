@@ -202,8 +202,8 @@ pub struct Error {
     document: Option<String>,
     at: String,
     keyword: Option<String>,
-    offset: Option<usize>,
-    line: Option<usize>,
+    /// The byte and the line a text is refused at, by the JSON reader.
+    place: Option<(usize, usize)>,
 }
 
 impl Error {
@@ -215,8 +215,7 @@ impl Error {
             document: Some(document.to_owned()),
             at: at.to_owned(),
             keyword: keyword.map(str::to_owned),
-            offset: None,
-            line: None,
+            place: None,
         }
     }
 
@@ -229,8 +228,7 @@ impl Error {
             document: document.map(str::to_owned),
             at: String::new(),
             keyword: None,
-            offset: Some(refused.at()),
-            line: Some(refused.line()),
+            place: Some((refused.at(), refused.line())),
         }
     }
 
@@ -242,8 +240,7 @@ impl Error {
             document: None,
             at: String::new(),
             keyword: None,
-            offset: None,
-            line: None,
+            place: None,
         }
     }
 
@@ -284,31 +281,35 @@ impl Error {
     /// counted from 0.
     #[must_use]
     pub const fn offset(&self) -> Option<usize> {
-        self.offset
+        match self.place {
+            Some((offset, _)) => Some(offset),
+            None => None,
+        }
     }
 
     /// For a text the JSON reader refuses, the line it was refused on,
     /// counted from 1 on the lines JSON has.
     #[must_use]
     pub const fn line(&self) -> Option<usize> {
-        self.line
+        match self.place {
+            Some((_, line)) => Some(line),
+            None => None,
+        }
     }
 }
 
 impl Error {
     fn message(&self) -> Message<'_> {
-        match (&self.document, self.offset, self.line) {
-            (Some(document), Some(offset), Some(line)) => {
+        match (&self.document, self.place) {
+            (Some(document), Some((offset, line))) => {
                 messages::place_schema_byte(&self.kind, document, line, offset)
             }
-            (None, Some(offset), Some(line)) => {
-                messages::place_value_byte(&self.kind, line, offset)
-            }
-            (Some(document), _, _) => match &self.keyword {
+            (None, Some((offset, line))) => messages::place_value_byte(&self.kind, line, offset),
+            (Some(document), None) => match &self.keyword {
                 Some(keyword) => messages::place_keyword(&self.kind, keyword, document, &self.at),
                 None => messages::place_schema(&self.kind, document, &self.at),
             },
-            (None, _, _) => messages::place_value(&self.kind),
+            (None, None) => messages::place_value(&self.kind),
         }
     }
 }
@@ -324,8 +325,8 @@ impl fmt::Debug for Error {
             .field("document", &self.document)
             .field("at", &self.at)
             .field("keyword", &self.keyword)
-            .field("offset", &self.offset)
-            .field("line", &self.line)
+            .field("offset", &self.offset())
+            .field("line", &self.line())
             .finish()
     }
 }
