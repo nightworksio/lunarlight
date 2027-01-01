@@ -53,6 +53,15 @@ type place struct {
 	Secret int `json:"secret"`
 }
 
+// among is the one of handed, the secrets the engine handed over, that p
+// names, or a fault where it names none of them.
+func (p place) among(handed []string) (string, error) {
+	if p.Secret < 0 || p.Secret >= len(handed) {
+		return "", native.Fault("the engine named a secret it did not hand over")
+	}
+	return handed[p.Secret], nil
+}
+
 // at is the instant of seconds since the Unix epoch, in UTC.
 func at(seconds int64) time.Time {
 	return time.Unix(seconds, 0).UTC()
@@ -75,11 +84,7 @@ func made(ctx context.Context, name string, request map[string]any, random []byt
 		if err != nil {
 			return "", err
 		}
-		named := where().Secret
-		if named < 0 || named >= len(handed) {
-			return "", native.Fault("the engine named a secret it did not hand over")
-		}
-		return handed[named], nil
+		return where().among(handed)
 	})
 	return secret.New(value), raised(err)
 }
@@ -267,10 +272,11 @@ func Random(ctx context.Context, random []byte) (Drawn, error) {
 		if err != nil {
 			return Drawn{}, err
 		}
-		if read.Token.Secret < 0 || read.Token.Secret >= len(handed) {
-			return Drawn{}, native.Fault("the engine named a token it did not hand over")
+		value, err := read.Token.among(handed)
+		if err != nil {
+			return Drawn{}, err
 		}
-		return Drawn{Token: secret.New(handed[read.Token.Secret]), Hash: read.Hash}, nil
+		return Drawn{Token: secret.New(value), Hash: read.Hash}, nil
 	})
 	return drawn, raised(err)
 }
