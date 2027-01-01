@@ -455,10 +455,20 @@ Say more where your client asks for it:
   place of its method, path, query and body.
 - `bounds(|caller, request| …)`: how long the caller's keys are kept, how long
   work may take, how long an answer may be and how long one waits. It is read at
-  each request.
+  each request. `OnceBounds::attempts` bounds the keys a caller has: its own oldest
+  answer makes room, never another caller's, and never work that runs.
+- `freeing_broken()`: work that panicked or was let go of frees its key. Who waits
+  is told, and the next is carried out.
 
-An answer is in the store as it was sent. Cookies, headers marked sensitive and
-whatever says `no-store` are left out, a refusal's among them.
+Work that runs holds its key however long it takes. One sent again is `409` past
+`working`, and never done beside the first.
+
+An answer is in the store as it was sent, a refusal's among them. Never kept are
+`Set-Cookie`, each header marked with `HeaderValue::set_sensitive`, and what says
+of the connection. An answer that says `no-store` is not kept either. Where yours
+all say so, `Idempotent::keeping_no_store` keeps them, over a store in this
+process's memory alone, such as `MemoryKv`: any other does not compile, as the
+body would be at rest in it.
 
 `optional` lets a request without a key past. Run `Once::sweep` in a job,
 or keys nobody asks with again stay in the store. A page of another origin

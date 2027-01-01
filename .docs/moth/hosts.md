@@ -158,7 +158,8 @@ connections.full = Full::Closes { loopback: 8 };
 ```
 
 The eight are for connections from the machine itself, beside `most`, told by
-the address that connects and by no header. `per_client` and `held` do not hold
+the address that connects and by no header. More than eight take places of
+anybody's while there is room. `per_client` and `held` do not hold
 these.
 
 A proxy on the same machine connects from it too. Name it with `App::trusting`
