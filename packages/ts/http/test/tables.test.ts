@@ -35,6 +35,7 @@ import {
     MediaType,
     OCTET_STREAM_TYPE,
     PROBLEM_TYPE,
+    QUERY_READINGS,
     RATE_LIMIT,
     RATE_LIMIT_DRAFT,
     RATE_LIMIT_POLICY,
@@ -42,6 +43,7 @@ import {
     TEXT_TYPE,
     Target,
     UNANSWERED,
+    UNCONNECTED,
     XML_TYPE,
 } from '../src/index.ts';
 
@@ -134,6 +136,8 @@ test('the bounds of each reader are the crate’s', () => {
 test('the URL a service led to and the ways a request goes unanswered are the crate’s', () => {
     expect(bounds('BASE')).toEqual({ LED });
     expect(crate['UNANSWERED_KINDS']).toEqual(UNANSWERED);
+    expect(crate['UNCONNECTED_KINDS']).toEqual(UNCONNECTED);
+    expect(crate['TARGET']).toMatchObject({ QUERY_READINGS });
 });
 
 test('an HTTP date is written with the crate’s names of the days and the months', () => {

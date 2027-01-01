@@ -62,6 +62,7 @@ import {
     type Member,
     type Parameters,
     PercentError,
+    type QueryReading,
     StructuredError,
     Target,
     TargetError,
@@ -89,6 +90,7 @@ import {
     withHeader,
     withJson,
     type Unanswered,
+    type Unconnected,
     type WrittenLink,
     connected,
     refusedBeforeSending,
@@ -223,9 +225,13 @@ export function answer(input: Fields): unknown {
               };
     }
     if (path.startsWith('target/')) {
-        fields(input, ['case', 'target']);
+        fields(input, ['case', 'target', 'query_reading']);
         try {
-            const target = Target.read(text(input['target']));
+            const target = Target.read(
+                text(input['target']),
+                Target.MOST_BYTES,
+                text(input['query_reading'] ?? 'strict') as QueryReading,
+            );
             return {
                 path: target.path(),
                 query: target.query() ?? null,
@@ -596,18 +602,24 @@ function unanswered(input: Fields, path: string): unknown {
     if (!path.startsWith('unanswered/error/')) {
         throw new TypeError(`${path} is no case of going unanswered`);
     }
-    fields(input, ['case', 'kind', 'url', 'reason', 'attempts']);
+    fields(input, ['case', 'kind', 'url', 'reason', 'attempts', 'unconnected']);
     const attempts = input['attempts'];
     if (typeof attempts !== 'number') {
         throw new TypeError(`${JSON.stringify(attempts)} is no count`);
     }
-    const error = new HttpError(kind, text(input['url']), text(input['reason']), attempts);
+    const [url, reason] = [text(input['url']), text(input['reason'])];
+    const why = input['unconnected'];
+    const error =
+        why === undefined
+            ? new HttpError(kind, url, reason, attempts)
+            : HttpError.unconnecting(url, text(why) as Unconnected, reason).after(attempts);
     return {
         kind: error.kind,
         url: error.url,
         reason: error.reason,
         attempts: error.attempts,
         connected: error.connected(),
+        unconnected: error.unconnected ?? null,
     };
 }
 

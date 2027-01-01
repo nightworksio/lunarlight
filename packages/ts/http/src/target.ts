@@ -36,6 +36,25 @@ const SAYS: Readonly<Record<TargetKind, string>> = {
 /** What a path holds as it is: the unreserved characters, the sub-delimiters, `:@/` and `%`. */
 const PATH = new Set(`${UNRESERVED}!$&'()*+,;=:@/%`);
 
+/**
+ * How the query of a target is read; its path is read one way. `strict` is as RFC 3986 writes one.
+ * `as_written` leaves it as its client wrote it: every byte of ASCII that is seen, `!` to `~`, but
+ * the `#` of a fragment, so `|`, `[`, `]`, `{`, `}`, `"`, `<`, `>`, `\`, `^` and a backquote pass,
+ * and so does a `%` whatever follows it in a value. A control byte, a blank and a byte past ASCII are
+ * refused either way, so a target handed on as it is starts no second header and no second request,
+ * and so is a parameter whose name holds a `%`.
+ */
+export type QueryReading = 'strict' | 'as_written';
+
+/** Every way to read a query, in the order Rust lists them. */
+export const QUERY_READINGS: readonly QueryReading[] = Object.freeze([
+    'strict',
+    'as_written',
+] as const);
+
+/** What a query read as it was written holds: a byte of ASCII that is seen. A `#` is refused first. */
+const SEEN = /[!-~]/;
+
 /** Why a target is not in the normal form, and where: never the target, as a query may carry a token. */
 export class TargetError extends RefusedAt<TargetKind> {
     override readonly name = 'TargetError';
@@ -60,11 +79,15 @@ export class Target {
     }
 
     /**
-     * `raw` read as a request's target, within `most` bytes: a {@link TargetError} naming the first
-     * rule of the normal form it breaks, in the order {@link TargetKind} lists them, and the first
-     * byte that breaks it. Every byte before that byte is ASCII, so its place is its byte.
+     * `raw` read as a request's target, within `most` bytes, its query as `query` says: a
+     * {@link TargetError} naming the first rule of the normal form it breaks, in the order
+     * {@link TargetKind} lists them, and the first byte that breaks it. Every byte before that byte is ASCII, so its place is its byte.
      */
-    static read(raw: string, most: number = Target.MOST_BYTES): Target {
+    static read(
+        raw: string,
+        most: number = Target.MOST_BYTES,
+        query: QueryReading = 'strict',
+    ): Target {
         if (longerThan(raw, most)) {
             throw new TargetError('too_long', most);
         }
@@ -77,7 +100,7 @@ export class Target {
         }
         const ask = raw.indexOf('?');
         const target = new Target(raw, ask === -1 ? raw.length : ask);
-        target.#check();
+        target.#check(query === 'as_written');
         return target;
     }
 
@@ -119,8 +142,11 @@ export class Target {
             });
     }
 
-    /** The rules of the normal form after the first two, each asked in turn. */
-    #check(): void {
+    /**
+     * The rules of the normal form after the first two, each asked in turn, the query's characters
+     * and escapes left where it is read `asWritten`.
+     */
+    #check(asWritten: boolean): void {
         const raw = this.#written;
         const segment = segmentFault(this.path());
         if (segment !== undefined) {
@@ -129,11 +155,12 @@ export class Target {
         for (let at = 0; at < raw.length; at++) {
             const character = raw.charAt(at);
             // The first `?` ends the path, so each `?` is the query's.
-            if (!PATH.has(character) && character !== '?') {
+            const held = PATH.has(character) || character === '?';
+            if (!held && !(asWritten && at > this.#pathEnd && SEEN.test(character))) {
                 throw new TargetError('character', at);
             }
         }
-        escapeFault(raw, this.#pathEnd);
+        escapeFault(raw, this.#pathEnd, asWritten);
         for (const [start, piece] of this.#rawSegments()) {
             try {
                 percentDecodeText(piece);
@@ -214,9 +241,10 @@ function segmentFault(path: string): number | undefined {
 
 /**
  * A {@link TargetError} at the first fault of an escape in `raw`: a `%` without two hexadecimal
- * digits, a backslash or a control character in the path, or a byte that needs no escape.
+ * digits, a backslash or a control character in the path, or a byte that needs no escape. An escape
+ * of the query is held to its two digits alone, and to nothing where the query is read `asWritten`.
  */
-function escapeFault(raw: string, pathEnd: number): void {
+function escapeFault(raw: string, pathEnd: number, asWritten: boolean): void {
     // The path's escapes come before the query's, so each is asked of in the order they stand.
     for (const { index: at } of raw.slice(0, pathEnd).matchAll(/%/g)) {
         const code = escaped(raw, at);
@@ -230,6 +258,9 @@ function escapeFault(raw: string, pathEnd: number): void {
         if (`${UNRESERVED}%`.includes(named)) {
             throw new TargetError('needless_escape', at);
         }
+    }
+    if (asWritten) {
+        return;
     }
     for (const { index: at } of raw.slice(pathEnd).matchAll(/%/g)) {
         escaped(raw, pathEnd + at);
