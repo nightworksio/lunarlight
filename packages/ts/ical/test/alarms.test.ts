@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { type Alarms, Found, fired } from '../src/fired.ts';
 import {
@@ -524,6 +524,31 @@ function manyAlarms(before: number, more: number): Calendar {
         'END:VEVENT',
     );
 }
+
+test('an alarm set at a moment is looked at once, however many times its event has', () => {
+    const daily = calendar(
+        'BEGIN:VEVENT',
+        'DTSTART:20260101T000000Z',
+        'RRULE:FREQ=DAILY',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20260101T120000Z',
+        'END:VALARM',
+        'END:VEVENT',
+    );
+    const trigger = vi.spyOn(Alarm.prototype, 'trigger');
+    const alarms = daily.alarms(
+        window('2026-01-01T00:00:00Z', '2026-04-01T00:00:00Z'),
+        () => undefined,
+    );
+    const looked = trigger.mock.calls.length;
+    trigger.mockRestore();
+    expect(alarms.fired.map((firing) => firing.at.toISOString())).toEqual([
+        '2026-01-01T12:00:00.000Z',
+    ]);
+    // Once for how far the alarms reach, and once to take it from those set from a time.
+    expect(looked).toBe(2);
+});
 
 test('the instants worked out for alarms are bounded, in the window or not', () => {
     // The 5,003 times from the 2nd are expanded, and the one 5,000 days on is the one whose alarm
