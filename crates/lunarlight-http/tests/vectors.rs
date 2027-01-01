@@ -502,6 +502,10 @@
 //! `character`, `hyphen` or `numeric`.
 
 #[cfg(test)]
+#[path = "vectors/authorized.rs"]
+mod authorized;
+
+#[cfg(test)]
 #[path = "vectors/poll.rs"]
 mod poll;
 
@@ -567,14 +571,14 @@ mod runner {
         graphql_endpoint, has_login, host_and_port, origin_of, without_login,
     };
     use lunarlight_http::reference::resolve;
-    use lunarlight_http::{Authorization, HttpError, Target, UnansweredKind};
     use lunarlight_http::{
         Base, Headers, HostName, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
         mail_date, write_http_date,
     };
-    use lunarlight_http::{Credential, IdempotencyKey, Refusal};
     use lunarlight_http::{Form, form, host, percent};
-    use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_http::{HttpError, Target, UnansweredKind};
+    use lunarlight_http::{IdempotencyKey, Refusal};
+    use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value as Json, json};
 
@@ -743,9 +747,12 @@ mod runner {
             "next" => crate::link::next_page(input),
             "unanswered" => unanswered(case, input),
             "call" => crate::call::answer(case, input),
-            "authorization" if case.starts_with("authorization/write/") => basic(input),
-            "authorization" => authorization(input),
-            "credential" => crate::bound::header(case, input).unwrap_or_else(|| credential(input)),
+            "authorization" if case.starts_with("authorization/write/") => {
+                crate::authorized::basic(input)
+            }
+            "authorization" => crate::authorized::authorization(input),
+            "credential" => crate::bound::header(case, input)
+                .unwrap_or_else(|| crate::authorized::credential(input)),
             "bound" => crate::bound::answer(case, input),
             "target" => target(input),
             "idempotency" => idempotency(case, input),
@@ -788,59 +795,6 @@ mod runner {
             } }),
             Err(refused) => json!({ "ok": { "kind": refused.kind(), "at": refused.at() } }),
         }
-    }
-
-    /// The answer to a vector below `credential/`.
-    fn credential(input: &Input) -> Json {
-        let text = input
-            .credential
-            .clone()
-            .expect("the vector names a credential");
-        let held = Secret::named_if(input.named.as_deref(), text);
-        let credential = match Credential::new(held) {
-            Ok(credential) => credential,
-            Err(refused) => return json!({ "error": refused.kind(), "at": refused.at() }),
-        };
-        // A scheme is a word of the caller's code, so the vectors name the
-        // ones the crates write.
-        let value = match input.scheme.as_deref() {
-            None => credential.value(),
-            Some("Bearer") => credential.under("Bearer"),
-            Some("Bot") => credential.under("Bot"),
-            Some("token") => credential.under("token"),
-            Some(other) => panic!("{other} is no scheme the vectors write"),
-        };
-        json!({ "ok": { "value": value.expose().as_str(), "shown": value.redacted() } })
-    }
-
-    /// The answer to a vector below `authorization/write/`.
-    fn basic(input: &Input) -> Json {
-        let password = input.password.clone().expect("the vector names a password");
-        let password = Secret::named_if(input.named.as_deref(), password);
-        let user = input.user.as_deref().expect("the vector names a user");
-        let written = Authorization::basic_header(user, &password)
-            .map(|value| json!({ "value": value.expose().as_str(), "shown": value.redacted() }));
-        json!({ "ok": written })
-    }
-
-    /// The answer to a vector below `authorization/read/`.
-    fn authorization(input: &Input) -> Json {
-        let headers = input.headers.clone().expect("the vector names headers");
-        let read = Authorization::read(&Headers::received(headers)).map(|credentials| {
-            let parameters = credentials
-                .parameters()
-                .map(|(name, value)| json!([name, value.expose()]));
-            json!({
-                "scheme": credentials.scheme(),
-                "token68": credentials.token68().map(Secret::expose),
-                "parameters": parameters.collect::<Vec<_>>(),
-                "bearer": credentials.bearer().map(Secret::expose),
-                "basic": credentials
-                    .basic()
-                    .map(|(user, password)| json!([user.expose(), password.expose()])),
-            })
-        });
-        json!({ "ok": read })
     }
 
     /// The answer to a vector of `case` below `unanswered/`.
