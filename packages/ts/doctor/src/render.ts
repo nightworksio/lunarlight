@@ -1,10 +1,13 @@
 // A report, written for a person and for a GitHub Actions run. What a report says is the same in
 // each, and in its JSON: only who reads it differs.
 import { type Level, annotation } from '@nightworksio/lunarlight-ci';
-import { shownLines } from '@nightworksio/lunarlight-shown';
+import type { Message } from '@nightworksio/lunarlight-said';
+import { columns, shown, shownLines } from '@nightworksio/lunarlight-shown';
 
 import type { Location, Status } from './finding.ts';
+import * as messages from './messages.ts';
 import type { Checked, Report } from './report.ts';
+import { type Say, words } from './words.ts';
 
 /** What a line begins with when it continues the value of the line above. */
 const CONTINUED = '  | ';
@@ -32,29 +35,50 @@ function lines(lead: string, text: string): string {
 }
 
 /**
- * A report as lines for a person to read: each check under its status, id and title, and a last
- * line that counts them, since the end of the output is what a terminal still shows.
+ * What each part of a finding begins its line with: its name as `say` puts it, padded to the widest
+ * of them, so that what follows lines up.
  */
-export function text(report: Report): string {
+function leads(say: Say | undefined): readonly [string, string, string, string] {
+    const named = (message: Message): string => shown(words(message, say));
+    const [what, means] = [named(messages.fieldWhat()), named(messages.fieldMeans())];
+    const [todo, at] = [named(messages.fieldTodo()), named(messages.fieldAt())];
+    const widest = Math.max(columns(what), columns(means), columns(todo), columns(at));
+    const lead = (name: string): string => `  ${name}:${' '.repeat(widest - columns(name))} `;
+    return [lead(what), lead(means), lead(todo), lead(at)];
+}
+
+/**
+ * A report as lines for a person to read: each check under its status, id and title, and a last
+ * line that counts them, since the end of the output is what a terminal still shows. Each word it
+ * says itself is as `say` puts it, and in English where that has none for it.
+ */
+export function text(report: Report, say?: Say): string {
+    const [what, means, todo, at] = leads(say);
     let out = '';
     for (const { id, title, finding } of report.checks) {
         out += lines(tag(finding.status), `${id}: ${title}`);
-        out += lines('  what:  ', finding.what);
+        out += lines(what, finding.what);
         if (finding.means !== undefined) {
-            out += lines('  means: ', finding.means);
+            out += lines(means, finding.means);
         }
         if (finding.todo !== undefined) {
-            out += lines('  todo:  ', finding.todo);
+            out += lines(todo, finding.todo);
         }
         if (finding.location !== undefined) {
-            out += lines('  at:    ', finding.location.toString());
+            out += lines(at, finding.location.toString());
         }
         for (const evidence of finding.evidence) {
             out += lines('  - ', `${evidence.name}: ${evidence.printed()}`);
         }
     }
-    const counts = `${report.count('fail')} failed, ${report.count('warn')} warned, ${report.count('ok')} ok, ${report.count('skip')} skipped`;
-    return out + lines(tag(report.status), `${report.name}: ${counts}`);
+    const counted = messages.counted(
+        report.name,
+        report.count('fail'),
+        report.count('warn'),
+        report.count('ok'),
+        report.count('skip'),
+    );
+    return out + lines(tag(report.status), words(counted, say));
 }
 
 /** The workflow command that annotates a check of `status`, where one does. */

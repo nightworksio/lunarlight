@@ -6,12 +6,16 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { FAILURES, GRADED, STATUSES, STEP_SUMMARY, VERSION } from '../src/index.ts';
-import { LATE } from '../src/report.ts';
+import { lateMeans, lateTodo, lateWhat } from '../src/messages.ts';
 
 test('the constants are the Rust crate’s', () => {
     expect({
         EXIT_CODES: { FAILURES, GRADED },
-        LATE,
+        LATE: [
+            lateWhat(0).english.replace(' 0 ', ' {ms} '),
+            lateMeans().english,
+            lateTodo().english,
+        ],
         STATUSES,
         STEP_SUMMARY,
         VERSION,
