@@ -2,10 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { afterEach, expect, test } from 'vitest';
 
 import { StatementError, detect, read, useWasm, whyNot } from '../src/index.ts';
-import { VERSION } from '../src/read.ts';
+import { VERSION } from '../src/wasm.ts';
 import { cases } from './workerd.ts';
 
 afterEach(async () => {
@@ -191,4 +192,19 @@ test('a refusal says why, and the call made last decides whichever settles first
     expect(await early).toBe(false);
     expect(whyNot()).toBeUndefined();
     expect(detect(new Uint8Array([1]))).toBe('mt940');
+});
+
+test('a module that broke off reads nothing more', async () => {
+    const { module, asked } = fake();
+    await useWasm({
+        ...module,
+        detect: () => {
+            throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+        },
+    });
+    expect(read(new Uint8Array([1]), { year: 2026 })).toEqual(answered);
+    expect(() => detect(new Uint8Array([1]))).toThrow(Fault);
+    expect(() => read(new Uint8Array([1]), { year: 2026 })).toThrow(Fault);
+    expect(asked).toHaveLength(1);
+    expect(whyNot()).toContain('the module broke off');
 });

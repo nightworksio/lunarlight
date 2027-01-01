@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { afterEach, expect, test } from 'vitest';
 
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { vectorsOf } from '../../tools/files.ts';
@@ -541,4 +542,39 @@ test('a module without a part of redact is refused', async () => {
             `the module exports no ${part}: it is not started, or was built without redact`,
         );
     }
+});
+
+test('a module that broke off answers nothing more, through anything that was made of it', async () => {
+    const trapping = (): never => {
+        throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+    };
+    expect(await useWasm({ ...fake(), isReference: trapping })).toBe(true);
+    const redactor = new Redactor();
+    const stream = redactor.stream();
+    const gate = new Gate([new Secret('hunter2')]);
+    const alike = new Alike();
+    expect(redactor.text('token=a')).toBe('token=[REDACTED]');
+    const asks: (() => unknown)[] = [
+        // The first breaks it off, and each after it is asked of a module that did.
+        () => reference.isReference('SERVER_TOKEN'),
+        () => redactor.text('token=a'),
+        () => redactor.taken('token=a'),
+        () => redactor.scan('token=a'),
+        () => redactor.value({ token: 'a' }),
+        () => redactor.stream(),
+        () => stream.push(new Uint8Array([0x61])),
+        () => stream.finish(),
+        () => gate.finds('hunter2'),
+        () => alike.difference([1], [2]),
+        () => spelled('a', 'base64'),
+        () => spellings(new Secret('a')),
+        () => holdsKey({ named: ['pin'] }, 'PIN'),
+        () => new Redactor(),
+        () => new Gate([new Secret('hunter2')]),
+        () => new Alike(),
+    ];
+    for (const [at, ask] of asks.entries()) {
+        expect(ask, String(at)).toThrow(Fault);
+    }
+    expect(whyNot()).toContain('the module broke off');
 });

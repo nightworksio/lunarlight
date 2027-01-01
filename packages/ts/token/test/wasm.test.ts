@@ -243,3 +243,20 @@ test("the module's refusals are read as the package's, and what is none of its k
     expect(await useWasm(throwing(other))).toBe(true);
     await expect(codes.mint('sign-in', 'ada')).rejects.toBe(other);
 });
+
+test('a module that broke off mints and reads nothing more', async () => {
+    const module = fake();
+    await useWasm({
+        ...module,
+        tokenRandom: () => {
+            throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+        },
+    });
+    expect(() => Token.random()).toThrow(Fault);
+    await expect(
+        Signing.hmac('k1', KEY).mint(NOW, { purpose: 'invite', lasts: 60 }),
+    ).rejects.toThrow(Fault);
+    await expect(Codes.of(KEY).kept('sign-in', 'ada', '123456')).rejects.toThrow(Fault);
+    expect(module.asked).toEqual([]);
+    expect(whyNot()).toContain('the module broke off');
+});

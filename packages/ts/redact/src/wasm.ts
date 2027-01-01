@@ -1,6 +1,12 @@
 // The wasm module as this package's engine: what the package hands it, and how its answers are read.
 
-import { handoff, through as handed } from '@nightworksio/lunarlight-handoff';
+import {
+    type Exports,
+    type UseWasm,
+    type WhyNot,
+    handoff,
+    through as handed,
+} from '@nightworksio/lunarlight-handoff';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
 
 import type { Engine, Options, Sighting, Stream } from './engine.ts';
@@ -22,8 +28,7 @@ export const VERSION = '0.0.0';
  * beside the rules, which name it by its place there, with its name at the same place in `names`:
  * the module holds it as a secret from there, and no secret is written into JSON.
  */
-interface Module {
-    readonly versions: () => string;
+interface Module extends Exports {
     readonly Redactor: new (rules: string, values: string[], names: Named) => Made;
     readonly Gate: new (values: string[]) => Finds;
     readonly Alike: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Compares;
@@ -84,18 +89,14 @@ const taken = handoff<Module>('redact', VERSION, [
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without
- * the redactor or of another version is refused, and the package's own code is used, which answers
- * the same: {@link whyNot} says which of those it was. The call made last decides, whichever settles
- * first, and one that is refused puts the package's own code back.
+ * the redactor, of another version or broken off is refused, and the package's own code is used,
+ * which answers the same: {@link whyNot} says which of those it was. The call made last decides,
+ * whichever settles first, and one that is refused puts the package's own code back.
  */
-export function useWasm(given: unknown): Promise<boolean> {
-    return taken.use(given);
-}
+export const useWasm: UseWasm = taken.useWasm;
 
-/** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
-export function whyNot(): string | undefined {
-    return taken.whyNot();
-}
+/** Why no module answers, in words for a log, or nothing where one does. */
+export const whyNot: WhyNot = taken.whyNot;
 
 /** The engine of a redactor made now, from `options`. */
 export function engine(options: Options): Engine {
@@ -106,7 +107,11 @@ export function engine(options: Options): Engine {
 /** The module's gate for `values`, where a module is in use. */
 export function gateOf(values: readonly string[]): Finds | undefined {
     const module = taken.module();
-    return module === undefined ? undefined : through(() => new module.Gate([...values]));
+    if (module === undefined) {
+        return undefined;
+    }
+    const gate = through(module, () => new module.Gate([...values]));
+    return { finds: (text) => through(module, () => gate.finds(text)) };
 }
 
 /**
@@ -119,12 +124,17 @@ export function alikeOf(
     moments: boolean,
 ): Compares | undefined {
     const module = taken.module();
+    if (module === undefined) {
+        return undefined;
+    }
     const lengths = [...hex].filter(
         (digits) => Number.isInteger(digits) && digits >= 1 && digits < 2 ** 32,
     );
-    return module === undefined
-        ? undefined
-        : new module.Alike(uuids, Uint32Array.from(lengths), moments);
+    const alike = through(
+        module,
+        () => new module.Alike(uuids, Uint32Array.from(lengths), moments),
+    );
+    return { difference: (held, again) => through(module, () => alike.difference(held, again)) };
 }
 
 /**
@@ -135,7 +145,7 @@ export function spelledBy(value: string, spelling: string): string | undefined {
     const module = taken.module();
     return module === undefined
         ? undefined
-        : through(() => module.spelled(spelling, value, undefined));
+        : through(module, () => module.spelled(spelling, value, undefined));
 }
 
 /**
@@ -148,7 +158,9 @@ export function spellingsBy(
     eitherCase: boolean,
 ): string[] | undefined {
     const module = taken.module();
-    return module === undefined ? undefined : module.spellings(value, name, eitherCase);
+    return module === undefined
+        ? undefined
+        : through(module, () => module.spellings(value, name, eitherCase));
 }
 
 /** Whether the module holds one of `keys` to be `name`, where one is in use. */
@@ -156,17 +168,19 @@ export function holdsKeyBy(keys: Keys, name: string): boolean | undefined {
     const module = taken.module();
     return module === undefined
         ? undefined
-        : through(() => module.holdsKey(JSON.stringify(writtenKeys(keys)), name));
+        : through(module, () => module.holdsKey(JSON.stringify(writtenKeys(keys)), name));
 }
 
 /** Whether the module holds `name`, a text's UTF-8, to be the name of a secret, where one is in use. */
 export function isReferenceBy(name: Uint8Array): boolean | undefined {
-    return taken.module()?.isReference(name);
+    const module = taken.module();
+    return module === undefined ? undefined : through(module, () => module.isReference(name));
 }
 
 /** A redactor of the module. */
 class Wasm implements Engine {
     readonly marker: string;
+    readonly #module: Module;
     readonly #made: Made;
 
     constructor(module: Module, options: Options) {
@@ -174,27 +188,33 @@ class Wasm implements Engine {
         const values: string[] = [];
         const names: Named = [];
         const rules = JSON.stringify(written(options, values, names));
-        this.#made = through(() => new module.Redactor(rules, values, names));
+        this.#module = module;
+        this.#made = through(module, () => new module.Redactor(rules, values, names));
+    }
+
+    /** What `call` asks of the module's redactor. */
+    #ask<T>(call: (made: Made) => T): T {
+        return through(this.#module, () => call(this.#made));
     }
 
     text(given: string, report: Report): string {
-        const { text, report: fired } = read(this.#made.text(given));
+        const { text, report: fired } = read(this.#ask((made) => made.text(given)));
         // Where nothing fired, nothing changed: what was given is answered, halves of characters and
         // all, which the module reads as UTF-8 and so as U+FFFD.
         return added(report, fired) ? text : given;
     }
 
     taken(given: string): string[] {
-        return this.#made.taken(given);
+        return this.#ask((made) => made.taken(given));
     }
 
     scan(given: string): Sighting[] {
-        return JSON.parse(this.#made.scan(given)) as Sighting[];
+        return JSON.parse(this.#ask((made) => made.scan(given))) as Sighting[];
     }
 
     value(value: unknown, report: Report): unknown {
         const json = JSON.stringify(value);
-        const { value: out, report: fired } = read(through(() => this.#made.value(json)));
+        const { value: out, report: fired } = read(this.#ask((made) => made.value(json)));
         added(report, fired);
         return out;
     }
@@ -202,43 +222,53 @@ class Wasm implements Engine {
     keyed(name: string): boolean {
         // The module answers a value and not this, so it is asked for one: what is under the name
         // comes back as the marker, a text, only where a key's rule removed it.
-        const { value } = read(this.#made.value(JSON.stringify({ [name]: {} })));
+        const json = JSON.stringify({ [name]: {} });
+        const { value } = read(this.#ask((made) => made.value(json)));
         return typeof Object.values(value as object)[0] === 'string';
     }
 
     stream(longestLine: number | undefined): Stream {
-        return new Streamed(this.#made.stream(longestLine));
+        return new Streamed(
+            this.#module,
+            this.#ask((made) => made.stream(longestLine)),
+        );
     }
 }
 
 /** A stream of the module, whose report is kept as the package's own stream keeps its. */
 class Streamed implements Stream {
     readonly report: Report = new Map();
+    readonly #module: Module;
     readonly #running: Running;
 
-    constructor(running: Running) {
+    constructor(module: Module, running: Running) {
+        this.#module = module;
         this.#running = running;
     }
 
     push(piece: Uint8Array): Uint8Array {
-        const out = this.#running.push(piece);
-        this.#told();
-        return out;
+        return this.#told((running) => running.push(piece));
     }
 
     finish(): Uint8Array {
-        const out = this.#running.finish();
-        this.#told();
-        return out;
+        return this.#told((running) => running.finish());
     }
 
-    /** What the module's stream has removed so far, which is every count there is. */
-    #told(): void {
-        const fired = JSON.parse(this.#running.report()) as Record<string, number>;
+    /**
+     * What `call` asks of the module's stream, and its report after: what it has removed so far,
+     * which is every count there is.
+     */
+    #told(call: (running: Running) => Uint8Array): Uint8Array {
+        const out = through(this.#module, () => call(this.#running));
+        const fired = JSON.parse(through(this.#module, () => this.#running.report())) as Record<
+            string,
+            number
+        >;
         for (const [rule, times] of Object.entries(fired)) {
             this.report.set(rule, times);
         }
         inOrder(this.report);
+        return out;
     }
 }
 
@@ -314,12 +344,12 @@ function added(report: Report, fired: Record<string, number>): boolean {
 }
 
 /**
- * What `call` answers, or what the package's own code throws for what the module threw: a
+ * What `call` asks of `module`, or what the package's own code throws for what the module threw: a
  * {@link RuleError} or {@link TooMany} of the same kind, or a `TypeError` where what was handed over could not be read,
  * which is the caller's mistake.
  */
-function through<T>(call: () => T): T {
-    return handed(call, (kind, said) => {
+function through<T>(module: Module, call: () => T): T {
+    return handed(module, call, (kind, said) => {
         switch (kind) {
             case 'marker':
             case 'pattern':

@@ -135,3 +135,18 @@ test("what is none of the module's kinds is not read as the package's", async ()
     ).toBe(true);
     expect(() => Limits.of().standing(0, 0, 0)).toThrow(other);
 });
+
+test('a module that broke off draws and judges nothing more', async () => {
+    const module = fake();
+    await useWasm({
+        ...module,
+        sessionKey: () => {
+            throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+        },
+    });
+    expect(() => SessionKey.of('id')).toThrow(Fault);
+    expect(() => SessionId.draw()).toThrow(Fault);
+    expect(() => Limits.of().standing(0, 0, 0)).toThrow(Fault);
+    expect(module.asked).toEqual([]);
+    expect(whyNot()).toContain('the module broke off');
+});

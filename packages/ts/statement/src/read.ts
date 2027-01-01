@@ -1,7 +1,6 @@
 // Detecting and reading a file: by the wasm module where it is given one, which answers the same and
 // sooner, and otherwise by this package's own reader.
 
-import { handoff, through } from '@nightworksio/lunarlight-handoff';
 import { nearest } from '@nightworksio/lunarlight-named';
 
 import * as messages from './messages.ts';
@@ -9,16 +8,11 @@ import { check } from './own/check.ts';
 import { DEFAULTS, EARLIEST_YEAR, type Held, LATEST_YEAR } from './own/limit.ts';
 import { detect as detected, readAs } from './own/format.ts';
 import { written as answered } from './own/model.ts';
-import { notThisFormat, refusal } from './own/refused.ts';
+import { notThisFormat } from './own/refused.ts';
 import type { Format, Read } from './statement.ts';
+import { detectedBy, handed, readBy } from './wasm.ts';
 
 export { StatementError } from './error.ts';
-
-/**
- * The version of this package. A module is used only where it carries the reader at this version,
- * since one of another version may answer otherwise.
- */
-export const VERSION = '0.0.0';
 
 /**
  * The most a file may hold before it is refused, of each thing the reader counts. Each that is left
@@ -47,34 +41,6 @@ export interface Options {
     readonly limits?: Limits | undefined;
 }
 
-/** What this package asks of the module. */
-interface Module {
-    readonly versions: () => string;
-    readonly detect: (bytes: Uint8Array) => string | undefined;
-    readonly readStatements: (bytes: Uint8Array, options: string) => string;
-}
-
-const taken = handoff<Module>('statement', VERSION, ['detect', 'readStatements']);
-
-/**
- * Makes this package read with the wasm module, where it carries the reader at this package's
- * version, and answers whether it does.
- *
- * Give it the module's exports once the module is started, or a promise of them, such as
- * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
- * reader or of another version is refused, and this package's own reader, which answers the same,
- * reads until one is given: {@link whyNot} says which of those it was. The call made last decides,
- * whichever settles first.
- */
-export function useWasm(given: unknown): Promise<boolean> {
-    return taken.use(given);
-}
-
-/** Why no module reads, in words for a log, or nothing where one does. */
-export function whyNot(): string | undefined {
-    return taken.whyNot();
-}
-
 /** The formats there are, by their name. */
 const FORMATS: readonly Format[] = [
     'camt052',
@@ -94,10 +60,8 @@ const FORMATS: readonly Format[] = [
  * and does not read the whole of it.
  */
 export function detect(bytes: Uint8Array): Format | null {
-    const module = taken.module();
-    return module === undefined
-        ? detected(bytes)
-        : ((module.detect(bytes) as Format | undefined) ?? null);
+    const module = handed();
+    return module === undefined ? detected(bytes) : detectedBy(module, bytes);
 }
 
 /**
@@ -111,17 +75,11 @@ export function detect(bytes: Uint8Array): Format | null {
  */
 export function read(bytes: Uint8Array, options: Options): Read {
     const { format, year, limits } = options;
-    const module = taken.module();
+    const module = handed();
     if (module === undefined) {
         return own(bytes, format, year, limits);
     }
-    // The limits as they were given, so that the module refuses one there is not, as this
-    // package's own reader does.
-    const written = JSON.stringify({ format, year, limits });
-    return through(
-        () => JSON.parse(module.readStatements(bytes, written)) as Read,
-        (kind, _english, detail) => refusal(kind, detail),
-    );
+    return readBy(module, bytes, options);
 }
 
 /** What this package's own reader answers, as the module would. */

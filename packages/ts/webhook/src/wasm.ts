@@ -5,9 +5,13 @@ import { sameAscii } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import {
     type Detail,
+    type Exports,
+    type RequireWasm,
+    type UseWasm,
+    type WhyNot,
     handoff,
+    settled,
     through as handed,
-    translated,
 } from '@nightworksio/lunarlight-handoff';
 import { type IdToken, checkIdToken } from '@nightworksio/lunarlight-openid';
 import { type Checked, nearest, tokenOf, writtenAt } from '@nightworksio/lunarlight-openid/token';
@@ -55,8 +59,7 @@ export const VERSION = '0.0.0';
  * each by its place there: the module holds it as a secret from there, and no credential is written
  * into JSON.
  */
-interface Module {
-    readonly versions: () => string;
+interface Module extends Exports {
     readonly verify: (request: string, body: Uint8Array, secrets: string[]) => Handle;
     readonly verifyToken: (request: string, secrets: string[]) => Handle;
     readonly once: (
@@ -73,7 +76,7 @@ interface Module {
  * out, `webhook-id-token`, so that a Worker that verifies vendors' deliveries carries no rules and
  * no claim patterns.
  */
-interface IdTokens {
+interface IdTokens extends Exports {
     readonly checkBotFramework: (request: string, secrets: string[]) => Checked;
     readonly botFrameworkEndorsement: (jwks: string, channel: string) => string;
 }
@@ -82,7 +85,7 @@ interface IdTokens {
  * What this package asks of a module that signs. Signing is a part of the engine a build may leave
  * out, `webhook-sign`, so that a Worker that only verifies carries no signer.
  */
-interface Signing {
+interface Signing extends Exports {
     readonly sign: (request: string, body: Uint8Array, secrets: string[]) => string;
 }
 
@@ -105,8 +108,11 @@ const checking = handoff<IdTokens>('webhook-id-token', VERSION, [
 /** The module that signs, which a module that verifies may not be: see {@link Signing}. */
 const signing = handoff<Signing>('webhook-sign', VERSION, ['sign']);
 
-/** The module's delivery behind each one it verified, which `once` hands back to it. */
-const handles = new WeakMap<Verified, Handle>();
+/**
+ * The module's delivery behind each one it verified, and that module, which `once` hands it back to:
+ * another start of the module knows nothing of it.
+ */
+const handles = new WeakMap<Verified, { readonly asked: Module; readonly handle: Handle }>();
 
 /**
  * Makes {@link verify}, {@link verifyToken} and {@link once} use the wasm module from now on, where it
@@ -118,27 +124,24 @@ const handles = new WeakMap<Verified, Handle>();
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
- * verifier or of another version is refused, and the package's own code is used, which answers the
+ * verifier, of another version or broken off is refused, and the package's own code is used, which answers the
  * same: {@link whyNot} says which of those it was. The call made last decides, whichever settles
  * first, and one that is refused puts the package's own code back.
  *
  * With `required`, it is {@link requireWasm}.
  */
-export async function useWasm(
-    given: unknown,
-    options?: { readonly required?: boolean },
-): Promise<boolean> {
+export const useWasm: UseWasm = async (given, options) => {
     if (options?.required === true) {
         await requireWasm(given);
         return true;
     }
     const [verifies] = await Promise.all([
-        taken.use(given),
-        checking.use(given),
-        signing.use(given),
+        taken.useWasm(given),
+        checking.useWasm(given),
+        signing.useWasm(given),
     ]);
     return verifies;
-}
+};
 
 /**
  * Takes `given` as {@link useWasm} does, and from now on requires a module, so that the package's own
@@ -151,36 +154,30 @@ export async function useWasm(
  * {@link botFrameworkEndorsement} or {@link sign} throws a `ModuleRequired` when called, which
  * {@link whyNotCheckingIdTokens} and {@link whyNotSigning} say beforehand.
  */
-export async function requireWasm(given: unknown): Promise<void> {
+export const requireWasm: RequireWasm = async (given) => {
     await Promise.all([
-        taken.require(given),
+        taken.requireWasm(given),
         // What a build may leave out throws where it is called, and not here.
-        checking.require(given).catch(() => undefined),
-        signing.require(given).catch(() => undefined),
+        checking.requireWasm(given).catch(() => undefined),
+        signing.requireWasm(given).catch(() => undefined),
     ]);
-}
+};
 
-/** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
-export function whyNot(): string | undefined {
-    return taken.whyNot();
-}
+/** Why no module answers, in words for a log, or nothing where one does. */
+export const whyNot: WhyNot = taken.whyNot;
 
 /**
- * Why the package's own code checks the Bot Framework's token and no module, in words for a log, or
+ * Why no module checks the Bot Framework's token, in words for a log, or
  * nothing where one does. A module built with `webhook` and without `webhook-id-token` verifies a
  * delivery and does not check that token.
  */
-export function whyNotCheckingIdTokens(): string | undefined {
-    return checking.whyNot();
-}
+export const whyNotCheckingIdTokens: WhyNot = checking.whyNot;
 
 /**
- * Why the package's own code signs and no module, in words for a log, or nothing where one does. A
+ * Why no module signs, in words for a log, or nothing where one does. A
  * module built with `webhook` and without `webhook-sign` verifies and does not sign.
  */
-export function whyNotSigning(): string | undefined {
-    return signing.whyNot();
-}
+export const whyNotSigning: WhyNot = signing.whyNot;
 
 /**
  * Verifies that `delivery` is from the vendor `scheme` names or describes.
@@ -213,8 +210,9 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
         url: delivery.sent?.url,
     };
     return kept(
+        asked,
         under,
-        through(() => asked.verify(JSON.stringify(request), body, secrets)),
+        through(asked, () => asked.verify(JSON.stringify(request), body, secrets)),
     );
 }
 
@@ -256,7 +254,11 @@ export async function sign(
         method: outgoing.sent?.method,
         url: outgoing.sent?.url,
     };
-    const written = handed(() => asked.sign(JSON.stringify(request), body, secrets), unsigned);
+    const written = handed(
+        asked,
+        () => asked.sign(JSON.stringify(request), body, secrets),
+        unsigned,
+    );
     return JSON.parse(written) as SignedHeaders;
 }
 
@@ -291,8 +293,9 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         now: told(delivery.clock),
     };
     return kept(
+        asked,
         SCHEME,
-        through(() => asked.verifyToken(JSON.stringify(request), secrets)),
+        through(asked, () => asked.verifyToken(JSON.stringify(request), secrets)),
     );
 }
 
@@ -332,7 +335,10 @@ export async function verifyBotFramework(delivery: BotFrameworkDelivery): Promis
         channel: delivery.channel,
         now: told(delivery.clock),
     };
-    return tokenOf(through(() => asked.checkBotFramework(JSON.stringify(request), secrets)));
+    return tokenOf(
+        asked,
+        through(asked, () => asked.checkBotFramework(JSON.stringify(request), secrets)),
+    );
 }
 
 /**
@@ -351,7 +357,9 @@ export function botFrameworkEndorsement(jwks: unknown, channel: string): BotFram
     }
     // Keys that are not there are none, which is what JSON says with `null`.
     const written = JSON.stringify(jwks ?? null);
-    const named = JSON.parse(through(() => asked.botFrameworkEndorsement(written, channel))) as {
+    const named = JSON.parse(
+        through(asked, () => asked.botFrameworkEndorsement(written, channel)),
+    ) as {
         readonly endorsed: readonly (string | null)[];
         readonly passed_over: readonly string[];
     };
@@ -383,9 +391,8 @@ export async function once(
     if (Number.isNaN(last)) {
         throw new TypeError('a delivery is remembered until a time, and this is none');
     }
-    const module = taken.module();
-    const handle = handles.get(verified);
-    if (module === undefined || handle === undefined) {
+    const held = handles.get(verified);
+    if (taken.module() === undefined || held === undefined) {
         // One the module did not verify is the package's own to accept, as it answers the same.
         return ownOnce(verified, seen, until);
     }
@@ -405,9 +412,10 @@ export async function once(
         },
     };
     try {
-        await module.once(handle, watched, latest);
+        const { asked, handle } = held;
+        await settled(asked, () => asked.once(handle, watched, latest), refusal);
     } catch (error) {
-        throw failed ?? translated(error, refusal);
+        throw failed ?? error;
     }
     return verified;
 }
@@ -423,9 +431,8 @@ export async function once(
  * store's to log, because it may name a password.
  */
 export async function release(verified: Verified, seen: Pick<Seen, 'release'>): Promise<void> {
-    const module = taken.module();
-    const handle = handles.get(verified);
-    if (module === undefined || handle === undefined) {
+    const held = handles.get(verified);
+    if (taken.module() === undefined || held === undefined) {
         // One the module did not verify is the package's own to release, as it answers the same.
         return ownRelease(verified, seen);
     }
@@ -442,9 +449,10 @@ export async function release(verified: Verified, seen: Pick<Seen, 'release'>): 
         },
     };
     try {
-        await module.release(handle, watched);
+        const { asked, handle } = held;
+        await settled(asked, () => asked.release(handle, watched), refusal);
     } catch (error) {
-        throw failed ?? translated(error, refusal);
+        throw failed ?? error;
     }
 }
 
@@ -499,9 +507,9 @@ function told(clock: Clock): string {
     return writtenAt(clock.now());
 }
 
-/** What `handle` proves of a delivery checked under `scheme`, kept beside it for `once`. */
-function kept(scheme: string, handle: Handle): Verified {
-    const { proof, id, until, key, digest } = JSON.parse(handle.proven()) as {
+/** What `handle`, which `asked` gave, proves of a delivery checked under `scheme`, kept for `once`. */
+function kept(asked: Module, scheme: string, handle: Handle): Verified {
+    const { proof, id, until, key, digest } = JSON.parse(through(asked, () => handle.proven())) as {
         readonly proof: Verified['proof'];
         readonly id: string | null;
         readonly until: string | null;
@@ -516,12 +524,13 @@ function kept(scheme: string, handle: Handle): Verified {
         key,
         digest,
     };
-    handles.set(verified, handle);
+    handles.set(verified, { asked, handle });
     return verified;
 }
 
-function through<T>(call: () => T): T {
-    return handed(call, refusal);
+/** What `call` asks of `asked`, or the package's own refusal for what the module threw. */
+function through<T>(asked: Exports, call: () => T): T {
+    return handed(asked, call, refusal);
 }
 
 /**

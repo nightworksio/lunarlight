@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test } from 'vitest';
 
@@ -150,7 +151,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
 
 test('a token the module checked is the package’s own, and one that names no one has no subject', () => {
     const answered = (subject: string | null) =>
-        tokenOf({
+        tokenOf(fake().module, {
             said: () => JSON.stringify({ issuer: 'i', subject }),
             claim: (name) => (name === 'a' ? 'b' : undefined),
             id: () => 'openid:cd',
@@ -291,4 +292,27 @@ test('a module that does not match is refused, says why, and the package checks 
     expect(whyNot()).toBeUndefined();
     expect(await checkIdToken(check)).toBeInstanceOf(IdToken);
     expect(asked).toHaveLength(1);
+});
+
+test('a module that broke off answers nothing more, and neither does a token it checked', async () => {
+    const { module, asked } = fake();
+    let trapping = false;
+    await useWasm({
+        ...module,
+        openidScreen: (request: string, secrets: string[]) => {
+            if (trapping) {
+                throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+            }
+            return module.openidScreen(request, secrets);
+        },
+    });
+    const token = await checkIdToken(check);
+    expect(token.claim('repository')).toBe('org/plugin');
+    expect(screenIdToken(check).issuer).toBe('i');
+    trapping = true;
+    expect(() => screenIdToken(check)).toThrow(Fault);
+    await expect(checkIdToken(check)).rejects.toThrow(Fault);
+    expect(() => token.claim('repository')).toThrow(Fault);
+    expect(asked).toHaveLength(2);
+    expect(whyNot()).toContain('the module broke off');
 });

@@ -1,6 +1,7 @@
 // What the package hands a module and how it reads the answers, with a module of its own making that
 // answers with the package's own code: every ceremony of the vectors, the relying party's settings
 // written as the crate reads them, and the module's refusals read as the package's.
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { type Exports, counted, reaching } from '../../tools/module.ts';
@@ -209,6 +210,25 @@ describe('a relying party handed a module', () => {
             expect(said.clientExtensionResults).toEqual(extensions);
         }
         expect(module.asked).toHaveLength(2);
+    });
+
+    test('begins and checks nothing more once its module broke off', async () => {
+        const module = fake();
+        await useWasm({
+            ...module,
+            webauthnBeginAuthentication: () => {
+                throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+            },
+        });
+        const { configuration, ceremony, response, now } = registration(
+            'registration/real/py_webauthn/android-key-pixel-8a.json',
+        );
+        const party = RelyingParty.fromJson(configuration);
+        expect(() => party.beginAuthentication(NOW)).toThrow(Fault);
+        expect(() => party.beginRegistration(NOW, USER)).toThrow(Fault);
+        await expect(party.register(ceremony, response, now)).rejects.toThrow(Fault);
+        expect(module.asked).toEqual([]);
+        expect(whyNot()).toContain('the module broke off');
     });
 
     test('is not handed a module without any one of the functions it asks for', async () => {
