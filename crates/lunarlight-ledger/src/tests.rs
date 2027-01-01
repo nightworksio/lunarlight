@@ -77,6 +77,18 @@ fn the_last_instant_since_it_ran_and_no_later_than_now_is_due() {
     assert_eq!(due(&when, ms(30), at(59)), None);
     // An instant a clock ahead wrote is not due until now reaches it.
     assert_eq!(due(&when, ms(3_600), at(600)), None);
+    // One long ago is found by halves, whatever lies between: here a schedule
+    // whose instants are bunched, each minute of each Monday, on a Thursday.
+    let first = Timestamp::MIN.as_millisecond();
+    assert_eq!(due(&when, first, at(605)), Some(at(600)));
+    let mondays: When = utc("* * * * 1").unwrap().into();
+    let last = "2025-12-29T23:59:00Z".parse().unwrap();
+    assert_eq!(due(&mondays, first, at(605)), Some(last));
+    let yearly: When = utc("@yearly").unwrap().into();
+    assert_eq!(
+        due(&yearly, first, at(-1)),
+        Some("2025-01-01T00:00:00Z".parse().unwrap())
+    );
     // One no instant can be is never due.
     assert_eq!(due(&when, i64::MIN, at(600)), None);
 }
@@ -319,6 +331,61 @@ async fn a_wake_that_cannot_be_written_read_or_claimed_is_refused_and_still_due(
     assert!(matches!(unread, Err(LedgerError::Store(_))));
 }
 
+/// What walks every instant there is between the two, which [`due`] does not.
+#[test]
+fn the_last_instant_found_by_halves_is_the_last_there_is() {
+    for cron in ["* * * * *", "*/7 * * * *", "0 3 * * *", "1,2,50 4 * * 1,4"] {
+        let when: When = utc(cron).unwrap().into();
+        for (from, now) in [(0, 86_400 * 8), (30, 40_000), (59, 61), (7_000, 90_061)] {
+            let walked = when
+                .fires(at(from))
+                .take_while(|fire| *fire <= at(now))
+                .last();
+            assert_eq!(
+                due(&when, ms(from), at(now)),
+                walked,
+                "{cron}, {from} to {now}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_job_has_so_many_wakes_and_one_more_is_refused_and_another_s_is_not() {
+    let ledger = laid_out().await;
+    for instant in 0..MOST_WAKES {
+        ledger.wake("post", at(instant)).await.unwrap();
+    }
+    let full = ledger.wake("post", at(MOST_WAKES)).await.unwrap_err();
+    assert!(matches!(full, LedgerError::Full));
+    assert_eq!(full.kind(), "full");
+    assert_eq!(full.to_string(), full.said());
+    assert!(full.source().is_none());
+    // One it has is held, and so is one of another job.
+    ledger.wake("post", at(0)).await.unwrap();
+    ledger.wake("sweep", at(MOST_WAKES)).await.unwrap();
+    // A run takes those that have come, which leaves room.
+    let run = ledger.take_wake("post", at(0), at(0)).await.unwrap();
+    assert_eq!(run, Taken::Run(at(0)));
+    ledger.wake("post", at(MOST_WAKES)).await.unwrap();
+}
+
+#[tokio::test]
+async fn the_wakes_of_a_job_no_program_has_are_forgotten_a_day_after_they_came() {
+    let ledger = laid_out().await;
+    for (job, instant) in [("gone", 0), ("gone", 60), ("post", 0)] {
+        ledger.wake(job, at(instant)).await.unwrap();
+    }
+    assert_eq!(ledger.forget(&["post"], at(86_399)).await.unwrap(), 0);
+    assert_eq!(ledger.forget(&["post"], at(86_400)).await.unwrap(), 1);
+    let left = [("post".to_owned(), 0), ("gone".to_owned(), 60)];
+    assert_eq!(woken(&ledger).await, left);
+    assert_eq!(ledger.forget(&[], at(200_000)).await.unwrap(), 2);
+    run_sql(&ledger.sql, "DROP TABLE lunarlight_wakes").await;
+    let refused = ledger.forget(&[], at(0)).await;
+    assert!(matches!(refused, Err(LedgerError::Store(_))));
+}
+
 #[tokio::test]
 async fn a_wake_at_either_end_of_time_is_read_back_and_holds_back_no_other() {
     let ledger = laid_out().await;
@@ -521,13 +588,17 @@ async fn the_statements_bind_each_value_where_the_dialect_says() {
         "INSERT INTO lunarlight_cron (job, ran_to) VALUES ($1, $2) ON CONFLICT (job) DO NOTHING";
     const CLAIM: &str = "UPDATE lunarlight_cron SET ran_to = $1 WHERE job = $2 AND ran_to = $3";
     const SERVED: &str = "DELETE FROM lunarlight_wakes WHERE job = $1 AND due <= $2 AND EXISTS (SELECT 1 FROM lunarlight_cron WHERE job = $3 AND ran_to = $4)";
-    const WOKEN: &str =
-        "INSERT INTO lunarlight_wakes (job, due) VALUES ($1, $2) ON CONFLICT (job, due) DO NOTHING";
+    const WOKEN: &str = "INSERT INTO lunarlight_wakes (job, due) SELECT CAST($1 AS TEXT), CAST($2 AS BIGINT) WHERE (SELECT COUNT(*) FROM lunarlight_wakes WHERE job = $3) < $4 ON CONFLICT (job, due) DO NOTHING";
+    const THERE: &str = "SELECT job, due FROM lunarlight_wakes WHERE job = $1 AND due = $2";
+    const FORGOTTEN: &str =
+        "DELETE FROM lunarlight_wakes WHERE due <= $1 AND job <> $2 AND job <> $3";
     const TAKEN: &str = "DELETE FROM lunarlight_wakes WHERE job = $1 AND due <= $2";
+    let held = Answer::rows(vec![vec![Value::from("sweep"), Value::from(ms(80))]]);
     let sql = ScriptedSql::new(Dialect::Postgres)
         .answering([(MET, Answer::changed(1))])
         .answering([(CLAIM, Answer::changed(1)), (SERVED, Answer::changed(0))])
-        .answering([(WOKEN, Answer::changed(1))])
+        .answering([(WOKEN, Answer::changed(1)), (THERE, held)])
+        .answering([(FORGOTTEN, Answer::changed(3))])
         .answering([(TAKEN, Answer::changed(1))]);
     let ledger = Ledger::new(&sql);
     let when = minutely();
@@ -542,6 +613,8 @@ async fn the_statements_bind_each_value_where_the_dialect_says() {
     let run = ledger.take(&entries, "sweep", &when, at(70)).await;
     assert_eq!(run.unwrap(), Taken::Run(at(60)));
     ledger.wake("sweep", at(80)).await.unwrap();
+    let forgotten = ledger.forget(&["sweep", "post"], at(86_400)).await;
+    assert_eq!(forgotten.unwrap(), 3);
     let woken = ledger.take_wake("sweep", at(80), at(90)).await;
     assert_eq!(woken.unwrap(), Taken::Run(at(80)));
     sql.finish().unwrap();
@@ -566,7 +639,18 @@ async fn the_statements_bind_each_value_where_the_dialect_says() {
                 Value::from("sweep"),
                 Value::from(ms(70))
             ],
+            vec![
+                Value::from("sweep"),
+                Value::from(ms(80)),
+                Value::from("sweep"),
+                Value::from(MOST_WAKES)
+            ],
             vec![Value::from("sweep"), Value::from(ms(80))],
+            vec![
+                Value::from(ms(0)),
+                Value::from("sweep"),
+                Value::from("post")
+            ],
             vec![Value::from("sweep"), Value::from(ms(90))],
         ]
     );

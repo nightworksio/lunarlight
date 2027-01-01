@@ -32,6 +32,15 @@
 //! job woken many times, or woken as its moment comes, runs once. A process
 //! that ends leaves its wakes to the others, and to the next that starts.
 //!
+//! The table does not grow without end. A job has at most [`MOST_WAKES`], and
+//! one more is refused as [`LedgerError::Full`]. Those of a job no program has,
+//! as one a later version took out, are forgotten a day after they came, with
+//! [`Ledger::forget`].
+//!
+//! A run is claimed before it begins, so it runs at most once: one that is cut
+//! as its process ends is not run again for its instant or its wake. A moment
+//! that run left where it was is due again, as any is.
+//!
 //! An instant the table holds that is after now, written by a machine whose
 //! clock is ahead, is not due until now reaches it: a process whose clock
 //! is behind runs nothing another already ran.
@@ -67,6 +76,16 @@ pub const TABLE: &str = "lunarlight_cron";
 /// at, until a run took it.
 pub const WAKES: &str = "lunarlight_wakes";
 
+/// The most wakes the ledger holds of one job. A job is one run however many of
+/// its wakes have come, so a program that keeps its work elsewhere needs the
+/// soonest alone, and the run of that one wakes the next.
+pub const MOST_WAKES: i64 = 1_024;
+
+/// How long after its instant a wake is forgotten where no program has its job:
+/// a day, as another version of the program, which has it, may be starting
+/// beside this one, or come back.
+pub const FORGOTTEN_AFTER: Duration = Duration::from_hours(24);
+
 /// The name of the list the tables' layout is migrated by.
 pub const HISTORY: &str = "lunarlight-cron";
 
@@ -93,16 +112,20 @@ pub enum LedgerError {
     Store(StoreError),
     /// A table held a row the ledger does not write.
     Row,
+    /// The job has [`MOST_WAKES`] already, so it is not woken once more.
+    Full,
 }
 
 impl LedgerError {
-    /// The kind of the error, in `snake_case`: `layout`, `store` or `row`.
+    /// The kind of the error, in `snake_case`: `layout`, `store`, `row` or
+    /// `full`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Layout(_) => "layout",
             Self::Store(_) => "store",
             Self::Row => "row",
+            Self::Full => "full",
         }
     }
 
@@ -115,6 +138,7 @@ impl LedgerError {
             Self::Layout(_) => "the table of the scheduled jobs could not be made",
             Self::Store(_) => "the table of the scheduled jobs could not be read or written",
             Self::Row => "the table of the scheduled jobs holds a row of no job",
+            Self::Full => "the job has as many wakes as the ledger holds of one",
         }
     }
 }
@@ -127,7 +151,7 @@ impl fmt::Display for LedgerError {
         match self {
             Self::Layout(fault) => write!(f, "{said}: {fault}"),
             Self::Store(fault) => write!(f, "{said}: {fault}"),
-            Self::Row => f.write_str(said),
+            Self::Row | Self::Full => f.write_str(said),
         }
     }
 }
@@ -137,7 +161,7 @@ impl Error for LedgerError {
         match self {
             Self::Layout(fault) => Some(fault),
             Self::Store(fault) => Some(fault),
-            Self::Row => None,
+            Self::Row | Self::Full => None,
         }
     }
 }
@@ -250,11 +274,29 @@ impl Wakes {
 
 /// The last instant `when` fires at after `ran_to`, in milliseconds since
 /// the Unix epoch, and no later than `now`: the instant a run that is due
-/// is handed. Nothing where none is, and where `ran_to` is after `now`.
+/// is handed. Nothing where none is, and where `ran_to` is after `now`. It is
+/// found by halves, so a job read up to long ago costs little more than one
+/// read up to now.
 #[must_use]
 pub fn due(when: &When, ran_to: i64, now: Timestamp) -> Option<Timestamp> {
     let since = Timestamp::from_millisecond(ran_to).ok()?;
-    when.fires(since).take_while(|fire| *fire <= now).last()
+    let fired = |after, until| when.next_after(after).filter(|fire| *fire <= until);
+    let mut last = fired(since, now)?;
+    // No instant is after this one and no later than now.
+    let mut end = now;
+    // Each turn steps to the next instant, and then halves what is left, so a
+    // job read up to centuries ago is looked at some fifty times.
+    while let Some(next) = fired(last, end) {
+        last = next;
+        let left = end.as_millisecond().saturating_sub(last.as_millisecond());
+        let middle = last.as_millisecond().saturating_add(left / 2);
+        let middle = Timestamp::from_millisecond(middle).unwrap_or(end);
+        match fired(middle, end) {
+            Some(later) => last = later,
+            None => end = middle.max(last),
+        }
+    }
+    Some(last)
 }
 
 /// Whether a job of a moment is due at `now`, last run at `ran_to`, in
@@ -460,18 +502,62 @@ impl<S: Sql> Ledger<S> {
     ///
     /// # Errors
     ///
-    /// [`LedgerError::Store`] where the table could not be written: the job is
-    /// not woken.
+    /// [`LedgerError::Store`] where the table could not be written, and
+    /// [`LedgerError::Full`] where the job has [`MOST_WAKES`] others, those that
+    /// have come and no run took among them: the job is not woken. Two callers
+    /// at once may each add the last, so a job may have a few more.
     pub async fn wake(&self, job: &str, at: Timestamp) -> Result<(), LedgerError> {
         let dialect = self.sql.dialect();
         let text = format!(
-            "INSERT INTO lunarlight_wakes (job, due) VALUES ({}, {}) ON CONFLICT (job, due) DO NOTHING",
+            "INSERT INTO lunarlight_wakes (job, due) SELECT CAST({} AS TEXT), CAST({} AS BIGINT) WHERE (SELECT COUNT(*) FROM lunarlight_wakes WHERE job = {}) < {} ON CONFLICT (job, due) DO NOTHING",
+            dialect.at(1),
+            dialect.at(2),
+            dialect.at(3),
+            dialect.at(4)
+        );
+        let due = rounded_up(at);
+        let most = MOST_WAKES.into();
+        let held = Statement::change(text, vec![job.into(), due.into(), job.into(), most]);
+        let text = format!(
+            "SELECT job, due FROM lunarlight_wakes WHERE job = {} AND due = {}",
             dialect.at(1),
             dialect.at(2)
         );
-        let held = Statement::change(text, vec![job.into(), rounded_up(at).into()]);
-        let answers = self.sql.transaction(vec![held]).await;
-        answers.map(drop).map_err(LedgerError::Store)
+        // One that was there already changes nothing, and is held all the same.
+        let there = Statement::query(text, vec![job.into(), due.into()]);
+        let answers = self.sql.transaction(vec![held, there]).await;
+        let answers = answers.map_err(LedgerError::Store)?;
+        if answers.last().is_some_and(|there| there.rows.is_empty()) {
+            return Err(LedgerError::Full);
+        }
+        Ok(())
+    }
+
+    /// Takes away the wakes of every job that is none of `jobs`, those of the
+    /// program, which came [`FORGOTTEN_AFTER`] before `now` or longer ago, and
+    /// answers how many: what a host asks as often as it reads the wakes, so
+    /// that those of a job no program has do not gather.
+    ///
+    /// # Errors
+    ///
+    /// [`LedgerError::Store`] where the table could not be written: they are
+    /// still there.
+    pub async fn forget(&self, jobs: &[&str], now: Timestamp) -> Result<u64, LedgerError> {
+        let dialect = self.sql.dialect();
+        let ago = i64::try_from(FORGOTTEN_AFTER.as_millis()).unwrap_or(i64::MAX);
+        let before = now.as_millisecond().saturating_sub(ago);
+        let values: Vec<Value> = std::iter::once(before.into())
+            .chain(jobs.iter().map(|job| (*job).into()))
+            .collect();
+        let kept = (2..=values.len()).map(|at| format!(" AND job <> {}", dialect.at(at)));
+        let text = format!(
+            "DELETE FROM lunarlight_wakes WHERE due <= {}{}",
+            dialect.at(1),
+            kept.collect::<Vec<_>>().concat()
+        );
+        let forgotten = self.sql.transaction(vec![Statement::change(text, values)]);
+        let answers = forgotten.await.map_err(LedgerError::Store)?;
+        Ok(Answer::first(answers).changed)
     }
 
     /// Reads the wakes that are due by `by`, and none that is further off,
