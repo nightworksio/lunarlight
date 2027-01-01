@@ -113,7 +113,8 @@ export {
     uuidText,
 } from './idempotency.ts';
 export { JAR_PER_KEY, JAR_TOTAL, Jar, JarError, type JarKind, type Scope } from './jar.ts';
-export { PUBLIC_SUFFIX_LIST, publicSuffixList } from './psl.ts';
+export { publicSuffixList } from './psl.ts';
+export { PUBLIC_SUFFIX_LIST } from './suffix-list.ts';
 export { Link, LinkError, type LinkFault, WrittenLink } from './link.ts';
 export {
     FORM_TYPE,
