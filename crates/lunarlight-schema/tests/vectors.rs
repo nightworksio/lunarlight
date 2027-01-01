@@ -43,10 +43,11 @@
 //!   "value", "doc", "fields": struct }] } }`, `{ "untagged": [type] }` or
 //!   `{ "alias": type }`. A default is `{ "constant": constant }`,
 //!   `"empty_list"`, `"empty_map"` or `"other"`.
-//! - `compare/`: `input` is `{ "before": documents, "after": documents }`;
-//!   `expect` is `{ "ok": [{ "at", "what", "reader", "writer" }] }`, `reader`
-//!   and `writer` whether the change breaks a client that reads or writes
-//!   values of that type.
+//! - `compare/`: `input` is `{ "before": documents, "after": documents,
+//!   "secret"? }`, `secret` the keyword both mark a secret by; `expect` is
+//!   `{ "ok": [{ "at", "what", "reader", "writer" }] }`, `reader` and
+//!   `writer` whether the change breaks a client that reads or writes values
+//!   of that type.
 //!
 //! An error is `{ "error": kind, "document"?, "at"?, "keyword"?, "line"?,
 //! "offset"?, "what"?, "limit"? }`, each place it names that is not empty:
@@ -111,10 +112,11 @@ mod runner {
                     .map(|model| written(&model)),
             ),
             "compare" => {
-                let before = read(&json!({ "documents": input["before"].clone() }))
-                    .and_then(|schema| schema.model());
-                let after = read(&json!({ "documents": input["after"].clone() }))
-                    .and_then(|schema| schema.model());
+                let model = |documents: &Json| {
+                    read(&json!({ "documents": documents, "secret": input["secret"] }))
+                        .and_then(|schema| schema.model())
+                };
+                let (before, after) = (model(&input["before"]), model(&input["after"]));
                 outcome(before.and_then(|before| {
                     let after = after?;
                     Ok(compare(&before, &after)
