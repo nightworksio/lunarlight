@@ -145,6 +145,8 @@ by a member of it, and nothing by a name of the runtime's own:
   `lunarlight-egress-fetch` of, and `connect`, a socket opener of the shape
   `cloudflare:sockets`' `connect` has, which `Ports::sockets` makes one
   of `lunarlight-egress-workers` of. Each is held to an egress policy.
+  On a Worker they are its own `fetch` and `connect`, and elsewhere those
+  of `SOCKETS`, as below.
 - **Configuration**: `vars`, read by `Ports::var`, and `secret(name)`,
   by `Ports::secret`, which waits where it answers a promise, as a store
   of secrets does, kept where it cannot be printed.
@@ -159,6 +161,46 @@ The application's lines are written where it names a sink with
 `App::log`; `Console` writes them to the
 runtime's console, each an object, with its level, its message, its trace
 and its fields.
+
+## Connections from Node, Bun and Deno
+
+`SOCKETS`, `sockets.js`, holds the two ports of egress for a runtime that
+has no `cloudflare:sockets` and looks names up by itself:
+
+```text
+import { connect, outward } from "./sockets.js";
+
+// Servers you name yourself, on your own network among them:
+const ports = { fetch, connect };
+// Places anybody else may name, a webhook's or a feed's:
+const ports = { ...outward(app) };
+```
+
+`connect(address, { secureTransport })` is for all three, and is what a mail
+server, a database or a chat service is spoken to through. `outward(app)`
+is such a `connect`, and a `fetch` for Node alone.
+
+- **Turning to TLS in place**, as STARTTLS does, goes on over TLS or not at
+  all. Where the other side sent more than was read, a read still waits, or
+  the handshake fails, the connection is ended, and nothing more is written to
+  it in the clear. Whether a server offers it is its protocol's to ask, before
+  `startTls()` is.
+- **A certificate** is trusted and names the host, whatever
+  `NODE_TLS_REJECT_UNAUTHORIZED` says. Where the place is looked up by another
+  name than the certificate's, `startTls({ expectedServerHostname })` says it.
+- **Outward**, a host is looked up once, and refused where any address it
+  stands for is not out on the internet. The connection is made to an address
+  of that one answer, and judged once more as it is made, so a name that
+  stands for another address a moment later leads nowhere new. `fetch` asks
+  all of it again at each redirect it follows.
+- **The rules** of addresses are `lunarlight-egress`', asked of the module by
+  `mothPublic`, so the JavaScript keeps no list of its own: IPv4, IPv6, each
+  form one carries the other in, and every special-purpose range.
+
+The policy an application hands `Ports::http` still says
+`Outward::NamesUnchecked`, as what a `fetch` checks is not its to know.
+`fetch` sends each request over a connection of its own, and reads a
+request's body whole first.
 
 ## Requests
 

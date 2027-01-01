@@ -62,10 +62,12 @@ try {
   execFileSync("wasm-bindgen", ["--target", "web", "--out-dir", out, "--out-name", "app", wasm]);
   copyFileSync(join(crate, "fetch.js"), join(out, "fetch.js"));
   copyFileSync(join(crate, "node.js"), join(out, "node.js"));
+  copyFileSync(join(crate, "sockets.js"), join(out, "sockets.js"));
   const app = await import(join(out, "app.js"));
   app.initSync({ module: readFileSync(join(out, "app_bg.wasm")) });
   const { host, every } = await import(join(out, "fetch.js"));
   const { listen } = await import(join(out, "node.js"));
+  const { connect, outward } = await import(join(out, "sockets.js"));
 
   const served = host(app, ports);
   const server = await listen(served, { hostname: "127.0.0.1" });
@@ -85,6 +87,20 @@ try {
     const probed = await get("/ports");
     const told = "Ports { .. }\npacks false\na model\nunbound streams unbound: no port `streams` was handed in\na database\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\na store\nunported unbound true: no port `connect` was handed in\n13\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
     check(`each other port: ${probed.status} ${JSON.stringify(probed.body)}`, probed.status === 200 && probed.body === told);
+
+    // The sockets handed in, and the module's own rules of what is out on the internet.
+    const dialling = await (await host(app, { ...ports, connect }).fetch(new Request("http://localhost/ports"), {})).text();
+    check(`the sockets handed in: ${dialling}`, dialling.includes("\nmade\n"));
+    const addresses = ["1.1.1.1", "2606:4700::1111", "10.0.0.7", "::1", "::ffff:10.0.0.7", "169.254.169.254", "localhost", ""];
+    const judged = addresses.map((address) => app.mothPublic(address));
+    check(`which addresses are out on the internet: ${judged}`, `${judged}` === "true,true,false,false,false,false,false,false");
+    for (const near of ["127.0.0.1", "localhost", "[::ffff:127.0.0.1]", "0x7f000001", "2130706433"]) {
+      const reached = await outward(app).fetch(`http://${near}:${port}/region`).then(
+        (answer) => answer.status,
+        (error) => error.message,
+      );
+      check(`this machine is not out on the internet, as ${near}: ${reached}`, String(reached).includes("not out on the internet"));
+    }
 
     // An application for each set of ports: a second is built with its own, and the
     // first goes on with the ones it has.
