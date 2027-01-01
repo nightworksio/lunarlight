@@ -449,12 +449,17 @@ async fn a_wake_the_ledger_does_not_write_is_passed_over_and_counted() {
 async fn a_row_of_no_instant_is_refused_for_its_own_job_and_holds_back_no_other() {
     let ledger = laid_out().await;
     ledger.meet(&["export"], at(30)).await.unwrap();
-    for row in ["('sweep', 'soon')", "('post', 1.5)", "(x'00', 1)"] {
+    for row in [
+        "('sweep', 'soon')",
+        "('post', 1.5)",
+        "(x'00', 1)",
+        "(x'01', 1)",
+    ] {
         let text = format!("INSERT INTO lunarlight_cron (job, ran_to) VALUES {row}");
         run_sql(&ledger.sql, &text).await;
     }
     let entries = ledger.read().await.unwrap();
-    assert_eq!(entries.unreadable(), 1);
+    assert_eq!(entries.unreadable(), 2);
     assert_eq!(entries.ran_to("sweep"), None);
     let when = minutely();
     let refused = ledger.take(&entries, "sweep", &when, at(70)).await;
