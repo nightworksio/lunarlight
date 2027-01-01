@@ -11,6 +11,16 @@ publish.workspace = true
 keywords = ["aws", "lambda", "serverless", "web", "framework"]
 categories = ["web-programming::http-server", "asynchronous"]
 
+[features]
+# The errors of this host convert into a `lunarlight_problem::Problem`, and
+# what they hold as the crate it is of has it. Off by default, so that
+# taking this crate never brings in the error model.
+problem = [
+  "dep:lunarlight-problem",
+  "lunarlight-aws-lambda/problem",
+  "lunarlight-egress-reqwest/problem",
+]
+
 [dependencies]
 # The request an application answers, and its response, as the `http`
 # crate holds them.
@@ -42,6 +52,7 @@ lunarlight-log.workspace = true
 lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The boxed future a queue's delivery answers.
 lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # The queues whose consumers each SQS message is handed to, and the
 # sender SQS is.
 lunarlight-queue.workspace = true

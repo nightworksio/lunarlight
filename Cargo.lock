@@ -3724,6 +3724,7 @@ dependencies = [
  "lunarlight-moth-queue",
  "lunarlight-moth-webhook",
  "lunarlight-port",
+ "lunarlight-problem",
  "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-schedule",
