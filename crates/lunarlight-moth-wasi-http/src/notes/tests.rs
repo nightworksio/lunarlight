@@ -216,9 +216,13 @@ async fn stuck(leave: Leave) -> Result<&'static str, Refusal> {
 
 #[test]
 fn the_work_a_handler_left_that_the_end_leaves_undone_is_named_once() {
-    let app = App::new(()).later(Later::new(NonZeroUsize::MIN));
-    let app = app.post("/", stuck).unwrap();
-    assert_eq!(unfinished(&app), Vec::<Line>::new());
+    let app = || {
+        let app = App::new(()).later(Later::new(NonZeroUsize::MIN));
+        app.post("/", stuck).unwrap()
+    };
+    // What is asked at the end takes no work after it.
+    assert_eq!(unfinished(&app()), Vec::<Line>::new());
+    let app = app();
     let request = http::Request::post("/").header("host", "localhost");
     let (head, ()) = request.body(()).unwrap().into_parts();
     let timer = PolledTimer(SystemClock);
