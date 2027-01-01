@@ -16,8 +16,14 @@
 #
 #   vectors-waived.sh <file of crates> <base commit>
 #
-# What fails it is what keeps the proof from being made: a crate with no
-# vectors runner, and a run of cargo-mutants that ends other than with every
+# A crate with neither a vector nor a vectors runner has nothing to test a
+# waiver against, as one whose answers are a page's has: no vector could have
+# read the change, so the waiver covers nothing, and it is passed over with a
+# notice. vectors-touched.sh asks the same crate for a vector, or a waiver,
+# all the same.
+#
+# What fails it is what keeps the proof from being made: a crate that is not
+# there, one with vectors and no runner of them, and a run of cargo-mutants that ends other than with every
 # mutant caught (0), some missed (2) or some timed out (3), such as one
 # whose vectors fail unmutated. It runs in place, under the workspace's
 # .cargo/mutants.toml and nextest's `mutants` profile, as mutants.sh does,
@@ -47,9 +53,19 @@ taken=0
 left=()
 while IFS= read -r crate; do
   [[ -n "$crate" ]] || continue
-  if [[ ! "$crate" =~ ^lunarlight-[a-z0-9-]+$ || ! -f "crates/${crate}/tests/vectors.rs" ]]; then
-    echo "::error::vectors-waived: ${crate} has no vectors runner, crates/${crate}/tests/vectors.rs, to test its waiver against"
+  if [[ ! "$crate" =~ ^lunarlight-[a-z0-9-]+$ || ! -d "crates/${crate}" ]]; then
+    echo "::error::vectors-waived: there is no crate ${crate}, whose waiver is to be tested"
     failed=1
+    continue
+  fi
+  if [[ ! -f "crates/${crate}/tests/vectors.rs" ]]; then
+    vectors="vectors/${crate#lunarlight-}"
+    if [[ -d "$vectors" && -n "$(find "$vectors" -type f -name '*.json' -print -quit)" ]]; then
+      echo "::error::vectors-waived: ${crate} has vectors, ${vectors}/, and no runner of them, crates/${crate}/tests/vectors.rs, to test its waiver against"
+      failed=1
+      continue
+    fi
+    echo "::notice::vectors-waived: ${crate} has no vectors, so its waiver covers nothing and there is nothing to test it against"
     continue
   fi
   diff="${scratch}/${crate}.diff"

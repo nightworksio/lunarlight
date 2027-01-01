@@ -280,13 +280,31 @@ class Waived(Repository):
         self.assertEqual(run.returncode, 1)
         self.assertIn("::error::vectors-waived: cargo-mutants ended with 4 over lunarlight-config's vectors", run.stdout)
 
-    def test_a_crate_with_no_vectors_runner_or_no_crate_s_name_fails_and_runs_nothing(self):
+    def test_a_crate_that_is_not_there_or_no_crate_s_name_fails_and_runs_nothing(self):
         for crate in ["lunarlight-clock", "../lunarlight-config", "lunarlight-config/../x"]:
             with self.subTest(crate=crate):
                 run = self.waived(crate)
                 self.assertEqual(run.returncode, 1)
-                self.assertIn(f"::error::vectors-waived: {crate} has no vectors runner", run.stdout)
+                self.assertIn(f"::error::vectors-waived: there is no crate {crate},", run.stdout)
                 self.assertFalse((self.bin / "ran").exists())
+
+    def test_a_crate_with_vectors_and_no_runner_of_them_fails_and_runs_nothing(self):
+        (self.root / "crates/lunarlight-config/tests/vectors.rs").unlink()
+        run = self.waived("lunarlight-config")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("::error::vectors-waived: lunarlight-config has vectors, vectors/config/, and no runner", run.stdout)
+        self.assertFalse((self.bin / "ran").exists())
+
+    def test_a_crate_with_no_vectors_is_passed_over_with_a_notice_and_the_next_is_asked(self):
+        self.write("crates/lunarlight-leptos/src/lib.rs", "a\n")
+        self.write("vectors/dom/README.md", "why it has none\n")
+        self.write("crates/lunarlight-dom/src/lib.rs", "a\n")
+        run = self.waived("lunarlight-leptos", "lunarlight-dom", "lunarlight-config")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        for crate in ("lunarlight-leptos", "lunarlight-dom"):
+            self.assertIn(f"::notice::vectors-waived: {crate} has no vectors, so its waiver covers nothing", run.stdout)
+        ran = (self.bin / "ran").read_text().splitlines()
+        self.assertEqual([line.split()[2] for line in ran], ["lunarlight-config"])
 
     def test_a_crate_past_what_the_tier_takes_is_named_and_not_run(self):
         # 40 and 3 for its build are taken, 20 and 3 more are past 60, and 10
