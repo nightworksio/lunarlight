@@ -303,13 +303,11 @@ pub fn agreed(catalogs: &[&Catalog]) -> Vec<Finding> {
                     continue;
                 };
                 let language = translation.language();
-                let earlier = holders
+                let mut earlier = holders
                     .iter()
                     .take(at)
                     .filter(|other| !is_apart(&mine.whole, &other.whole));
-                let first = earlier
-                    .filter_map(|other| Some((other, other.translated(language)?)))
-                    .next();
+                let first = earlier.find_map(|other| Some((other, other.translated(language)?)));
                 let Some((other, theirs)) = first else {
                     continue;
                 };
