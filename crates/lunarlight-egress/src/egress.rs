@@ -8,6 +8,7 @@ use lunarlight_http::{Http, HttpError, Jar, Request, Response, UnansweredKind};
 use lunarlight_secret::SecretText;
 
 use crate::destination::Destination;
+use crate::failed::unopened;
 use crate::hosted::{NoResolver, Timed, Unkept};
 use crate::origins::{self, Origins};
 use crate::outward::{self, Inward, Names};
@@ -153,7 +154,7 @@ impl<H: Sync, R: Resolver + Timer + Clock> Egress<H, R> {
         let began = self.resolver.now();
         let judging = pin!(self.judged(request.within(most)));
         let judged = self.in_time(judging).await;
-        let judged = judged.ok_or_else(|| connect::unopened(&url))?;
+        let judged = judged.ok_or_else(|| unopened(&url))?;
         let judged = judged.map_err(|why| connect::unsent(&url, why))?;
         let whole = self.policy.connect.get();
         let connect = match judged.addresses {
@@ -166,7 +167,7 @@ impl<H: Sync, R: Resolver + Timer + Clock> Egress<H, R> {
             None => judged.connect.map(|_| judged.connect_within(whole)),
         };
         if connect.is_some_and(|connect| connect.is_zero()) {
-            return Err(connect::unopened(&url));
+            return Err(unopened(&url));
         }
         Ok(Request { connect, ..judged })
     }

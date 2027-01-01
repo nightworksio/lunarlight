@@ -21,7 +21,7 @@
 use std::pin::pin;
 
 use lunarlight_clock::{Timeout, Timer};
-use lunarlight_http::{HttpError, Method, Request, UnansweredKind, UnconnectedKind};
+use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{
@@ -29,6 +29,7 @@ use lunarlight_socket::{
 };
 
 use super::Egress;
+use crate::failed::unopened;
 use crate::outward::{self, Inward, Names};
 use crate::policy::{Outward, Policy, SpecialUse};
 use crate::resolver::Resolver;
@@ -125,12 +126,6 @@ impl<C, R: Timer> Egress<C, R> {
             Raced::Other(()) => None,
         }
     }
-}
-
-/// That a connection to `place` did not open within the policy's `connect`,
-/// so nothing of what it was for left.
-pub(super) fn unopened(place: &SecretText) -> HttpError {
-    HttpError::unconnecting(place, UnconnectedKind::TimedOut, Policy::CONNECT_PASSED)
 }
 
 /// That nothing was sent to `place`, for the reason `why`: a misdirected

@@ -110,6 +110,9 @@ What is here:
   says alike: `held_to_addresses`, the request or the connection it
   cannot make, `counted`, a limit in the unit the host counts in, and
   `timer_millis`, a timeout as a JavaScript timer takes it.
+- `Failed`, how far a request an adapter sent got and why no further,
+  made an `HttpError` where the adapter answers, and `unopened`, the
+  error of a connection that did not open in time.
 - `as_judged`, a client's reading of the URL it was handed, where it
   leads where the policy judged it to: every adapter hands its client the
   URL as it was judged, hands `as_judged` what the client made of it,
