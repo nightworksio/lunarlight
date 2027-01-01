@@ -1,5 +1,5 @@
-//! The job an answer wakes, and the work after it, for a host that fires
-//! one.
+//! The job an answer wakes, the one that job wakes in its turn, and the work
+//! after them, for a host that fires one.
 
 use std::convert::Infallible;
 use std::error::Error;
@@ -12,25 +12,28 @@ use lunarlight_schedule::Interval;
 use crate::{After, App, Fired, Logger, Query, Refusal, Response, Then, Wake};
 
 /// `app`, that of [`application`](super::application), with the route that
-/// wakes `tick`, the job itself, and the work after it. Every host that
-/// fires a job an answer wakes serves the same three, so none writes a copy
-/// of its own that reads `at` otherwise.
+/// wakes `tick`, the one that wakes `chime`, which wakes `tick` in its turn,
+/// both jobs, and the work after `tick`. Every host that fires a job an answer
+/// wakes serves the same, so none writes a copy of its own that reads `at`
+/// otherwise.
 ///
 /// # Errors
 ///
-/// A [`RouteError`](crate::RouteError) where `/wake` cannot be added, and a
-/// [`JobError`](crate::JobError) where the application has a job named
-/// `tick` already.
+/// A [`RouteError`](crate::RouteError) where `/wake` or `/wake/chime` cannot
+/// be added, and a [`JobError`](crate::JobError) where the application has a
+/// job named `tick` or `chime` already.
 pub fn waking(app: App<()>) -> Result<App<()>, Box<dyn Error>> {
     let ran = Ran::default();
     let kept = ran.clone();
     let hourly = Interval::minutes(60)?;
     let app = app
-        .post("/wake", wake)?
+        .post("/wake", |query: Query| woken("tick", query))?
+        .post("/wake/chime", |query: Query| woken("chime", query))?
         .schedule("tick", hourly, move |_, fired| {
             kept.tick(&fired);
             async { Ok::<(), Infallible>(()) }
-        })?;
+        })?
+        .schedule("chime", hourly, chime)?;
     Ok(app.after(ran))
 }
 
@@ -58,10 +61,17 @@ impl After for Ran {
     }
 }
 
-/// An answer that wakes `tick` at the instant its query's `at` names, in
+/// The job that wakes `tick` at the instant it was due at itself, which has
+/// come, so a host runs the two one after the other.
+async fn chime(_: Arc<()>, fired: Fired) -> Result<Wake, Infallible> {
+    fired.logger().info("chimed");
+    Ok(Wake::at("tick", fired.due()))
+}
+
+/// An answer that wakes `job` at the instant its query's `at` names, in
 /// whole milliseconds since the epoch: the one way of writing an instant
 /// that every runtime of JavaScript writes `Date.now()` in.
-async fn wake(query: Query) -> Result<Response, Refusal> {
+async fn woken(job: &'static str, query: Query) -> Result<Response, Refusal> {
     let at: u64 = query.parse("at")?;
     // An instant past what the platform's clock holds, as one that counts in
     // hundreds of nanoseconds holds fewer, is unreadable.
@@ -71,7 +81,7 @@ async fn wake(query: Query) -> Result<Response, Refusal> {
             name: "at".to_owned(),
         })?;
     let mut answer = Response::new(b"woken".to_vec());
-    Wake::at("tick", at).on(&mut answer);
+    Wake::at(job, at).on(&mut answer);
     Ok(answer)
 }
 

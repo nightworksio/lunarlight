@@ -63,7 +63,7 @@ fn app() -> App<Ran> {
 }
 
 /// What `app` answers as it fires `name` at `due`, which it answers at once.
-fn fired(app: &App<Ran>, name: &str, due: SystemTime) -> Result<(), JobError> {
+fn fired(app: &App<Ran>, name: &str, due: SystemTime) -> Result<Option<Wake>, JobError> {
     let Poll::Ready(answer) = poll_once(app.fire(name, due)) else {
         panic!("a job that answers at once is run when it is first polled");
     };
@@ -196,6 +196,33 @@ fn a_job_that_fails_keeps_its_fault_out_of_its_line_and_its_words() {
         ]
     );
     assert_eq!(line.to_string(), "error the job `stuck` failed");
+}
+
+#[test]
+fn a_job_answers_nothing_or_the_job_it_wakes() {
+    let soon = || Wake::at("sweep", at(7));
+    let app = App::new(Ran::default())
+        .schedule("quiet", every("* * * * *"), sweep)
+        .unwrap()
+        .schedule("always", every("* * * * *"), move |_, _| async move {
+            Ok::<_, Stuck>(soon())
+        })
+        .unwrap()
+        .schedule("maybe", every("* * * * *"), move |_, fired| async move {
+            Ok::<_, Stuck>((fired.due() == at(1)).then(soon))
+        })
+        .unwrap()
+        .schedule_at(
+            "moment",
+            |_| async { Ok::<_, Stuck>(None) },
+            move |_, _| async move { Ok::<_, Stuck>(soon()) },
+        )
+        .unwrap();
+    assert_eq!(fired(&app, "quiet", at(1)).unwrap(), None);
+    assert_eq!(fired(&app, "always", at(1)).unwrap(), Some(soon()));
+    assert_eq!(fired(&app, "maybe", at(1)).unwrap(), Some(soon()));
+    assert_eq!(fired(&app, "maybe", at(2)).unwrap(), None);
+    assert_eq!(fired(&app, "moment", at(1)).unwrap(), Some(soon()));
 }
 
 #[test]

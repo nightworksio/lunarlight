@@ -1,11 +1,11 @@
-//! A job an answer leaves to be run later, beside the answer.
+//! A job an answer, or a job that is done, leaves to be run later.
 
 use std::time::SystemTime;
 
 use crate::Response;
 
-/// A job of the application an answer asks to be run at an instant, rather
-/// than now: work a request starts that is to be done once the answer is
+/// A job of the application that an answer, or a job that is done, asks to be
+/// run at an instant, rather than now: work a request starts that is to be done once the answer is
 /// sent and some time has passed, such as steps that wait for others to
 /// settle.
 ///
@@ -18,9 +18,18 @@ use crate::Response;
 /// the client is sent, and fires the job by its name for its instant, as a
 /// job of the schedule is fired.
 ///
+/// A job leaves one by answering it, as [`Done`](crate::Done) says, for
+/// itself or for another: one that sends the earliest of what is held back
+/// wakes itself for the next. A job that fails leaves none.
+///
+/// The name and the instant are all of it, so a job is one run however many
+/// wakes of it have come: it does what is due by then. An instant that has
+/// passed is the one it is left at, as [`fires_at`](Self::fires_at) says, so
+/// the job runs at once.
+///
 /// A host that can wait past its answer runs it then, or hands it to a
-/// timer of the platform's; one that cannot leaves it, and its documentation
-/// says so.
+/// timer of the platform's; one that cannot leaves it, logs so through
+/// [`App::unwoken`](crate::App::unwoken), and its documentation says so.
 ///
 /// ```
 /// use std::time::{Duration, SystemTime};
@@ -56,10 +65,17 @@ impl Wake {
         &self.job
     }
 
-    /// The instant it is to be run at, which it is fired for.
+    /// The instant it is to be run at.
     #[must_use]
     pub const fn instant(&self) -> SystemTime {
         self.at
+    }
+
+    /// The instant its job is fired for, where it is left at `now`: its own,
+    /// or `now` where that has passed.
+    #[must_use]
+    pub fn fires_at(&self, now: SystemTime) -> SystemTime {
+        self.at.max(now)
     }
 
     /// Puts it on `response`, in place of any it held, for the host to take

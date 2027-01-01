@@ -28,6 +28,11 @@
 //! not asked of it. It is asked instead what a host without it answers, where
 //! the suite says.
 //!
+//! A host that runs a job an answer wakes serves [`waking`] too, and asks
+//! `waking(send, log)` of the suite, which answers what of it did not run at
+//! its instant. One that waits for no instant says so in its documentation,
+//! and logs so through [`App::unwoken`].
+//!
 //! What it answers:
 //!
 //! - `GET /hello`, `hello`; a `HEAD` of it answered by its `GET`, and
@@ -67,7 +72,8 @@
 //! - Where [`waking`] added them, for a host that fires a job an answer
 //!   wakes: `POST /wake`, `woken`, which wakes the job `tick` at the instant
 //!   its query's `at` names, in whole milliseconds since the epoch, as
-//!   JavaScript counts one. `tick` writes `ticked` as it runs, and the work
+//!   JavaScript counts one; and `POST /wake/chime`, the same of the job
+//!   `chime`, which writes `chimed` and wakes `tick` in its turn. `tick` writes `ticked` as it runs, and the work
 //!   after the answer it ran beside writes `after the tick`: before it ran
 //!   there is no work after an answer, so a host that does the work after a
 //!   job an answer woke is told apart from one that leaves it.

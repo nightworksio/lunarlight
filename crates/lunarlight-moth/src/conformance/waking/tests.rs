@@ -30,6 +30,18 @@ fn an_answer_wakes_tick_at_the_milliseconds_its_query_names() {
 }
 
 #[test]
+fn an_answer_wakes_chime_which_wakes_tick_at_the_instant_it_was_due_at() {
+    let (app, lines) = woken();
+    let mut answer = posted(&app, "/wake/chime?at=1500");
+    assert_eq!(answer.body(), b"woken");
+    let at = UNIX_EPOCH + Duration::from_millis(1500);
+    assert_eq!(Wake::taken(&mut answer), Some(Wake::at("chime", at)));
+    let left = lunarlight_testkit::answered(app.fire("chime", at)).unwrap();
+    assert_eq!(left.unwrap(), Some(Wake::at("tick", at)));
+    assert!(lines.lock().unwrap().contains(&"chimed".to_owned()));
+}
+
+#[test]
 fn an_instant_that_is_no_whole_number_of_milliseconds_wakes_nothing() {
     let (app, _) = woken();
     for path in ["/wake", "/wake?at=1.5", "/wake?at=-1"] {

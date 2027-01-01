@@ -149,7 +149,8 @@
 //!   [`App::fire`]; [`App::due`] and [`App::next_due`] say which is due
 //!   when, and [`JobError`] why a job was not added or did not run. An
 //!   answer that leaves a job to be run later carries a [`Wake`], its name
-//!   and its instant, which the host takes off and fires.
+//!   and its instant, which the host takes off and fires; a job leaves one
+//!   by answering it, as [`Done`] says.
 //! - [`App::schedule_at`]: a job that runs at the moment the application
 //!   names each time its host looks, such as the earliest of what it holds
 //!   back; a host lists them with [`App::moments`], asks each with
@@ -688,7 +689,7 @@ pub use idempotency::{IdempotencyRefused, Idempotent};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
-pub use jobs::{Fired, JobError, LOOK_EVERY, next_look};
+pub use jobs::{Done, Fired, JobError, LOOK_EVERY, next_look};
 pub use json::Json;
 pub use later::{Busy, Later, Leave, Place, Undone, Unfinished};
 #[cfg(feature = "limit")]

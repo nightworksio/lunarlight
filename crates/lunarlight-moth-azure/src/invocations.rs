@@ -125,7 +125,7 @@ impl<C: Send + Sync + 'static, K: Hold> Invocations<C, K> {
             return answer(StatusCode::BAD_REQUEST, None, &[said]);
         };
         match self.app.fire(name, self.due(name, at)).await {
-            Ok(()) => answer(StatusCode::OK, None, &[]),
+            Ok(_) => answer(StatusCode::OK, None, &[]),
             Err(failed) => answer(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 None,

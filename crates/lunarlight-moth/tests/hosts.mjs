@@ -287,6 +287,43 @@ export const panicked = async (send, log) => {
   return failures;
 };
 
+// How often a job that was woken is looked for in a log, and how many times.
+const LOOK = { every: 100, most: 50 };
+
+// Wakes the jobs of `lunarlight_moth::conformance::waking` through `send`, and answers
+// each way a job did not run as its host is to run it, by its `log`: none where each ran
+// at its instant, the one a job woke in its turn after it, and then the work after it.
+//
+// It is asked of every host that runs a job an answer wakes at its instant. One that
+// waits for no instant past its answer is not asked, and its documentation says so; nor
+// is one that leaves the job to its platform's next trigger.
+export const waking = async (send, log) => {
+  const failures = [];
+  const woken = async (path, said) => {
+    const before = log().length;
+    const at = Date.now() + 200;
+    const answer = await send(written({ method: "POST", path: `${path}?at=${at}` }));
+    if (answer.status !== 200 || answer.body !== "woken") {
+      failures.push(`${path}: ${answer.status} ${answer.body}, not 200 woken`);
+      return;
+    }
+    let from = 0;
+    for (const [place, words] of said.entries()) {
+      const found = () => log().slice(before).indexOf(words, from);
+      for (let tried = 0; tried < LOOK.most && found() < 0; tried++) await waited(LOOK.every);
+      if (found() < 0) {
+        failures.push(`${path}: line ${place + 1} of what follows, \`${words}\`, is not written`);
+        return;
+      }
+      if (place === 0 && Date.now() < at) failures.push(`${path}: the job ran before its instant`);
+      from = found() + words.length;
+    }
+  };
+  await woken("/wake", ["ticked", "after the tick"]);
+  await woken("/wake/chime", ["chimed", "ticked", "after the tick"]);
+  return failures;
+};
+
 // How a host is started on a port of its own, and again where it lost the port: the
 // scripts of other hosts start theirs the same way, so it is the test kit's.
 export { freePort, Lost, onFreePort, started } from "../../lunarlight-testkit/node/ports.mjs";

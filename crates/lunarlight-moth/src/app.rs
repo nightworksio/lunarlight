@@ -47,6 +47,7 @@ use crate::router::{RouteError, Router};
 use crate::start::{self, StartError, Step};
 use crate::taken::Taken;
 use crate::unread::Unread;
+use crate::wake::Wake;
 use crate::watch::Watch;
 use crate::wiring::{Changes, Unwired, Wiring};
 
@@ -449,6 +450,18 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     #[must_use]
     pub fn host_line(&self, level: Level, text: &str) -> Line {
         self.pipeline.logs.host_line(level, text)
+    }
+
+    /// Logs that `wake`, which an answer or a job left, is not done: what a
+    /// host that waits for no instant calls in place of running its job. It is
+    /// a warning among the application's own lines, as a job's run is.
+    pub fn unwoken(&self, wake: &Wake) {
+        let job = wake.job();
+        let text =
+            format!("the job `{job}` was to be woken, and is not: its host waits for no instant");
+        let named = field("moth.job.name", job).said();
+        let logger = self.pipeline.logger(None, None);
+        logger.write_own(Level::Warning, &text, &[named]);
     }
 
     /// The application, answering each refusal that `codes` names a code
