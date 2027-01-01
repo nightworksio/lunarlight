@@ -28,6 +28,9 @@ pub enum Reason {
     #[default]
     #[php(value = "endpoint")]
     Endpoint,
+    /// The endpoint is at no push service browsers subscribe through.
+    #[php(value = "service")]
+    Service,
     /// The subscription's JSON is longer than `Subscription::MOST_BYTES`, is
     /// not an object, or lacks its `endpoint` or one of its `keys` as text.
     #[php(value = "subscription")]

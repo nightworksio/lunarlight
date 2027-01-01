@@ -6,7 +6,7 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::WebPushError;
+use super::{PushService, WebPushError};
 use crate::crypto::{Subscription as Keys, text};
 use crate::php::lossy;
 use crate::secret::Secret;
@@ -61,6 +61,13 @@ impl Endpoint {
     #[php(getter)]
     pub fn get_host(&self) -> String {
         self.0.host()
+    }
+
+    /// The push service it is at, by its host, at the port of `https`, or
+    /// `null` where it is at none that is known.
+    #[php(getter)]
+    pub fn get_service(&self) -> Option<PushService> {
+        PushService::try_from(self.0.service()?.name()).ok()
     }
 
     /// The endpoint as it was given, to store or to send to.
@@ -128,6 +135,21 @@ impl Subscription {
     pub fn from_json(json: BinarySlice<u8>) -> Result<Self, PhpException> {
         let read = lunarlight_webpush::Subscription::from_json(json.into());
         read.map(Self).map_err(WebPushError::thrown)
+    }
+
+    /// The same subscription, where its endpoint is at a push service
+    /// browsers subscribe through, as `Endpoint::$service` says. An endpoint
+    /// comes from a stranger, and the application posts to it for as long as
+    /// the subscription lives, so one at any other host is refused before it
+    /// is stored.
+    ///
+    /// # Errors
+    ///
+    /// A `WebPushError` of `Reason::Service` where the endpoint is at no push
+    /// service that is known.
+    pub fn known(&self) -> Result<Self, PhpException> {
+        let known = self.0.clone().known();
+        known.map(Self).map_err(WebPushError::thrown)
     }
 
     /// Where the browser takes its pushes.

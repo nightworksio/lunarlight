@@ -29,6 +29,7 @@ use Lunarlight\WebPush\Answer;
 use Lunarlight\WebPush\AnswerKind;
 use Lunarlight\WebPush\Endpoint;
 use Lunarlight\WebPush\Message;
+use Lunarlight\WebPush\PushService;
 use Lunarlight\WebPush\Reason;
 use Lunarlight\WebPush\Sender;
 use Lunarlight\WebPush\Subscription;
@@ -75,7 +76,10 @@ final class WebPushClassesTest extends TestCase
             ],
         );
         self::assertSame(
-            ['endpoint', 'subscription', 'keys', 'topic', 'ttl', 'too_long', 'lifetime', 'sealing', 'signing'],
+            [
+                'endpoint', 'service', 'subscription', 'keys', 'topic', 'ttl', 'too_long', 'lifetime', 'sealing',
+                'signing',
+            ],
             array_column(Reason::cases(), 'value'),
         );
         self::assertSame(['very-low', 'low', 'normal', 'high'], array_column(Urgency::cases(), 'value'));
@@ -83,6 +87,10 @@ final class WebPushClassesTest extends TestCase
             ['created', 'gone', 'too_large', 'rate_limited', 'unauthorized', 'other'],
             array_column(AnswerKind::cases(), 'value'),
         );
+        self::assertIsArray($crate['PUSH_SERVICES']);
+        $services = array_column(PushService::cases(), 'value');
+        sort($services);
+        self::assertSame(array_keys($crate['PUSH_SERVICES']), $services);
     }
 
     public function testAnEndpointNamesItsServiceAndHandsItselfOverByExposeAlone(): void
