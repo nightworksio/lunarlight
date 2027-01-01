@@ -368,8 +368,7 @@ public final class Frame {
         /** The words of {@code numbers}, lent where a number of four bytes may start. */
         private int words(int... numbers) {
             // The engine hands a buffer out at any byte, so the first that four divides is taken.
-            int room = lent(new byte[numbers.length * POINTER_BYTES + POINTER_BYTES - 1]);
-            int start = (room + POINTER_BYTES - 1) & -POINTER_BYTES;
+            int start = aligned(lent(new byte[room(numbers.length)]));
             for (int place = 0; place < numbers.length; place++) {
                 memory.writeI32(start + place * POINTER_BYTES, numbers[place]);
             }
@@ -446,6 +445,16 @@ public final class Frame {
                     LunarlightException.REQUEST, "a number is below nothing: " + number);
         }
         return number;
+    }
+
+    /** The bytes {@code words} words take where the first may have to start a little further on. */
+    static int room(int words) {
+        return (words + 1) * POINTER_BYTES;
+    }
+
+    /** The first place from {@code place} on that a word may start at. */
+    static int aligned(int place) {
+        return (place + POINTER_BYTES - 1) & -POINTER_BYTES;
     }
 
     private static long unsigned(int pointer) {

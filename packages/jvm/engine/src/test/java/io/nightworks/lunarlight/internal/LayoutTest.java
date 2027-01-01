@@ -32,6 +32,16 @@ class LayoutTest {
     }
 
     @Test
+    void aWordStartsWhereFourDividesItsPlace() {
+        int[][] places = {{0, 0}, {1, 4}, {3, 4}, {4, 4}, {5, 8}};
+        for (int[] place : places) {
+            assertEquals(place[1], Frame.aligned(place[0]));
+        }
+        assertEquals(4, Frame.room(0));
+        assertEquals(12, Frame.room(2));
+    }
+
+    @Test
     void aFailureIsReadWhereTheEngineWritesIt() {
         Map<String, @Nullable Object> layout = read();
         Map<String, @Nullable Object> failure = Json.object(layout.get("failure"));

@@ -276,12 +276,21 @@ public final class Json {
         }
     }
 
+    /** Whether what is listed ends here with {@code mark}, or goes on after a comma. */
+    private boolean ends(char mark) {
+        if (taken(mark)) {
+            return true;
+        }
+        if (!taken(',')) {
+            throw malformed();
+        }
+        return false;
+    }
+
     private Map<String, @Nullable Object> fields(int depth) {
         Map<String, @Nullable Object> fields = new LinkedHashMap<>();
-        if (taken('}')) {
-            return Collections.unmodifiableMap(fields);
-        }
-        do {
+        boolean ended = taken('}');
+        while (!ended) {
             blank();
             expect("\"");
             String name = string();
@@ -289,23 +298,17 @@ public final class Json {
                 throw malformed();
             }
             fields.put(name, value(depth + 1));
-        } while (taken(','));
-        if (!taken('}')) {
-            throw malformed();
+            ended = ends('}');
         }
         return Collections.unmodifiableMap(fields);
     }
 
     private List<@Nullable Object> items(int depth) {
         List<@Nullable Object> items = new ArrayList<>();
-        if (taken(']')) {
-            return Collections.unmodifiableList(items);
-        }
-        do {
+        boolean ended = taken(']');
+        while (!ended) {
             items.add(value(depth + 1));
-        } while (taken(','));
-        if (!taken(']')) {
-            throw malformed();
+            ended = ends(']');
         }
         return Collections.unmodifiableList(items);
     }
@@ -314,7 +317,6 @@ public final class Json {
     private void pass() {
         int open = 0;
         do {
-            blank();
             char mark = next();
             if (mark == '"') {
                 passText();
@@ -392,9 +394,8 @@ public final class Json {
                 // Neither of the others has a nothing with a sign, which a message writes.
                 return -0.0;
             }
-            // The digits are counted first, as a number such as 1e999999999 is written out whole.
-            boolean whole = number.scale() <= 0 && number.precision() - number.scale() <= 19;
-            return whole && number.abs().compareTo(MOST_WHOLE) <= 0
+            // Compared first, as a number such as 1e999999999 would be written out whole.
+            return number.scale() <= 0 && number.abs().compareTo(MOST_WHOLE) <= 0
                     ? (Object) number.longValueExact()
                     : number;
         } catch (NumberFormatException refused) {

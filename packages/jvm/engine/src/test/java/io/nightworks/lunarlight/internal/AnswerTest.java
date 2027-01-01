@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.nightworks.lunarlight.LunarlightException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -97,6 +98,12 @@ class AnswerTest {
         assertEquals(nested, Json.members("{\"a\":" + nested + " }", "a").get("a"));
         assertEquals("-0.0", Json.write(Json.read("-0.0")));
         assertTrue(Json.members("{}").isEmpty());
+        // What is passed over is not read, so it may be as deep as it likes.
+        String deep = "[".repeat(600) + "]".repeat(600);
+        Map<String, String> members =
+                Json.members(" { \"b\" : " + deep + " , \"a\" : 1 }", "a");
+        assertEquals(deep, members.get("b"));
+        assertEquals("1", members.get("a"));
         fault(() -> Json.members("{\"a\":[1}"));
         fault(() -> Json.members("{\"a\":]}"));
         fault(() -> Json.members("{\"a\":\"b"));
@@ -129,6 +136,16 @@ class AnswerTest {
         String written = Json.write("\"\\\n\u001f\u00e9");
         assertEquals("\"\\\"\\\\\\u000a\\u001f\u00e9\"", written);
         assertEquals("\"\\\n\u001f\u00e9", Json.read(written));
+        // What needs no escape is written as it is, a space the first of it.
+        assertEquals("\"a b\"", Json.write("a b"));
+    }
+
+    @Test
+    void aNumberIsReadWithEverySignItMayHave() {
+        assertEquals(150L, Json.read("1.5e+2"));
+        assertEquals(1200L, Json.read("12e+2"));
+        assertEquals(-7L, Json.read("-7"));
+        assertEquals(0L, Json.read("0"));
     }
 
     @Test
@@ -166,6 +183,9 @@ class AnswerTest {
         String deepest = "[".repeat(513) + "]".repeat(513);
         assertEquals(deepest, Json.write(Json.read(deepest)));
         fault(() -> Json.read("[" + deepest + "]"));
+        String objects = "{\"a\":".repeat(512) + "{}" + "}".repeat(512);
+        assertEquals(objects, Json.write(Json.read(objects)));
+        fault(() -> Json.read("{\"a\":" + objects + "}"));
     }
 
     @Test
