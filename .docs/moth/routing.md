@@ -443,6 +443,23 @@ What your handler answers says what happens to the key:
 - A `5xx` holds it, as nobody can tell what was done. Say `rolling_back`
   where your handlers leave nothing behind one.
 
+Say more where your client asks for it:
+
+- `waiting(most)`: one sent again while the first is under way waits for it
+  and gets its answer, in place of a `409`. Another process may have the first.
+- `finishing()`: the work goes on where the client hangs up. Each request holds
+  a place of `App::later` until it is answered.
+- `giving_again(|status| …)`: a `4xx` or a `5xx` you name is given again too, a
+  refusal as your application wrote it.
+- `fingerprint(|caller, request| …)`: what tells one request from another, in
+  place of its method, path, query and body.
+- `bounds(|caller, request| …)`: how long the caller's keys are kept, how long
+  work may take, how long an answer may be and how long one waits. It is read at
+  each request.
+
+An answer is in the store as it was sent. Cookies, headers marked sensitive and
+whatever says `no-store` are left out, a refusal's among them.
+
 `optional` lets a request without a key past. Run `Once::sweep` in a job,
 or keys nobody asks with again stay in the store. A page of another origin
 sends the header only where your `Cors` lets it.
