@@ -299,7 +299,7 @@ pub fn later(app: App<()>) -> Result<App<()>, RouteError> {
         .post("/later", left)?
         .post("/later/twice", twice)?
         .post("/later/panicked", move |leave: Leave| {
-            failing(leave, Arc::clone(&telling))
+            std::future::ready(failing(&leave, Arc::clone(&telling)))
         })?
         .get("/later/told", move || {
             let why = *told.lock().unwrap_or_else(PoisonError::into_inner);
@@ -312,7 +312,7 @@ type Told = Arc<Mutex<Option<Undone>>>;
 
 /// Leaves a piece of work that panics, and writes into `told` why it was not
 /// done.
-async fn failing(leave: Leave, told: Told) -> Result<&'static str, Refusal> {
+fn failing(leave: &Leave, told: Told) -> Result<&'static str, Refusal> {
     let work = async {
         panicking(black_box(false));
     };
