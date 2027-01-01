@@ -584,7 +584,7 @@ fn only_the_secret_crate_closes_its_error() {
 }
 
 #[test]
-fn the_secret_crate_and_the_one_of_the_rules_withhold_as_they_like() {
+fn the_crate_of_the_rules_alone_withholds_as_it_likes() {
     const SECRET: &[Row<u8>] = &[
         Row::new("core", 0, Role::Core),
         Row::new("secret", 0, Role::Core),
@@ -613,7 +613,10 @@ fn the_secret_crate_and_the_one_of_the_rules_withhold_as_they_like() {
             .iter()
             .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
             .collect::<Vec<_>>(),
-        [("crates/core/src/lib.rs", 5, Rule::Quotes)]
+        [
+            ("crates/core/src/lib.rs", 5, Rule::Quotes),
+            ("crates/secret/src/lib.rs", 5, Rule::Quotes),
+        ]
     );
 }
 
