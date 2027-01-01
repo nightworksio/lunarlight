@@ -1,0 +1,9 @@
+{
+  "component": "version",
+  "case": "form/refused-the-form-of-a-suffix",
+  "input": {
+    "form": "ls{build}",
+    "versions": ["1.0-ls1"]
+  },
+  "expect": { "error": "no_version" }
+}

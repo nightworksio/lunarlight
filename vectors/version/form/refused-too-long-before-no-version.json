@@ -1,6 +1,6 @@
 {
   "component": "version",
-  "case": "form/refused-too-long-before-no-number",
+  "case": "form/refused-too-long-before-no-version",
   "input": {
     "form": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "versions": ["1.0-ls1"]
