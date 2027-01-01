@@ -3,7 +3,7 @@
   "case": "read/github/skipped-lines",
   "input": {
     "forge": "github",
-    "file": "* @a\n!vendor/ @b\n\\#notes @b\n[Bb]uild/ @b\nsrc\\ x/ @b\n/ @b\na//b @b\nsrc/ plain\nsrc/ @o/t/x\nsrc/ a@b@c\nbuild]/ @c\n"
+    "file": "* @a\n!vendor/ @b\n\\#notes @b\n[Bb]uild/ @b\nsrc\\x/ @b\n/ @b\na//b @b\nsrc/ plain\nsrc/ @o/t/x\nsrc/ a@b@c\nbuild]/ @c\n"
   },
   "expect": {
     "ok": {
