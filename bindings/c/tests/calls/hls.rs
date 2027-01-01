@@ -4,10 +4,13 @@
 
 use lunarlight_bridge::hls as bridge;
 use lunarlight_bridge::secret::Secret as Held;
-use lunarlight_c::hls::{lunarlight_hls_read, lunarlight_hls_rewrite, lunarlight_hls_value};
+use lunarlight_c::hls::{
+    lunarlight_hls_every, lunarlight_hls_read, lunarlight_hls_rewrite,
+    lunarlight_hls_rewrite_every, lunarlight_hls_value,
+};
 
 use super::surface::called;
-use super::surface::hls::{read, rewrite, value};
+use super::surface::hls::{every, read, rewrite, rewrite_every, value};
 use super::surface::secret::{Secret, lent};
 use super::{NOT_UTF8, UNREAD, declined, said, unplaced};
 
@@ -23,11 +26,21 @@ fn each_call_answers_as_the_bridge_s() {
             bridge::read(bytes, signed, &[&held])
         );
     }
+    for bytes in [PLAYLIST, b"\xff"] {
+        assert_eq!(
+            every(bytes, signed, &[&secret]),
+            bridge::every(bytes, signed, &[&held])
+        );
+    }
     let replace = r#"[[{ "plain": "app://seg?t=" }, { "secret": 0 }]]"#;
     for replace in [replace, "[]"] {
         assert_eq!(
             rewrite(PLAYLIST, signed, replace, &[&secret]),
             bridge::rewrite(PLAYLIST, signed, replace, &[&held])
+        );
+        assert_eq!(
+            rewrite_every(PLAYLIST, signed, replace, &[&secret]),
+            bridge::rewrite_every(PLAYLIST, signed, replace, &[&held])
         );
     }
     for written in ["640x360", "a b"] {
@@ -43,24 +56,31 @@ fn a_text_that_is_none_is_refused() {
         unsafe { lunarlight_hls_read(none, 0, none, none_len, lent(&[]), out, failure) }
     }));
     assert_eq!(said(&options), UNREAD);
-    for (options_len, replace_len) in [(none_len, 0), (0, none_len)] {
-        let refused = declined(called(|out, failure| {
-            // SAFETY: both texts are lent for the call.
-            unsafe {
-                lunarlight_hls_rewrite(
-                    none,
-                    0,
-                    none,
-                    options_len,
-                    none,
-                    replace_len,
-                    lent(&[]),
-                    out,
-                    failure,
-                )
-            }
-        }));
-        assert_eq!(said(&refused), UNREAD);
+    let options = declined(called(|out, failure| {
+        // SAFETY: the options are lent for the call.
+        unsafe { lunarlight_hls_every(none, 0, none, none_len, lent(&[]), out, failure) }
+    }));
+    assert_eq!(said(&options), UNREAD);
+    for rewrite in [lunarlight_hls_rewrite, lunarlight_hls_rewrite_every] {
+        for (options_len, replace_len) in [(none_len, 0), (0, none_len)] {
+            let refused = declined(called(|out, failure| {
+                // SAFETY: both texts are lent for the call.
+                unsafe {
+                    rewrite(
+                        none,
+                        0,
+                        none,
+                        options_len,
+                        none,
+                        replace_len,
+                        lent(&[]),
+                        out,
+                        failure,
+                    )
+                }
+            }));
+            assert_eq!(said(&refused), UNREAD);
+        }
     }
     let value = declined(called(|out, failure| {
         // SAFETY: the value is lent for the call.
@@ -78,10 +98,14 @@ fn an_answer_with_nowhere_to_go_is_refused() {
     });
     unplaced(|failure| {
         // SAFETY: the options are lent for the call.
-        unsafe {
-            lunarlight_hls_rewrite(none, 0, none, none_len, none, 0, lent(&[]), None, failure)
-        }
+        unsafe { lunarlight_hls_every(none, 0, none, none_len, lent(&[]), None, failure) }
     });
+    for rewrite in [lunarlight_hls_rewrite, lunarlight_hls_rewrite_every] {
+        unplaced(|failure| {
+            // SAFETY: the options are lent for the call.
+            unsafe { rewrite(none, 0, none, none_len, none, 0, lent(&[]), None, failure) }
+        });
+    }
     unplaced(|failure| {
         // SAFETY: the value is lent for the call.
         unsafe { lunarlight_hls_value(none, none_len, None, failure) }
