@@ -1,6 +1,6 @@
 // An event stream read a chunk at a time.
 
-import { counts, joined, lossy, utf8 } from '@nightworksio/lunarlight-shared';
+import { counts, joined, lossy, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { SseError } from './error.ts';
 import { carried, MOST_RETRY, Reconnect } from './reconnect.ts';
@@ -197,7 +197,7 @@ export class Parser {
         try {
             this.#read(chunk, events);
         } catch (error) {
-            this.#refused = error as SseError;
+            this.#refused = thrownAs(error, SseError);
             this.#pending = [];
             this.#pendingLength = 0;
             this.#data = [];
