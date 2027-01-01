@@ -5,7 +5,8 @@
 //!
 //! The app says each envelope it is handed, then what became of it: an event
 //! of the text `slow` is done after four seconds, which is longer than Slack
-//! waits, and one of the text `cut` never is. A slash command is answered.
+//! waits, and one of the text `cut` never is, and is dropped after eight. A
+//! slash command is answered.
 //! The routes are those of `gateway_probe`.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -37,6 +38,10 @@ mod worker {
     /// How often the app's does: sooner than the bot's, and longer than any
     /// test runs too.
     const HALF: Duration = Duration::from_secs(1_800);
+
+    /// How long the app has for a piece of its work: longer than what is slow
+    /// takes, and short enough for a test to see one dropped.
+    const MOST: Duration = Duration::from_secs(8);
 
     /// The app, which says what it is told.
     struct Desk;
@@ -87,7 +92,9 @@ mod worker {
         let sockets = lunarlight_moth_workers::sockets(policy())?;
         let http = lunarlight_moth_workers::http(policy())?;
         let token = Secret::new("a token of no app".to_owned());
-        let app = SlackGateway::new(token, http, sockets.clone(), Desk)?.every(HALF);
+        let app = SlackGateway::new(token, http, sockets.clone(), Desk)?
+            .every(HALF)
+            .work_within(MOST);
         let settings = discord::Settings::new()
             .gateway(NOWHERE)?
             .backoff(Backoff::new(HOUR, HOUR));

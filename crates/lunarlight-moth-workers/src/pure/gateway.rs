@@ -28,9 +28,9 @@ pub mod slack;
 /// How long past the end of the last wait its driver asked for a serving
 /// may go before an alarm takes it as gone. A driver that runs asks its
 /// timer for a wait each time it waits for a frame, to a deadline of a
-/// heartbeat at the latest, and a serving of Slack's asks for one each half
-/// minute besides; one that has not since is stuck in work the platform cut
-/// off, and holds no live socket.
+/// heartbeat at the latest, and a serving of Slack's says so each half
+/// minute of such a wait; one that has not since is stuck in work the
+/// platform cut off, or in the application's, and reads nothing.
 pub(crate) const STALE: Duration = Duration::from_secs(60);
 
 /// The key the object keeps the place of its session under.
@@ -124,32 +124,42 @@ impl Live {
         }
     }
 
-    /// The driver asked, at `now`, for a wait of `wait`.
-    fn waits(&self, now: Timestamp, wait: Duration) {
-        let until = later(now, wait).as_millisecond();
-        self.until.store(until, Ordering::SeqCst);
+    /// The driver of the serving of `generation` asked, at `now`, for a wait
+    /// of `wait`. One no longer current says nothing for the one that is.
+    fn waits(&self, generation: u64, now: Timestamp, wait: Duration) {
+        if self.current(generation) {
+            let until = later(now, wait).as_millisecond();
+            self.until.store(until, Ordering::SeqCst);
+        }
     }
 }
 
-/// A timer that tells `live` of each wait it is asked for, so that an alarm
-/// tells a serving that runs from one that was cut off.
+/// A timer that tells `live` of each wait the serving of `generation` asks it
+/// for, so that an alarm tells a serving that runs from one that was cut off.
 #[derive(Debug, Clone)]
 pub(crate) struct Stamped<C, T> {
     clock: C,
     timer: T,
     live: Arc<Live>,
+    generation: u64,
 }
 
 impl<C, T> Stamped<C, T> {
-    /// `timer`, telling `live` of each wait at the instant `clock` says.
-    pub(crate) const fn new(clock: C, timer: T, live: Arc<Live>) -> Self {
-        Self { clock, timer, live }
+    /// `timer`, telling `live` of each wait of the serving of `generation` at
+    /// the instant `clock` says.
+    pub(crate) const fn new(clock: C, timer: T, live: Arc<Live>, generation: u64) -> Self {
+        Self {
+            clock,
+            timer,
+            live,
+            generation,
+        }
     }
 }
 
 impl<C: Clock, T: Timer> Timer for Stamped<C, T> {
     fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
-        self.live.waits(self.clock.now(), duration);
+        self.live.waits(self.generation, self.clock.now(), duration);
         self.timer.sleep(duration)
     }
 }

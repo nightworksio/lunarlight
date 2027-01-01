@@ -4,8 +4,9 @@
 // and a bot's beside it, and nothing where both run; that each envelope is
 // acknowledged once, within the three seconds Slack gives it, and one that cannot
 // be read holds up no other; that a connection Slack is about to end serves on
-// until the next is greeted; and that no event is handed over twice, by the object
-// that was handed it or by the one that is made in its place.
+// until the next is greeted; that the app's work is dropped and told where it does
+// not end in its time; and that no event is handed over twice, by the object that
+// was handed it or by the one that is made in its place.
 //
 // The Slack is a Worker every request of the app's goes to, whatever its host. It
 // answers for a connection, greets each, keeps what it is told over it and sends
@@ -157,6 +158,14 @@ await within((out) =>
       );
       await send(2, event("e-5", "Ev5"));
       check("the next serves", await eventually(async () => (await acknowledged("e-5"))[0]?.link === 2));
+
+      // Work that does not end is dropped, and the session goes on beside it.
+      await send(2, event("e-10", "Ev10", "cut"));
+      check("the app has an event it is never done with", await eventually(() => handed("e-10") === 1));
+      const dropped = () => lines("of Slack's was dropped, as it was not done within 8s").length;
+      check("which is dropped in time, and said", await eventually(() => dropped() === 1, 15_000));
+      await send(2, event("e-11", "Ev11"));
+      check("and the session goes on", await eventually(async () => (await acknowledged("e-11")).length === 1));
 
       // Work under way as the object is let go of.
       await send(2, event("e-6", "Ev6", "cut"));

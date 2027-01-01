@@ -30,7 +30,7 @@ use crate::wasm::timer::WorkersTimer;
 
 mod slack;
 
-pub use self::slack::SlackGateway;
+pub use self::slack::{SLACK_WORK_WITHIN, SlackGateway};
 
 /// How often the alarm comes round unless told otherwise: a minute, so a
 /// session the platform cut off is taken up again within a minute and the
@@ -149,7 +149,7 @@ impl<H: discord::Handler + 'static> Alarm for DiscordGateway<H> {
             let kept = answered(storage.get(KEY)).await.map_err(unread)?;
             let kept = kept.as_string().and_then(|kept| read(&kept));
             let generation = live.begin(SystemClock.now());
-            let timer = Stamped::new(SystemClock, WorkersTimer, Arc::clone(&live));
+            let timer = Stamped::new(SystemClock, WorkersTimer, Arc::clone(&live), generation);
             let session = self.session(kept);
             let driven = discord::Driven::new(session, self.sockets.clone(), SystemClock, timer);
             let handler = Rc::clone(&self.handler);
