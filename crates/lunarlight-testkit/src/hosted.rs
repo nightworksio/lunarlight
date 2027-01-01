@@ -23,7 +23,9 @@
 //! target, is the suite of every host that connects by itself: each egress
 //! adapter's component of the test runs the one suite, so each host is
 //! held to the same, but for how it reads a header's byte past ASCII,
-//! which `HeaderBytes` says of it. `streamed_conformance` runs it again with a
+//! which `HeaderBytes` says of it. What every client does, it asks with
+//! `conformance::http_conformance`, as a native adapter's test does.
+//! `streamed_conformance` runs it again with a
 //! client that reads each body as it arrives, and asks that one is handed
 //! over before it has ended.
 
