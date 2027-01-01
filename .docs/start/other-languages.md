@@ -9,8 +9,8 @@ the Rust crate's answers.
 | JavaScript hosts | `@nightworksio/lunarlight-wasm` | `redact`, `webhook` and `statement`, as one module |
 | C, Kotlin | `lunarlight-c` and `lunarlight.h` | the engines as a C ABI |
 | Any that speaks WIT | `lunarlight-wit` | every engine of the bridge, as one component for WASI 0.2 |
-| Python | `lunarlight-native`, and a typed package per component | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `trace`, `cloudevents`, `doctor`, `egress`, `cassette`, `problem`, and `secret` of Python's own |
-| Go | `github.com/nightworksio/lunarlight-go` | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `problem`, `doctor`, `cassette`, `egress`, `trace`, `cloudevents`, and `secret` of Go's own |
+| Python | `lunarlight-native`, and a typed package per component | `redact`, `webhook`, `openid`, `statement`, `locale`, `messageformat`, `trace`, `cloudevents`, `doctor`, `egress`, `cassette`, `problem`, and `secret` of Python's own |
+| Go | `github.com/nightworksio/lunarlight-go` | `redact`, `webhook`, `openid`, `statement`, `locale`, `messageformat`, `problem`, `doctor`, `cassette`, `egress`, `trace`, `cloudevents`, and `secret` of Go's own |
 | Swift | `packages/swift`, by SwiftPM | what Go has, `hls`, `http`'s byte ranges and `schedule`, and `secret` of Swift's own |
 | Java, Kotlin, Android | `io.nightworks.lunarlight:lunarlight-<component>` | what Go's carries, with `hls`, `http`'s byte ranges and `schedule`, and `secret` of Java's own |
 
