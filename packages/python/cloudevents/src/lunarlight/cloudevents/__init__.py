@@ -84,10 +84,13 @@ def _raised(failure: Failure) -> CloudEventError | Fault | ValueError:
     return lunarlight_native.error(
         failure,
         {},
-        default=lambda said: CloudEventError(
-            said.kind, said.message, said.detail.get("attribute"), said.detail.get("event")
-        ),
+        default=lambda said: _refused(said.kind, said.message, said.detail),
     )
+
+
+def _refused(kind: str, message: str, detail: dict[str, Any]) -> CloudEventError:
+    """Why one event of a batch is none, as the engine says it."""
+    return CloudEventError(kind, message, detail.get("attribute"), detail.get("event"))
 
 
 @final
@@ -193,6 +196,24 @@ class Event:
             its event.
         """
         return [cls._of(event) for event in _read([(_CONTENT_TYPE, BATCH_JSON)], document, limits)["events"]]
+
+    @classmethod
+    def each_of_batch(cls, document: bytes, limits: Limits | None = None) -> list[Self | CloudEventError]:
+        """What is answered for each event of the batch ``document`` writes in
+        JSON, in their order: the event, or the :class:`CloudEventError` that
+        says why it is none. One that is none costs no other.
+
+        :raises CloudEventError: where there is no batch to read events from:
+            the document is too large, no JSON around its events or no array, or
+            has more events than the limits allow.
+        """
+        try:
+            read = json.loads(_native.cloudevents_each(document, _bounds(limits)))
+        except Failure as failure:
+            raise _raised(failure) from None
+        return [
+            cls._of(event["event"]) if "event" in event else _refused(**event["refused"]) for event in read["events"]
+        ]
 
     def to_json(self) -> bytes:
         """The event as a JSON document, compact."""
@@ -361,12 +382,16 @@ def _is_own(name: str) -> bool:
 def _read(headers: list[tuple[str, str]], body: bytes, limits: Limits | None) -> dict[str, Any]:
     """What the engine reads of a message, its mode and the parts of its
     events."""
-    bounds = json.dumps(dataclasses.asdict(limits or Limits()))
     try:
-        read: dict[str, Any] = json.loads(_native.cloudevents_received(json.dumps(headers), body, bounds))
+        read: dict[str, Any] = json.loads(_native.cloudevents_received(json.dumps(headers), body, _bounds(limits)))
     except Failure as failure:
         raise _raised(failure) from None
     return read
+
+
+def _bounds(limits: Limits | None) -> str:
+    """``limits``, or the package's own, as the engine reads them."""
+    return json.dumps(dataclasses.asdict(limits or Limits()))
 
 
 _HALVES: Final = re.compile("[\ud800-\udfff]")
