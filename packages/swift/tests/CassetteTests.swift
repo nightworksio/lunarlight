@@ -35,6 +35,7 @@ final class CassetteTests: XCTestCase {
         } catch let leak as Leak {
             XCTAssertEqual(leak.kind, "leak")
             XCTAssertEqual(leak.places, ["exchange 0, in the URL"])
+            XCTAssertEqual(leak.said?["id"]?.asText, "cassette.refused.leak")
             XCTAssertFalse(leak.message.contains(token))
             let refusal: any Refusal = leak
             XCTAssertEqual(refusal.description, leak.message)
