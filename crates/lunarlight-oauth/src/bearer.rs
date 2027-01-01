@@ -1,6 +1,8 @@
 //! The challenge an API answers a request without a good access token with
 //! (RFC 6750, section 3).
 
+use lunarlight_http::authorization::is_scope;
+
 use crate::error::{Error, Reason};
 use crate::refused::Refused;
 use crate::resource::ProtectedResource;
@@ -163,15 +165,6 @@ impl BearerChallenge {
             .trim_end()
             .to_owned())
     }
-}
-
-/// Whether `scope` is one scope (RFC 6749, section 3.3): printable ASCII
-/// with no space, quote or backslash, and not empty.
-pub(crate) fn is_scope(scope: &str) -> bool {
-    !scope.is_empty()
-        && scope
-            .bytes()
-            .all(|byte| byte.is_ascii_graphic() && !matches!(byte, b'"' | b'\\'))
 }
 
 #[cfg(test)]
