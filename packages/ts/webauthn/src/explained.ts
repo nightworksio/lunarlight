@@ -82,7 +82,7 @@ export function explainedOriginsWhat(): said.Sentence {
 
 /** An origin is the address of a site: its scheme, host and port. The names with a colon are how an origin begins and stay as they are. */
 export function explainedOriginsTodo(): said.Sentence {
-    return new said.Sentence('webauthn.explained.origins.todo', "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin.");
+    return new said.Sentence('webauthn.explained.origins.todo', "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's origin, whose scheme is android.");
 }
 
 /** An origin is the address of a site: its scheme, host and port. The top origin is that of the page a frame is in. */
