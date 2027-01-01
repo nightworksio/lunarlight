@@ -64,6 +64,37 @@ pub(super) fn secretly(body: &Body) -> bool {
     parts(body).into_iter().any(marked)
 }
 
+/// Whether a value of the item at `id` holds a secret, itself or through any
+/// type it names.
+pub(super) fn holds(plan: &Plan, id: usize) -> bool {
+    let mut seen = vec![false; plan.items.len()];
+    let mut next = vec![id];
+    while let Some(at) = next.pop() {
+        match seen.get_mut(at) {
+            Some(visited) if !*visited => *visited = true,
+            _ => continue,
+        }
+        let Some(item) = plan.item(at) else {
+            continue;
+        };
+        if item.secret || secretly(&item.body) {
+            return true;
+        }
+        let mut named = Vec::new();
+        item.body.refers(&mut named);
+        next.extend(named.into_iter().map(|other| other.id));
+    }
+    false
+}
+
+/// Whether a value of `planned` is a secret, or holds one, itself or through
+/// any type it names.
+pub(super) fn reaches(plan: &Plan, planned: &Planned) -> bool {
+    let mut named = Vec::new();
+    planned.names(&mut named);
+    marked(planned) || named.into_iter().any(|item| holds(plan, item.id))
+}
+
 /// Each type `body` holds.
 fn parts(body: &Body) -> Vec<&Planned> {
     match body {

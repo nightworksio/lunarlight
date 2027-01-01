@@ -30,6 +30,7 @@ use super::plan::{
 };
 use super::preset::{Given, given};
 use super::rust_layout::{Attributed, Layout, Type, derive, version};
+use super::secret::{holds, reaches};
 use super::{File, HEADER};
 use crate::Casing;
 use crate::language::Language;
@@ -195,14 +196,13 @@ const DERIVE_SECRET: [&str; 3] = [
 ];
 
 /// What the type of a secret is said to be.
-const SECRET_DOC: &str =
-    "A value nothing prints: a `Debug` has what stands for it, and so has an error
-of reading one. It is written in the JSON as what it is, since that is what is
-sent, so the JSON itself is never for a log.";
+const SECRET_DOC: &str = "A value nothing prints: a `Debug` has what stands for it, and an error of
+reading one says nothing of it. It is written in the JSON as what it is, since
+that is what is sent, so the JSON itself is never for a log.";
 
 /// The type of a secret, after its doc and its `derive`, and each `impl` of
 /// it.
-const SECRET_LINES: [&str; 40] = [
+const SECRET_LINES: [&str; 39] = [
     "#[serde(transparent)]",
     "pub struct _Secret<T>(T);",
     "",
@@ -237,11 +237,25 @@ const SECRET_LINES: [&str; 40] = [
     "    where",
     "        D: ::serde::Deserializer<'de>,",
     "    {",
-    "        // What serde says of a value it does not take has the value in it.",
     "        <T as ::serde::Deserialize<'de>>::deserialize(deserializer)",
     "            .map(Self)",
-    "            .map_err(|_| ::serde::de::Error::custom(\"a secret is not of its type\"))",
+    "            .map_err(_unsaid)",
     "    }",
+    "}",
+];
+
+/// What `_unsaid` is said to do.
+const UNSAID_DOC: &str =
+    "The error of reading what holds a secret, in place of serde's own, which has
+the value it does not take in it.";
+
+/// The lines of `_unsaid`.
+const UNSAID_FUNCTION: [&str; 6] = [
+    "fn _unsaid<E>(_: E) -> E",
+    "where",
+    "    E: ::serde::de::Error,",
+    "{",
+    "    E::custom(\"a value that holds a secret is not of its type\")",
     "}",
 ];
 
@@ -368,6 +382,7 @@ impl<'a> Rust<'a> {
             for line in SECRET_LINES {
                 writer.line(line);
             }
+            function(&mut writer, UNSAID_DOC, &UNSAID_FUNCTION);
         }
         if some {
             function(&mut writer, SOME_DOC, &SOME_FUNCTION);
@@ -416,7 +431,17 @@ impl<'a> Rust<'a> {
                 self.tagged(&mut writer, id, item, tag, variants);
             }
             Body::Untagged(options) => self.untagged(&mut writer, id, item, options),
-            Body::Words(words) => worded(&mut writer, item, words),
+            Body::Words(words) => {
+                worded(&mut writer, item, words, holds(self.plan, id));
+            }
+            Body::Alias(ty) if self.bares(ty) => {
+                put(&mut writer, derive(&DERIVE_OPEN));
+                writer.line("#[serde(transparent)]");
+                let held = self.ty(ty, Some(id));
+                put(&mut writer, TOP.wrapped(&item.name, &held));
+                let read = "::serde::Deserialize::deserialize(deserializer).map(Self)";
+                unsaid(&mut writer, &item.name, read);
+            }
             Body::Alias(ty) if self.plan.names_itself(id) => {
                 put(&mut writer, derive(&DERIVE));
                 writer.line("#[serde(transparent)]");
@@ -443,6 +468,8 @@ impl<'a> Rust<'a> {
     /// tells apart by the member `tag`.
     fn tagged(&self, writer: &mut Writer, id: usize, item: &Item, tag: &str, variants: &[Choice]) {
         derive_open(writer, item.open, &DERIVE, &DERIVE_OPEN);
+        let guards = !item.open && holds(self.plan, id);
+        remote(writer, guards);
         let said = format!("tag = {}", literal(tag));
         put(writer, TOP.attribute(&said, Attributed::Item));
         writer.open(&format!("pub enum {} {{", item.name));
@@ -479,6 +506,7 @@ impl<'a> Rust<'a> {
             );
         } else {
             writer.close("}");
+            guarded(writer, item, guards);
         }
     }
 
@@ -496,6 +524,8 @@ impl<'a> Rust<'a> {
         variants: &[Choice],
     ) -> bool {
         put(writer, derive(&DERIVE));
+        let guards = holds(self.plan, id);
+        remote(writer, guards);
         let said = format!("tag = {}", literal(tag));
         put(writer, TOP.attribute(&said, Attributed::Item));
         let held: Vec<(&Choice, &Item, &Fields)> = variants
@@ -536,8 +566,21 @@ impl<'a> Rust<'a> {
             writer.close("},");
         }
         writer.close("}");
+        guarded(writer, item, guards);
         defaults.write(writer);
         some
+    }
+
+    /// Whether what reads a value of `planned` may say what it does not take,
+    /// which is a secret or holds one: a list, a tuple or a map that holds
+    /// one. A `_Secret` says nothing of it, nor does a type that holds one,
+    /// and an `Option` is read as what it holds.
+    fn bares(&self, planned: &Planned) -> bool {
+        match planned {
+            Planned::List(_) | Planned::Tuple(_) | Planned::Map(_) => reaches(self.plan, planned),
+            Planned::Nullable(inner) => self.bares(inner),
+            _ => false,
+        }
     }
 
     /// The type of a value an open union was not generated with, which may
@@ -554,6 +597,8 @@ impl<'a> Rust<'a> {
     /// tries in order, or tells apart by their keys where it is open.
     fn untagged(&self, writer: &mut Writer, id: usize, item: &Item, options: &[Planned]) {
         derive_open(writer, item.open, &DERIVE, &DERIVE_OPEN);
+        let guards = !item.open && holds(self.plan, id);
+        remote(writer, guards);
         writer.line("#[serde(untagged)]");
         writer.open(&format!("pub enum {} {{", item.name));
         let mut names = Members::new(Language::Rust, Place::Type, &[]);
@@ -593,6 +638,7 @@ impl<'a> Rust<'a> {
             );
         } else {
             writer.close("}");
+            guarded(writer, item, guards);
         }
     }
 
@@ -601,11 +647,14 @@ impl<'a> Rust<'a> {
     fn fields(&self, writer: &mut Writer, id: usize, item: &Item, fields: &Fields) -> bool {
         let name = &item.name;
         put(writer, derive(&DERIVE));
+        let guards = holds(self.plan, id);
+        remote(writer, guards);
         if !item.open && matches!(fields.rest, Remaining::Closed) {
             writer.line("#[serde(deny_unknown_fields)]");
         }
         if fields.fields.is_empty() && !matches!(fields.rest, Remaining::Typed { .. }) {
             writer.line(&format!("pub struct {name} {{}}"));
+            guarded(writer, item, guards);
             return false;
         }
         let mut defaults = Defaults::default();
@@ -617,6 +666,7 @@ impl<'a> Rust<'a> {
         writer.open(&format!("pub struct {name} {{"));
         let some = self.members(writer, fields, within, &mut defaults);
         writer.close("}");
+        guarded(writer, item, guards);
         defaults.write(writer);
         some
     }
@@ -865,9 +915,55 @@ fn map(value: Type) -> Type {
     Type::Generic("::std::collections::BTreeMap", vec![string(), value])
 }
 
-/// Writes the enum of `item`, of `words`.
-fn worded(writer: &mut Writer, item: &Item, words: &[Word]) {
+/// Writes that what is next is read and written by functions of its own,
+/// where it `guards` a secret it holds: serde derives those, and [`guarded`]
+/// writes how it is read, whose error says nothing of it.
+fn remote(writer: &mut Writer, guards: bool) {
+    if guards {
+        writer.line("#[serde(remote = \"Self\")]");
+    }
+}
+
+/// Writes how `item` is read and written where [`remote`] wrote that it is
+/// so.
+fn guarded(writer: &mut Writer, item: &Item, guards: bool) {
+    if !guards {
+        return;
+    }
+    writer.blank();
+    writer.line("#[rustfmt::skip]");
+    writer.open(&format!("impl ::serde::Serialize for {} {{", item.name));
+    writer.line("fn serialize<S>(&self, serializer: S) -> ::std::result::Result<S::Ok, S::Error>");
+    writer.line("where");
+    writer.line("    S: ::serde::Serializer,");
+    writer.open("{");
+    writer.line("Self::serialize(self, serializer)");
+    writer.close("}");
+    writer.close("}");
+    unsaid(writer, &item.name, "Self::deserialize(deserializer)");
+}
+
+/// Writes that the type `name` is `read`, and that an error of that says
+/// nothing of the value.
+fn unsaid(writer: &mut Writer, name: &str, read: &str) {
+    writer.blank();
+    writer.line("#[rustfmt::skip]");
+    writer.open(&format!(
+        "impl<'de> ::serde::Deserialize<'de> for {name} {{"
+    ));
+    writer.line("fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>");
+    writer.line("where");
+    writer.line("    D: ::serde::Deserializer<'de>,");
+    writer.open("{");
+    writer.line(&format!("{read}.map_err(super::_unsaid)"));
+    writer.close("}");
+    writer.close("}");
+}
+
+/// Writes the enum of `item`, of `words`, which `guards` a secret or not.
+fn worded(writer: &mut Writer, item: &Item, words: &[Word], guards: bool) {
     derive_open(writer, item.open, &DERIVE_WORDS, &DERIVE_OPEN_WORDS);
+    remote(writer, guards);
     writer.open(&format!("pub enum {} {{", item.name));
     for word in words {
         renamed(writer, &word.value, Attributed::Item, MEMBER);
@@ -880,6 +976,7 @@ fn worded(writer: &mut Writer, item: &Item, words: &[Word]) {
         put(writer, MEMBER.variant(&other, &string()));
     }
     writer.close("}");
+    guarded(writer, item, guards);
 }
 
 /// Writes a `derive` of `closed`, or, where the enum is `open`, of `opened`,

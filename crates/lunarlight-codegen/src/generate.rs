@@ -99,15 +99,20 @@ pub(crate) const NAMESPACE: &str = "Types";
 ///
 /// - In Rust and TypeScript it is a `_Secret`, which shows `[REDACTED]` in a
 ///   `Debug`, a string or a log and hands its value over where it is asked
-///   to `expose` it. Rust writes it in the JSON as what it is, and says
-///   nothing of its value where it cannot read one. TypeScript has types
-///   alone, so what reads the JSON makes a `_Secret` of each value a type
+///   to `expose` it. Rust writes it in the JSON as what it is. TypeScript
+///   has types alone, so what reads the JSON makes a `_Secret` of each value a type
 ///   says is one, and `_exposed` gives back the value to send.
-/// - In Python it is in no `repr`, and in PHP it is `[REDACTED]` in
-///   `var_dump` and `print_r` and in no trace of its constructor. Both are
+/// - In Python a field that holds one anywhere is in no `repr`, and in PHP it
+///   is `[REDACTED]` in `var_dump` and `print_r`. Both are
 ///   the value itself to whatever reads the field, so what goes over every
 ///   field by itself prints it: `dataclasses.asdict` and `vars` in Python,
 ///   `var_export`, `json_encode` and a cast to an array in PHP.
+/// - An error of reading says nothing of one. In Rust that holds for every
+///   type that holds a secret at any depth, so such an error says no more
+///   than that; a named list, map or tuple of secrets is a struct of one
+///   field, and no alias, to hold to it. In PHP no parameter that holds one
+///   is in a trace. The other languages have no reader here: one of the
+///   caller's own is to say of such a field where it is, and not what.
 /// - A value an open union was not generated with is taken for a secret
 ///   where any type is one, as nothing marks what it holds.
 ///

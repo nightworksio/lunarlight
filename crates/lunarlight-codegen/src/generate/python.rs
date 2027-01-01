@@ -22,7 +22,7 @@ use lunarlight_schema::Constant;
 
 use super::plan::{Body, Fields, Item, Member, PYTHON_BUILT_INS, Plan, Planned, Remaining, whole};
 use super::preset::{Given, given};
-use super::secret::hides;
+use super::secret::reaches;
 use super::{File, HEADER};
 use crate::language::Language;
 use crate::literal::Style;
@@ -157,7 +157,7 @@ fn written(plan: &Plan, id: usize, item: &Item, shapes: bool) -> (String, bool) 
             body.open(&format!("class {name}:"));
             documented(&mut body, item);
             body.blank();
-            body.line(&unrecognised(tag.as_deref(), known, plan.secret));
+            body.line(&unrecognised(tag.as_deref(), known, item.secret));
             body.dedent();
         }
     }
@@ -241,14 +241,16 @@ fn class(
     for field in &fields.fields {
         let given = given(plan, field);
         unset |= !field.required && given.is_none();
-        let secret = item.secret || hides(plan, &field.ty);
+        // Nothing holds a value to its type, so what a class would leave out
+        // of itself may be there as it is.
+        let secret = item.secret || reaches(plan, &field.ty);
         writer.line(&line(field, given, secret));
         if let Some(doc) = &field.doc {
             writer.doc(doc);
         }
     }
     if let Remaining::Typed { name, ty: rest } = &fields.rest {
-        let secret = item.secret || hides(plan, rest);
+        let secret = item.secret || reaches(plan, rest);
         let hidden = if secret { ", repr=False" } else { "" };
         writer.line(&format!(
             "{name}: dict[str, {}] = _dataclasses.field(default_factory=dict{hidden}, metadata={{\"rest\": True}})",
@@ -402,8 +404,8 @@ fn member_name(name: &str) -> bool {
 }
 
 /// The field of a value whose `tag`, or whose own key where there is none,
-/// is none of `known`. Where a type of the schema holds a `secret`, this may
-/// hold one nothing marks, so it is taken for one.
+/// is none of `known`. It is left out of what its class prints where it is a
+/// `secret`.
 fn unrecognised(tag: Option<&str>, known: &[String], secret: bool) -> String {
     let hidden = if secret { "repr=False, " } else { "" };
     let known: Vec<String> = known.iter().map(|value| literal(value)).collect();
