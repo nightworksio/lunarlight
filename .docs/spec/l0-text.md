@@ -310,9 +310,9 @@ text, and the tables of Unicode. The rest of the layer is in
 - An end closes the start nearest before it with the same check that is
   not closed, so names nest, cross and repeat. One whose end is missing is
   a `Mark` that goes on to the text's end and says so. A marker that is
-  `cut`, `changed` (its check is another name's, or the name is written
-  otherwise than `mark` writes it) or `unstarted` is a `Fault` with its
-  place, and names nothing. The tags of a flag, which a cancel ends, are
+  `cut`, `changed` (its check is another name's, or the name is longer than
+  `mark` takes or written otherwise than it writes it) or `unstarted` is a
+  `Fault` with its place, and names nothing. The tags of a flag, which a cancel ends, are
   text.
 - HTML, XML, JSON, PO and YAML escape and give back both characters. NFC
   and NFKC, a change of case, a trim and the folding of white space leave

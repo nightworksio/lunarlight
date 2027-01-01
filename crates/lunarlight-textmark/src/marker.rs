@@ -1,6 +1,8 @@
 //! A marker as it is written: the characters, the name in them, and the
 //! check that tells a name from what is left of one.
 
+use crate::MOST_NAME;
+
 /// What stands before the tag characters of a marker. Without it an emoji
 /// that a text ends in would take them for its own, as a flag's do, and
 /// letters that are set apart would be set apart by the marker too.
@@ -76,7 +78,8 @@ fn escaped(name: &str) -> String {
 
 /// The name `held` and `check` say, what a marker before a text has between
 /// its first and its last character. None where the check is another
-/// name's, or the name is written otherwise than [`start`] writes it.
+/// name's, where the name is longer than [`MOST_NAME`], or where it is
+/// written otherwise than [`start`] writes it.
 pub(crate) fn name(held: &str, checked: &str) -> Option<String> {
     let mut bytes = Vec::new();
     let mut signs = held.chars();
@@ -91,7 +94,8 @@ pub(crate) fn name(held: &str, checked: &str) -> Option<String> {
         }
     }
     let name = String::from_utf8(bytes).ok()?;
-    let same = !name.is_empty() && escaped(&name) == held && check(&name) == checked;
+    let fits = !name.is_empty() && name.len() <= MOST_NAME;
+    let same = fits && escaped(&name) == held && check(&name) == checked;
     same.then_some(name)
 }
 

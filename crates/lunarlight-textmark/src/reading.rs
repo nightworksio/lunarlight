@@ -54,7 +54,8 @@ pub enum FaultKind {
     /// A part of it is missing: it was cut.
     Cut,
     /// It begins and ends as a marker does, and what it holds is not what
-    /// its check says.
+    /// its check says, or names more than [`MOST_NAME`](crate::MOST_NAME)
+    /// bytes, which no marker written here does.
     Changed,
     /// It is the marker after a text, and the one before it is not there.
     Unstarted,
