@@ -10,7 +10,7 @@
 use lunarlight_wit::Held;
 use lunarlight_wit::bindings::exports::nightworksio::lunarlight::secret::SecretBorrow;
 
-use crate::answered::{Answered, answer, wiped};
+use crate::answered::{Answered, Copied, answer};
 
 /// `[method]secret.expose`: the value of the secret the host lends, left
 /// for the host to copy.
@@ -29,14 +29,11 @@ unsafe extern "C" fn expose(secret: *const u8) -> *mut Answered {
     answer(lent.get::<Held>().exposed())
 }
 
-/// What runs once the host has copied what [`expose`] answered: zeros are
-/// written over it, and it is freed.
+/// What runs once the host has copied what [`expose`] answered: it is
+/// dropped as the call ends, which writes zeros over it and frees it.
 ///
 /// # Safety
 ///
-/// `answered` is what [`expose`] answered, which the host hands back once.
+/// `_answered` is what [`expose`] answered, which the host hands back once.
 #[unsafe(export_name = "cabi_post_nightworksio:lunarlight/secret@0.1.0#[method]secret.expose")]
-unsafe extern "C" fn exposed(answered: *mut Answered) {
-    // SAFETY: the host hands back what `expose` answered, once.
-    drop(unsafe { wiped(answered) });
-}
+unsafe extern "C" fn exposed(_answered: Copied) {}

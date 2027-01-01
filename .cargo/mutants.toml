@@ -18,17 +18,3 @@ all_features = true
 # run for the host would build empty, is in .cargo/mutants-wasm.toml:
 # mutants.sh mutates it in a run of its own, for its target and in its
 # host, and leaves it out of the host's run alone.
-
-# Each mutant skipped below is named by its file and its function. A `.`,
-# as in `Scanner<._>`, stands for the quote of a lifetime, which a literal
-# string cannot hold. cargo-mutants 27 applies neither `--re` nor these to
-# a mutant that deletes a field of a struct expression: such a mutant
-# cannot be skipped, and a field no test can see the loss of is set by a
-# statement instead.
-exclude_re = [
-    # The post-return of the WIT component's `secret.expose` frees what the
-    # host has copied, with zeros written over it first. A body of `()`
-    # leaves it in the instance's memory, which no host can read: what it
-    # does is tested on the host, by `answered`'s own test of `wiped`.
-    'bindings/wit/component/src/expose\.rs:\d+:\d+: replace exposed with \(\)$',
-]
