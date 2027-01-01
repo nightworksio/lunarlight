@@ -31,6 +31,8 @@ jiff.workspace = true
 # The admission of sessions a request made with one passes, and the
 # extractors its handlers read the session by.
 lunarlight-moth-auth.workspace = true
+# How long a session is kept that is not asked for.
+lunarlight-session.workspace = true
 # The store in memory, the clock a test moves, random bytes drawn in order,
 # and a future polled once.
 lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
