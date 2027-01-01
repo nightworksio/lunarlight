@@ -17,6 +17,7 @@ import {
     trimmed,
     trimmedEnd,
     utf8,
+    itemAt,
 } from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 import {
@@ -31,7 +32,6 @@ import {
     headerValues,
     split,
 } from '@nightworksio/lunarlight-http';
-import type { Message } from '@nightworksio/lunarlight-said';
 import { Url, isSpecial } from '@nightworksio/lunarlight-url';
 
 import { type Target, unfolded } from './cavage.ts';
@@ -46,11 +46,6 @@ const SIGNATURE = 'signature';
 
 /** A key of a dictionary or a parameter, as a structured field writes one. */
 const KEY = /^[a-z*][a-z0-9_\-.*]*$/;
-
-/** The error of a signature refused for `kind`, as `lunarlight-signature` says it in `message`. */
-function refusal(kind: string, message: Message): ActivityPubError {
-    return ActivityPubError.signature(kind, message);
-}
 
 /** The components a request's method and target hold, each named by a word after `@`. */
 const DERIVED = ['@method', '@target-uri', '@authority', '@scheme', '@path', '@query', '@status'];
@@ -88,12 +83,12 @@ function unbased(
         not_a_dictionary: messages.baseNotADictionary,
         repeated: messages.baseRepeated,
     }[kind];
-    return refusal(kind, said(component));
+    return ActivityPubError.signature(kind, said(component));
 }
 
 /** The refusal of a parameter or a component that a structured field cannot write. */
 function unwritable(): ActivityPubError {
-    return refusal('unwritable', messages.baseUnwritable());
+    return ActivityPubError.signature('unwritable', messages.baseUnwritable());
 }
 
 /**
@@ -195,7 +190,7 @@ export class Input {
             seen.push(component);
         }
         const lines = this.components.map((component, at) => {
-            const identifier = this.#identifiers[at] as Item;
+            const identifier = itemAt(this.#identifiers, at);
             return `${writeItem(identifier)}: ${valueOf(component, request)}`;
         });
         lines.push(`"@signature-params": ${this.params()}`);
@@ -333,7 +328,7 @@ function targetOf(uri: string): Split {
         !/^[a-zA-Z][a-zA-Z0-9+\-.]*$/.test(scheme) ||
         authority.includes('@')
     ) {
-        throw refusal('target', messages.target());
+        throw ActivityPubError.signature('target', messages.target());
     }
     const lowered = lower(scheme);
     return {
@@ -363,7 +358,7 @@ function authorityOf(scheme: string, authority: string): string {
     const host = url?.hostStr();
     // A `\` ends a special URL's host as a `/` does, so a host that holds one leaves a path behind.
     if (url === undefined || host === undefined || host === '' || url.path() !== '/') {
-        throw refusal('target', messages.target());
+        throw ActivityPubError.signature('target', messages.target());
     }
     const port = url.port();
     const named = isSpecial(scheme) ? host : lower(host);
@@ -380,13 +375,7 @@ function memberOf(name: string, key: string, headers: Headers): string {
         // A dictionary is read whole or refused with a `StructuredError`, and nothing else.
         throw unbased('not_a_dictionary', name);
     }
-    const member = read.get(key) ?? missing(name);
-    try {
-        return writeMember(member);
-    } catch {
-        // A member that cannot be written again is one the base cannot hold.
-        return missing(name);
-    }
+    return writeMember(read.get(key) ?? missing(name));
 }
 
 /** Every line of the field `name`, trimmed and written as a byte sequence, joined by `, `. */
@@ -486,16 +475,16 @@ function writeMember(member: Member): string {
 function fieldDictionary(headers: Headers, name: string, most: number): Dictionary {
     const joined = headerValues(headers, name).join(', ');
     if (longerThan(joined, most)) {
-        throw refusal('too_long', messages.shownTooLong(name, most));
+        throw ActivityPubError.signature('too_long', messages.shownTooLong(name, most));
     }
     if (joined === '') {
-        throw refusal('unsigned', messages.shownUnsigned());
+        throw ActivityPubError.signature('unsigned', messages.shownUnsigned());
     }
     try {
         return dictionary(joined);
     } catch {
         // A dictionary is read whole or refused with a `StructuredError`, and nothing else.
-        throw refusal('malformed', messages.shownMalformed(name));
+        throw ActivityPubError.signature('malformed', messages.shownMalformed(name));
     }
 }
 
@@ -557,19 +546,19 @@ export class Presented {
         const inputs = fieldDictionary(headers, SIGNATURE_INPUT, most);
         const member = inputs.get(label);
         if (member === undefined || !('items' in member)) {
-            throw refusal('unsigned', messages.shownUnsigned());
+            throw ActivityPubError.signature('unsigned', messages.shownUnsigned());
         }
         const input = Input.fromInnerList(member);
         if (input === undefined) {
-            throw refusal('component', messages.shownComponent());
+            throw ActivityPubError.signature('component', messages.shownComponent());
         }
         if (!input.typed()) {
-            throw refusal('parameter', messages.shownParameter());
+            throw ActivityPubError.signature('parameter', messages.shownParameter());
         }
         const held = fieldDictionary(headers, SIGNATURE, most).get(label);
         const bare = held === undefined || 'items' in held ? undefined : held.bare;
         if (bare?.kind !== 'bytes') {
-            throw refusal('no_signature', messages.shownNoSignature());
+            throw ActivityPubError.signature('no_signature', messages.shownNoSignature());
         }
         return new Presented(label, input, Uint8Array.from(bare.value));
     }
@@ -587,21 +576,21 @@ export class Presented {
     meets(demands: Demands, now: number): void {
         const left = demands.components.find((component) => !this.input.covers(component));
         if (left !== undefined) {
-            throw refusal('uncovered', messages.refusedUncovered(left.name));
+            throw ActivityPubError.signature('uncovered', messages.refusedUncovered(left.name));
         }
         const created = this.input.created();
         const expires = this.input.expires();
         if (demands.created && created === undefined) {
-            throw refusal('undated', messages.shownUndated());
+            throw ActivityPubError.signature('undated', messages.shownUndated());
         }
         if (demands.expires && expires === undefined) {
-            throw refusal('unexpiring', messages.shownUnexpiring());
+            throw ActivityPubError.signature('unexpiring', messages.shownUnexpiring());
         }
         if (created !== undefined && created > now + demands.skew) {
-            throw refusal('early', messages.refusedEarly());
+            throw ActivityPubError.signature('early', messages.refusedEarly());
         }
         if (expires !== undefined && expires < now - demands.skew) {
-            throw refusal('expired', messages.refusedExpired());
+            throw ActivityPubError.signature('expired', messages.refusedExpired());
         }
     }
 }

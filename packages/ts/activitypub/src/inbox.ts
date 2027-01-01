@@ -76,7 +76,12 @@ const SIGNED_WITH: Readonly<Partial<Record<KeyKind, string>>> = {
 
 /** A signature that meets what an inbox demands, by the scheme it is written by. @internal */
 export type Shown =
-    | { readonly scheme: 'message'; readonly presented: message.Presented }
+    | {
+          readonly scheme: 'message';
+          readonly presented: message.Presented;
+          /** Its `keyid`, which an inbox demands. */
+          readonly keyId: string;
+      }
     | { readonly scheme: 'draft'; readonly met: Met };
 
 /** A delivery to an inbox, as it was received: its method and its path and query as they were sent, its headers, and its body before anything reads it. */
@@ -206,7 +211,8 @@ export class Inbox {
         if (alg !== undefined && !Object.values(SIGNED_WITH).includes(alg)) {
             throw refused('algorithm');
         }
-        if (presented.keyId === undefined) {
+        const { keyId } = presented;
+        if (keyId === undefined) {
             throw refused('keyless');
         }
         const window = this.#window / 1000;
@@ -217,7 +223,7 @@ export class Inbox {
         if (created !== undefined && now - created > window) {
             throw ActivityPubError.signature('lasting', signature.shownLasting());
         }
-        return { scheme: 'message', presented };
+        return { scheme: 'message', presented, keyId };
     }
 
     /** What RFC 9421's signature `input` must cover, and say, for the draft's names the inbox demands. */
@@ -317,7 +323,8 @@ export class Signed {
 
     /** The id of the key it is signed with: RFC 9421's `keyid`, which an inbox demands, or the draft's `keyId`. */
     keyId(): string {
-        return this.presented.keyId ?? '';
+        const shown = this.#shown;
+        return shown.scheme === 'message' ? shown.keyId : shown.met.presented.keyId;
     }
 
     /** The request for the document of the key it is signed with, as {@link fetching} makes it. */

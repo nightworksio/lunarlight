@@ -13,10 +13,10 @@ vi.mock('@nightworksio/lunarlight-crypto-rustcrypto', async (original) => ({
 
 /** The PKCS #8 PEM of a new P-256 key. */
 async function p256(): Promise<string> {
-    const keys = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
         'sign',
         'verify',
-    ])) as CryptoKeyPair;
+    ]);
     const der = new Uint8Array(await crypto.subtle.exportKey('pkcs8', keys.privateKey));
     const lines = btoa(String.fromCharCode(...der)).match(/.{1,64}/g) ?? [];
     return `-----BEGIN PRIVATE KEY-----\n${lines.join('\n')}\n-----END PRIVATE KEY-----\n`;
