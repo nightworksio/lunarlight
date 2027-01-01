@@ -10,6 +10,7 @@ use crate::reserved::Place;
 
 mod collision;
 mod hidden;
+mod hiding;
 mod layout;
 mod objects;
 mod open;
@@ -304,7 +305,7 @@ impl Generator {
     /// model that holds a secret, for a client whose every answer is a dict.
     ///
     /// A dict still prints whole, so each such type says so in its doc, with
-    /// the fields to leave out, and two names are beside them:
+    /// the fields to leave out, and three names are beside them:
     ///
     /// - `_HIDDEN` has the paths of the secrets in each type, at any depth, by
     ///   the name of the type. A tagged union is there by its own name, and
@@ -314,6 +315,14 @@ impl Generator {
     /// - `_redacted(name, value)` is a copy of a value of the type `name` to
     ///   print, with `[REDACTED]` in place of each secret. Where a value is
     ///   none of its type and a secret may be in it, all of it is.
+    /// - `_hiding(name, value)` holds the value in a dict that prints as that
+    ///   copy does, in a log, an exception or whatever holds it, and is else
+    ///   the dict it is: read, compared, pickled and written as JSON as the
+    ///   value. Each dict and list read out of it hides its own, and so does
+    ///   what is put in it later. A text read out of it prints, and so does
+    ///   `dict(held)`, which is plain.
+    ///
+    /// Both take the text that is shown, as `marker`.
     ///
     /// PHP's shapes are types for phpstan alone, with no such copy beside
     /// them, so there a model that holds a secret is refused all the same.
