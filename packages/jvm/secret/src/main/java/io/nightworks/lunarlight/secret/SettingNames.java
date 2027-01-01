@@ -99,6 +99,11 @@ public final class SettingNames {
                 || holdsWhole(upper(name));
     }
 
+    /** Whether {@code segment} holds one of the words that name a credential anywhere. */
+    static boolean holdsACredentialWord(String segment) {
+        return holdsOne(upper(plain(segment)), CREDENTIAL_WORDS);
+    }
+
     private static boolean holdsOne(String name, List<String> words) {
         for (String word : words) {
             if (name.contains(word)) {

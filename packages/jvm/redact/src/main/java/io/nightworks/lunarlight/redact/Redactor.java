@@ -33,8 +33,8 @@ public final class Redactor implements AutoCloseable {
     /**
      * The redactor of {@code rules}.
      *
-     * @throws io.nightworks.lunarlight.LunarlightException of kind {@code marker}, {@code known}
-     *     or {@code marker_key} where the rules make none
+     * @throws io.nightworks.lunarlight.LunarlightException of kind {@code marker}, {@code known},
+     *     {@code replacement} or {@code marker_key} where the rules make none
      */
     public Redactor(Rules rules) {
         Given.here(rules, "rules");
@@ -74,6 +74,18 @@ public final class Redactor implements AutoCloseable {
 
     private @Nullable Object read(String function, String text) {
         return PackageEngine.ENGINE.run(frame -> call(frame, function).text(text).read());
+    }
+
+    /**
+     * The name of each known value this looks for nowhere, as it is shorter than {@link
+     * Rules#shortestKnown} says: none for one without a name, and never a value. Each is shown
+     * wherever it is written, so a caller that finds any here warns of it, or refuses to go on.
+     */
+    public List<@Nullable String> leftOut() {
+        return Json.each(
+                PackageEngine.ENGINE.run(
+                        frame -> call(frame, "lunarlight_redactor_left_out").read()),
+                name -> name == null ? null : Json.text(name));
     }
 
     /** {@code text} without what the rules match. */

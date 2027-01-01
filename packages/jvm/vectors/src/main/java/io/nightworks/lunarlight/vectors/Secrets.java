@@ -95,6 +95,9 @@ final class Secrets {
             case "withheld":
                 return Vectors.field(
                         "ok", Json.each(one.input.get("lines"), line -> withheld(Json.text(line))));
+            case "strict":
+                return Vectors.field(
+                        "ok", Json.each(one.input.get("strict"), line -> strictly(Json.text(line))));
             case "excerpt":
                 int most = Json.count(one.input.get("most"));
                 return Vectors.field("ok", Withholder.STANDARD.excerpt(one.text("said"), most));
@@ -259,6 +262,16 @@ final class Secrets {
                         : Arrays.asList(login.scheme(), login.exposeLogin(), login.rest()));
         shown.put("worded", WORDED.withheldText(line));
         shown.put("marker", isMarker(line));
+        return shown;
+    }
+
+    private static Object strictly(String line) {
+        Withholder rules = Withholder.STANDARD.strict();
+        Map<String, @Nullable Object> shown = Vectors.field("withheld", rules.withheld(line));
+        shown.put("all", rules.withheld(line, name -> true));
+        shown.put("credentials", rules.withoutCredentials(line));
+        shown.put("path", rules.pathWithoutCredentials(line));
+        shown.put("worded", WORDED.strict().withheldText(line));
         return shown;
     }
 
