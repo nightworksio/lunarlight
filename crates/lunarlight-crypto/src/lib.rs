@@ -109,7 +109,8 @@
 //!   a root.
 //!   A leaf is issued under an authority the caller holds
 //!   ([`x509::Authority`]), refused where a name is outside its constraints,
-//!   and an authority of one's own is made with the names it may vouch for
+//!   and an authority of one's own is made with the hosts and networks it may
+//!   vouch for, every other excluded,
 //!   and the length of path it allows ([`x509::SelfSignedAuthority`]).
 //!   A certificate's own names are read each by its kind
 //!   ([`x509::AlternativeName`]), and one not read refuses them all. A
