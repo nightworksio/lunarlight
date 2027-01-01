@@ -12,7 +12,7 @@
 //! use std::time::Duration;
 //!
 //! use lunarlight_cache::{Cache, Everyone, How, Kind, Lifetimes, Subject};
-//! use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom, StoppedTimer};
+//! use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, StoppedTimer};
 //!
 //! // What is kept is declared once: its name, whom it is for, its type and
 //! // how long it is good for.
