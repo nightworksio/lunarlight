@@ -127,7 +127,8 @@ fn a_body_that_breaks_off_is_an_error() {
     for most in [None, Some(4), Some(100)] {
         let error = read(&mut broken(b"ab"), &none, most).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
-        assert!(read(&mut Broken, &none, most).is_err());
+        let error = read(&mut Broken, &none, most).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
     }
     // What is past the byte after the limit is never asked for.
     assert_eq!(
