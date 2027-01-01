@@ -23,7 +23,7 @@ use lunarlight_c::redact::{
 };
 use serde_json::{Value, json};
 
-use super::secret::{Secret, handles, lent, listed};
+use super::secret::{Secret, handed_over, handles, lent};
 use super::{Failure, Owned, bytes, called, checked, text};
 
 /// A redactor, made once from its rules and used for every text.
@@ -83,7 +83,7 @@ impl Redactor {
                 lunarlight_redactor_taken(self.0.lent(), text.as_ptr(), text.len(), out, failure)
             }
         });
-        listed(taken.unwrap())
+        handed_over(taken.unwrap())
     }
 
     pub fn scan(&self, text: &str) -> String {
@@ -342,7 +342,7 @@ impl Told {
 
 pub fn spellings(value: &Secret, either_case: bool) -> Result<Vec<Secret>, Failure> {
     called(|out, failure| lunarlight_redact_spellings(value.0.lent(), either_case, out, failure))
-        .map(listed)
+        .map(handed_over)
 }
 
 pub fn holds(keys: &str, name: &str) -> Result<bool, Failure> {
