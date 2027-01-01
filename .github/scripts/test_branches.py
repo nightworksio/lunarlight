@@ -150,9 +150,9 @@ class Preflight(unittest.TestCase):
                               "      base: ${{ inputs.pull-request-base || github.event.pull_request.base.sha }}\n",
                               text)
                 self.assertNotIn("github.event.pull_request.base.sha", jobs)
-                # What GitHub's merge of a pull request is, only a pull request's own run has.
+                # What an earlier run of a pull request proved, only a pull request's own run reads and keeps.
                 self.assertEqual(re.findall(r"github\.event_name == '([a-z_]+)'", jobs),
-                                 ["pull_request"] if kit == "kit-rust" else [])
+                                 ["pull_request", "pull_request"])
 
     def test_a_preflight_branch_is_grouped_by_itself_and_keeps_going(self):
         for workflow in PREFLIGHT:
