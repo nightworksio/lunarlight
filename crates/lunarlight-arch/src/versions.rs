@@ -14,7 +14,10 @@
 //! path at a version too, which crates.io holds the dependency to, and cargo
 //! refuses a crate whose version is not the one it is asked for at: the root's
 //! `[workspace.dependencies]`, and each workspace of its own under
-//! `standalone/`, which cannot take them.
+//! `standalone/`, which cannot take them. And a page that says how a package
+//! is installed names a version where its language asks for one, as a
+//! project written to start from does in its manifest, so a reader of one
+//! release would be told to take another.
 //! [`stated`] finds every such place, and [`check`] names each that says
 //! another version than the root's.
 
@@ -170,12 +173,58 @@ fn in_pyproject(text: &str) -> Vec<(usize, &str)> {
 /// package of ours to.
 fn pinned(requirement: &str) -> Option<&str> {
     let (name, version) = requirement.strip_prefix("lunarlight-")?.split_once("==")?;
-    let name = name.trim_end();
-    let ours = !name.is_empty()
+    names_ours(name.trim_end()).then_some(version.trim())
+}
+
+/// Whether `name` is the rest of a package's name after `lunarlight-`.
+fn names_ours(name: &str) -> bool {
+    !name.is_empty()
         && name
             .chars()
-            .all(|character| character.is_ascii_alphanumeric() || character == '-');
-    ours.then_some(version.trim())
+            .all(|character| character.is_ascii_alphanumeric() || character == '-')
+}
+
+/// Every version a page or a manifest kept as text asks for a package of
+/// ours at, each on a line of its own. What starts with no digit is a place
+/// a version is written into, as `{{version}}` is, and not one.
+fn in_text(text: &str) -> Vec<(usize, &str)> {
+    text.lines()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let version = by_cargo(line)
+                .or_else(|| by_gradle(line))
+                .or_else(|| by_swiftpm(line))?;
+            version
+                .starts_with(|first: char| first.is_ascii_digit())
+                .then_some((index + 1, version))
+        })
+        .collect()
+}
+
+/// The version of `lunarlight-redact = "1.2.3"`, a line of a manifest.
+fn by_cargo(line: &str) -> Option<&str> {
+    let (name, version) = line.strip_prefix("lunarlight-")?.split_once('=')?;
+    names_ours(name.trim_end())
+        .then(|| quoted(version))
+        .flatten()
+}
+
+/// The version of `io.nightworks.lunarlight:lunarlight-redact:1.2.3`, the
+/// coordinates of a package on Maven Central.
+fn by_gradle(line: &str) -> Option<&str> {
+    let (_, package) = line.split_once("io.nightworks.lunarlight:lunarlight-")?;
+    let (name, version) = package.split_once(':')?;
+    let ends = |symbol: char| !(symbol.is_ascii_alphanumeric() || matches!(symbol, '.' | '-'));
+    names_ours(name)
+        .then(|| version.split(ends).next())
+        .flatten()
+}
+
+/// The version of `.package(url: "…/lunarlight-swift", from: "1.2.3")`, which
+/// may be asked for up to the next minor too.
+fn by_swiftpm(line: &str) -> Option<&str> {
+    let (_, asked) = line.split_once("/lunarlight-swift\"")?;
+    quoted(asked.split_once("from:")?.1)
 }
 
 /// Every engine version a Python module holds: a name `VERSION` bound at
@@ -370,8 +419,11 @@ fn in_source(text: &str) -> Vec<(usize, &str)> {
 /// Every place under `root` a version is written by hand, in the order of
 /// their paths: in a `Cargo.toml`, a `package.json`, a `composer.json`, its
 /// requirement of an extension a `composer.json` of type `php-ext` builds,
-/// a `pyproject.toml`, and a `.ts`, a `.py`, a `.go` or a `.swift`
-/// source. A directory whose name starts with a dot is not looked in, nor is one a build writes or a package manager fills.
+/// a `pyproject.toml`, a `.ts`, a `.py`, a `.go` or a `.swift` source, and
+/// what a page or a `Cargo.toml.txt`, the manifest of a project to start
+/// from, asks for a package of ours at. A directory whose name starts with a
+/// dot is not looked in but for `.docs`, nor is one a build writes or a
+/// package manager fills.
 ///
 /// # Errors
 ///
@@ -390,6 +442,7 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
             (Some("package.json"), _) => Kind::Json,
             (Some("composer.json"), _) => Kind::Composer,
             (Some("pyproject.toml"), _) => Kind::Pyproject,
+            (Some("Cargo.toml.txt"), _) | (_, Some("md")) => Kind::Text,
             (_, Some("ts")) => Kind::Source,
             (_, Some("py")) => Kind::Python,
             (_, Some("go")) => Kind::Go,
@@ -457,6 +510,11 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
                     .into_iter()
                     .map(|(line, version)| at(line, version)),
             ),
+            Kind::Text => found.extend(
+                in_text(&text)
+                    .into_iter()
+                    .map(|(line, version)| at(line, version)),
+            ),
         }
     }
     Ok(found)
@@ -480,6 +538,8 @@ enum Kind {
     Go,
     /// A Swift source.
     Swift,
+    /// A page, or a manifest kept as text.
+    Text,
 }
 
 /// Every file at or under `path` that is the repository's own.
@@ -489,7 +549,8 @@ fn walk(path: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
         return Ok(());
     }
     let name = path.file_name().and_then(OsStr::to_str);
-    if name.is_none_or(|name| name.starts_with('.') || NOT_OURS.contains(&name)) {
+    let hidden = |name: &str| name.starts_with('.') && name != ".docs";
+    if name.is_none_or(|name| hidden(name) || NOT_OURS.contains(&name)) {
         return Ok(());
     }
     for inner in entries(path)? {
@@ -718,6 +779,51 @@ mod tests {
         let swift = "import A\n\npublic let version = \"0.4.0\"\npublic let versions = \"9\"\n    public let version = \"9\"\npublic let version: String = \"9\"\npublic let version = 1\nlet version = \"9\"\npublic var version = \"9\"\n";
         assert_eq!(in_swift(swift), [(3, "0.4.0")]);
         assert_eq!(in_swift("public let version=\"2\""), [(1, "2")]);
+    }
+
+    #[test]
+    fn a_text_states_each_version_it_asks_for_a_package_of_ours_at() {
+        let text = concat!(
+            "lunarlight-redact = \"1.2.3\"\n",
+            "lunarlight-moth-tokio='1.2.4' # Why.\n",
+            "implementation(\"io.nightworks.lunarlight:lunarlight-redact:1.2.5\")\n",
+            "`io.nightworks.lunarlight:lunarlight-moth-x:1.2.6-rc.1`, as\n",
+            ".package(url: \"https://a.example/lunarlight-swift\", from: \"1.2.7\")\n",
+            "    .package(url: \"b/lunarlight-swift\", .upToNextMinor(from: \"1.2.8\"))\n",
+            "io.nightworks.lunarlight:lunarlight-a:1.2.9\n",
+        );
+        assert_eq!(
+            in_text(text),
+            [
+                (1, "1.2.3"),
+                (2, "1.2.4"),
+                (3, "1.2.5"),
+                (4, "1.2.6-rc.1"),
+                (5, "1.2.7"),
+                (6, "1.2.8"),
+                (7, "1.2.9"),
+            ]
+        );
+        for nothing in [
+            "lunarlight-redact = \"{{version}}\"",
+            "lunarlight-redact = { version = \"1\" }",
+            "lunarlight-redact = 1",
+            "lunarlight- = \"1\"",
+            "lunarlight-a.b = \"1\"",
+            " lunarlight-a = \"1\"",
+            "serde = \"1\"",
+            "io.nightworks.lunarlight:lunarlight-<component>:1",
+            "io.nightworks.lunarlight:lunarlight-redact",
+            "io.nightworks.lunarlight:lunarlight-redact:<version>",
+            "io.nightworks.lunarlight:lunarlight-redact:",
+            "io.example:lunarlight-redact:1",
+            ".package(url: \"b/lunarlight-swift\", exact: \"1\")",
+            ".package(url: \"b/another-swift\", from: \"1\")",
+            ".package(url: \"b/lunarlight-swift\", from: version)",
+            "",
+        ] {
+            assert_eq!(in_text(nothing), [], "{nothing}");
+        }
     }
 
     #[test]
