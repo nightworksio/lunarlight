@@ -20,10 +20,12 @@ use crate::taken::{Mark, Places, Shown};
 pub(crate) mod body;
 mod decoded;
 pub(crate) mod marked;
+mod whole;
 
 use body::Above;
 use decoded::{LONGEST_ESCAPE, MOST_PER_BYTE, quiet};
 use marked::{Marked, apart, begins_within, shown, stands_alone};
+use whole::{holds_whole, trimmed, whole_lines, within};
 
 /// The order of the rule for a line too long to be read whole. Before every
 /// other, so that where such a line begins nothing else is counted for it.
@@ -962,59 +964,6 @@ pub(crate) fn exact(patterns: &[&[u8]]) -> Result<AhoCorasick, RuleError> {
 /// each sort of them by it, so the module carries one copy of the sort.
 pub(crate) fn start(span: &Span) -> usize {
     span.range.start
-}
-
-/// The lines of `text` in which one of `spans` starts, and the markers of the
-/// others.
-fn whole_lines(text: &[u8], mut spans: Vec<Span>) -> Vec<Span> {
-    spans.sort_by_key(start);
-    let mut spans = spans.into_iter().peekable();
-    let mut whole = Vec::new();
-    for line in lines(text) {
-        let mut found = Vec::new();
-        while let Some(span) = spans.next_if(|span| span.range.start <= line.end) {
-            found.push(span);
-        }
-        match found.iter().find(|span| span.order != MARKER) {
-            Some(span) => whole.push(Span::new(line, span.order)),
-            None => whole.extend(found),
-        }
-    }
-    whole
-}
-
-/// `line` without the spaces it ends with.
-fn trimmed(line: &[u8]) -> &[u8] {
-    let end = line
-        .iter()
-        .rposition(|byte| !matches!(byte, b' ' | b'\t'))
-        .map_or(0, |last| last.saturating_add(1));
-    line.get(..end).unwrap_or_default()
-}
-
-/// Whether `at` is in one of `lines`, which are in order and apart.
-fn within(lines: &[Range<usize>], at: usize) -> bool {
-    lines
-        .get(lines.partition_point(|line| line.end <= at))
-        .is_some_and(|line| line.contains(&at))
-}
-
-/// Whether `range` holds whole each of `markers`, which are in order and
-/// apart, that it shares text with, and is none of them. It is written as
-/// one marker with those it holds, in which no reading after finds it again;
-/// one that is a marker itself would be found by every reading.
-fn holds_whole(markers: &[Span], range: &Range<usize>) -> bool {
-    let next = markers.partition_point(|marker| marker.range.end <= range.start);
-    markers
-        .get(next..)
-        .unwrap_or_default()
-        .iter()
-        .take_while(|marker| marker.range.start < range.end)
-        .all(|marker| {
-            range.start <= marker.range.start
-                && marker.range.end <= range.end
-                && marker.range != *range
-        })
 }
 
 #[cfg(test)]
