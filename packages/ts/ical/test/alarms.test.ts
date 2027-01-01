@@ -57,7 +57,8 @@ test('an alarm is read strictly where it says when it fires', () => {
     const read = (...lines: string[]): unknown => {
         try {
             return alarmed('DTSTART:20261224T090000Z', ...lines)
-                .events()[0]
+                .events()
+                .strict()[0]
                 ?.alarms()[0];
         } catch (error) {
             return error;
@@ -131,7 +132,8 @@ test('an alarm keeps what it is not typed by and is written in one order', () =>
         'BEGIN:X-NOTE',
         'END:X-NOTE',
     )
-        .events()[0]
+        .events()
+        .strict()[0]
         ?.alarms()[0];
     expect([back?.summary(), back?.description()]).toEqual(['a', 'c']);
     expect(back?.extra().map((property) => property.name())).toEqual(['SUMMARY', 'DESCRIPTION']);
@@ -172,7 +174,7 @@ test('a day before is a day on the clock of the event, hours are exact', () => {
     expect(at('-P4294967295D')).toEqual([]);
     const utc = alarmed('DTSTART:20261224T090000Z', 'ACTION:AUDIO', 'TRIGGER:-P4294967295D');
     const span = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
-    expect(utc.alarms(span, () => undefined)).toEqual({ fired: [], cutShort: false });
+    expect(utc.alarms(span, () => undefined)).toEqual({ fired: [], unread: [], cutShort: false });
 });
 
 test('repeats before the window are counted past, and those at once fire at once', () => {
@@ -230,7 +232,29 @@ test('a cancelled event does not fire, and one that cannot be read is refused', 
     const span = window('2026-12-24T00:00:00Z', '2026-12-28T00:00:00Z');
     expect(cancelled.alarms(span, () => undefined).fired).toEqual([]);
     const unread = alarmed('DTSTART:20261224T090000Z', 'ACTION:AUDIO');
-    expect(() => unread.alarms(span, () => undefined)).toThrow(refusal('value', 5));
+    const alarms = unread.alarms(span, () => undefined);
+    expect([alarms.fired, alarms.unread]).toEqual([[], [refusal('value', 5)]]);
+    expect(() => alarms.strict()).toThrow(refusal('value', 5));
+});
+
+test('an alarm at a moment of an event that cannot be read does not fire', () => {
+    const at = (uid: string, start: string): string[] => [
+        'BEGIN:VEVENT',
+        `UID:${uid}`,
+        start,
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20261224T080000Z',
+        'END:VALARM',
+        'END:VEVENT',
+    ];
+    const alarms = calendar(
+        ...at('zone', 'DTSTART;TZID=Nowhere:20261224T090000'),
+        ...at('read', 'DTSTART:20261224T090000Z'),
+        ...at('value', 'DTSTART:tomorrow'),
+    ).alarms(window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z'), () => undefined);
+    expect(alarms.fired.map((firing) => firing.event.uid())).toEqual(['read']);
+    expect(alarms.unread.map((error) => error.kind)).toEqual(['zone', 'value']);
 });
 
 test('a type of stretch is read in any case, and one it does not know is busy', () => {
@@ -260,7 +284,7 @@ test('busy times are merged by type, cut to the window, and say where a bound cu
         'END:VEVENT',
     ).busy(window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z'), () => undefined);
     expect(busy).toEqual({
-        periods: [
+        atLeast: [
             {
                 kind: 'BUSY',
                 from: nanos('2026-12-24T00:00:00Z'),
@@ -272,6 +296,7 @@ test('busy times are merged by type, cut to the window, and say where a bound cu
                 until: nanos('2026-12-24T03:00:00Z'),
             },
         ],
+        unread: [],
         cutShort: false,
     });
 });
@@ -507,7 +532,7 @@ test('the instants worked out for alarms are bounded, in the window or not', () 
     const tried = (before: number, more: number): [Alarms, number] => {
         const many = manyAlarms(before, more);
         const found = new Found(on);
-        const alarms = fired(many.component(), many.events(), on, () => undefined, found);
+        const alarms = fired(many.component(), on, () => undefined, found);
         return [alarms, found.tried];
     };
     const [some, someTried] = tried(0, 50);
@@ -543,7 +568,9 @@ test('once one past the most firings are held, a repeat no earlier ends its alar
         'TRIGGER:-PT5M',
         'REPEAT:4294967295',
         'DURATION:PT0S',
-    ).events();
+    )
+        .events()
+        .strict();
     const found = new Found(once);
     for (const event of events) {
         for (const [index, alarm] of event.alarms().entries()) {
@@ -623,7 +650,34 @@ test('no repeat is worked out past the most that are', () => {
         'REPEAT:2',
         'DURATION:PT5M',
     );
-    const alarms = fired(one.component(), one.events(), at, () => undefined, found);
+    const alarms = fired(one.component(), at, () => undefined, found);
     expect([alarms.fired, alarms.cutShort]).toEqual([[], true]);
     expect(found.tried).toBe(MOST_FIRINGS_TRIED + 1);
+});
+
+test('a time nobody knows is never called free', () => {
+    const on = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
+    const nine = ['BEGIN:VEVENT', 'DTSTART:20261224T090000Z', 'DURATION:PT1H', 'END:VEVENT'];
+    const taken = {
+        kind: 'BUSY',
+        from: nanos('2026-12-24T09:00:00Z'),
+        until: nanos('2026-12-24T10:00:00Z'),
+    };
+    const whole = calendar(...nine).busy(on, () => undefined);
+    expect(whole.periods()).toEqual([taken]);
+    const some = calendar(...nine, 'BEGIN:VEVENT', 'DTSTART:tomorrow', 'END:VEVENT').busy(
+        on,
+        () => undefined,
+    );
+    expect([some.atLeast, some.unread]).toEqual([[taken], [refusal('value', 7)]]);
+    expect(() => some.periods()).toThrow(refusal('value', 7));
+    const many = calendar(
+        'BEGIN:VEVENT',
+        'DTSTART:20261224T000000Z',
+        'DURATION:PT1S',
+        'RRULE:FREQ=SECONDLY',
+        'END:VEVENT',
+    ).busy(on, () => undefined);
+    expect([many.atLeast.length, many.unread, many.cutShort]).toEqual([1, [], true]);
+    expect(() => many.periods()).toThrow(refusal('cut_short'));
 });

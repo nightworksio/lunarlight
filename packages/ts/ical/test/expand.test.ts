@@ -136,9 +136,23 @@ test('a window before 1970 is held to the nanosecond as well', () => {
 
 test('a zone neither knows is refused on the line that names it', () => {
     const file = event('SUMMARY:x', 'DTSTART;TZID=Nowhere:20260105T090000');
+    const expansion = file.occurrences(
+        window('2026-01-05T00:00:00Z', '2026-01-06T00:00:00Z'),
+        () => undefined,
+    );
+    expect(expansion.occurrences).toEqual([]);
+    expect(() => expansion.strict()).toThrow(
+        expect.objectContaining({ name: 'IcalError', kind: 'zone', line: 8 }),
+    );
+});
+
+test("a fault of the lookup is the caller's, and passes no event over", () => {
+    const file = event('SUMMARY:x', 'DTSTART;TZID=Nowhere:20260105T090000');
     expect(() =>
-        file.occurrences(window('2026-01-05T00:00:00Z', '2026-01-06T00:00:00Z'), () => undefined),
-    ).toThrow(expect.objectContaining({ name: 'IcalError', kind: 'zone', line: 8 }));
+        file.occurrences(window('2026-01-05T00:00:00Z', '2026-01-06T00:00:00Z'), () => {
+            throw new RangeError('no database');
+        }),
+    ).toThrow(new RangeError('no database'));
 });
 
 test('a time past the last instant is none, and an end there ends it at its start', () => {

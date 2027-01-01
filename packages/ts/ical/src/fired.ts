@@ -9,8 +9,9 @@ import {
 } from '@nightworksio/lunarlight-shared';
 
 import type { Alarm } from './alarm.ts';
+import { type IcalError, whole } from './error.ts';
 import type { Event } from './event.ts';
-import { type Occurrence, Window, expand } from './expand.ts';
+import { Held, type Occurrence, Window, expand } from './expand.ts';
 import type { Component } from './tree.ts';
 import { Duration, held } from './value.ts';
 import { DAY, search } from './walk.ts';
@@ -49,10 +50,35 @@ export interface Firing {
     readonly repeat: number;
 }
 
-/** The instants a calendar's alarms fire at within a window, in order, and whether a bound cut it. */
-export interface Alarms {
+/**
+ * The instants a calendar's alarms fire at within a window, in order, and whether a bound cut it.
+ * The alarms of an event that cannot be read are passed over, and {@link Alarms.unread} says why.
+ */
+export class Alarms {
     readonly fired: readonly Firing[];
+    /**
+     * Why each event that is passed over cannot be read, and on which line, in the order of the
+     * file. None of its alarms is answered, one set at a moment neither.
+     */
+    readonly unread: readonly IcalError[];
     readonly cutShort: boolean;
+
+    /** @internal */
+    constructor(fired: readonly Firing[], unread: readonly IcalError[], cutShort: boolean) {
+        this.fired = fired;
+        this.unread = unread;
+        this.cutShort = cutShort;
+    }
+
+    /**
+     * The same, read strictly: refused where an event is passed over.
+     *
+     * @throws {IcalError} why the first event of the file that cannot be read is not
+     */
+    strict(): this {
+        whole(this.unread);
+        return this;
+    }
 }
 
 /** A length's seconds, its days taken as 24 hours each, signed. */
@@ -205,12 +231,12 @@ export class Found {
  */
 export function fired(
     calendar: Component,
-    events: readonly Event[],
     window: Window,
     lookup: (name: string) => string | undefined,
     found: Found = new Found(window),
 ): Alarms {
-    const [back, ahead] = reaches(events);
+    const events = new Held(calendar);
+    const [back, ahead] = reaches(events.events());
     // Widened by whole seconds from the whole seconds of each bound, as the crate widens it.
     const [from, until] = [asSecond(window.from), asSecond(window.until)];
     const widened = new Window(
@@ -218,7 +244,7 @@ export function fired(
         nanosAt(Math.min(until + ahead + SLACK, LATEST_TIMESTAMP)),
         window.floating,
     );
-    const expansion = expand(calendar, widened, lookup);
+    const expansion = expand(calendar, widened, lookup, events);
     for (const occurrence of expansion.occurrences) {
         if (occurrence.event.status() !== 'CANCELLED' && !relative(occurrence, found)) {
             break;
@@ -226,14 +252,15 @@ export function fired(
     }
     // An alarm at an instant fires from it alone, whatever the times of its event, so these are as
     // many as the alarms in the file, and only the repeats each looks at are tried.
-    for (const event of events.filter((each) => each.status() !== 'CANCELLED')) {
+    for (const event of events.events().filter((each) => each.status() !== 'CANCELLED')) {
         absolute(event, found);
     }
     const all = found.fired;
-    return {
-        fired: all.slice(0, MOST_FIRINGS),
-        cutShort: expansion.cutShort || all.length > MOST_FIRINGS || found.spent,
-    };
+    return new Alarms(
+        all.slice(0, MOST_FIRINGS),
+        expansion.unread,
+        expansion.cutShort || all.length > MOST_FIRINGS || found.spent,
+    );
 }
 
 /**

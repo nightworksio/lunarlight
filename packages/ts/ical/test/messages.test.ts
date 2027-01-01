@@ -60,6 +60,12 @@ test.each([
         {},
     ],
     [
+        messages.kindCutShort(),
+        'the calendar has more times than are worked out',
+        'ical.kind.cut_short',
+        {},
+    ],
+    [
         messages.partBytes(within, 1),
         'within, which is 1 byte',
         'ical.part.bytes',

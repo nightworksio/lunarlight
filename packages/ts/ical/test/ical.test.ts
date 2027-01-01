@@ -131,7 +131,7 @@ test('a text typed by a person never starts a property of its own', () => {
     expect(names).not.toContain('ATTENDEE');
     expect(names).not.toContain('X-EVIL');
     expect(names.filter((name) => name === 'METHOD')).toHaveLength(1);
-    const back = Calendar.read(file).events()[0];
+    const back = Calendar.read(file).events().strict()[0];
     expect(back?.uid()).toBe('u\nATTENDEE:x');
     expect(back?.extra()[0]?.findParam('cn')?.value()).toBe('o\nX-EVIL:3');
     expect(
@@ -159,7 +159,7 @@ test('what is written reads back as it was, and an event ends by an end or by a 
     for (const line of file.split('\r\n')) {
         expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(MOST_LINE_OCTETS);
     }
-    const back = Calendar.read(file).events()[0];
+    const back = Calendar.read(file).events().strict()[0];
     expect(back?.start()).toEqual(event.start());
     expect(back?.start()?.zone()).toBe('Europe/Amsterdam');
     expect(back?.duration()?.toString()).toBe('PT30M');
@@ -562,7 +562,9 @@ test('the first of each property an event is typed by is read, and the rest are 
             ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join(
                 '\r\n',
             ),
-        ).events()[0];
+        )
+            .events()
+            .strict()[0];
     const twice = event(
         'DTSTAMP:20261203T100000Z',
         'DTSTAMP:20261204T100000Z',
@@ -691,7 +693,8 @@ test('a zone name is read up to its most bytes, counted in UTF-8', () => {
                 '',
             ].join('\r\n'),
         )
-            .events()[0]
+            .events()
+            .strict()[0]
             ?.start();
     // Four bytes a character, so the bound is counted in bytes.
     const most = '\u{1F30D}'.repeat(MOST_ZONE_NAME_BYTES / 4);

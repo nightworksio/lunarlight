@@ -28,7 +28,8 @@ export type Kind =
     | 'year'
     | 'name'
     | 'control'
-    | 'recurrence';
+    | 'recurrence'
+    | 'cut_short';
 
 /** What each kind says, without where or how much, in the order the Rust crate declares them. */
 const SAID: Readonly<Record<Kind, () => Message>> = {
@@ -53,6 +54,7 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
     name: () => messages.kindName(),
     control: () => messages.kindControl(),
     recurrence: () => messages.kindRecurrence(),
+    cut_short: () => messages.kindCutShort(),
 };
 
 /** Every kind, in the order the Rust crate declares them. */
@@ -72,6 +74,18 @@ const COUNTED: Readonly<Partial<Record<Kind, (what: Message, most: number) => Me
 /** `what`, and `, which is 1 level`: the limit `kind` names, where the file passed one. */
 function within(what: Message, kind: Kind, most: number | undefined): Message {
     return most === undefined ? what : (COUNTED[kind] ?? messages.partBytes)(what, most);
+}
+
+/**
+ * Refuses where an event is among the `unread`, for why the first is.
+ *
+ * @throws {IcalError} the first of them
+ */
+export function whole(unread: readonly IcalError[]): void {
+    const [first] = unread;
+    if (first !== undefined) {
+        throw first;
+    }
 }
 
 /**

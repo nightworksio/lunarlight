@@ -25,6 +25,7 @@ import {
     Event,
     type Firing,
     FreeBusy,
+    type IcalError,
     Limits,
     type Occurrence,
     Period,
@@ -41,6 +42,9 @@ import {
     unescaped,
 } from '../src/index.ts';
 
+/** What an `expand/` or an `alarm/` case asks. */
+const ASKED = ['text', 'zones', 'from', 'until', 'floating', 'tally', 'strict'];
+
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
@@ -54,7 +58,7 @@ export function answer(input: Fields): unknown {
         case 'read':
             return read(rest).map((calendar) => componentOf(calendar.component()));
         case 'events':
-            return read(rest).flatMap((calendar) => calendar.events().map(eventOf));
+            return events(rest);
         case 'write':
             return write(
                 fields(rest, [
@@ -69,11 +73,11 @@ export function answer(input: Fields): unknown {
         case 'rule':
             return Rule.parse(text(fields(rest, ['text'])['text'])).toString();
         case 'expand':
-            return expanded(fields(rest, ['text', 'zones', 'from', 'until', 'floating', 'tally']));
+            return expanded(fields(rest, ASKED));
         case 'alarm':
-            return fired(fields(rest, ['text', 'zones', 'from', 'until', 'floating', 'tally']));
+            return fired(fields(rest, ASKED));
         case 'busy':
-            return busy(fields(rest, ['text', 'zones', 'from', 'until', 'floating']));
+            return busy(fields(rest, ['text', 'zones', 'from', 'until', 'floating', 'strict']));
         case 'freebusy':
             return read(rest).flatMap((calendar) => calendar.freeBusy().map(freeBusyOf));
         case 'vtimezone':
@@ -585,46 +589,68 @@ function firingOf(firing: Firing): Fields {
     });
 }
 
+/** Why each event that is passed over cannot be read, as the vectors write an error. */
+function unreadOf(unread: readonly IcalError[]): Fields[] {
+    return unread.map(({ kind, at, line }) => present({ error: kind, at, line }));
+}
+
+/** `answer`, with why each event that is passed over cannot be read, where any cannot. */
+function withUnread(answer: Fields, unread: readonly IcalError[]): Fields {
+    return unread.length === 0 ? answer : { ...answer, unread: unreadOf(unread) };
+}
+
+/** Every event of a file's calendars, and why each other cannot be read, where any cannot. */
+function events(input: Fields): unknown {
+    const { strict, ...file } = input;
+    const held = read(file).map((calendar) => calendar.events());
+    if (strict === true) {
+        return held.flatMap((each) => each.strict().map(eventOf));
+    }
+    const all = held.flatMap((each) => each.events.map(eventOf));
+    const unread = unreadOf(held.flatMap((each) => each.unread));
+    return unread.length === 0 ? all : { events: all, unread };
+}
+
 /** The instants a file's alarms fire at within a window. */
 function fired(input: Fields): unknown {
-    const alarms = Calendar.read(text(input['text'])).alarms(
+    const answered = Calendar.read(text(input['text'])).alarms(
         windowOf(input),
         known(input['zones']),
     );
+    const alarms = input['strict'] === true ? answered.strict() : answered;
     const all = alarms.fired;
     const [first, last] = [all.at(0), all.at(-1)];
     if (input['tally'] === true && first !== undefined && last !== undefined) {
-        return {
-            count: all.length,
-            first: firingOf(first),
-            last: firingOf(last),
-            cut_short: alarms.cutShort,
-        };
+        const tally = { count: all.length, first: firingOf(first), last: firingOf(last) };
+        return withUnread({ ...tally, cut_short: alarms.cutShort }, alarms.unread);
     }
-    return { fired: all.map(firingOf), cut_short: alarms.cutShort };
+    return withUnread({ fired: all.map(firingOf), cut_short: alarms.cutShort }, alarms.unread);
 }
 
-/** The stretches a file's events take within a window. */
+/** The stretches a file's events take within a window: at least, or all of them where it is strict. */
 function busy(input: Fields): unknown {
     const taken = Calendar.read(text(input['text'])).busy(windowOf(input), known(input['zones']));
-    return { periods: taken.periods.map(periodOf), cut_short: taken.cutShort };
+    const periods = input['strict'] === true ? taken.periods() : taken.atLeast;
+    return withUnread({ periods: periods.map(periodOf), cut_short: taken.cutShort }, taken.unread);
 }
 
 /** The occurrences a file's events have within a window. */
 function expanded(input: Fields): unknown {
     const window = windowOf(input);
-    const expansion = Calendar.read(text(input['text'])).occurrences(window, known(input['zones']));
+    const answered = Calendar.read(text(input['text'])).occurrences(window, known(input['zones']));
+    const expansion = input['strict'] === true ? answered.strict() : answered;
     const found = expansion.occurrences;
     const [first, last] = [found.at(0), found.at(-1)];
     if (input['tally'] === true && first !== undefined && last !== undefined) {
-        return {
+        const tally = {
             count: found.length,
             first: occurrenceOf(first),
             last: occurrenceOf(last),
-            cut_short: expansion.cutShort,
         };
+        return withUnread({ ...tally, cut_short: expansion.cutShort }, expansion.unread);
     }
-    return { occurrences: found.map(occurrenceOf), cut_short: expansion.cutShort };
+    const occurrences = found.map(occurrenceOf);
+    return withUnread({ occurrences, cut_short: expansion.cutShort }, expansion.unread);
 }
 
 /** A calendar holding the zone's `VTIMEZONE` for the years given. */

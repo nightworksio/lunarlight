@@ -105,6 +105,11 @@ export function kindRecurrence(): said.Message {
     return new said.Message('ical.kind.recurrence', 'the times an event recurs at do not fit its start');
 }
 
+/** It is said of a calendar asked when it is busy. A time is one that an event in it happens at. */
+export function kindCutShort(): said.Message {
+    return new said.Message('ical.kind.cut_short', 'the calendar has more times than are worked out');
+}
+
 /** What is one of the messages under `kind`. The number is the most that is read. */
 export function partBytes(what: said.Message, most: number | bigint): said.Message {
     const given = [

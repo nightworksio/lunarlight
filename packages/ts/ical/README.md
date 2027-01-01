@@ -26,7 +26,7 @@ const file = Calendar.new('-//Example//Viewings//EN')
     .withEvent(event)
     .write(); // 'BEGIN:VCALENDAR\r\n…SUMMARY:Viewing\\; bring ID\\nGround floor\r\n…'
 
-for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events()) {
+for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events().events) {
     read.start(); // a When: a day, a moment in UTC, a zoned or a floating time
     read.status(); // 'CANCELLED' takes no time
 }
@@ -47,9 +47,9 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   stamp and version, its start, end or `Duration`, its texts, its status and
   transparency, its `Rule`s, `RDATE`s, `EXDATE`s and `RECURRENCE-ID`, its
   `Alarm`s, and every other property and component as written. The times an
-  event is placed by or recurs by, and when its alarms fire, are refused
-  where they cannot be read; any other property that is not its type is kept
-  as written. `Calendar.freeBusy()` reads each `VFREEBUSY` into a
+  event is placed by or recurs by, and when its alarms fire, keep it from
+  being read where they cannot be; any other property that is not its type is
+  kept as written. `Calendar.freeBusy()` reads each `VFREEBUSY` into a
   `FreeBusy`, its times moments in UTC and its stretches merged by type, and
   `withFreeBusy` writes one.
 - `calendar.occurrences(new Window(from, until), lookup)` expands every event
@@ -57,7 +57,7 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   time the clocks skip moved on by the gap and one they repeat the first,
   each `TZID` the file's own `VTIMEZONE` or else the IANA zone `lookup`
   names, through `Intl` and `@nightworksio/lunarlight-schedule`, an unknown
-  one refused as `zone`, and one of more than 256 bytes as `value`. A rule
+  one and one of more than 256 bytes passing its event over. A rule
   names at most 10,000 times, none before the earliest that can reach the
   window, and examines at most a 400-year cycle of days; the walks of one
   expansion name at most 200,000 times and take at most 32 cycles' steps
@@ -78,6 +78,14 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   window and merged where they overlap or touch, each
   `BusyPeriod` from and until nanoseconds from 1970, as a window's bounds
   are; a free/busy answer writes them to the second.
+- An event that cannot be read, or that names a zone nobody knows, hides no
+  other, as an invitation is a stranger's. `events`, `occurrences`, `alarms`
+  and `busy` each leave it out whole and list why as `unread`, each an
+  `IcalError` as `value` or `zone` with its line. `strict()` throws the first
+  in its place.
+- A time that is taken is never called free in silence: `busy(…).periods()`
+  throws where an event was left out, or as `cut_short` where the answer was
+  cut short, and `busy(…).atLeast` is what is known to be taken.
 - `escaped`, `unescaped` and `fold` are what the writer uses: a text escaped
   as RFC 5545 asks, and a line folded at 75 octets of UTF-8, never inside a
   character. A parameter's value is written with RFC 6868's `^n`, `^'` and

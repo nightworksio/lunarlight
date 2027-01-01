@@ -86,7 +86,7 @@ test('an occurrence says when, of which event, and which time of it', () => {
 test('a zone neither the file nor the caller knows is refused on its line', () => {
     const file = calendar('DTSTART;TZID=Nowhere:20260105T090000');
     const window = new Window(new Date('2026-01-05T00:00:00Z'), new Date('2026-01-06T00:00:00Z'));
-    expect(() => file.occurrences(window, () => undefined)).toThrow(refusal('zone', 4));
+    expect(() => file.occurrences(window, () => undefined).strict()).toThrow(refusal('zone', 4));
     const zoned = Calendar.new('p').withEvent(
         Event.new('a', STAMP).withStart(When.zoned(2026, 1, 5, 9, 0, 0, 'Nowhere')),
     );
