@@ -10,7 +10,8 @@ machine: `lunarlight-daemon`'s port over `systemctl`, `launchctl` and
 - `Programs` is the `Commands` port: it runs the manager's program with
   each argument as it is and through no shell, with what it is to read, on
   a thread of its own, and ends one that takes too long.
-- `NoManager` is why there is none.
+- `NoManager` is why there is none. With the `problem` feature, which is off
+  by default, it explains itself as a `lunarlight_problem::Problem`.
 
 ```rust
 use lunarlight_clock::Timer;
