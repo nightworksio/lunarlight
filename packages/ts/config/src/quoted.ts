@@ -10,7 +10,7 @@
 // loses the white space before it, all that Unicode counts as white space, and `$$` stands for one
 // `$` there too.
 
-import { cut } from '@nightworksio/lunarlight-shared';
+import { cut, trimmedWhiteEnd } from '@nightworksio/lunarlight-shared';
 
 import { DotenvValue } from './value.ts';
 
@@ -123,7 +123,7 @@ export function unquoted(raw: string): DotenvValue {
  */
 export function bare(text: string): string {
     const [value] = cut(text, ' #') ?? [text];
-    return value.replace(/\p{White_Space}+$/u, '');
+    return trimmedWhiteEnd(value);
 }
 
 /** The escapes a double-quoted value takes, with `\$` kept as the `$$` that stands for one `$`. */
