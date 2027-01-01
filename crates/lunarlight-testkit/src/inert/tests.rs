@@ -248,3 +248,27 @@ fn hostile_texts_are_strung_from_the_pieces_and_a_profile_writes_them_inert() {
     let one = hostile(&mut Seeded::new(1), 1);
     assert!(one.is_empty() || PIECES.contains(&one.as_str()), "{one:?}");
 }
+
+#[test]
+fn an_underscore_in_a_target_kept_as_written_stands_between_two_words() {
+    let kept = shown().targets_as_written();
+    let judged = |profile: &Profile<'_>, url: &str| {
+        let body = format!("[{url}]({url})");
+        backslashed(&body, &Reading::of(profile)).is_ok()
+    };
+    assert!(judged(&kept, "https://example.org/a_b__c"));
+    for open in ["https://example.org/_b", "https://example.org/a_/b"] {
+        assert!(!judged(&kept, open), "{open}");
+    }
+    // A dialect whose targets are escaped has none that is not.
+    assert!(!judged(&shown(), "https://example.org/a_b"));
+}
+
+#[test]
+fn a_link_that_shows_its_target_is_none_where_links_are_written_otherwise() {
+    let body = "[https://example.org/a](https://example.org/a)";
+    let kept = shown().targets_as_written();
+    assert_eq!(backslashed(body, &Reading::of(&kept)), Ok(()));
+    let refused = backslashed(body, &Reading::of(&backslash())).unwrap_err();
+    assert!(refused.starts_with("a masked link bracket"), "{refused}");
+}

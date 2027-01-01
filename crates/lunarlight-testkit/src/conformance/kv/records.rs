@@ -76,10 +76,10 @@ pub(super) async fn records_are_changed_together_or_refused_before_anything_is_d
     )
 }
 
-/// How many things the case of a list is about, each kept in two records,
-/// and how many records that is.
+/// The things the case of a list is about, each kept in two records, and how
+/// many records that is.
 const THINGS: [&str; 3] = ["a", "b", "c"];
-const LISTED: usize = 2 * THINGS.len();
+const LISTED: usize = 6;
 
 /// A list whose length is known only as it is made is held by every record
 /// of it: changed whole, or refused before what it becomes is decided.
@@ -178,10 +178,11 @@ pub(super) async fn a_record_left_after_a_write_went_unanswered_is_unsettled_as_
     let key = cleared(&late, "late").await?;
     let was = made(&late, &key, b"one").await?;
     late.next.store(true, Ordering::Relaxed);
-    let mut second = false;
+    let mut handed = Vec::new();
     let changed = Records::new(&late)
-        .update(&key, |_: Option<String>| {
-            if std::mem::replace(&mut second, true) {
+        .update(&key, |held: Option<String>| {
+            handed.push(held);
+            if handed.len() > 1 {
                 Change::Leave
             } else {
                 Change::Keep("two".to_owned())
@@ -191,6 +192,10 @@ pub(super) async fn a_record_left_after_a_write_went_unanswered_is_unsettled_as_
     ensure(
         matches!(changed, Err(RecordError::Unsettled(_))),
         "a record was said to be left while a write of it may still land",
+    )?;
+    ensure(
+        handed == [Some("one".to_owned()), Some("one".to_owned())],
+        "a record was handed over as other than it was made",
     )?;
     let landed = replaced(kv, &key, b"two", &was).await?;
     ensure(

@@ -147,7 +147,7 @@ pub async fn reads_a_longer_key<K: Kv>(
         refused_as(written.await, expected.as_ref()),
         "a longer key was written again, or refused in other words",
     )?;
-    if kv.together() < 2 {
+    if kv.together() <= 1 {
         return ensure(
             kv.delete_if(longer, held.versionstamp).await? && kv.get(longer).await?.is_none(),
             "a record under a longer key was not deleted",

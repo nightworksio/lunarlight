@@ -188,6 +188,15 @@ mod tests {
     }
 
     #[test]
+    fn a_thread_that_is_woken_parks_no_longer() {
+        let long = std::time::Duration::from_secs(20);
+        let began = std::time::Instant::now();
+        Waker::from(Arc::new(Unparks(thread::current()))).wake();
+        thread::park_timeout(long);
+        assert!(began.elapsed() < long);
+    }
+
+    #[test]
     fn a_future_woken_from_another_thread_is_waited_for() {
         let (tell, told) = std::sync::mpsc::channel::<Waker>();
         let mut asked = false;

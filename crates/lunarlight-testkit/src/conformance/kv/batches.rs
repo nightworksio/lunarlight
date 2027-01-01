@@ -346,7 +346,7 @@ pub(super) async fn a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value<K:
     kv: &K,
 ) -> Result<(), Failure> {
     let root = cleared(kv, "batch-held").await?;
-    if kv.together() < 2 {
+    if kv.together() <= 1 {
         return Ok(());
     }
     let (kept, other) = (under(&root, &["a"]), under(&root, &["b"]));

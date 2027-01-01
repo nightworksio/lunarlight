@@ -49,6 +49,9 @@ crate::suite! {
 /// How many callers race for one row.
 const RACERS: usize = 4;
 
+/// What a count holds that each of them takes one from: fewer than they are.
+const TAKERS: i64 = 2;
+
 /// Text past ASCII, so a database that keeps another encoding fails, with what
 /// ends a statement whose values are part of it.
 const TEXT: &str = "h\u{e9}llo \u{2713} ?1 $1 '); DROP TABLE lunarlight_conformance; --";
@@ -519,12 +522,8 @@ async fn no_write_of_a_race_is_lost<S: Sql>(sql: &S) -> Result<(), Failure> {
 async fn of_racers_taking_from_one_count_none_takes_what_is_not_there<S: Sql>(
     sql: &S,
 ) -> Result<(), Failure> {
-    let held = RACERS / 2;
     made(sql, "id BIGINT PRIMARY KEY, n BIGINT").await?;
-    let first = format!(
-        "INSERT INTO lunarlight_conformance (id, n) VALUES (1, {})",
-        i64::try_from(held)?
-    );
+    let first = format!("INSERT INTO lunarlight_conformance (id, n) VALUES (1, {TAKERS})");
     sql.transaction(vec![change(&first)]).await?;
     let taken = "UPDATE lunarlight_conformance SET n = n - 1 WHERE id = 1 AND n > 0";
     let racers = (0..RACERS).map(|_| sql.transaction(vec![change(taken)]));
@@ -536,7 +535,7 @@ async fn of_racers_taking_from_one_count_none_takes_what_is_not_there<S: Sql>(
         "the count was taken past nought",
     )?;
     ensure(
-        won == u64::try_from(held)?,
+        won == u64::try_from(TAKERS)?,
         "other than the count's racers won",
     )
 }
