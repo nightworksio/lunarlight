@@ -44,8 +44,10 @@ pub(crate) async fn raced<T>(attempts: Vec<Attempt<'_, T>>, head_start: Duration
             }
         } else if running.is_empty() || failed || lead.as_mut().poll(context).is_ready() {
             running.extend(waiting.next());
+            let now = tokio::time::Instant::now();
+            // A head start past what the clock counts is none.
             lead.as_mut()
-                .reset(tokio::time::Instant::now() + head_start);
+                .reset(now.checked_add(head_start).unwrap_or(now));
         }
         failed = false;
         let mut pending = Vec::with_capacity(running.len());
