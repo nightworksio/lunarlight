@@ -113,7 +113,7 @@ state = "draft"
 source = "66e4ee0e84a2b9ee"
 
 [reason.unanswered]
-message = "niets antwoordde"
+message = "er kwam geen antwoord"
 state = "draft"
 source = "6c689b71c6a35296"
 
@@ -128,7 +128,7 @@ state = "draft"
 source = "54317f680382cd3a"
 
 [part.origin]
-message = "{$what} op {$origin}"
+message = "{$what} bij {$origin}"
 state = "draft"
 source = "d63e40daf047a0a1"
 
@@ -298,7 +298,7 @@ state = "draft"
 source = "27061eae36cd50cf"
 
 [explained.unanswered.means]
-message = "Het verzoek heeft hem misschien wel, misschien niet bereikt."
+message = "Het verzoek is misschien wel, misschien niet aangekomen."
 state = "draft"
 source = "467b60642b39bd62"
 
