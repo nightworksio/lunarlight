@@ -52,7 +52,7 @@ const METADATA: &str = "metadata";
 /// ```
 /// use lunarlight_http::{Headers, Method, Response};
 /// use lunarlight_oauth::{ProviderMetadata, WellKnown};
-/// use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
+/// use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 ///
 /// let kept = ProviderMetadata::new(WellKnown::OpenIdConfiguration, "https://id.example")?;
 /// let document = r#"{"issuer":"https://id.example","token_endpoint":"https://id.example/token"}"#;

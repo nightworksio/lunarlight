@@ -67,7 +67,7 @@ const ACCEPTED: &str = "application/jwk-set+json, application/json";
 /// use lunarlight_crypto::Algorithm;
 /// use lunarlight_http::{Headers, Method, Response};
 /// use lunarlight_oauth::{Metadata, ProviderKeys, Reason};
-/// use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
+/// use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 ///
 /// let document = r#"{"issuer":"https://id.example","jwks_uri":"https://id.example/keys"}"#;
 /// let document = Response::new(200, Headers::new(), document);
