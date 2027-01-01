@@ -194,10 +194,11 @@ fn kept(_path: &Path) -> io::Result<()> {
 fn owners(path: &Path) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt as _;
     let mode = std::fs::metadata(path)?.permissions().mode();
-    if mode & 0o077 == 0 {
+    let owner = mode & 0o700;
+    if mode & 0o777 == owner {
         return Ok(());
     }
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode & 0o700))
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(owner))
 }
 
 /// Each transaction takes the file's write lock as it begins, so it sees all
