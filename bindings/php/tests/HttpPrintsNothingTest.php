@@ -55,6 +55,16 @@ final class HttpPrintsNothingTest extends TestCase
                 static fn(): object => Http\Headers::unwritable('X-Token', self::SECRET . "\n") ?? self::none(),
                 self::SHOWN,
             ],
+            Http\ShownHeaders::class => [
+                static fn(): object => Http\ShownHeaders::none()->with('X-Served-By'),
+                self::SHOWN,
+            ],
+            Http\ShownHeadersError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Http\ShownHeaders()->with(self::SECRET . ' '),
+                ),
+                self::SHOWN,
+            ],
             // A host name, a date and a media type are no secret.
             Http\HostName::class => [static fn(): object => Http\HostName::of('api.example'), self::SHOWN],
             Http\HostNameError::class => [

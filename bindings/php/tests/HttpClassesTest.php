@@ -31,6 +31,7 @@ final class HttpClassesTest extends TestCase
         'CONDITIONAL' => ['FIELDS', 'OF_A_BODY'],
         'DATE' => ['MONTHS', 'WEEKDAYS'],
         'PROXY' => ['END_TO_END', 'HOP_BY_HOP'],
+        'SHOWN' => ['STANDARD'],
         'WITHHELD' => [
             'ADDRESSES',
             'ADDRESS_LAST_WORDS',
@@ -170,6 +171,7 @@ final class HttpClassesTest extends TestCase
                     'RESOURCES' => self::names(Http\ResourcePolicy::class),
                 ],
                 'SESSION' => ['KINDS' => self::names(Http\SessionKind::class)],
+                'SHOWN' => ['KINDS' => self::names(Http\ShownHeadersFault::class)],
                 'STRUCTURED' => ['KINDS' => self::names(Http\StructuredFault::class)],
                 'TARGET' => [
                     'KINDS' => self::names(Http\TargetKind::class),
@@ -222,6 +224,49 @@ final class HttpClassesTest extends TestCase
         self::assertSame('key', $key->expose());
         self::assertStringNotContainsString('key', $key->redacted());
         self::assertStringNotContainsString('token', $authorization->redacted());
+    }
+
+    public function testTheHeadersThatAreShownAreTheCratesUnlessOneIsAddedOrTakenAway(): void
+    {
+        $shown = new Http\ShownHeaders();
+        $tables = Tables::of('http')['SHOWN'] ?? null;
+        self::assertIsArray($tables);
+        self::assertSame($tables['STANDARD'] ?? null, $shown->names);
+
+        $named = Http\ShownHeaders::none()->with('X-Served-By')->with('server');
+        self::assertSame(['x-served-by', 'server'], $named->names);
+        self::assertSame(['server'], $named->without('X-SERVED-BY')->names);
+        self::assertTrue($named->shows('Server'));
+        self::assertFalse($named->shows('Date'));
+        self::assertSame([], Http\ShownHeaders::none()->names);
+    }
+
+    public function testAValueIsShownByTheSetItsHeadersAreReceivedBy(): void
+    {
+        $shown = new Http\ShownHeaders()->with('X-Served-By')->without('Date');
+        $pairs = [['X-Served-By', 'edge-3'], ['Date', 'today']];
+        $redacted = static fn(Http\Headers $headers): array => array_map(
+            static fn(array $pair): string => $pair[1]->redacted(),
+            $headers->pairs(),
+        );
+
+        self::assertSame(['edge-3', '[REDACTED]'], $redacted(Http\Headers::received($pairs, $shown)));
+        self::assertSame(['edge-3', '[REDACTED]'], $redacted(Http\Headers::receivedBytes($pairs, $shown)));
+        self::assertSame(['[REDACTED]', 'today'], $redacted(Http\Headers::received($pairs)));
+        self::assertSame(['[REDACTED]', 'today'], $redacted(Http\Headers::receivedBytes($pairs)));
+    }
+
+    public function testAHeaderThatCarriesACredentialIsNotAddedToThoseThatAreShown(): void
+    {
+        try {
+            new Http\ShownHeaders()->with('Set-Cookie');
+            self::fail('a cookie is shown');
+        } catch (Http\ShownHeadersError $refused) {
+            self::assertSame(Http\ShownHeadersFault::Credential, $refused->reason);
+            self::assertSame('a header that carries a credential by its name is never shown', $refused->getMessage());
+        }
+        $this->expectException(Http\ShownHeadersError::class);
+        new Http\ShownHeaders()->without('Date:');
     }
 
     public function testAHeaderThatCannotBeWrittenIsNotHeldAndIsNamed(): void
