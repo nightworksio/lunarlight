@@ -25,6 +25,9 @@ function hook(found: Hook): unknown {
         url: found.url()?.expose() ?? null,
         events: found.events(),
         active: found.active() ?? null,
+        masked: found.masked(),
+        kind: found.kind() ?? null,
+        matrix: found.matrix() ?? null,
     };
 }
 
