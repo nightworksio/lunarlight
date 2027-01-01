@@ -30,7 +30,7 @@ use wasm_bindgen_test::wasm_bindgen_test;
 
 /// The directories of crypto's vectors the ports answer, as the module
 /// for a Worker reads them.
-const PORTS: [&str; 10] = [
+const PORTS: [&str; 11] = [
     "sign",
     "verify",
     "seal",
@@ -41,6 +41,7 @@ const PORTS: [&str; 10] = [
     "push-open",
     "coded-seal",
     "coded-open",
+    "open-earlier",
 ];
 
 #[wasm_bindgen]

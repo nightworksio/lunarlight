@@ -32,7 +32,7 @@ pub(crate) mod worker {
     use wasm_bindgen::prelude::*;
 
     /// The kinds of case the ports answer, by how a case's name starts.
-    const PORTS: [&str; 10] = [
+    const PORTS: [&str; 11] = [
         "sign/",
         "verify/",
         "seal/",
@@ -43,6 +43,7 @@ pub(crate) mod worker {
         "push-open/",
         "coded-seal/",
         "coded-open/",
+        "open-earlier/",
     ];
 
     /// What a case is answered where the vector cannot be read as its kind
@@ -230,7 +231,8 @@ pub(crate) mod worker {
             6 => push_seal(input).await,
             7 => push_open(input).await,
             8 => coded_seal(input).await,
-            _ => coded_open(input).await,
+            9 => coded_open(input).await,
+            _ => open_earlier(input).await,
         }
     }
 
@@ -369,6 +371,19 @@ pub(crate) mod worker {
         let sealed = bytes(input, "sealed")?;
         let plain = crypto
             .open(&key, sealing, &sealed)
+            .await
+            .map_err(|error| error.kind())?;
+        Ok(written(plain.expose()))
+    }
+
+    /// What the sealed value of `open-earlier/` holds.
+    async fn open_earlier(input: &Value) -> Result<Value, &'static str> {
+        let (key, bound, cipher) = sealing_parts(input)?;
+        let sealing = Sealing::new(text(input, "purpose")?, &bound).with_cipher(cipher);
+        let crypto = WebCrypto::new(FakeRandom::of(Vec::new()));
+        let sealed = bytes(input, "sealed")?;
+        let plain = crypto
+            .open_earlier(&key, sealing, &sealed)
             .await
             .map_err(|error| error.kind())?;
         Ok(written(plain.expose()))

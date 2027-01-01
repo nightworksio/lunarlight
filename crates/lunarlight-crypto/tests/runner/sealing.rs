@@ -1,4 +1,4 @@
-//! The cases of `seal/`, `open/`, `seal-under/`, `open-under/`,
+//! The cases of `seal/`, `open/`, `open-earlier/`, `seal-under/`, `open-under/`,
 //! `box-seal/`, `box-open/`, `box-public/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`,
 //! `coded-open/` and `coded-read/`.
 
@@ -39,6 +39,15 @@ pub(super) fn open(input: &Value) -> Result<Value, &'static str> {
     let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
     pure(Vec::new())
         .opened(&shared(input), sealing, &bytes(&input["sealed"]))
+        .map(|plain| json!(encode_base64(plain.expose())))
+        .map_err(|error| error.kind())
+}
+
+pub(super) fn open_earlier(input: &Value) -> Result<Value, &'static str> {
+    let bound = bytes(&input["bound"]);
+    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
+    pure(Vec::new())
+        .opened_earlier(&shared(input), sealing, &bytes(&input["sealed"]))
         .map(|plain| json!(encode_base64(plain.expose())))
         .map_err(|error| error.kind())
 }

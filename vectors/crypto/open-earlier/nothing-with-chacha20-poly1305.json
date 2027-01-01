@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "open-earlier/nothing-with-chacha20-poly1305",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "token",
+    "bound": "",
+    "sealed": "AAECAwQFBgcICQoL/xciYO0ym/UhHLqVZD4XTg==",
+    "cipher": "ChaCha20-Poly1305"
+  },
+  "expect": {
+    "ok": ""
+  }
+}
