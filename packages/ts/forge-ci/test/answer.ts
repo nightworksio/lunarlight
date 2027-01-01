@@ -38,6 +38,7 @@ import {
     RunQuery,
     type StatusState,
     changedFiles,
+    checkRuns,
     checksRelisted,
     checkSuites,
     compare,
@@ -310,6 +311,8 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return checkSuites(asked, text(value));
         case 'statuses':
             return statuses(asked, text(value));
+        case 'check_runs':
+            return writtenAs(checkRuns(asked, text(value)), checked);
         case 'pipeline_checks': {
             const { sha, pipeline } = fields(value, ['sha', 'pipeline']);
             return writtenAs(pipelineChecks(asked, text(sha), number(pipeline)), checked);

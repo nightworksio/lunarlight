@@ -26,6 +26,7 @@ export const ci: Family = {
         '-rerun',
         '-set-status-',
         '-check-run-',
+        '-check-runs-',
     ],
     calls: [
         'runs',
@@ -35,6 +36,7 @@ export const ci: Family = {
         'job',
         'check_suites',
         'statuses',
+        'check_runs',
         'pipeline_checks',
         'checks_relisted',
         'verified',
