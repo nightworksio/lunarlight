@@ -102,6 +102,7 @@ macro_rules! bound {
                 "nightworksio:lunarlight/cassette@0.1.0/omission": [#[serde(rename_all = "snake_case")]],
                 "nightworksio:lunarlight/cassette@0.1.0/held-body": [#[serde(untagged)]],
                 "nightworksio:lunarlight/cassette@0.1.0/unanswered": [#[serde(rename_all = "snake_case")]],
+                "nightworksio:lunarlight/cassette@0.1.0/unconnected": [#[serde(rename_all = "snake_case")]],
                 "nightworksio:lunarlight/cassette@0.1.0/outcome": [#[serde(rename_all = "snake_case")]],
                 "nightworksio:lunarlight/cassette@0.1.0/refusal": [#[serde(rename_all = "snake_case")]],
                 "nightworksio:lunarlight/cassette@0.1.0/send-refusal": [#[serde(rename_all = "snake_case")]],

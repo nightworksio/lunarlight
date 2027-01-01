@@ -34,7 +34,17 @@ interface cassette {
 
   variant outcome { response(held-response), failure(unanswered) }
 
-  record exchange { request: held-request, outcome: outcome, latency-ms: option<u64> }
+  /// Why no connection was made.
+  enum unconnected { timed-out, untrusted, other }
+
+  record exchange {
+    request: held-request,
+    outcome: outcome,
+    /// Why no connection was made, where that is how the request went
+    /// unanswered and the cassette says.
+    unconnected: option<unconnected>,
+    latency-ms: option<u64>,
+  }
 
   record exchanges { recorded-at: option<string>, exchanges: list<exchange> }
 

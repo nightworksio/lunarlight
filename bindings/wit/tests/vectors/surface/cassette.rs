@@ -75,7 +75,7 @@ impl Cassette {
                 ),
                 wit::Outcome::Failure(why) => ("failure", json!(why)),
             };
-            json!({
+            let mut written = json!({
                 "request": {
                     "method": request.method,
                     "url": request.url,
@@ -84,7 +84,11 @@ impl Cassette {
                 },
                 name: outcome,
                 "latency_ms": exchange.latency_ms,
-            })
+            });
+            if let Some(why) = &exchange.unconnected {
+                written["unconnected"] = json!(why);
+            }
+            written
         });
         let exchanges: Vec<Value> = exchanges.collect();
         json!({ "recorded_at": held_all.recorded_at, "exchanges": exchanges }).to_string()
