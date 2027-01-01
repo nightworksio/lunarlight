@@ -31,6 +31,20 @@ enum Slip {
     RefusesOtherwise,
     /// They refuse a change and make it.
     MakesTheRefused,
+    /// They read nothing as an empty file.
+    ReadsTheAbsent,
+    /// They tell no time of what is there.
+    TellsNoTime,
+    /// They say that something stands at every path.
+    FindsAll,
+    /// They say of a directory that is there that it is not, as it is walked.
+    WalksNothing,
+    /// They walk from the start whatever the cursor.
+    WalksForEver,
+    /// They list more names than were asked for.
+    ListsPastItsBound,
+    /// They list nothing as an empty directory.
+    ListsTheAbsent,
 }
 
 /// Files in memory that only read, but for one slip.
@@ -79,7 +93,8 @@ impl Files for Reading {
         } else {
             most
         };
-        self.0.read(path, most).await
+        let read = self.0.read(path, most).await?;
+        Ok(read.or_else(|| self.is(Slip::ReadsTheAbsent).then(Vec::new)))
     }
 
     async fn write(&self, path: &Below, contents: Vec<u8>, kept: Kept) -> Result<(), FilesError> {
@@ -105,7 +120,7 @@ impl Files for Reading {
         if self.is(Slip::DeniesAll) {
             return Ok(false);
         }
-        self.0.exists(path).await
+        Ok(self.is(Slip::FindsAll) || self.0.exists(path).await?)
     }
 
     async fn make_directory(&self, path: &Below, _: Kept) -> Result<bool, FilesError> {
@@ -120,7 +135,15 @@ impl Files for Reading {
         if self.is(Slip::TellsLess) {
             return Err(FilesError::at(FilesErrorKind::Unsupported, directory, ""));
         }
+        let most = if self.is(Slip::ListsPastItsBound) {
+            usize::MAX
+        } else {
+            most
+        };
         let mut listed = self.0.list(directory, most).await?;
+        if self.is(Slip::ListsTheAbsent) {
+            listed.get_or_insert_default();
+        }
         if let Some(names) = listed.as_mut().filter(|_| self.is(Slip::ListsBackwards)) {
             names.reverse();
         }
@@ -136,6 +159,12 @@ impl Files for Reading {
         if self.is(Slip::TellsLess) {
             return Err(FilesError::at(FilesErrorKind::Unsupported, directory, ""));
         }
+        if self.is(Slip::WalksNothing) {
+            return Ok(None);
+        }
+        if self.is(Slip::WalksForEver) {
+            return self.0.walk(directory, walk, &Cursor::start()).await;
+        }
         if self.is(Slip::PassesOverNothing) && walk.passed_over_by().is_some() {
             return self.0.walk(directory, Walk::deep(), after).await;
         }
@@ -145,6 +174,9 @@ impl Files for Reading {
     async fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {
         if self.is(Slip::TellsLess) {
             return Err(FilesError::new(FilesErrorKind::Unsupported, path, ""));
+        }
+        if self.is(Slip::TellsNoTime) {
+            return Ok(None);
         }
         if self.is(Slip::TellsATimeOfNothing) {
             return Ok(Some(SystemTime::UNIX_EPOCH));
@@ -173,6 +205,37 @@ const REFUSED: &str = "every change is refused and changes nothing";
 type Fails = (Slip, &'static [(&'static str, &'static str)]);
 
 const FAILS: &[Fails] = &[
+    (
+        Slip::ReadsTheAbsent,
+        &[
+            (READ, "a file that is not there was read"),
+            (REFUSED, "a file that is not there was read"),
+        ],
+    ),
+    (
+        Slip::TellsNoTime,
+        &[(TOLD, "no time was told of what stands at a path")],
+    ),
+    (
+        Slip::FindsAll,
+        &[
+            (TOLD, "something was said to stand where nothing does"),
+            (REFUSED, "a change that was refused made something"),
+        ],
+    ),
+    (
+        Slip::WalksNothing,
+        &[(LISTED, "a directory that is there was not walked")],
+    ),
+    (Slip::WalksForEver, &[(LISTED, "a walk did not end")]),
+    (
+        Slip::ListsPastItsBound,
+        &[(LISTED, "a listing named more than its bound")],
+    ),
+    (
+        Slip::ListsTheAbsent,
+        &[(LISTED, "a directory that is not there was listed")],
+    ),
     (
         Slip::HidesDotted,
         &[

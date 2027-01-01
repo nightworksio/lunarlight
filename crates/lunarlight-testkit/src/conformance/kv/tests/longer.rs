@@ -45,6 +45,8 @@ enum Flaw {
     Misnames,
     /// It writes a longer key again in a batch, and deletes none.
     Moves,
+    /// It says of a batch that deletes a longer key that the key moved.
+    MovesNothing,
 }
 
 /// A store in memory that writes a key of at most [`MOST`] bytes.
@@ -141,6 +143,10 @@ impl Kv for Short {
             if matches!(write, Write::Set { .. }) || self.is(Flaw::Batches) {
                 self.keeps(write.key())?;
             }
+        }
+        let longer = writes.iter().position(|write| long(write.key()));
+        if let Some(place) = longer.filter(|_| self.is(Flaw::MovesNothing)) {
+            return Together::moved(&writes, place).ok_or_else(|| StoreError::refused("no key"));
         }
         if self.is(Flaw::Moves) {
             let kept = writes.into_iter().filter(|write| !long(write.key()));
@@ -266,6 +272,11 @@ fn a_store_that_does_not_read_move_and_delete_a_longer_key_fails() {
             true,
             "a record moved from a longer key is not at the shorter one alone",
         ),
+        (
+            Flaw::MovesNothing,
+            true,
+            "a record was not moved from a longer key",
+        ),
         (Flaw::Deletes, false, "the key is longer than the 200 bytes"),
         (
             Flaw::KeepsIt,
@@ -280,6 +291,15 @@ fn a_store_that_does_not_read_move_and_delete_a_longer_key_fails() {
         let said = laid(&kv).unwrap_or_default();
         assert!(said.contains(why), "{flaw:?}: {said}");
     }
+}
+
+#[test]
+fn what_an_earlier_run_left_at_the_shorter_key_is_no_store_s_fault() {
+    let kv = Short::new(Flaw::None);
+    let shorter = key(&["moved"]);
+    finished(kv.kv.set_if(&shorter, b"before".to_vec(), None)).unwrap();
+    assert_eq!(laid(&kv), None);
+    assert_eq!(finished(kv.kv.get(&shorter)), Ok(None));
 }
 
 #[test]

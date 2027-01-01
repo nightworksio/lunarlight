@@ -295,6 +295,32 @@ fn a_body_that_arrives_as_it_is_sent_is_told_nothing_and_one_held_whole_is() {
     );
 }
 
+/// A client whose every stream breaks before it has anything.
+struct Broken;
+
+impl StreamedHttp for Broken {
+    fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
+        ready(Err(HttpError::new(
+            UnansweredKind::Broken,
+            &request.url,
+            "no",
+        )))
+    }
+}
+
+#[test]
+fn a_stream_that_never_begins_handed_over_nothing_and_says_how_it_ended() {
+    let said = streamed(|_| Ok(Broken));
+    for body in [
+        "a body handed over as it arrives",
+        "a body past the most that is read",
+        "a body that stops halfway",
+    ] {
+        let line = format!("{body}: (0, {:?})", UnansweredKind::Broken.name());
+        assert!(said.contains(&line), "{line}: {said:?}");
+    }
+}
+
 #[test]
 fn a_streamed_client_that_cannot_be_made_is_an_answer() {
     let said = streamed(|policy| {

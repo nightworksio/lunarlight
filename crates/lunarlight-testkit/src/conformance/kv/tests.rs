@@ -10,6 +10,7 @@ use crate::testing::finished;
 
 mod flaws;
 mod longer;
+mod odd;
 
 use flaws::{BATCHED, FLAWS, WHOLE};
 

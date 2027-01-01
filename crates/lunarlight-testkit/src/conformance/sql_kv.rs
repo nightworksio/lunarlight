@@ -74,12 +74,10 @@ async fn a_row_under_a_longer_key_is_read_moved_and_deleted<S: Sql>(
     sql: &S,
 ) -> Result<(), Failure> {
     let kv = SqlKv::new(sql, STORE);
+    // One a run left under the longer key lies under this one, and goes too.
     let root = cleared(&kv, "longer").await?;
     let mut longer = root.clone();
     longer.push(".".repeat(kv.most_key()));
-    if let Some(left) = kv.get(&longer).await? {
-        kv.delete_if(&longer, left.versionstamp).await?;
-    }
     kv.set_if(&root, b"left".to_vec(), None).await?;
     let (from, to) = (names::name(&root)?, names::name(&longer)?);
     let renamed = format!(

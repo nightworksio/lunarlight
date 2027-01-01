@@ -168,17 +168,18 @@ pub async fn reads_a_longer_key<K: Kv>(
             expected: None,
         },
     ]);
-    let Together::Written(written) = moved.await? else {
-        return Err(Failure::new("a record was not moved from a longer key"));
-    };
     ensure(
-        kv.get(longer).await?.is_none()
-            && self::value(kv, &shorter).await?.as_deref() == Some(value),
-        "a record moved from a longer key is not at the shorter one alone",
+        matches!(moved.await?, Together::Written(_)),
+        "a record was not moved from a longer key",
     )?;
-    if let Some(versionstamp) = written.into_iter().flatten().next() {
-        kv.delete_if(&shorter, versionstamp).await?;
-    }
+    let left = kv.get(longer).await?;
+    let at = kv.get(&shorter).await?.filter(|held| held.value == value);
+    let (None, Some(held)) = (left, at) else {
+        return Err(Failure::new(
+            "a record moved from a longer key is not at the shorter one alone",
+        ));
+    };
+    kv.delete_if(&shorter, held.versionstamp).await?;
     Ok(())
 }
 
