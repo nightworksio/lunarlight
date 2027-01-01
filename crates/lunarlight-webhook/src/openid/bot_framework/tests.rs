@@ -321,3 +321,21 @@ fn a_check_is_a_future_that_can_be_sent() {
     ));
     assert!(checked.unwrap().is_err(), "there is no token to check");
 }
+
+#[test]
+fn a_bearer_token_is_read_of_one_authorization_alone() {
+    let read = |values: &[&str]| {
+        let headers = Headers::received(values.iter().map(|value| ("Authorization", *value)));
+        bearer(&headers).map(|token| token.expose().clone())
+    };
+    assert_eq!(read(&["bearer a.b.c "]).unwrap(), "a.b.c");
+    assert!(matches!(read(&[]), Err(Refused::Missing { .. })));
+    assert!(matches!(
+        read(&["Bearer a", "Bearer a"]),
+        Err(Refused::Repeated { .. })
+    ));
+    assert!(matches!(
+        read(&["Basic YTpi"]),
+        Err(Refused::Malformed { .. })
+    ));
+}

@@ -221,12 +221,16 @@ async fn pushed(
 /// case, and space around the whole passed over. It is a credential, and
 /// stays one.
 ///
+/// Nothing of it is checked: it is for a caller that holds the token to
+/// rules of its own, such as `lunarlight-openid`'s `Rules`, where no scheme
+/// here states them.
+///
 /// # Errors
 ///
 /// [`Refused::Missing`] or [`Refused::Repeated`] where the delivery carries
 /// no `Authorization` or more than one, and [`Refused::Malformed`] where it
 /// carries no bearer token.
-fn bearer(headers: &Headers) -> Result<Secret<String>, Refused> {
+pub fn bearer(headers: &Headers) -> Result<Secret<String>, Refused> {
     let malformed = || Refused::Malformed {
         what: HEADER.to_owned(),
     };
