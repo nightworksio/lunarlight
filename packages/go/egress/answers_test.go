@@ -71,7 +71,7 @@ func TestTheResolverIsHandedTheContextOfTheCallThatAsks(t *testing.T) {
 		handed = asked.Value(key{})
 		return []string{"93.184.216.34"}, nil
 	}
-	passed, err := policy.Dialing(ctx, Dial{Host: "api.example", Port: 443, TLS: true}, resolve)
+	passed, err := policy.Dialing(ctx, Dial{Host: "api.example.com", Port: 443, TLS: true}, resolve)
 	if err != nil || handed != "the call's" {
 		t.Fatalf("the resolver is handed %v, and the dial answers %v, %v", handed, passed, err)
 	}

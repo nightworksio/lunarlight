@@ -38,8 +38,8 @@ func TestWhatAsksForNothingIsRefusedAsARequest(t *testing.T) {
 			t.Errorf("%v is refused with %v", asked, err)
 		}
 	}
-	if _, err := http.ReceivedRange(context.Background(), &[]http.ByteRange{http.Suffix(0)}[0], 206, nil); !errors.Is(err, lunarlight.ErrRequest) {
-		t.Errorf("the last 0 bytes asked for are refused with %v", err)
+	if _, err := http.ReceivedRange(context.Background(), &[]http.ByteRange{http.Span(2, 1)}[0], 206, nil); !errors.Is(err, lunarlight.ErrRequest) {
+		t.Errorf("a range that ends before it starts is refused with %v", err)
 	}
 }
 
