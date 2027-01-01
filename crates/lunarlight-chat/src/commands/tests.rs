@@ -99,7 +99,7 @@ fn commands_are_registered_in_every_server_or_in_one() {
 
 #[test]
 fn a_command_s_subcommands_are_its_options() {
-    let group = Registered::new("herald", "Everything")
+    let group = Registered::new("report", "Everything")
         .unwrap()
         .subcommand(status())
         .unwrap()
@@ -174,7 +174,7 @@ fn a_command_takes_options_or_subcommands_each_named_once() {
         .subcommand(Registered::new("count", "x").unwrap())
         .unwrap_err();
     assert_eq!(mixed.reason(), Kind::Unsupported);
-    let parent = Registered::new("herald", "x")
+    let parent = Registered::new("report", "x")
         .unwrap()
         .subcommand(Registered::new("count", "x").unwrap())
         .unwrap();
