@@ -175,6 +175,11 @@ fn a_template_that_is_none_is_refused() {
         refused(Operation::get("list", "notes")),
         (Kind::Template, "notes".to_owned())
     );
+    // `OpenAPI` writes no parameter that takes the rest of a path.
+    assert_eq!(
+        refused(Operation::get("read", "/files/{+path}")),
+        (Kind::Template, "/files/{+path}".to_owned())
+    );
 }
 
 #[test]

@@ -545,7 +545,9 @@ impl<'d> Reader<'d> {
                 self.skips.push(Reason::Unheld, path);
                 continue;
             }
+            // `{+name}` is no parameter of `OpenAPI`'s.
             let read = PathTemplate::new(template).ok();
+            let read = read.filter(|template| template.rest().is_none());
             let shared = path.get("parameters".into());
             for item in path.children() {
                 let method = Method::ALL
