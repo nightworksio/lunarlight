@@ -32,7 +32,10 @@ use crate::thrown::{self, Made, thrown_by_factories};
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = too_many_constructor)]
 #[derive(Default)]
-pub struct TooMany;
+pub struct TooMany {
+    /// The engine's name of it.
+    kind: &'static str,
+}
 
 #[php_impl]
 impl TooMany {
@@ -50,7 +53,11 @@ impl TooMany {
 impl TooMany {
     /// The refusal, in the engine's words.
     fn made() -> Made<Self> {
-        Made::new(Self, lunarlight_redact::TooMany.to_string())
+        let refused = lunarlight_redact::TooMany;
+        let fields = Self {
+            kind: refused.kind(),
+        };
+        Made::new(fields, refused.to_string())
     }
 
     /// The refusal, to be thrown.
@@ -213,7 +220,10 @@ impl Explain for InvalidRule {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = leak_constructor)]
 #[derive(Default)]
-pub struct Leak;
+pub struct Leak {
+    /// The engine's name of it.
+    kind: &'static str,
+}
 
 #[php_impl]
 impl Leak {
@@ -231,7 +241,11 @@ impl Leak {
 impl Leak {
     /// The refusal, in the engine's words.
     fn made() -> Made<Self> {
-        Made::new(Self, lunarlight_redact::Leak.to_string())
+        let refused = lunarlight_redact::Leak;
+        let fields = Self {
+            kind: refused.kind(),
+        };
+        Made::new(fields, refused.to_string())
     }
 
     /// The refusal, to be thrown.

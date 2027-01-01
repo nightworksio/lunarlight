@@ -208,9 +208,8 @@ impl<'a> Walk<'a> {
         }
         // The text is the marker with or without a key, so the key is asked
         // about a value it removes whatever it holds.
-        Ok(self
-            .asked(name, Value::Array(vec![]))
-            .is_ok_and(|(answered, _)| answered.as_str() == Some(self.marker)))
+        self.asked(name, Value::Array(vec![]))
+            .is_ok_and(|(answered, _)| answered.as_str() == Some(self.marker))
     }
 
     /// What the engine answers for `value` under `name`, as an object of
