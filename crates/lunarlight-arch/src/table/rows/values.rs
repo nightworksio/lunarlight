@@ -61,8 +61,9 @@ pub(super) const VALUES: &[Component] = &[
     // covers. It names nothing.
     core("lunarlight-directive", Layer::Values),
     // What a vendor's own words for a refusal mean, the same to every
-    // client of the vendor: Google's to `mail`, `translate` and `llm`. It
-    // names nothing.
+    // client of the vendor: Google's to `mail`, `translate` and `llm`. Its
+    // set of meanings is written by `named`, in the layer below, and it
+    // names nothing of its own layer.
     core("lunarlight-vendors", Layer::Values),
     // `json` converts its error in the same way, behind the same feature.
     at(1, core("lunarlight-json", Layer::Values)),
