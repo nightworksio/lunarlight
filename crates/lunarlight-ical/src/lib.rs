@@ -80,21 +80,21 @@
 //!
 //! The start is the first time whether its rule names it or not, and counts
 //! toward its `COUNT`. A time named twice is one time. An override, an event
-//! with the `UID` and a `RECURRENCE-ID`, replaces the time it names, and
-//! with `RANGE=THISANDFUTURE` moves every later one by as much as it moves
-//! its own. Where the file has several events of its `UID`, it is the first's
-//! override and answered once; an event with no `UID` overrides nothing
-//! and nothing overrides it. An occurrence is in a window where it starts
-//! before the window ends and ends after it starts, or takes no time at its
-//! start or after.
+//! with the `UID` and a `RECURRENCE-ID`, replaces the time it names, and with
+//! `RANGE=THISANDFUTURE` moves every later one by as much as it moves its own.
 //!
-//! The work is bounded whatever a file says. A rule names no time before
-//! the earliest that can reach the window, and none after the window. One
-//! with a `COUNT` numbers its times from its start: where each of its
-//! periods holds as many times, those before the window's are counted by
-//! division, and else each is walked, its times before the window counted
-//! by their number. One without is walked from the period the window needs
-//! first.
+//! Where the file has several events of its `UID`, it is the first's override
+//! and answered once; an event with no `UID` overrides nothing and nothing
+//! overrides it. An occurrence is in a window where it starts before the window
+//! ends and ends after it starts, or takes no time at its start or after.
+//!
+//! The work is bounded whatever a file says. A rule names no time before the
+//! earliest that can reach the window, and none after the window. One with a
+//! `COUNT` numbers its times from its start: where each of its periods holds as
+//! many times, those before the window's are counted by division, and else each
+//! is walked, its times before the window counted by their number.
+//!
+//! One without is walked from the period the window needs first.
 //!
 //! A rule names at most 10,000 times, and examines at most a 400-year cycle of
 //! the calendar's days, so a rule of the 30th of February ends rather than
@@ -103,10 +103,12 @@
 //! A file may hold thousands of rules, so the walks of one expansion, its
 //! zones' among them, also share one bound of times named and one of days
 //! examined and times of day laid out, each `RDATE`, a zone's among them, a
-//! time named and each `EXDATE` a step. A year or a month wholly before the
-//! window is one step once one of its shape was examined, its first weekday
-//! and leap years or its number, first weekday and length deciding its days,
-//! so counted rules of decades ago leave the bound to the walks after them.
+//! time named and each `EXDATE` a step.
+//!
+//! A year or a month wholly before the window is one step once one of its shape
+//! was examined, its first weekday and leap years or its number, first weekday
+//! and length deciding its days, so counted rules of decades ago leave the
+//! bound to the walks after them.
 //!
 //! An expansion answers at most [`MOST_OCCURRENCES`], the earliest, and holds no
 //! more than one past them at once; once it holds that many, no rule is walked
@@ -190,12 +192,13 @@
 //! time in a zone with its `TZID`, and one in no zone as it is.
 //!
 //! What this crate writes, it reads. An event whose recurrence its reader
-//! refuses, a rule with no start or a time of another kind than the start,
-//! is refused when written, with a kind of its own, rather than read back
-//! as a fault in a file. A list of values, `FREEBUSY` and a zone's `RDATE`,
-//! is written as several properties of at most
-//! [`MOST_VALUES_OF_A_PROPERTY`] values each, so no line it writes passes
-//! the line a reader reads.
+//! refuses, a rule with no start or a time of another kind than the start, is
+//! refused when written, with a kind of its own, rather than read back as a
+//! fault in a file.
+//!
+//! A list of values, `FREEBUSY` and a zone's `RDATE`, is written as several
+//! properties of at most [`MOST_VALUES_OF_A_PROPERTY`] values each, so no line
+//! it writes passes the line a reader reads.
 //!
 //! # Credentials
 //!
