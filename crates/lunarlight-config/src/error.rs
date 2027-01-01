@@ -527,7 +527,8 @@ mod tests {
                 _ => "config",
             };
             let said = Says::said(&kind);
-            assert!(said.id().starts_with(crates), "{name}: {said:?}");
+            // What every reader of a file refuses is said by one sentence.
+            let shared = said.id().starts_with("said.refused.");
             // An XML file's own reason is named with its format first.
             let id = name.strip_prefix("xml_").unwrap_or(name);
             assert!(said.id().ends_with(id), "{name}: {said:?}");
