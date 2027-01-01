@@ -649,6 +649,20 @@ impl Repository {
         ))
     }
 
+    /// Where its pull request `number` is, below it: on GitLab its merge
+    /// request.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub(crate) fn pull_at(&self, number: u64) -> Result<String, Error> {
+        let number = numbered(number)?;
+        Ok(match self.forge() {
+            Forge::GitLab => format!("/merge_requests/{number}"),
+            Forge::GitHub | Forge::Forgejo => format!("/pulls/{number}"),
+        })
+    }
+
     /// The flow that reads the pull request `number`: it, or nothing where
     /// there is none.
     ///
@@ -656,11 +670,7 @@ impl Repository {
     ///
     /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
     pub fn pull(&self, number: u64) -> Result<Get<PullRequest>, Error> {
-        let number = numbered(number)?;
-        let tail = match self.forge() {
-            Forge::GitLab => format!("/merge_requests/{number}"),
-            Forge::GitHub | Forge::Forgejo => format!("/pulls/{number}"),
-        };
+        let tail = self.pull_at(number)?;
         Ok(Get::new(self.forge(), self.get(&tail), one))
     }
 
@@ -752,14 +762,13 @@ impl Repository {
     /// GitLab's `PUT` of a merge request, and GitHub's and Forgejo's
     /// `PATCH` of a pull request.
     fn pull_changed(&self, number: u64, body: &Value) -> Result<Create<PullRequest>, Error> {
-        let number = numbered(number)?;
+        let tail = self.pull_at(number)?;
         let forge = self.forge();
-        let request = match forge {
-            Forge::GitLab => self.send(Method::Put, &format!("/merge_requests/{number}"), body),
-            Forge::GitHub | Forge::Forgejo => {
-                self.send(Method::Patch, &format!("/pulls/{number}"), body)
-            }
+        let method = match forge {
+            Forge::GitLab => Method::Put,
+            Forge::GitHub | Forge::Forgejo => Method::Patch,
         };
+        let request = self.send(method, &tail, body);
         Ok(Create::new(forge, request, one))
     }
 }
