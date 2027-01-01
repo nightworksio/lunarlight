@@ -129,7 +129,7 @@ public final class Meter implements AutoCloseable {
     public void settle(Export export, IOException failure) {
         Given.here(export, "export");
         Given.here(failure, "failure");
-        records.settle(export, failure);
+        throw records.lost(export, failure);
     }
 
     /** Sends every metric to {@code endpoint}, as {@link Tracer#flush} does. */

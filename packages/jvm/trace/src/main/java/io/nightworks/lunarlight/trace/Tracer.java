@@ -136,7 +136,7 @@ public final class Tracer implements AutoCloseable {
     public void settle(Export export, IOException failure) {
         Given.here(export, "export");
         Given.here(failure, "failure");
-        records.settle(export, failure);
+        throw records.lost(export, failure);
     }
 
     /**

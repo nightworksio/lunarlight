@@ -208,11 +208,8 @@ public final class Frame {
             return fraction(at.getEpochSecond() * 1000.0 + at.getNano() / 1000 / 1000.0);
         }
 
-        /** Lends a size by its place, or none. */
-        public Call limit(@Nullable Integer limit) {
-            if (limit == null) {
-                return pointer(0);
-            }
+        /** Lends a size by its place, where the engine takes none as well. */
+        public Call limit(int limit) {
             memory.writeI32(scratch + LIMIT, natural(limit));
             return pointer(scratch + LIMIT);
         }

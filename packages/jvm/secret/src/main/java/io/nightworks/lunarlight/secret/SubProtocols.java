@@ -84,21 +84,18 @@ final class SubProtocols {
         int start = 0;
         int joined = -1;
         boolean mixed = false;
-        for (int at = ends(name, 0, PARTS + JOINTS); ; at = ends(name, start, PARTS + JOINTS)) {
-            String word = name.substring(start, at);
-            // The sign in front of the name stays.
-            int stops = mixed ? start - 1 : joined;
-            if (announces(word)) {
-                return stops < 0 ? name : Secret.REDACTED + name.substring(stops);
-            }
-            if (at == name.length()) {
-                return name;
-            }
-            mixed |= isMixed(word);
+        int at = ends(name, 0, PARTS + JOINTS);
+        // What names a credential does by one of its words, so the last is not looked past.
+        while (at < name.length() && !announces(name.substring(start, at))) {
+            mixed |= isMixed(name.substring(start, at));
             boolean joins = name.charAt(at) == ':' || name.charAt(at) == '=';
             joined = joins ? at : joined;
             start = at + 1;
+            at = ends(name, start, PARTS + JOINTS);
         }
+        // The sign in front of the name stays.
+        int stops = mixed ? start - 1 : joined;
+        return stops < 0 ? name : Secret.REDACTED + name.substring(stops);
     }
 
     /** Whether a word holds letters and digits, and is no version, as {@code v2} is. */
