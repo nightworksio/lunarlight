@@ -3668,6 +3668,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-typed",
  "lunarlight-webhook-sender",
  "serde",
  "serde_json",
@@ -3779,6 +3780,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-typed",
  "lunarlight-webhook-sender",
  "serde",
  "serde_json",
@@ -3992,6 +3994,7 @@ dependencies = [
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-trace",
+ "lunarlight-typed",
  "lunarlight-webhook-sender",
  "lunarlight-workflow",
  "send_wrapper",
@@ -4343,7 +4346,6 @@ dependencies = [
 name = "lunarlight-schema"
 version = "0.0.0"
 dependencies = [
- "lunarlight-bytes",
  "lunarlight-calendar",
  "lunarlight-http",
  "lunarlight-ident",
