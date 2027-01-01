@@ -5,6 +5,12 @@
 //! waits by blocking a thread, so each transaction runs on one of tokio's
 //! blocking threads: this is where a runtime is allowed.
 //!
+//! A database file is its owner's alone. One that is made is made so, and on
+//! Unix one that is there, with the log and journal beside it, has group and
+//! others taken off as it is opened, as an SSH client holds a key to the same.
+//! One whose mode cannot be changed, such as another user's that others could
+//! read, is not opened.
+//!
 //! # Filling the port
 //!
 //! A function that keeps something takes the port, and the application hands
