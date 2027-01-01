@@ -198,6 +198,28 @@ mod table {
     }
 
     #[tokio::test]
+    async fn a_count_as_large_as_a_database_holds_fails_no_claim() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let queue = table(&sqlite, &StoppedClock::default());
+        queue.lay_out().await.unwrap();
+        // One of more tries than are counted, and one of as many claims.
+        let odd = [("tries", i64::MAX, 0), ("claims", 0, i64::MAX)];
+        let odd = odd.map(|(one, attempts, claims)| {
+            let text = format!(
+                "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at, claims) VALUES ('jobs', '{one}', '{{}}', 'waiting', {attempts}, 0, 0, {claims})"
+            );
+            Statement::change(text, Vec::new())
+        });
+        sqlite.transaction(odd.to_vec()).await.unwrap();
+        let claimed = queue.claim(&jobs()).await.unwrap();
+        let ids: Vec<&str> = claimed.iter().map(|one| one.id().as_str()).collect();
+        assert_eq!(ids, ["claims"]);
+        let letters = queue.aside(&jobs(), 10).await.unwrap();
+        assert_eq!(letters[0].id().as_str(), "tries");
+        assert_eq!(letters[0].aside().kind(), AsideKind::Unreadable);
+    }
+
+    #[tokio::test]
     async fn two_consumers_racing_never_take_one_message() {
         let sqlite = Sqlite::in_memory().unwrap();
         let clock = StoppedClock::default();

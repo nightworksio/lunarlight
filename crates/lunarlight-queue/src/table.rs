@@ -115,6 +115,13 @@ pub(crate) fn later(now: i64, by: i64) -> i64 {
     now.saturating_add(by).min(EXACT_INTEGER)
 }
 
+/// What a claim counts `column` up to: one more, held to the largest integer
+/// every host carries exactly. A database fails the whole statement over a sum
+/// it has no room for, so one row no queue wrote would stop every claim.
+fn counted(column: &str) -> String {
+    format!("{column} = CASE WHEN {column} < {EXACT_INTEGER} THEN {column} + 1 ELSE {column} END")
+}
+
 /// Why what is kept under a message's id, and is no message, is listed as one
 /// set aside.
 pub(crate) const UNREADABLE: &str = "the value kept under this id is no message this queue wrote";
@@ -341,7 +348,9 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         let dialect = self.sql.dialect();
         let (name, now, until, most) = (self.at(1), self.at(2), self.at(3), self.at(4));
         let claimed = format!(
-            "UPDATE lunarlight_queue SET attempts = attempts + 1, claims = claims + 1, visible_at = {until} WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} AND id IN (SELECT id FROM lunarlight_queue WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} ORDER BY visible_at, sent_at, id LIMIT {most}{}) RETURNING id, body, attempts, sent_at, claims",
+            "UPDATE lunarlight_queue SET {}, {}, visible_at = {until} WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} AND id IN (SELECT id FROM lunarlight_queue WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} ORDER BY visible_at, sent_at, id LIMIT {most}{}) RETURNING id, body, attempts, sent_at, claims",
+            counted("attempts"),
+            counted("claims"),
             passing_over(dialect)
         );
         let at = self.now();

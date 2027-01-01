@@ -40,8 +40,8 @@ use lunarlight_store::{
 };
 
 use super::{
-    NoVisibility, SqlQueue, UNREADABLE, changed, count, kept, later, letters, millis, passing_over,
-    told_apart,
+    NoVisibility, SqlQueue, UNREADABLE, changed, count, counted, kept, later, letters, millis,
+    passing_over, told_apart,
 };
 use crate::event::opened;
 use crate::message::DeadLetter;
@@ -348,8 +348,9 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
         let table = &self.0;
         let (now, until, most) = (table.at(1), table.at(2), table.at(3));
         let locked = passing_over(table.sql.dialect());
+        let (attempts, claims) = (counted("attempts"), counted("claims"));
         let claimed = format!(
-            "UPDATE lunarlight_outbox SET attempts = attempts + 1, claims = claims + 1, due_at = {until} WHERE aside IS NULL AND due_at <= {now} AND place IN (SELECT one.place FROM lunarlight_outbox AS one WHERE one.aside IS NULL AND one.due_at <= {now} AND NOT EXISTS (SELECT 1 FROM lunarlight_outbox AS earlier WHERE earlier.queue = one.queue AND earlier.about = one.about AND earlier.aside IS NULL AND earlier.place < one.place) ORDER BY one.due_at, one.place LIMIT {most}{locked}) RETURNING place, queue, id, body, attempts, claims"
+            "UPDATE lunarlight_outbox SET {attempts}, {claims}, due_at = {until} WHERE aside IS NULL AND due_at <= {now} AND place IN (SELECT one.place FROM lunarlight_outbox AS one WHERE one.aside IS NULL AND one.due_at <= {now} AND NOT EXISTS (SELECT 1 FROM lunarlight_outbox AS earlier WHERE earlier.queue = one.queue AND earlier.about = one.about AND earlier.aside IS NULL AND earlier.place < one.place) ORDER BY one.due_at, one.place LIMIT {most}{locked}) RETURNING place, queue, id, body, attempts, claims"
         );
         let at = table.now();
         let params = vec![
