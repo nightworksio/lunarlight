@@ -839,3 +839,17 @@ test('a budget gives a time or steps while it has them', () => {
     ]);
     expect([budget.times, budget.steps]).toEqual([0, 0]);
 });
+
+test('a period counted from its shape is a step, and a budget that has none ends the walk', () => {
+    const rule = Rule.parse('FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=100');
+    const within = ends([2028, 12, 31], wall(2028, 1, 1));
+    const spent = (steps: number): Walked =>
+        walkWithin(rule, wall(1980, 2, 29), within, new Budget(MOST_TIMES, steps));
+    const whole = new Budget();
+    walkWithin(rule, wall(1980, 2, 29), within, whole);
+    const taken = MOST_STEPS_OF_AN_EXPANSION - whole.steps;
+    expect(spent(taken).cutShort).toBe(false);
+    // 2027 is the last year counted in one step, before the 366 days of 2028.
+    expect(spent(taken - 366).cutShort).toBe(true);
+    expect(spent(taken - 367)).toMatchObject({ times: [], cutShort: true });
+});

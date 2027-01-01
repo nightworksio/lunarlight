@@ -127,7 +127,7 @@ function yearLength(year: number): number {
 
 /** The first day of `month`, from 1 to 12, of `year`: a day every year has, so it always counts. */
 function firstOf(year: number, month: number): number {
-    return fromCivil(year, month, 1) ?? 0;
+    return Number(fromCivil(year, month, 1));
 }
 
 /** The `BY` parts about days, with the defaults from the start. */
@@ -220,7 +220,8 @@ class Filter {
                 return none(this.months, this.days)
                     ? inEvery(this.monthDays, SHORTEST_MONTH)
                     : undefined;
-            case 'YEARLY': {
+            // A year: a rule of hours or less holds no days to count.
+            default: {
                 if (none(this.weeks, this.yearDays, this.days)) {
                     const months = this.months.length === 0 ? 12 : this.months.length;
                     const days = inEvery(this.monthDays, SHORTEST_MONTH);
@@ -230,8 +231,6 @@ class Filter {
                     ? inEvery(this.yearDays, SHORTEST_YEAR)
                     : undefined;
             }
-            default:
-                return undefined;
         }
     }
 
