@@ -33,6 +33,7 @@ fn each_hash_gives_rfc_4231_s_first_case() {
         assert_eq!(hex(&made), tag, "{}", hash.name());
         assert_eq!(made.len(), hash.length());
         assert!(hmac_holds(&under, hash, b"Hi There", &made));
+        assert_eq!(hmac_under(&[0x0b; 20], hash, b"Hi There"), made);
     }
 }
 

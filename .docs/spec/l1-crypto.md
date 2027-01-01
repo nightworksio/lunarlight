@@ -19,7 +19,8 @@ and its implementations; the other values are in [L1 values](l1.md) and
   HMAC over any of them, `hmac(&SharedKey, Hash, &[u8])`, with
   `hmac_holds` comparing a tag in time that says nothing of where it
   differs, synchronous and with no port, for a caller that seals a record
-  where no runtime runs; `Signer` and `Verifier` carry HMAC as well, and
+  where no runtime runs, and `hmac_under` the same under a key an HMAC
+  derived, as AWS's signing key is; `Signer` and `Verifier` carry HMAC as well, and
   `crypto-rustcrypto` signs one with these; `hmac/` and `hmac-holds/`
   vectors, RFC 4231's and RFC 2202's. So is a
   password's hash, which has one answer too, bcrypt's Blowfish with it,
