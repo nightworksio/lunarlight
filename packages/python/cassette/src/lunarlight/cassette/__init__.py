@@ -208,12 +208,15 @@ class Answered:
 class Exchange:
     """A ``request``, and the ``response`` it was answered, or ``None`` and
     the ``failure`` it went unanswered by, one of :data:`UNANSWERED`; with
-    how long that took, where it was kept."""
+    how long that took, where it was kept, and why no connection was made,
+    ``unconnected``, ``timed_out`` or ``untrusted``, where that is how it
+    failed and the cassette says."""
 
     request: Asked
     response: Answered | None
     failure: str | None
     latency_ms: int | None
+    unconnected: str | None = None
 
 
 def _named(headers: Sequence[tuple[str, object]]) -> str:
@@ -255,6 +258,7 @@ def _exchange(written: Mapping[str, Any]) -> Exchange:
         # One that was not answered says how it went.
         written["failure"] if response is None else None,
         written["latency_ms"],
+        written.get("unconnected"),
     )
 
 
