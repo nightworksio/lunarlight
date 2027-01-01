@@ -10,8 +10,8 @@
 //! References to HTML's entities, which feeds write as if they were HTML,
 //! say what they say in HTML, and an unknown one is kept as it is written.
 //! A document type that only names its definition, as RSS 0.91 writes one,
-//! is passed over, and so is a comment that holds `--`, which XML keeps out
-//! of one.
+//! is passed over, and so are white space before the declaration and `--`
+//! in a comment, which XML does not allow.
 
 mod space;
 
@@ -30,7 +30,7 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
     let xml = lunarlight_xml::Options::new(options.limits.most_depth())
         .doctype(Doctype::Named)
         .entities(Entities::Html)
-        .dashed_comments();
+        .lenient();
     let mut reader = Reader::new(text, xml);
     let root = reader
         .read_to_root(|_| {})
