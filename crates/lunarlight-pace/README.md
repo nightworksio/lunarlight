@@ -94,7 +94,7 @@ use std::time::Duration;
 
 use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_pace::{Budget, Pace, Rate, Spent};
-use lunarlight_testkit::{StoppedClock, StoppedTimer, ScriptedHttp};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
 
 let notes = "https://api.example/notes";
 let answer = || Response::new(200, Headers::new(), "[]");

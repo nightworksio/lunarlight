@@ -92,7 +92,7 @@
 //!
 //! use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 //! use lunarlight_pace::{Budget, Pace, Rate, Spent};
-//! use lunarlight_testkit::{StoppedClock, StoppedTimer, ScriptedHttp};
+//! use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
 //!
 //! # lunarlight_testkit::StoppedTimer::default().ran(async {
 //! let notes = "https://api.example/notes";

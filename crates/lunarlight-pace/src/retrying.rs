@@ -78,7 +78,7 @@ use crate::retry::{Decision, Retry, Wait};
 ///
 /// use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 /// use lunarlight_pace::{Retry, Retrying};
-/// use lunarlight_testkit::{StoppedClock, StoppedTimer, ScriptedHttp};
+/// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
 ///
 /// # lunarlight_testkit::StoppedTimer::default().ran(async {
 /// let notes = "https://api.example/notes";
@@ -249,7 +249,7 @@ impl<H, C, T> Retrying<H, C, T> {
     ///
     /// use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
     /// use lunarlight_pace::{Decision, Hint, Retry, Retrying, Wait};
-    /// use lunarlight_testkit::{StoppedClock, StoppedTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
     /// /// `Retry`'s rule, but for an answer too long to read.
     /// struct ReadAnswers(Retry);
@@ -317,7 +317,7 @@ impl<H, C, T> Retrying<H, C, T> {
     /// use lunarlight_clock::DynTimer;
     /// use lunarlight_http::{Headers, Http, Method, Request, Response};
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{StoppedClock, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock};
     ///
     /// # lunarlight_testkit::StoppedTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
@@ -401,7 +401,7 @@ impl<H, T> Retrying<H, NoClock, T> {
     ///
     /// use lunarlight_http::{Headers, Http, Method, Request, Response};
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{StoppedClock, StoppedTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
     /// # lunarlight_testkit::StoppedTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
@@ -424,7 +424,7 @@ impl<H, T> Retrying<H, NoClock, T> {
     /// ```compile_fail,E0599
     /// use jiff::Timestamp;
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{StoppedClock, StoppedTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
     /// let http = ScriptedHttp::default();
     /// let timer = StoppedTimer::new(&StoppedClock::default());
@@ -447,7 +447,7 @@ impl<H, T> Retrying<H, NoClock, T> {
     ///
     /// ```compile_fail,E0599
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{StoppedClock, StoppedTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
     /// let http = ScriptedHttp::default();
     /// let timer = StoppedTimer::new(&StoppedClock::default());
@@ -491,7 +491,7 @@ impl<H, C: Clock, T> Retrying<H, C, T> {
     /// use jiff::{SignedDuration, Timestamp};
     /// use lunarlight_http::{Headers, Http, Method, Request, Response};
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{StoppedClock, StoppedTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
     /// # lunarlight_testkit::StoppedTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
