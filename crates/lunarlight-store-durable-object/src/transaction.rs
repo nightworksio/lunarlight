@@ -72,7 +72,8 @@ fn changed(before: &Rows, after: &Rows) -> Result<u64, StoreError> {
 }
 
 // Over a SQLite of its own, which needs a C compiler no worker has.
-#[cfg(all(test, not(target_family = "wasm")))]
+#[cfg(not(target_family = "wasm"))]
+#[cfg(test)]
 mod tests {
     use lunarlight_store::FailedKind;
     use rusqlite::Connection;
