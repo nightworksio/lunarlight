@@ -235,3 +235,12 @@ fn a_checksum_is_named_as_every_language_names_it() {
     assert_eq!(Checksum::nearest("IBAN"), Some(Checksum::Iban));
     assert_eq!(Checksum::nearest("luhn"), None);
 }
+
+#[test]
+fn a_name_of_no_checksum_is_refused_by_it_and_the_one_it_is_near() {
+    assert_eq!(Checksum::unknown("luhn"), "there is no checksum luhn");
+    assert_eq!(
+        Checksum::unknown("ibn"),
+        "there is no checksum ibn; the nearest is iban"
+    );
+}
