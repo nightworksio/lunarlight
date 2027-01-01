@@ -421,3 +421,67 @@ fn a_policy_is_accepted_as_it_says() {
     assert_eq!((proxy.pins, proxy.identity), (None, None));
     assert_eq!(Accepting::proxy_of(&Policy::STANDARD), Accepting::PUBLIC);
 }
+
+/// What webpki, as rustls asks it, says of the case `case` of
+/// `vectors/crypto/x509/chain/`, whose key's certificate is for `name`.
+fn webpki(case: &str, name: &str) -> Result<(), rustls::Error> {
+    // Each list of the case holds texts in base64, which no JSON escapes.
+    let ders = |member: &str| -> Vec<CertificateDer<'static>> {
+        let (_, after) = case.split_once(&format!("\"{member}\": [")).unwrap();
+        let (list, _) = after.split_once(']').unwrap();
+        let written = list.split('"').skip(1).step_by(2);
+        written
+            .map(|der| CertificateDer::from(lunarlight_crypto::decode_base64(der).unwrap()))
+            .collect()
+    };
+    let mut roots = RootCertStore::empty();
+    for root in ders("roots") {
+        roots.add(root).unwrap();
+    }
+    let provider = Arc::new(default_provider());
+    let verifier =
+        rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider)
+            .build()
+            .unwrap();
+    let chain = ders("chain");
+    let name = ServerName::try_from(name.to_owned()).unwrap();
+    let now = UnixTime::since_unix_epoch(std::time::Duration::from_secs(1_800_000_000));
+    verifier
+        .verify_server_cert(&chain[0], &chain[1..], &name, &[], now)
+        .map(drop)
+}
+
+/// The cases the kit's own check answers, asked of webpki: it holds an
+/// authority of one's own to the names it permits, through an authority
+/// below it too. It keeps nothing of a root's path length, so the one case
+/// that turns on that is taken here, as the authority's documentation says.
+#[test]
+fn webpki_holds_an_authority_of_one_s_own_to_its_names_and_not_to_its_path() {
+    macro_rules! case {
+        ($name:literal) => {
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../vectors/crypto/x509/chain/own-authority-",
+                $name,
+                ".json"
+            ))
+        };
+    }
+    let (nas, bank) = ("nas.home.example", "bank.example");
+    assert_eq!(webpki(case!("within-its-names"), nas), Ok(()));
+    let below = case!("of-a-longer-path-with-an-authority-below");
+    assert_eq!(webpki(below, nas), Ok(()));
+    for (case, name) in [
+        (case!("outside-its-names"), bank),
+        (case!("a-name-that-ends-alike"), "nothome.example"),
+        (case!("one-name-within-and-one-outside"), nas),
+        (case!("outside-its-names-through-an-authority-below"), bank),
+        (case!("whose-names-an-authority-below-widens"), bank),
+    ] {
+        let refused = webpki(case, name).unwrap_err();
+        // A certificate the root does not vouch for, and not another name's.
+        let shown = format!("{refused:?}");
+        assert!(shown.contains("NameConstraintViolation"), "{shown}");
+    }
+    assert_eq!(webpki(case!("with-an-authority-below"), nas), Ok(()));
+}
