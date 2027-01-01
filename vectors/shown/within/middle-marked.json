@@ -1,0 +1,21 @@
+{
+  "component": "shown",
+  "case": "within/middle-marked",
+  "input": {
+    "within": {
+      "columns": 9,
+      "middle": true,
+      "mark": "...",
+      "texts": [
+        "feature/login",
+        "a  bcdefg  hi"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "feature/login": "fea...gin",
+      "a  bcdefg  hi": "a...hi"
+    }
+  }
+}

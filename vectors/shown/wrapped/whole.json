@@ -1,0 +1,56 @@
+{
+  "component": "shown",
+  "case": "wrapped/whole",
+  "input": {
+    "wrapped": {
+      "columns": 8,
+      "whole": true,
+      "texts": [
+        "",
+        "one two three",
+        "see https://example.com/a now",
+        "https://example.com/a",
+        "    https://example.com/a b",
+        "a bcdefghij\nk",
+        "abcdefgh ij",
+        "\u001b[2Jabc de"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "": [
+        ""
+      ],
+      "one two three": [
+        "one two",
+        "three"
+      ],
+      "see https://example.com/a now": [
+        "see",
+        "https://example.com/a",
+        "now"
+      ],
+      "https://example.com/a": [
+        "https://example.com/a"
+      ],
+      "    https://example.com/a b": [
+        "    https://example.com/a",
+        "b"
+      ],
+      "a bcdefghij\nk": [
+        "a",
+        "bcdefghij",
+        "k"
+      ],
+      "abcdefgh ij": [
+        "abcdefgh",
+        "ij"
+      ],
+      "\u001b[2Jabc de": [
+        "\\u{1b}[2Jabc",
+        "de"
+      ]
+    }
+  }
+}

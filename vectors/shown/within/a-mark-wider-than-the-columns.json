@@ -1,0 +1,20 @@
+{
+  "component": "shown",
+  "case": "within/a-mark-wider-than-the-columns",
+  "input": {
+    "within": {
+      "columns": 2,
+      "mark": "...",
+      "texts": [
+        "ab",
+        "abc"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "ab": "ab",
+      "abc": ".."
+    }
+  }
+}
