@@ -453,6 +453,9 @@ on for each part below):
   where a run lasts longer than the time to the next instant, where it slept
   and where two processes run is [each host's](moth-hosts.md#when-a-job-is-missed).
   A job whose work is to be done once claims it by its name and its instant.
+- **A job may leave another to be run later**, as an answer may: it answers a
+  `Wake`, a job's name and an instant, or nothing. A job that failed leaves
+  none. [Each host](moth-hosts.md#a-job-an-answer-wakes) says what it does.
 - A run is logged as run or as failed. A job the application does not
   have is `unknown`, and one whose work failed is `failed`, its error
   kept as the source; the error's own words name the job and not the
