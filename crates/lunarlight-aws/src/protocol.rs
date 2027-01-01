@@ -33,10 +33,10 @@ use crate::json::member;
 /// bytes, such as `ItemCollectionSizeLimitExceededException`.
 pub const MOST_ERROR_NAME: usize = 64;
 
-/// The most bytes of a refusal's body that are read for its error's name.
+/// The most bytes of a refusal's body, 64 KiB, that are read for its error's name.
 /// A refusal is a name and a sentence; a longer body names nothing, and
 /// its header still may.
-pub const MOST_ERROR_BYTES: usize = 64 * 1024;
+pub const MOST_ERROR_BYTES: usize = 65_536;
 
 /// How deep a refusal's body is read: its name is a member of the top
 /// object.

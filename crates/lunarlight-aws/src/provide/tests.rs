@@ -234,6 +234,8 @@ fn a_margin_of_its_own_is_kept_to() {
     let second = Dated::new(temporary("second"), None);
     let source = Scripted::new([Ok(first.clone()), Ok(second.clone())]);
     let kept = Kept::new(&source, clock.clone()).with_margin(Duration::from_secs(60));
+    assert_eq!(answered(kept.credentials()).unwrap(), Ok(first.clone()));
+    // A second before the margin, what is held.
     assert_eq!(answered(kept.credentials()).unwrap(), Ok(first));
     clock.set(at("2026-12-30T12:59:00Z"));
     assert_eq!(answered(kept.credentials()).unwrap(), Ok(second.clone()));
