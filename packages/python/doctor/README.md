@@ -32,6 +32,10 @@ A `Check` says how it came out, `OK`, `WARN`, `FAIL` or `SKIP`, and what it
 found. One that warns or fails says what that means and what to do, or all
 three in its `what`, where it is written as sentences.
 
+Its `said` is the JSON text of the messages its sentences are said by, each
+an `id` and its `arguments` under `title`, `what`, `means` or `todo`, which
+the JSON of the report writes for a reader that has their catalog.
+
 `Evidence` is what a check saw. No rendering shows a secret's value: it is
 written as its redaction, and a value that is a credential and nothing else
 is `null` in the JSON.
