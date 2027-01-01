@@ -29,7 +29,8 @@
  * - **The gate** ({@link Gate}) checks a text once more, for the secrets the caller holds, before it
  *   is written, and hands back a {@link Checked} text. It shares no code with the redactor, so a fault
  *   in one is not hidden by the other, and it reads a text as it is and as JSON, URLs, forms, XML,
- *   Base64 and hexadecimal write one, {@link MOST_LAYERS} deep.
+ *   Base64, hexadecimal, quoted-printable and UTF-16 write one, broken over lines or not,
+ *   {@link MOST_LAYERS} deep. It reads no other encoding, such as Base32.
  * - **Spellings** ({@link spellings}): a known value as Base64 writes it, each a value of its own to
  *   hand a redactor. What a URL, a form and a JSON string escape a redactor reads by itself.
  * - **Values learned while the process runs** ({@link Learned}): a token minted at run time, a secret
