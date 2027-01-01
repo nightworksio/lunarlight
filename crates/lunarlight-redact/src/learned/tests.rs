@@ -648,6 +648,58 @@ fn each_building_holds_values_of_its_own() {
     assert_eq!(text(&other, &value), value);
 }
 
+/// A redactor of other values than are held would leave one of them in every
+/// text from then on.
+#[test]
+fn what_was_built_is_kept_only_where_nothing_was_learned_since() {
+    let learned = learned(8);
+    let (first, second) = (token("Ch1"), token("Ch2"));
+    learned.keep(&Secret::new(first.as_str()));
+    let changes = learned.held().changes;
+    let stale = learned.redactor().unwrap();
+    learned.keep(&Secret::new(second.as_str()));
+    learned.held().keep(&stale, changes);
+    assert_eq!(text(&learned, &second), "[REDACTED]");
+    let built = learned.redactor().unwrap();
+    assert!(built.shares(&learned.redactor().unwrap()));
+    assert!(!built.shares(&stale));
+}
+
+#[test]
+fn a_value_is_learned_and_asked_about_while_a_redactor_is_built() {
+    let learned = learned(8);
+    let value = token("Bl1");
+    let building = learned.0.building.lock().unwrap();
+    learned.keep(&Secret::new(value.as_str()));
+    learned.sent(&sending(&value));
+    assert_eq!(learned.crowded(), None);
+    assert!(learned.gate().unwrap().finds(value.as_bytes()));
+    drop(building);
+    assert_eq!(text(&learned, &value), "[REDACTED]");
+}
+
+#[test]
+fn two_values_spelled_alike_are_named_by_the_one_learned_first() {
+    let plain = token("Sp1");
+    let spelled = crate::Spelling::Base64.of(&plain);
+    for (first, second) in [(&plain, &spelled), (&spelled, &plain)] {
+        let learned = holding(8).spelled().build();
+        learned.keep(&Secret::named("FIRST", first.as_str()));
+        learned.keep(&Secret::named("SECOND", second.as_str()));
+        let names = learned.held().known();
+        assert_eq!(names.first().and_then(Secret::name), Some("FIRST"));
+        assert_eq!(names.last().and_then(Secret::name), Some("SECOND"));
+    }
+}
+
+#[test]
+fn a_value_held_is_told_from_another_by_its_text_alone() {
+    let known = |name: &'static str, value: &str| Known(Secret::named(name, value));
+    assert!(known("A", "one") == known("B", "one"));
+    assert!(known("A", "one") != known("A", "two"));
+    assert!(known("B", "one") < known("A", "two"));
+}
+
 #[test]
 fn a_poisoned_lock_still_holds_every_value() {
     let learned = learned(8);
@@ -656,6 +708,7 @@ fn a_poisoned_lock_still_holds_every_value() {
     let poisoner = learned.clone();
     let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let _held = poisoner.held();
+        let _building = poisoner.0.building.lock();
         panic!("poisoned");
     }));
     assert!(caught.is_err());
