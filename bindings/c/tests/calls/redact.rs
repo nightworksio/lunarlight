@@ -114,7 +114,11 @@ fn the_shapes_that_ship_and_the_spellings_are_the_bridge_s() {
     ] {
         assert_eq!(check_shape(shape), bridge::check_shape(shape));
     }
-    for (spelling, value) in [("base64", "a b/c"), ("rot13", "hunter2"), ("base64-url", "x")] {
+    for (spelling, value) in [
+        ("base64", "a b/c"),
+        ("rot13", "hunter2"),
+        ("base64-url", "x"),
+    ] {
         assert_eq!(spelled(spelling, value), spelled_here(spelling, value));
     }
     for (value, either_case) in [("a b", false), ("é", true)] {
