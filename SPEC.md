@@ -182,12 +182,13 @@ HTTP fixtures, and `doctor` reports.
 4. **Nothing can leak.** Any type that may hold a credential has a `Debug` and
    `Display` that print `[REDACTED]` or a length, and `Serialize` is behind an
    explicit `expose` call. An architecture test reads every type in a `src/`
-   that derives `Debug` or `Serialize`, and fails on a named field or a
-   variant whose name has a credential's word in it (`password`, `token`,
+   that derives `Debug`, `Display` or `Serialize`, and fails on a named
+   field, a variant or a tuple struct over text whose name has a credential's word in it (`password`, `token`,
    `cookie`, `bearer`, `api_key` and `ApiKey` alike, …), unless it holds a
    `Secret`, a `SecretText` or a type built over one, such as `http`'s
    `Credential`, each of whose fields the test holds to the same, or is a
-   variant that holds nothing. It goes
+   variant that holds nothing. Nothing else is called by one of those three
+   names, by an alias or a `use … as` either. It goes
    by the name, so it is a net under the per-crate tests of P1.1, not a
    proof. A type that holds a URL shows it by
    `SecretText::without_credentials`, never whole: a URL is where a
