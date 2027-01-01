@@ -453,7 +453,7 @@ namespace Lunarlight\Http {
         public static function new(
             #[SensitiveParameter]
             string $text,
-            Plain $plain = \lunarlight\http\plain::refused,
+            Plain $plain = Plain::Refused,
         ): Base {
         }
 
