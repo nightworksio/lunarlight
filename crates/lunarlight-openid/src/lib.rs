@@ -72,6 +72,11 @@
 //! The answers are shared with any other implementation in
 //! `vectors/openid/`.
 
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so any
+// sum is checked or saturating.
+#![deny(clippy::arithmetic_side_effects)]
+
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::{JwkSet, Verifier};
 use serde_json::Value;
