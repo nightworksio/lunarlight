@@ -49,6 +49,8 @@ pub(crate) struct Index<'d, 't> {
     /// The schema that is each document's own value, by its document.
     pub(crate) roots: Vec<usize>,
     limits: Limits,
+    /// The keyword the caller marks a secret by, where it names one.
+    secret: Option<&'d str>,
     /// Each schema's place among them, by its document and its first byte,
     /// which no other value of the document starts at.
     found: BTreeMap<(usize, usize), usize>,
@@ -61,12 +63,17 @@ pub(crate) struct Index<'d, 't> {
 
 impl<'d, 't> Index<'d, 't> {
     /// Every schema of `texts`, found.
-    pub(crate) fn new(texts: &'d [Text<'t>], limits: Limits) -> Result<Self, Error> {
+    pub(crate) fn new(
+        texts: &'d [Text<'t>],
+        limits: Limits,
+        secret: Option<&'d str>,
+    ) -> Result<Self, Error> {
         let mut index = Self {
             texts,
             places: Vec::new(),
             roots: Vec::new(),
             limits,
+            secret,
             found: BTreeMap::new(),
             resources: BTreeMap::new(),
             anchors: BTreeMap::new(),
@@ -92,6 +99,11 @@ impl<'d, 't> Index<'d, 't> {
     /// The limits the documents are read within.
     pub(crate) const fn limits(&self) -> Limits {
         self.limits
+    }
+
+    /// The keyword the caller marks a secret by, where it names one.
+    pub(crate) const fn secret(&self) -> Option<&'d str> {
+        self.secret
     }
 
     /// The name of the document `document`.
@@ -154,7 +166,7 @@ impl<'d, 't> Index<'d, 't> {
         for member in object.members() {
             let key = member.name();
             let at = pointer.clone().child(key);
-            if !taken(key) {
+            if !taken(key) && self.secret != Some(key) {
                 return Err(self.error(Kind::Untaken, document, &at, Some(key)));
             }
             match key {

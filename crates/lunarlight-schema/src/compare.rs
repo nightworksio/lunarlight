@@ -161,7 +161,7 @@ impl Comparer<'_> {
     }
 
     fn shape(&mut self, at: &str, before: &Shape, after: &Shape) {
-        match (before, after) {
+        match (bare(before), bare(after)) {
             (Shape::Struct(was), Shape::Struct(now)) => self.fields(at, was, now),
             (Shape::Tagged(was), Shape::Tagged(now)) if was.tag == now.tag => {
                 for variant in &was.variants {
@@ -237,7 +237,7 @@ impl Comparer<'_> {
                 // their type where they are typed.
                 let held = match &after.rest {
                     Rest::Open => false,
-                    Rest::Typed(rest) => **rest != Type::Any,
+                    Rest::Typed(rest) => *rest.plain() != Type::Any,
                     Rest::Closed => true,
                 };
                 self.push(&place, What::Removed, true, held);
@@ -271,7 +271,10 @@ impl Comparer<'_> {
         }
     }
 
+    /// Who may see a value is no part of what it is, so a secret is compared
+    /// as what it marks.
     fn ty(&mut self, at: &str, before: &Type, after: &Type) {
+        let (before, after) = (before.plain(), after.plain());
         if before == after {
             return;
         }
@@ -338,7 +341,7 @@ impl Comparer<'_> {
     fn strings(model: &Model, ty: &Type) -> bool {
         match ty {
             Type::Named(name) => model.definition(name).is_some_and(
-                |definition| matches!(&definition.shape, Shape::Alias(alias) if alias.is_strings()),
+                |definition| matches!(&definition.shape, Shape::Alias(alias) if alias.plain().is_strings()),
             ),
             other => other.is_strings(),
         }
@@ -390,7 +393,7 @@ impl<'m> Keys<'m> {
             let (reached, name) = match *choice {
                 Choice::Fields(fields) => (Reached::Fields(fields), None),
                 Choice::Type(ty) => {
-                    let name = match ty {
+                    let name = match ty.plain() {
                         Type::Named(name) => Some(name.as_str()),
                         _ => None,
                     };
@@ -449,6 +452,8 @@ enum Reached<'m> {
 /// object or a closed set of strings. A model holds no alias that names
 /// itself through aliases alone, so every chain of them ends.
 fn reach<'m>(model: &'m Model, ty: &'m Type) -> Option<Reached<'m>> {
+    // A secret is what it marks, as it is compared.
+    let ty = ty.plain();
     let shape = match ty {
         Type::Inline(shape) => shape.as_ref(),
         Type::Named(name) => &model.definition(name)?.shape,
@@ -475,6 +480,17 @@ fn own(fields: &Struct) -> Option<&str> {
     match (fields.fields.as_slice(), &fields.rest) {
         ([field], Rest::Closed | Rest::Open) if field.required => Some(&field.name),
         _ => None,
+    }
+}
+
+/// `shape`, or the shape a named type marked a secret has in place.
+fn bare(shape: &Shape) -> &Shape {
+    match shape {
+        Shape::Alias(Type::Secret(inner)) => match inner.plain() {
+            Type::Inline(held) => held,
+            _ => shape,
+        },
+        other => other,
     }
 }
 

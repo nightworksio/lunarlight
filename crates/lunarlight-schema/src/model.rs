@@ -30,6 +30,12 @@
 //! kept as a file for each type reads as the types it holds. A reference
 //! to a named type is [`Type::Named`], and the comparison of two models
 //! compares each named type once.
+//!
+//! A schema [read with a keyword](crate::Schema::read_marking) of its
+//! caller's that marks a secret has the value of each schema so marked as a
+//! [`Type::Secret`], where the mark is and wherever the schema is reached. A
+//! mark on a schema that may be `null` is on what it is where it is not, and
+//! one on a variant of a tagged union on each of its fields but the tag.
 
 mod read;
 
@@ -125,6 +131,23 @@ pub struct Field {
     pub required: bool,
     /// Its `description`, or its `title` where it has none.
     pub doc: Option<String>,
+    /// What its schema's `default` says it is where it is left out, where it
+    /// says so.
+    pub preset: Option<Preset>,
+}
+
+/// What a `default` says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Preset {
+    /// One value: `null`, a boolean, a number or a string.
+    Constant(Constant),
+    /// A list of nothing.
+    EmptyList,
+    /// An object of nothing.
+    EmptyMap,
+    /// A list or an object that holds something, which is not kept.
+    Other,
 }
 
 /// A union told apart by the constant under one name.
@@ -175,6 +198,9 @@ pub enum Type {
     Map(Box<Type>),
     /// This type, or `null`.
     Nullable(Box<Type>),
+    /// This type, whose value its schema marks as a secret, where the schema
+    /// was [read marking](crate::Schema::read_marking) secrets.
+    Secret(Box<Type>),
     /// The named type of this name.
     Named(String),
     /// A struct or a union written in place, with no name of its own.
@@ -213,6 +239,7 @@ impl Field {
             ty,
             required,
             doc: None,
+            preset: None,
         }
     }
 }
@@ -226,6 +253,16 @@ impl Constant {
 }
 
 impl Type {
+    /// The type, or what it marks as a secret: what a value of it is,
+    /// whoever may see it.
+    #[must_use]
+    pub fn plain(&self) -> &Self {
+        match self {
+            Self::Secret(inner) => inner.plain(),
+            other => other,
+        }
+    }
+
     /// Whether it is a closed set of strings and nothing else.
     #[must_use]
     pub fn is_strings(&self) -> bool {

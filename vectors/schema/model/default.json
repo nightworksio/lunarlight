@@ -1,0 +1,112 @@
+{
+  "component": "schema",
+  "case": "model/default",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\":{\"a\":{\"default\":null},\"b\":{\"type\":\"boolean\",\"default\":false},\"c\":{\"type\":\"number\",\"default\":1.5},\"d\":{\"type\":\"string\",\"default\":\"x\"},\"e\":{\"type\":\"array\",\"default\":[]},\"f\":{\"type\":\"object\",\"default\":{}},\"g\":{\"type\":\"array\",\"default\":[1]},\"h\":{\"type\":\"object\",\"default\":{\"a\":1}},\"i\":{\"type\":\"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "struct": {
+            "fields": [
+              {
+                "name": "a",
+                "type": "any",
+                "required": false,
+                "doc": null,
+                "default": {
+                  "constant": null
+                }
+              },
+              {
+                "name": "b",
+                "type": "boolean",
+                "required": false,
+                "doc": null,
+                "default": {
+                  "constant": false
+                }
+              },
+              {
+                "name": "c",
+                "type": {
+                  "number": null
+                },
+                "required": false,
+                "doc": null,
+                "default": {
+                  "constant": {
+                    "number": "1.5"
+                  }
+                }
+              },
+              {
+                "name": "d",
+                "type": {
+                  "string": null
+                },
+                "required": false,
+                "doc": null,
+                "default": {
+                  "constant": "x"
+                }
+              },
+              {
+                "name": "e",
+                "type": {
+                  "list": "any"
+                },
+                "required": false,
+                "doc": null,
+                "default": "empty_list"
+              },
+              {
+                "name": "f",
+                "type": {
+                  "map": "any"
+                },
+                "required": false,
+                "doc": null,
+                "default": "empty_map"
+              },
+              {
+                "name": "g",
+                "type": {
+                  "list": "any"
+                },
+                "required": false,
+                "doc": null,
+                "default": "other"
+              },
+              {
+                "name": "h",
+                "type": {
+                  "map": "any"
+                },
+                "required": false,
+                "doc": null,
+                "default": "other"
+              },
+              {
+                "name": "i",
+                "type": {
+                  "string": null
+                },
+                "required": false,
+                "doc": null
+              }
+            ],
+            "rest": "open"
+          }
+        }
+      }
+    }
+  }
+}

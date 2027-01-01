@@ -49,6 +49,9 @@
 //!   tagged and untagged unions, aliases, lists, tuples, maps and closed
 //!   sets of values, with a field that may be left out told apart from one
 //!   that may be null.
+//! - [`Schema::read_marking`] takes a keyword of the caller's that marks a
+//!   secret, such as `x-secret`, and the model has what is so marked as a
+//!   [`Type::Secret`], for a generator to keep out of what is printed.
 //! - [`compare`] tells what changed between two models, and for each
 //!   [`Change`] whether it breaks a client that reads values of that type,
 //!   one that writes them, or both.
@@ -135,7 +138,9 @@ pub use error::{Bound, Error, Kind};
 pub use format::{FORMATS, is_date_time, is_uri, is_uri_reference};
 pub use keyword::{DIALECT, KEYWORDS};
 pub use limits::Limits;
-pub use model::{Constant, Definition, Field, Model, Rest, Shape, Struct, Tagged, Type, Variant};
+pub use model::{
+    Constant, Definition, Field, Model, Preset, Rest, Shape, Struct, Tagged, Type, Variant,
+};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
