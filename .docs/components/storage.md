@@ -87,6 +87,58 @@ assert!(!named(&records, "8", "ada").await?);
   is asked: Spin's, Fastly's, a forge's branch, and a DynamoDB table that is
   not said to be in one region.
 
+How many records there are may be known only as the call is made. A `Vec` or
+a slice holds as many of one shape as there are, here two records for each
+person. All are changed, or none:
+
+<!-- from: crates/lunarlight-store/src/records/several.rs -->
+
+```rust
+use lunarlight_store::{At, Change, MemoryKv, RecordError, Records};
+
+/// Gives each of `people`, an id and a name, that name, where nobody has
+/// any of them: all are named, or nobody is.
+async fn all_named(
+    records: &Records<MemoryKv>,
+    people: &[(&str, &str)],
+) -> Result<bool, RecordError> {
+    let at = |kind: &str, of: &str| At::<String>::new([kind.to_owned(), of.to_owned()]);
+    let pairs: Vec<_> = people
+        .iter()
+        .map(|(id, name)| (at("people", id), at("names", name)))
+        .collect();
+    let mut free = false;
+    records
+        .update_together(&pairs, |held| {
+            free = held.iter().all(|(_, holder)| holder.is_none());
+            let changes = people.iter().map(|&(id, name)| {
+                if free {
+                    (Change::Keep(name.to_owned()), Change::Keep(id.to_owned()))
+                } else {
+                    (Change::Leave, Change::Leave)
+                }
+            });
+            changes.collect()
+        })
+        .await?;
+    Ok(free)
+}
+
+let records = Records::new(MemoryKv::new());
+assert!(all_named(&records, &[("7", "ada"), ("8", "grace")]).await?);
+assert!(!all_named(&records, &[("9", "joan"), ("10", "ada")]).await?);
+```
+
+- What was read comes as a `Vec` in the list's order, and is answered by one
+  as long. One of another length is refused as `RecordError::Unmatched`,
+  with nothing written and no second try.
+- A list of none reads and writes nothing, over any store: the function is
+  asked once, with an empty list.
+- The store is asked whether it takes every record of the list, before any is
+  read. With more than it takes, keep what must change together in fewer
+  records, or split what need not into lists of at most `together()`. Each of
+  those is all or none, and a run may stop between two.
+
 `Records::versioned` and `Change::write_at` are its two halves, for a batch
 that is put together by hand.
 
