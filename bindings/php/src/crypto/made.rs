@@ -17,7 +17,7 @@ use ext_php_rs::types::{ClassRef, ZendHashTable};
 use lunarlight_crypto::x509;
 use lunarlight_crypto_native::AwsLc;
 
-use super::drawn::drawing_or;
+use super::drawn::{Drawn, drawing_or};
 use super::jws::at_once;
 use super::{Algorithm, Certificate, MadeError, PrivateKey};
 use crate::failure;
@@ -102,6 +102,46 @@ pub(super) fn purposes_of(list: &ZendHashTable) -> Result<Vec<x509::Purpose>, Ph
             )),
         })
         .collect()
+}
+
+/// What `asked` asks for, or its refusal, to be thrown.
+///
+/// # Errors
+///
+/// The `MadeError` it answers.
+pub(super) fn or_thrown<T>(asked: Result<T, x509::MadeError>) -> Result<T, PhpException> {
+    asked.map_err(|error| MadeError::thrown(error, None))
+}
+
+/// The certificate `sign` makes with the signer it is handed and `key`, and
+/// the refusal of a future that waits, which a signer that answers at once
+/// never makes. An ECDSA signature draws from the system's source of random
+/// bytes.
+///
+/// # Errors
+///
+/// The `MadeError`, the `CryptoError` or the `X509Error` of what `sign`
+/// answers, and an `Error` where `key` was not made by the extension.
+pub(super) fn signed(
+    key: &PrivateKey,
+    sign: impl FnOnce(
+        &AwsLc<&Drawn>,
+        &lunarlight_crypto::PrivateKey,
+        x509::MadeError,
+    ) -> Result<x509::Certificate, x509::MadeError>,
+) -> Result<Certificate, PhpException> {
+    let key = key.key()?;
+    drawing_or(
+        None,
+        |drawn| {
+            let signer = AwsLc::new(drawn);
+            let waiting =
+                x509::MadeError::Signing(lunarlight_crypto::CryptoError::Refused { name: None });
+            sign(&signer, key, waiting)
+        },
+        MadeError::thrown,
+    )
+    .map(Certificate::of)
 }
 
 /// A certificate to be made, signed by its own key: the names and
@@ -204,19 +244,10 @@ impl SelfSigned {
     /// one is read.
     #[php(sensitive(key))]
     pub fn sign(&self, key: &PrivateKey) -> Result<Certificate, PhpException> {
-        let (asked, key) = (self.asked()?, key.key()?);
-        drawing_or(
-            None,
-            |drawn| {
-                let signer = AwsLc::new(drawn);
-                let refused = x509::MadeError::Signing(lunarlight_crypto::CryptoError::Refused {
-                    name: None,
-                });
-                at_once(asked.sign(&signer, key), refused)
-            },
-            MadeError::thrown,
-        )
-        .map(Certificate::of)
+        let asked = self.asked()?;
+        signed(key, |signer, key, waiting| {
+            at_once(asked.sign(signer, key), waiting)
+        })
     }
 }
 
@@ -227,9 +258,7 @@ impl SelfSigned {
     ///
     /// The `MadeError` it answers.
     fn made(asked: Result<x509::SelfSigned, x509::MadeError>) -> Result<Self, PhpException> {
-        asked
-            .map(|asked| Self(Some(asked)))
-            .map_err(|error| MadeError::thrown(error, None))
+        Ok(Self(Some(or_thrown(asked)?)))
     }
 
     /// What it asks for, to be asked anew.

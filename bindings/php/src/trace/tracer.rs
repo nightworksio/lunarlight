@@ -162,15 +162,13 @@ impl Tracer {
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
     pub fn due(&self, clock: Option<&Zval>) -> Result<bool, PhpException> {
-        self.told.set(time::told(clock)?);
-        Ok(self.engine.due())
+        self.told.asked(clock, || self.engine.due())
     }
 
     /// The oldest spans held, a batch of them, written as the request that
     /// sends them; `null` where none is held.
     pub fn take(&self) -> Option<Export> {
-        let taken = self.engine.take();
-        taken.map(|export| Export::of(export, &self.sent_to))
+        Export::taken(self.engine.take(), &self.sent_to)
     }
 
     /// Counts what `answer` says came of `export`, and answers how many

@@ -12,11 +12,9 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ClassRef, ZendHashTable};
 use lunarlight_crypto::x509;
-use lunarlight_crypto_native::AwsLc;
 
-use super::drawn::drawing_or;
 use super::jws::at_once;
-use super::made::{address_of, purposes_of};
+use super::made::{address_of, or_thrown, purposes_of, signed};
 use super::{Algorithm, Certificate, MadeError, PrivateKey};
 use crate::failure;
 use crate::thrown::{made_by_factories, unmade_object};
@@ -161,19 +159,10 @@ impl SelfSignedAuthority {
     /// Those of `SelfSigned::sign()`.
     #[php(sensitive(key))]
     pub fn sign(&self, key: &PrivateKey) -> Result<Certificate, PhpException> {
-        let (asked, key) = (self.asked()?, key.key()?);
-        drawing_or(
-            None,
-            |drawn| {
-                let signer = AwsLc::new(drawn);
-                let refused = x509::MadeError::Signing(lunarlight_crypto::CryptoError::Refused {
-                    name: None,
-                });
-                at_once(asked.sign(&signer, key), refused)
-            },
-            MadeError::thrown,
-        )
-        .map(Certificate::of)
+        let asked = self.asked()?;
+        signed(key, |signer, key, waiting| {
+            at_once(asked.sign(signer, key), waiting)
+        })
     }
 }
 
@@ -186,9 +175,7 @@ impl SelfSignedAuthority {
     fn made(
         asked: Result<x509::SelfSignedAuthority, x509::MadeError>,
     ) -> Result<Self, PhpException> {
-        asked
-            .map(|asked| Self(Some(asked)))
-            .map_err(|error| MadeError::thrown(error, None))
+        Ok(Self(Some(or_thrown(asked)?)))
     }
 
     /// What it asks for, to be asked anew.

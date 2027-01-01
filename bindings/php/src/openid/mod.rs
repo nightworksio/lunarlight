@@ -14,11 +14,11 @@
 //! where a time is not accepted.
 //!
 //! The crate is handed the pure implementation of the ports of `crypto`,
-//! which answers at once, so each of its futures is polled once and is
-//! ready.
+//! which answers at once, so each of its futures is ready once polled.
 
 mod enums;
 mod refused;
+pub(crate) mod refusing;
 mod rules;
 mod token;
 
@@ -121,7 +121,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 ///
 /// Where PHP refuses one, which it does only for a name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
-    enums::startup()
+    refusing::register::<Reason>()
 }
 
 /// The `Refused` the crate refused with, of its reason, with what it is
@@ -144,7 +144,7 @@ fn refusal(refused: lunarlight_openid::Refused) -> PhpException {
     };
     let reason = Reason::try_from(refused.kind()).ok();
     let case = reason.zip(timing.ok());
-    case.map(|(reason, timing)| Refused::thrown(reason, what, timing, refused))
+    case.map(|(reason, timing)| refusing::thrown::<Refused>(reason, what, timing, refused))
         .ok_or(kind)
         .unwrap_or_else(failure::uncased)
 }

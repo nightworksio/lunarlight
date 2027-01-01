@@ -17,7 +17,7 @@ use lunarlight_crypto_native::AwsLc;
 use super::KeyError;
 use super::drawn::drawing;
 use super::jws::at_once;
-use super::key::dumped;
+use super::key::{dumped, exposed};
 use crate::secret::Secret;
 
 /// A key of the caller's own, 32 bytes drawn at random, that seals values
@@ -77,7 +77,7 @@ impl SealingKey {
     /// The key's bytes, for the code that seals with them and nothing
     /// else.
     pub fn expose_bytes(&self) -> Binary<u8> {
-        Binary::from(self.0.secret().expose().clone())
+        exposed(self.0.secret())
     }
 
     /// `plain` sealed under the key and bound to `bound`, data that is not

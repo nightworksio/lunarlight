@@ -11,6 +11,7 @@ use lunarlight_trace::Signal;
 
 use super::{ExportError, shown};
 use crate::secret::Secret;
+use crate::time::{self, Told};
 use crate::{failure, number};
 
 /// A collector's address for one signal, how what is sent to it is
@@ -242,6 +243,29 @@ impl Export {
             engine,
             host: host.to_owned(),
         }
+    }
+
+    /// What an engine `took` of what it holds, sent to `host`, where it
+    /// took any.
+    pub(super) fn taken(took: Option<lunarlight_trace::Export>, host: &str) -> Option<Self> {
+        took.map(|engine| Self::of(engine, host))
+    }
+}
+
+impl Told {
+    /// What `ask` answers of an engine that reads it, once it is told the
+    /// time `clock` tells.
+    ///
+    /// # Errors
+    ///
+    /// As [`time::told`].
+    pub(super) fn asked<T>(
+        &self,
+        clock: Option<&Zval>,
+        ask: impl FnOnce() -> T,
+    ) -> Result<T, PhpException> {
+        self.set(time::told(clock)?);
+        Ok(ask())
     }
 }
 
