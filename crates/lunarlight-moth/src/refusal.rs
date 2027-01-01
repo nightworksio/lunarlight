@@ -408,7 +408,7 @@ mod tests {
                 Refusal::Parameter { name: name() },
                 "parameter",
                 400,
-                "the path's value of `id` does not decode to text",
+                "the path's value of `id` does not decode to text, or holds a control character",
             ),
             (
                 Refusal::Query,
