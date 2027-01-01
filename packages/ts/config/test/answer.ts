@@ -111,6 +111,9 @@ function dotenv(how: string | undefined, input: Fields, limits: Limits): unknown
         case 'remove':
             file.remove(text(key));
             break;
+        case 'remove_last':
+            file.removeLast(text(key));
+            break;
         case 'rename':
             file.rename(text(key), text(to));
             break;

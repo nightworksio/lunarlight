@@ -201,8 +201,23 @@ export class Dotenv {
      */
     remove(key: string): void {
         this.#found(key);
-        const lines = this.#entries.filter((held) => held.key === key);
-        const spans = lines.map((entry): [number, number] => [entry.start, entry.end]);
+        this.#taken(this.#entries.filter((held) => held.key === key));
+    }
+
+    /**
+     * Takes out the last setting of `key` alone, the one Compose reads and {@link Dotenv.set} writes,
+     * and keeps every one before it: where the file sets `key` more than once, the value it hid comes
+     * back. {@link Dotenv.remove} leaves `key` unset.
+     *
+     * @throws {ConfigError} as {@link Dotenv.remove}
+     */
+    removeLast(key: string): void {
+        this.#taken([this.#found(key)]);
+    }
+
+    /** Takes out the lines of `entries`. */
+    #taken(entries: readonly Entry[]): void {
+        const spans = entries.map((entry): [number, number] => [entry.start, entry.end]);
         const left = without(this.#text, byteRanges(this.#text, spans), 'newline');
         this.#become(new Dotenv(left, this.#limits));
     }
