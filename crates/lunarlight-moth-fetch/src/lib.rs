@@ -211,10 +211,15 @@
 //!
 //! A handler that leaves a job to be run later puts a
 //! [`Wake`](lunarlight_moth::Wake) on its
-//! answer: the name of a job of the application's and the instant it is to
-//! run at. The host hands it to `given.wake(job, at)`, a Durable Object's
-//! alarm on a Worker say, and where none is handed in waits until that
-//! instant within `given.waitUntil`, and then fires the job.
+//! answer, and a job answers one: the name of a job of the application's and the
+//! instant it is to run at. The host hands it to `given.wake(job, at)`, a Durable
+//! Object's alarm on a Worker say, and where none is handed in waits until that
+//! instant within `given.waitUntil`, and then fires the job, and so the one that
+//! wakes in its turn.
+//!
+//! One whose instant has passed is fired at once. Each wake is a run of its own,
+//! one that fails is not run again, and a runtime that ends before the instant
+//! loses it with no word. What keeps wakes longer is the `wake` you hand in.
 //!
 //! # Scheduled jobs
 //!

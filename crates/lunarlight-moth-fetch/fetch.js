@@ -7,7 +7,7 @@
 // object of ports the application is built with. Each event is handed on with
 // `given`, what the runtime has beside it: `waitUntil(promise)`, which keeps it
 // going until the work after an answer is done, `wake(job, at)`, where a job an
-// answer woke is left, and `client`, who sent the request.
+// answer or a job woke is left, and `client`, who sent the request.
 //
 // Two more members of `ports` say how a runtime that does more than Fetch asks
 // serves it: `packs: true`, where it packs what it sends by the client's

@@ -226,7 +226,8 @@ fn afterwards(app: &dyn Answering, given: &Given) {
 
 /// Hands `wake` to `given`'s `wake`, or, where it has none, waits until its
 /// instant within `given`'s `waitUntil` and fires the job then, and the work
-/// after it, as `over` writes what the host says.
+/// after it, as `over` writes what the host says; and the same with the job
+/// that one wakes in its turn, for as long as the runtime goes on.
 fn woken(host: &Rc<Host>, given: &Given, wake: Wake, over: Over<FetchTimer, Ports>) {
     if given.woken(&wake) {
         return;
@@ -235,15 +236,21 @@ fn woken(host: &Rc<Host>, given: &Given, wake: Wake, over: Over<FetchTimer, Port
     let after = given.clone();
     given.wait_until(Box::pin(send_wrapper::SendWrapper::new(async move {
         let app = host.app.as_ref();
-        woke(&over, app, &wake).await;
-        afterwards(app, &after);
+        let mut next = Some(wake);
+        while let Some(wake) = next {
+            next = woke(&over, app, &wake).await;
+            afterwards(app, &after);
+            next = next.filter(|wake| !after.woken(wake));
+        }
     })));
 }
 
 /// A job run: `job` of the application that `build` makes with `ports`, for
 /// the instant `due` names in milliseconds since the epoch, or for now where
 /// it names none; and then the work the application does once it has run,
-/// handed to the `waitUntil` of `given`.
+/// handed to the `waitUntil` of `given`. A job it wakes is handed to the `wake`
+/// of `given`, or run at its instant within its `waitUntil`, as one an answer
+/// wakes is.
 ///
 /// It is what a timer of the JavaScript's own calls at each instant a job is
 /// due, as `setInterval` runs a job of a period and a Worker's `scheduled`
@@ -271,6 +278,7 @@ where
     M: 'static,
     F: Build<Ports, Fetch<C, K>, M>,
 {
+    let handed = Ports::new(ports.clone());
     let host = host_of(build, ports).await?;
     let due = at_or_now(&due)?;
     let app = host.app.as_ref();
@@ -283,8 +291,13 @@ where
     } else {
         app.fire(job, due).await
     };
-    afterwards(app, &Given::new(given));
-    ran.map(drop).map_err(|failed| VOICE.thrown(&failed))
+    let given = Given::new(given);
+    afterwards(app, &given);
+    let wake = ran.map_err(|failed| VOICE.thrown(&failed))?;
+    if let Some(wake) = wake {
+        woken(&host, &given, wake, over(&handed));
+    }
+    Ok(())
 }
 
 /// The jobs of the application that `build` makes with `ports`: an array of
