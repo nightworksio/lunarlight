@@ -8,13 +8,13 @@
 // (https://source.android.com/docs/security/features/keystore/attestation). It is checked as
 // "Verify hardware-backed key pairs with key attestation"
 // (https://developer.android.com/privacy-and-security/security-key-attestation) asks: the
-// description names the challenge, lets no other app use the key and says the keystore made it;
-// the key is kept at the security level taken or above, and the secure hardware itself says it
-// made the key; the secure hardware's root of trust says the phone's bootloader is locked and its
-// verified boot state is `Verified`; the app it names is one taken, by its package and the
-// certificates it is signed with; no certificate of the chain is on Google's status list, where the
-// caller hands it over; and the chain reaches one of the roots, Google's by default, the dates of
-// the key's own certificate set aside.
+// description, the only one in the chain, names the challenge, lets no other app use the key and
+// says the keystore made it; the key is kept at the security level taken or above, and the secure
+// hardware itself says it made the key; the secure hardware's root of trust says the phone's
+// bootloader is locked and its verified boot state is `Verified`; the app it names is one taken, by
+// its package and the certificates it is signed with; no certificate of the chain is on Google's
+// status list, where the caller hands it over; and the chain reaches one of the roots, Google's by
+// default, the dates of the key's own certificate set aside.
 //
 // The app is the operating system's word: Android's keystore service, not the secure hardware,
 // writes it into the list the operating system enforces, so on a phone whose bootloader is unlocked,
@@ -36,12 +36,11 @@ import {
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import {
-    KEY_DESCRIPTION,
     applications,
     bootedVerified,
+    described,
     generatedInHardware,
     madeByKeystore,
-    readDescription,
 } from './android.ts';
 import { type Trust, type X5c, certificates, rooted } from './attestation.ts';
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
@@ -266,8 +265,8 @@ export class AndroidAttest {
      * Checks `chain`, the certificates' DER the keystore answered for a key made with `challenge`,
      * the key's own first, at `now`, and answers the key and what was said of it. It is refused by
      * the first check it fails, in this order: the chain holds 1 to `MOST_CHAIN` certificates
-     * (`chain`), each read (`certificate`); the first carries a description, which names the app
-     * once at the most, names `challenge`, lets no other app use the key and says the keystore made
+     * (`chain`), each read (`certificate`); the first alone carries a description, which names the
+     * app once at the most, names `challenge`, lets no other app use the key and says the keystore made
      * it (`key_description`); the key is kept at the security level taken or above
      * (`security_level`); above software, unless the check trusts an unlocked or unverified phone,
      * the secure hardware says the phone's bootloader is locked and it booted verified
@@ -293,10 +292,7 @@ export class AndroidAttest {
             above: rest.map((certificate) => Uint8Array.from(certificate)),
         };
         const [own, certified] = certificates(x5c);
-        const extension = own.extension(KEY_DESCRIPTION);
-        const description =
-            (extension === undefined ? undefined : readDescription(extension.value())) ??
-            refuse('key_description');
+        const description = described(certified) ?? refuse('key_description');
         const named = applications(description);
         if (named.length > 1) {
             return refuse('key_description');

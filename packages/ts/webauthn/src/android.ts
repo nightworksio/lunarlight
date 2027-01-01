@@ -18,7 +18,7 @@
 // what verified boot found.
 
 import { same } from '@nightworksio/lunarlight-shared';
-import { type Verify, der } from '@nightworksio/lunarlight-crypto';
+import { type Verify, der, type x509 } from '@nightworksio/lunarlight-crypto';
 
 import {
     type Signed,
@@ -33,8 +33,8 @@ import {
 import { refuse } from './error.ts';
 import type { Attestation } from './record.ts';
 
-/** The extension the key's description is written in. @internal */
-export const KEY_DESCRIPTION = '1.3.6.1.4.1.11129.2.1.17';
+/** The extension the key's description is written in. */
+const KEY_DESCRIPTION = '1.3.6.1.4.1.11129.2.1.17';
 
 /** The authorizations read here, by their numbers. */
 const PURPOSE = 1;
@@ -110,8 +110,7 @@ export async function checkedAndroid(
     if (!own.key().equals(signed.key.key())) {
         return refuse('attested_key');
     }
-    const extension = own.extension(KEY_DESCRIPTION);
-    const description = extension === undefined ? undefined : readDescription(extension.value());
+    const description = described(chain);
     if (
         description === undefined ||
         !same(description.challenge, signed.clientHash) ||
@@ -132,6 +131,22 @@ export async function checkedAndroid(
         return refuse('revoked');
     }
     return rooted(verify, trust, chain, false);
+}
+
+/**
+ * The description the key's own certificate carries, the first of `chain`, where no certificate
+ * above it carries one. A phone may keep a key that certifies other keys (`ATTEST_KEY`), and one
+ * taken in from outside is known outside too: whoever holds it writes what they like below it.
+ * Android therefore trusts the description nearest to the root alone, and a chain whose own
+ * certificate does not carry that one says nothing of its own key. @internal
+ */
+export function described(chain: readonly x509.Certificate[]): Description | undefined {
+    const [own, ...above] = chain;
+    const extension = own?.extension(KEY_DESCRIPTION);
+    const nearest = above.every(
+        (certificate) => certificate.extension(KEY_DESCRIPTION) === undefined,
+    );
+    return extension !== undefined && nearest ? readDescription(extension.value()) : undefined;
 }
 
 /**

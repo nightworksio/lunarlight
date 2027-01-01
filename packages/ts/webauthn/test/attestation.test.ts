@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
     bootedVerified,
+    described as describedBy,
     readDescription,
     inHardware,
     integers,
@@ -479,6 +480,10 @@ describe('an Android key', () => {
                 ...list(hardware),
             ),
         );
+
+    test('is described by no certificate in a chain of none', () => {
+        expect(describedBy([])).toBeUndefined();
+    });
 
     test('is described as kept where it is and made to sign', () => {
         const value = described([1, 2], '', SIGNS);
