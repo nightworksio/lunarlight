@@ -64,8 +64,8 @@ impl Schedule {
             // `after` falls in, and a minute the clocks repeat, which is
             // reached first before `after` where `after` is in its second
             // pass, and does not fire again.
-            if at > after {
-                return Some(at);
+            if at.is_some_and(|at| at > after) {
+                return at;
             }
             from = wall.checked_add(1.minute()).ok()?;
         }
