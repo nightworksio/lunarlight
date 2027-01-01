@@ -1,6 +1,6 @@
 // Text for a log a CI runner reads commands from, which starts none, as the Rust crate writes it.
 
-import { isControl } from '@nightworksio/lunarlight-shared';
+import { isControl, lower } from '@nightworksio/lunarlight-shared';
 import { isFormat } from '@nightworksio/lunarlight-shown';
 
 /** The escape a colour starts with, which a log keeps. */
@@ -110,7 +110,7 @@ export class LogLine {
     written(text: string, ended: boolean): string {
         const written = continuing(this.#open, text);
         const line = written === inert(text) ? this.#open + text : text;
-        this.#open = ended ? '' : (line.split(/[\r\n]/).at(-1) ?? '');
+        this.#open = ended ? '' : String(line.split(/[\r\n]/).at(-1));
         return written;
     }
 }
@@ -148,16 +148,11 @@ function spaced(line: string): string {
 function command(after: string): string | undefined {
     for (const name of ANYWHERE) {
         const written = after.slice(0, name.length);
-        if (asciiLower(written) === name && after.startsWith('[', name.length)) {
+        if (lower(written) === name && after.startsWith('[', name.length)) {
             return written;
         }
     }
     return undefined;
-}
-
-/** `text` with each capital letter of ASCII, and no other character, in lower case. */
-function asciiLower(text: string): string {
-    return text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
 /**
