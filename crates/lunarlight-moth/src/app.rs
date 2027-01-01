@@ -47,7 +47,7 @@ use crate::router::{RouteError, Router};
 use crate::start::{self, StartError, Step};
 use crate::taken::Taken;
 use crate::unread::Unread;
-use crate::wake::Wake;
+use crate::wake::{self, Wake};
 use crate::watch::Watch;
 use crate::wiring::{Changes, Unwired, Wiring};
 
@@ -431,6 +431,16 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         later.started(&self.pipeline.logger(None, None))
     }
 
+    /// Has `keep` take the job each piece of work its handlers left wakes, and
+    /// awaits it before the piece counts as done: what a host that runs a woken
+    /// job calls once, as it starts to serve. Where none does, each is not
+    /// run, and is logged as [`unwoken`](Self::unwoken) says.
+    pub fn waking_left(&self, keep: impl Fn(Wake) -> Boxed<'static, ()> + Send + Sync + 'static) {
+        if let Some(later) = &self.later {
+            later.waking(Arc::new(keep));
+        }
+    }
+
     /// Done once a handler left work that no host started yet: at once
     /// where some waits, and never where the application was handed no
     /// [`Later`].
@@ -471,12 +481,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// host that waits for no instant calls in place of running its job. It is
     /// a warning among the application's own lines, as a job's run is.
     pub fn unwoken(&self, wake: &Wake) {
-        let job = wake.job();
-        let text =
-            format!("the job `{job}` was to be woken, and is not: its host waits for no instant");
-        let named = field("moth.job.name", job).said();
-        let logger = self.pipeline.logger(None, None);
-        logger.write_own(Level::Warning, &text, &[named]);
+        wake::unwoken(&self.pipeline.logger(None, None), wake);
     }
 
     /// The application, answering each refusal that `codes` names a code

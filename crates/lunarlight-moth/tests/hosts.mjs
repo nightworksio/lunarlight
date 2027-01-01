@@ -317,30 +317,34 @@ const LOOK = { every: 100, most: 50 };
 // It is asked of every host that runs a job an answer wakes at its instant. One that
 // waits for no instant past its answer is not asked, and its documentation says so; nor
 // is one that leaves the job to its platform's next trigger.
-export const waking = async (send, log) => {
+export const waking = async (send, log) => [
+  ...(await woken(send, log, "/wake", ["ticked", "after the tick"])),
+  ...(await woken(send, log, "/wake/chime", ["chimed", "ticked", "after the tick"])),
+];
+
+// The same of the job that work a handler left wakes, once it is done.
+export const wakingLeft = (send, log) => woken(send, log, "/wake/left", ["ticked", "after the tick"]);
+
+// Asks `path` to wake its job soon, and answers each way `log` does not say each of
+// `said` in turn, or says the first before that instant.
+const woken = async (send, log, path, said) => {
+  const before = log().length;
+  const at = Date.now() + 200;
+  const answer = await send(written({ method: "POST", path: `${path}?at=${at}` }));
+  if (answer.status !== 200 || answer.body !== "woken") {
+    return [`${path}: ${answer.status} ${answer.body}, not 200 woken`];
+  }
   const failures = [];
-  const woken = async (path, said) => {
-    const before = log().length;
-    const at = Date.now() + 200;
-    const answer = await send(written({ method: "POST", path: `${path}?at=${at}` }));
-    if (answer.status !== 200 || answer.body !== "woken") {
-      failures.push(`${path}: ${answer.status} ${answer.body}, not 200 woken`);
-      return;
+  let from = 0;
+  for (const [place, words] of said.entries()) {
+    const found = () => log().slice(before).indexOf(words, from);
+    for (let tried = 0; tried < LOOK.most && found() < 0; tried++) await waited(LOOK.every);
+    if (found() < 0) {
+      return [...failures, `${path}: line ${place + 1} of what follows, \`${words}\`, is not written`];
     }
-    let from = 0;
-    for (const [place, words] of said.entries()) {
-      const found = () => log().slice(before).indexOf(words, from);
-      for (let tried = 0; tried < LOOK.most && found() < 0; tried++) await waited(LOOK.every);
-      if (found() < 0) {
-        failures.push(`${path}: line ${place + 1} of what follows, \`${words}\`, is not written`);
-        return;
-      }
-      if (place === 0 && Date.now() < at) failures.push(`${path}: the job ran before its instant`);
-      from = found() + words.length;
-    }
-  };
-  await woken("/wake", ["ticked", "after the tick"]);
-  await woken("/wake/chime", ["chimed", "ticked", "after the tick"]);
+    if (place === 0 && Date.now() < at) failures.push(`${path}: the job ran before its instant`);
+    from = found() + words.length;
+  }
   return failures;
 };
 

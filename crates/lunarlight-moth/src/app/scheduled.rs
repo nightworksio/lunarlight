@@ -11,9 +11,9 @@ use lunarlight_schedule::When;
 
 use super::App;
 use crate::held::Hold;
-use crate::jobs::{self, Done, Fired, Job, JobError};
+use crate::jobs::{self, Fired, Job, JobError};
 use crate::log::{Level, field};
-use crate::wake::Wake;
+use crate::wake::{Done, Wake};
 use crate::watch::{self, Ended};
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
@@ -123,7 +123,15 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///
     /// A native process then runs the job at that moment, and once: the run of
     /// the moment does what the wake asked for. Of two that share a database,
-    /// one runs it, and the other finds both taken. A host woken by a trigger of its platform's looks each
+    /// one runs it, and the other finds both taken.
+    ///
+    /// A run that is cut as its process ends is not begun again for that look,
+    /// but a moment the run left where it was is, at the next one: so the job
+    /// runs until the work is done where the moment is read of what is left to
+    /// do. A [`Wake`] alone is run at most once, and a job of a schedule at most
+    /// once for each of its instants.
+    ///
+    /// A host woken by a trigger of its platform's looks each
     /// time the trigger fires, so the job runs no sooner than that. Either
     /// asks [`moment`](Self::moment) or [`moments_due`](Self::moments_due);
     /// one that runs no job refuses to start the application, as it refuses

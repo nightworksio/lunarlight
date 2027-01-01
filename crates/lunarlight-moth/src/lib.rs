@@ -691,7 +691,7 @@ pub use idempotency::{IdempotencyRefused, Idempotent};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
-pub use jobs::{Done, Fired, JobError, LOOK_EVERY, next_look};
+pub use jobs::{Fired, JobError, LOOK_EVERY, next_look};
 pub use json::Json;
 pub use later::{Busy, Later, Leave, Place, Undone, Unfinished};
 #[cfg(feature = "limit")]
@@ -734,7 +734,7 @@ pub use unread::Unread;
 pub use unserved::Unserved;
 #[cfg(feature = "socket")]
 pub use upgrade::{Accepted, CLOSING, MOST_MESSAGE, PING, Upgrade, Upgraded, close};
-pub use wake::Wake;
+pub use wake::{Done, Wake};
 pub use watch::{Ended, Watch, Watching};
 pub use wiring::{Need, Unwired, Wiring};
 
