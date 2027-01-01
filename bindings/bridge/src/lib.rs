@@ -301,66 +301,73 @@ pub use task::{Step, Task};
 /// version, which is this crate's too.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// The components this build carries, and the parts of them that are
-/// features of their own.
-const CARRIED: &[&str] = &[
-    #[cfg(feature = "cassette")]
-    "cassette",
-    #[cfg(feature = "cloudevents")]
-    "cloudevents",
-    #[cfg(feature = "doctor")]
-    "doctor",
-    #[cfg(feature = "egress")]
-    "egress",
-    #[cfg(feature = "hls")]
-    "hls",
-    #[cfg(feature = "http")]
-    "http",
-    #[cfg(feature = "locale")]
-    "locale",
-    #[cfg(feature = "messageformat")]
-    "messageformat",
-    #[cfg(feature = "messageformat-dates")]
-    "messageformat-dates",
-    #[cfg(feature = "messageformat-lists")]
-    "messageformat-lists",
-    #[cfg(feature = "messageformat-numbers")]
-    "messageformat-numbers",
-    #[cfg(feature = "openid")]
-    "openid",
-    #[cfg(feature = "problem")]
-    "problem",
-    #[cfg(feature = "redact")]
-    "redact",
-    #[cfg(feature = "schedule")]
-    "schedule",
-    #[cfg(feature = "secret")]
-    "secret",
-    #[cfg(feature = "session")]
-    "session",
-    #[cfg(feature = "statement")]
-    "statement",
-    #[cfg(feature = "token")]
-    "token",
-    #[cfg(feature = "trace")]
-    "trace",
-    #[cfg(feature = "webauthn")]
-    "webauthn",
-    #[cfg(feature = "webhook")]
-    "webhook",
-    #[cfg(feature = "webhook-id-token")]
-    "webhook-id-token",
-    #[cfg(feature = "webhook-sign")]
-    "webhook-sign",
-    #[cfg(feature = "zones")]
-    "zones",
-];
+/// The components a build carries, and the parts of them that are features
+/// of their own, by the features of the crate it is written in: a binding
+/// built over the bridge has a feature of each name, and names what it
+/// carries itself by writing this.
+#[macro_export]
+macro_rules! carried {
+    () => {
+        &[
+            #[cfg(feature = "cassette")]
+            "cassette",
+            #[cfg(feature = "cloudevents")]
+            "cloudevents",
+            #[cfg(feature = "doctor")]
+            "doctor",
+            #[cfg(feature = "egress")]
+            "egress",
+            #[cfg(feature = "hls")]
+            "hls",
+            #[cfg(feature = "http")]
+            "http",
+            #[cfg(feature = "locale")]
+            "locale",
+            #[cfg(feature = "messageformat")]
+            "messageformat",
+            #[cfg(feature = "messageformat-dates")]
+            "messageformat-dates",
+            #[cfg(feature = "messageformat-lists")]
+            "messageformat-lists",
+            #[cfg(feature = "messageformat-numbers")]
+            "messageformat-numbers",
+            #[cfg(feature = "openid")]
+            "openid",
+            #[cfg(feature = "problem")]
+            "problem",
+            #[cfg(feature = "redact")]
+            "redact",
+            #[cfg(feature = "schedule")]
+            "schedule",
+            #[cfg(feature = "secret")]
+            "secret",
+            #[cfg(feature = "session")]
+            "session",
+            #[cfg(feature = "statement")]
+            "statement",
+            #[cfg(feature = "token")]
+            "token",
+            #[cfg(feature = "trace")]
+            "trace",
+            #[cfg(feature = "webauthn")]
+            "webauthn",
+            #[cfg(feature = "webhook")]
+            "webhook",
+            #[cfg(feature = "webhook-id-token")]
+            "webhook-id-token",
+            #[cfg(feature = "webhook-sign")]
+            "webhook-sign",
+            #[cfg(feature = "zones")]
+            "zones",
+        ]
+    };
+}
 
 /// The components this build carries, by name, each with its version, as
 /// JSON: `{ "redact": "0.1.0", … }`.
 #[must_use]
 pub fn versions() -> String {
-    versions_of(CARRIED)
+    versions_of(carried!())
 }
 
 /// The components `carried` names, each with its version, as JSON. A
