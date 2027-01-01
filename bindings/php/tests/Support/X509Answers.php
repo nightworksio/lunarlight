@@ -20,6 +20,7 @@ use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\Name;
 use Lunarlight\Crypto\Named;
 use Lunarlight\Crypto\NameKind;
+use Lunarlight\Crypto\Network;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\Purpose;
@@ -152,6 +153,9 @@ final class X509Answers
         if ($input->has('roots_dates') && $input->any('roots_dates') === false) {
             $check = $check->ignoringTheRootsDates();
         }
+        if ($input->has('ends') && $input->any('ends') === false) {
+            $check = $check->ignoringExpiry();
+        }
         if ($input->has('lists')) {
             $check = $check->against(array_map(
                 static fn(string $der): RevocationList => RevocationList::read(Decoded::base64($der)),
@@ -242,19 +246,31 @@ final class X509Answers
         // Every part is read before any is asked, so a refusal leaves nothing of the case unread.
         $key = self::key($input, 'key');
         $name = $input->text('common_name');
+        $networks = array_map(
+            static fn(Input $written): array => [
+                (string) inet_pton($written->text('address')),
+                $written->number('bits'),
+            ],
+            $input->has('networks') ? $input->objects('networks') : [],
+        );
+        $purposes = $input->has('purposes') ? array_map(Purpose::from(...), $input->texts('purposes')) : null;
         $permitted = $input->any('permitted') === null ? null : $input->texts('permitted');
         $longest = $input->has('path_length') ? $input->number('path_length') : null;
         $dates = $input->has('not_before') ? [$input->number('not_before'), $input->number('not_after')] : null;
         $algorithm = $input->has('algorithm') ? KeyAnswers::algorithm($input->text('algorithm')) : null;
 
+        $networks = array_map(static fn(array $network): Network => Network::of(...$network), $networks);
         $asked = $permitted === null
             ? SelfSignedAuthority::ofAnyName($name)
-            : SelfSignedAuthority::permitting($name, $permitted);
+            : SelfSignedAuthority::permitting($name, $permitted, $networks);
         if ($longest !== null) {
             $asked = $asked->withPathLength($longest);
         }
         if ($dates !== null) {
             $asked = $asked->holding(...$dates);
+        }
+        if ($purposes !== null) {
+            $asked = $asked->forPurposes($purposes);
         }
         if ($algorithm !== null) {
             $asked = $asked->signedUnder($algorithm);
