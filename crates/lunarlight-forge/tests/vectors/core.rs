@@ -14,7 +14,8 @@
 //!   `pulls`, `releases`, `tags` or `milestones`, each of every state,
 //!   asked again by `validators`, those of each of its pages, the first
 //!   page's first, each `{ "etag", "last_modified" }`, either `null` where
-//!   there is none. What it finds is written `"unchanged"`, or `{ "found",
+//!   there is none, and with `"ended": true` told that the listing ended
+//!   with the last of them. What it finds is written `"unchanged"`, or `{ "found",
 //!   "whole", "validators" }`, each item written as in `pages/…` and the
 //!   validators of each page read as they are given.
 //! - `dated` `{ "<item>": <value> }`, a read of one item, `issue`, `pull`,
@@ -81,6 +82,8 @@ struct Given {
 struct Relist {
     of: String,
     validators: Vec<Given>,
+    #[serde(default)]
+    ended: bool,
 }
 
 /// The flow the call `name` makes of `value` on `repository`, or `None`
@@ -107,34 +110,37 @@ fn read<T: DeserializeOwned>(value: &Json) -> T {
     serde_json::from_value(value.clone()).unwrap()
 }
 
-/// The listing `asked` names, asked again by its validators.
-fn relist(repository: &Repository, asked: &Relist) -> Result<Made, Error> {
-    let validators: Vec<Validators> = asked
+/// `list`, asked again as `asked` says.
+fn again<T>(list: lunarlight_forge::List<T>, asked: &Relist) -> Result<Relisting<T>, Error> {
+    let validators = asked
         .validators
         .iter()
         .map(|given| Validators::given(given.etag.as_deref(), given.last_modified.as_deref()))
         .collect();
+    let relisting = list.relisted(validators)?;
+    Ok(if asked.ended {
+        relisting.ended()
+    } else {
+        relisting
+    })
+}
+
+/// The listing `asked` names, asked again by its validators.
+fn relist(repository: &Repository, asked: &Relist) -> Result<Made, Error> {
     Ok(match asked.of.as_str() {
-        "issues" => relisted(
-            repository.issues(Which::All).relisted(validators.clone())?,
-            |i: &Issue| json!(i.number()),
-        ),
+        "issues" => relisted(again(repository.issues(Which::All), asked)?, |i: &Issue| {
+            json!(i.number())
+        }),
         "pulls" => relisted(
-            repository.pulls(Which::All).relisted(validators.clone())?,
+            again(repository.pulls(Which::All), asked)?,
             |p: &PullRequest| json!(p.number()),
         ),
-        "releases" => relisted(
-            repository.releases().relisted(validators.clone())?,
-            |r: &Release| json!(r.tag()),
-        ),
-        "tags" => relisted(
-            repository.tags().relisted(validators.clone())?,
-            |t: &Tag| json!(t.name()),
-        ),
+        "releases" => relisted(again(repository.releases(), asked)?, |r: &Release| {
+            json!(r.tag())
+        }),
+        "tags" => relisted(again(repository.tags(), asked)?, |t: &Tag| json!(t.name())),
         "milestones" => relisted(
-            repository
-                .milestones(Which::All)
-                .relisted(validators.clone())?,
+            again(repository.milestones(Which::All), asked)?,
             |m: &Milestone| json!(m.number()),
         ),
         other => panic!("no listing is relisted as {other}"),

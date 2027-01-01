@@ -32,7 +32,8 @@
 //! - `checks_relisted` `{ "sha", "runs", "statuses" }`: a commit's checks,
 //!   as `checks` asks them, asked again by the validators of each page of
 //!   GitHub's check runs and of the statuses, each `{ "etag",
-//!   "last_modified" }` as `relisted` writes them. What it finds is
+//!   "last_modified" }` as `relisted` writes them, and `"ended": true` as
+//!   it takes it. What it finds is
 //!   written `"unchanged"`, or `{ "found", "whole", "runs", "statuses" }`,
 //!   each check written as `pipeline_checks` writes one and the validators
 //!   of each page read as they are given.
@@ -126,6 +127,8 @@ struct Rechecks {
     sha: String,
     runs: Vec<Given>,
     statuses: Vec<Given>,
+    #[serde(default)]
+    ended: bool,
 }
 
 #[derive(Deserialize)]
@@ -258,6 +261,11 @@ fn rechecked(repository: &Repository, asked: &Rechecks) -> Result<Made, Error> {
     };
     let validators = CheckValidators::new(given(&asked.runs), given(&asked.statuses));
     let rechecking = repository.checks(&asked.sha)?.relisted(validators)?;
+    let rechecking = if asked.ended {
+        rechecking.ended()
+    } else {
+        rechecking
+    };
     Ok(made(rechecking, |found: &Option<Rechecked>| {
         let written = |pages: &[Validators]| -> Vec<Json> {
             pages

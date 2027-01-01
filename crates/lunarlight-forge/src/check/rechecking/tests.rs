@@ -84,6 +84,28 @@ const STATUSES: &str = r#"{"statuses":[{"context":"ci","state":"success"}]}"#;
 const NO_STATUSES: &str = r#"{"statuses":[]}"#;
 
 #[test]
+fn checks_whose_listings_ended_with_the_pages_named_ask_for_none_past_them() {
+    let github = Api::github().repository("a/b").unwrap();
+    let checks = github.checks("c").unwrap();
+    let mut rechecking = checks.relisted(known()).unwrap().ended();
+    for _ in 0..2 {
+        let (found, sent) = read(&mut rechecking, vec![unchanged(), unchanged()]);
+        assert_eq!(found.unwrap(), Some(None));
+        let each = [asked(RUNS, Some("\"r1\"")), asked(STATUS, Some("\"s1\""))];
+        assert_eq!(sent, each);
+    }
+    let changed = vec![unchanged(), page("\"s2\"", STATUSES), page("\"r2\"", RUN)];
+    let (found, sent) = read(&mut rechecking, changed);
+    let names = vec!["build".to_owned(), "ci".to_owned()];
+    let tags = |tag: &str| vec![tag.to_owned()];
+    assert_eq!(
+        found.unwrap(),
+        Some(Some((names, true, tags("\"r2\""), tags("\"s2\""))))
+    );
+    assert_eq!(sent.len(), 3);
+}
+
+#[test]
 fn checks_whose_pages_did_not_change_are_unchanged() {
     let github = Api::github().repository("a/b").unwrap();
     let mut rechecking = github.checks("c").unwrap().relisted(known()).unwrap();
