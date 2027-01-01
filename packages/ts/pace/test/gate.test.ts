@@ -110,3 +110,17 @@ test('room at a gate is a count of one or more', () => {
     }
     expect(new Gate(1).inside).toBe(0);
 });
+
+test('a signal that aborts as room is handed over leaves the one it is given inside', async () => {
+    const gate = new Gate(1);
+    const inside = await gate.enter();
+    const giving = new AbortController();
+    const entering = gate.enter(giving.signal);
+    await settled();
+    inside.leave();
+    giving.abort(new Error('too late'));
+    const entered = await entering;
+    expect([gate.inside, gate.waiting]).toEqual([1, 0]);
+    entered.leave();
+    expect(gate.inside).toBe(0);
+});
