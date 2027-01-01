@@ -15,8 +15,8 @@ import {
     ID_TOKEN_KINDS,
     MOST_ID_TOKEN_ANSWER_BYTES,
     MOST_ID_TOKEN_BYTES,
+    MOST_STEP_SUMMARY_BYTES,
     OUTPUT_KINDS,
-    STEP_SUMMARY,
     title,
 } from '../src/index.ts';
 
@@ -34,7 +34,7 @@ test('the variables and the bounds are the crate’s', () => {
         GITHUB_REQUEST_URL,
         MOST_ID_TOKEN_ANSWER_BYTES,
         MOST_ID_TOKEN_BYTES,
-        STEP_SUMMARY,
+        MOST_STEP_SUMMARY_BYTES,
     }).toEqual(
         Object.fromEntries(
             Object.entries(crate).filter(

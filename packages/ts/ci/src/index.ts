@@ -21,7 +21,7 @@
  *   end; {@link masks}, the commands that hide a secret; {@link output}, a step's output in a
  *   heredoc no value ends, or an {@link OutputError}; {@link inert}, {@link continuing} and
  *   {@link LogLine}, text that starts no command of any runner; {@link inline}, text a summary
- *   quotes that is no markup; and {@link summary}, a summary kept within {@link STEP_SUMMARY}.
+ *   quotes that is no markup; and {@link summary}, a summary kept within {@link MOST_STEP_SUMMARY_BYTES}.
  */
 
 export {
@@ -53,4 +53,4 @@ export { ID_TOKEN_KINDS, IdTokenError, type IdTokenKind } from './error.ts';
 export { type Ask, Asking, idToken, unreachable } from './id-token.ts';
 export { inertJson } from './json.ts';
 export { LogLine, continuing, inert } from './log.ts';
-export { type LeftOut, STEP_SUMMARY, inline, summary } from './summary.ts';
+export { type LeftOut, MOST_STEP_SUMMARY_BYTES, inline, summary } from './summary.ts';

@@ -41,7 +41,7 @@ here as the crate writes it, each a string:
   of any runner, a line or a stream at a time; `inertJson` does so for
   JSON on one line.
 - `inline` quotes text in a summary as no markup, and `summary` keeps one
-  within `STEP_SUMMARY`, leaving out the last sections first.
+  within `MOST_STEP_SUMMARY_BYTES`, leaving out the last sections first.
 
 What a job's variables say of its run, workflow files and GitHub
 Actions' cache and artifacts are the Rust crate's.
