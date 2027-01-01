@@ -344,6 +344,29 @@ fn a_method_in_another_file_counts_unless_two_types_share_the_name() {
 }
 
 #[test]
+fn what_follows_cfg_test_in_a_module_is_no_item_of_what_is_shipped() {
+    let names = |text: &str| -> Vec<String> {
+        read("src/lib.rs", text)
+            .into_iter()
+            .map(|item| item.name)
+            .collect()
+    };
+    assert_eq!(
+        names(
+            "pub mod testing {\n    #![cfg(test)]\n    pub struct Fake;\n    pub struct Other;\n}\npub struct Own;\n"
+        ),
+        ["testing", "Own"]
+    );
+    assert_eq!(
+        names(
+            "#[doc = \"a\"]\n#[cfg(test)]\n#[derive(Debug)]\npub struct Fake;\npub struct Own;\n"
+        ),
+        ["Own"],
+        "the attribute marks the item wherever it stands before it"
+    );
+}
+
+#[test]
 fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
     let scratch = Scratch::new("errors");
     scratch.write("crates/adapter/src/lib.rs", "#[cfg(test)]\nmod tests;\n");

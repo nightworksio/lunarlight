@@ -75,9 +75,7 @@ use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, Ident, Spacing, TokenStream, TokenTree};
 
-use crate::source::{
-    Attribute, group, is_cfg_test, is_ident, is_punct, item_end, line, read, shipped, trees,
-};
+use crate::source::{Attribute, group, is_ident, is_punct, line, read, shipped, trees};
 use crate::workspace::{Package, ReadError, Workspace, entries};
 pub use captures::FORMATS;
 use captures::{captures, format_string};
@@ -264,19 +262,8 @@ fn walk(tokens: &[TokenTree], within: &[String], level: Level, test: bool, readi
     while let Some(tree) = tokens.get(at) {
         if let Some(attribute) = Attribute::at(tokens, at) {
             at = attribute.next;
-            if is_cfg_test(&attribute.body) {
-                let end = if attribute.inner {
-                    tokens.len()
-                } else {
-                    item_end(tokens, at).unwrap_or(at)
-                };
-                walk(
-                    tokens.get(at..end).unwrap_or_default(),
-                    within,
-                    level,
-                    true,
-                    reading,
-                );
+            if let Some((code, end)) = attribute.tested(tokens) {
+                walk(code, within, level, true, reading);
                 at = end;
             }
             continue;
