@@ -359,14 +359,13 @@ final class RedactAnswersTest extends TestCase
 
     public function testAValueAnsweredSharesNoReferenceWithTheOneHanded(): void
     {
-        $n = 1;
-        $flag = true;
-        $answered = new Redactor()->value(['n' => &$n, 'flag' => &$flag]);
+        $held = json_decode('{"n": 1, "flag": true}', flags: JSON_THROW_ON_ERROR);
+        self::assertInstanceOf(stdClass::class, $held);
+        $answered = new Redactor()->value(['n' => &$held->n, 'flag' => &$held->flag]);
         self::assertSame(['n' => 1, 'flag' => true], $answered);
         $answered['n'] = 2;
         $answered['flag'] = false;
-        self::assertSame(1, $n);
-        self::assertTrue($flag);
+        self::assertSame(['n' => 1, 'flag' => true], get_object_vars($held));
     }
 
     public function testASecretThatIsNoTextIsRefused(): void
