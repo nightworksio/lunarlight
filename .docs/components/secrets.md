@@ -375,7 +375,8 @@ expect(shown('user\u202enimda zero\u200bwidth bom\ufeff tag\u{e0041} joined\u200
 
 `ShownLines` keeps a text's own line breaks and escapes what is in each
 line. `is_format` and `is_invisible` are the one list of characters that
-show as nothing. See the [crate README](../../crates/lunarlight-shown/README.md),
+show as nothing, and `is_default_ignorable` is Unicode's own of what a reader
+may pass over. See the [crate README](../../crates/lunarlight-shown/README.md),
 [the spec](../spec/l0.md) and [`vectors/shown`](../../vectors/shown).
 
 ## `prompt`

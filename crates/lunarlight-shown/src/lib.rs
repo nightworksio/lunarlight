@@ -32,6 +32,10 @@
 //!   the two that end a line and the blanks that are no format characters,
 //!   for a component that drops them or escapes them otherwise, as a CI's
 //!   log drops them.
+//! - [`is_default_ignorable`]: Unicode's own list of what a reader may pass
+//!   over, every variation selector among them, for a caller that refuses
+//!   such a character in a name. Nothing here escapes by it, as a selector
+//!   is ordinary in an emoji.
 //!
 //! Nothing here prints: each is a `Display` or a text, and the caller writes
 //! it where it is read. Where a line ends is the rule of `lunarlight-lines`,
@@ -143,6 +147,52 @@ const BLANK: [RangeInclusive<char>; 8] = [
     '\u{e0100}'..='\u{e01ef}',
 ];
 
+/// The characters Unicode gives the property `Default_Ignorable_Code_Point`
+/// (`DerivedCoreProperties.txt` of Unicode 16): a reader of text may pass
+/// over each, and a font that has no glyph for one draws nothing in its
+/// place.
+///
+/// The list is written out for the reason [`FORMAT`] is. Unicode holds
+/// whole blocks of it for characters it has yet to assign, so a later
+/// version moves none of these ends by giving one of them a character.
+const DEFAULT_IGNORABLE: [RangeInclusive<char>; 17] = [
+    // The soft hyphen.
+    '\u{ad}'..='\u{ad}',
+    // The combining grapheme joiner.
+    '\u{34f}'..='\u{34f}',
+    // The Arabic letter mark.
+    '\u{61c}'..='\u{61c}',
+    // The Hangul choseong and jungseong fillers.
+    '\u{115f}'..='\u{1160}',
+    // The Khmer inherent vowels, which are in the text and never drawn.
+    '\u{17b4}'..='\u{17b5}',
+    // The Mongolian free variation selectors and vowel separator.
+    '\u{180b}'..='\u{180f}',
+    // Zero-width spaces and joiners, and the two marks of direction.
+    '\u{200b}'..='\u{200f}',
+    // The embeddings and overrides of direction.
+    '\u{202a}'..='\u{202e}',
+    // The word joiner, the invisible operators and the isolates.
+    '\u{2060}'..='\u{206f}',
+    // The Hangul filler.
+    '\u{3164}'..='\u{3164}',
+    // The variation selectors, the one that asks for a picture among them.
+    '\u{fe00}'..='\u{fe0f}',
+    // The byte order mark.
+    '\u{feff}'..='\u{feff}',
+    // The halfwidth Hangul filler.
+    '\u{ffa0}'..='\u{ffa0}',
+    // Nine code points that no character has yet.
+    '\u{fff0}'..='\u{fff8}',
+    // The format controls of shorthand.
+    '\u{1bca0}'..='\u{1bca3}',
+    // The format controls of musical notation.
+    '\u{1d173}'..='\u{1d17a}',
+    // The tag characters, the variation selectors supplement, and the rest
+    // of their plane's first block, which no character has yet.
+    '\u{e0000}'..='\u{e0fff}',
+];
+
 /// Whether `character` is a format character of Unicode: one that shows as
 /// nothing, such as a zero-width space, a bidirectional control or a tag,
 /// or that shapes the characters after it, such as an Arabic number sign.
@@ -183,6 +233,29 @@ pub fn is_invisible(character: char) -> bool {
     is_format(character)
         || LINE_SEPARATORS.contains(&character)
         || BLANK.iter().any(|range| range.contains(&character))
+}
+
+/// Whether Unicode lets a reader pass over `character` as if it were not
+/// there, by its property `Default_Ignorable_Code_Point`: for a caller that
+/// refuses a name in which two readers could see two different texts.
+///
+/// It is no wider form of [`is_invisible`] and no narrower one, and nothing
+/// here escapes a character by it. It holds every variation selector,
+/// `U+FE0F` in an ordinary emoji among them, and the Khmer inherent vowels,
+/// which an honest text may have. It leaves out what has a mark or ends a
+/// line: the Arabic number signs and the line separators.
+///
+/// ```
+/// use lunarlight_shown::{is_default_ignorable, is_invisible};
+///
+/// assert!(is_default_ignorable('\u{fe0f}') && !is_invisible('\u{fe0f}'));
+/// assert!(!is_default_ignorable('\u{2028}') && is_invisible('\u{2028}'));
+/// ```
+#[must_use]
+pub fn is_default_ignorable(character: char) -> bool {
+    DEFAULT_IGNORABLE
+        .iter()
+        .any(|range| range.contains(&character))
 }
 
 /// One value, such as a name or a path, written so that nothing in it acts
@@ -347,7 +420,7 @@ mod tables;
 mod tests {
     use lunarlight_testkit::fits;
 
-    use super::{Shown, ShownLines, escaped, is_format, is_invisible, lines};
+    use super::{Shown, ShownLines, escaped, is_default_ignorable, is_format, is_invisible, lines};
 
     #[test]
     fn a_value_is_written_as_itself_where_nothing_in_it_is_escaped() {
@@ -423,6 +496,40 @@ mod tests {
         assert_eq!(lines("a\r\nb\n").collect::<Vec<_>>(), ["a", "b", ""]);
         assert_eq!(lines("a\rb\r").collect::<Vec<_>>(), ["a\rb"]);
         assert_eq!(lines("\r\r\n").collect::<Vec<_>>(), ["\r", ""]);
+    }
+
+    /// Each range by its ends, as `DerivedCoreProperties.txt` has them, and
+    /// the count that file gives.
+    #[test]
+    fn the_default_ignorable_characters_are_unicodes() {
+        let ranges = [
+            ('\u{ad}', '\u{ad}'),
+            ('\u{34f}', '\u{34f}'),
+            ('\u{61c}', '\u{61c}'),
+            ('\u{115f}', '\u{1160}'),
+            ('\u{17b4}', '\u{17b5}'),
+            ('\u{180b}', '\u{180f}'),
+            ('\u{200b}', '\u{200f}'),
+            ('\u{202a}', '\u{202e}'),
+            ('\u{2060}', '\u{206f}'),
+            ('\u{3164}', '\u{3164}'),
+            ('\u{fe00}', '\u{fe0f}'),
+            ('\u{feff}', '\u{feff}'),
+            ('\u{ffa0}', '\u{ffa0}'),
+            ('\u{fff0}', '\u{fff8}'),
+            ('\u{1bca0}', '\u{1bca3}'),
+            ('\u{1d173}', '\u{1d17a}'),
+            ('\u{e0000}', '\u{e0fff}'),
+        ];
+        let mut count = 0_u32;
+        for character in '\u{0}'..=char::MAX {
+            let listed = ranges
+                .iter()
+                .any(|(first, last)| (*first..=*last).contains(&character));
+            assert_eq!(is_default_ignorable(character), listed, "{character:?}");
+            count += u32::from(listed);
+        }
+        assert_eq!(count, 4_174);
     }
 
     #[test]

@@ -12,6 +12,7 @@
 //! columns/  { "columns": [ "\u540d", … ] }
 //! within/   { "within": { "columns": 8, "texts": [ … ] } }
 //! wrapped/  { "wrapped": { "columns": 8, "texts": [ … ] } }
+//! ignorable/ { "default_ignorable": [ "\ufe0f", … ] }
 //! ```
 //!
 //! `within` has `"middle": true` for a cut in the middle, and `"mark"` for
@@ -21,14 +22,17 @@
 //! `expect` is `{ "ok": { "<text>": <answer>, … } }`: each text of the list,
 //! and what [`Shown`], [`ShownLines`] and [`ShownBytes`] write for it, its
 //! [`columns`], what [`shown_within`] writes, or the list of the lines
-//! [`wrapped`] breaks it into. The bytes of `bytes/` are in lower-case
-//! hexadecimal. No text is in a list twice.
+//! [`wrapped`] breaks it into. Each text of `ignorable/` is one character,
+//! and its answer whether it is [`is_default_ignorable`]. The bytes of
+//! `bytes/` are in lower-case hexadecimal. No text is in a list twice.
 //!
 //! An answer is compared as the JSON string a vector holds it as, in
 //! printable ASCII, so that where two answers differ a character nobody
 //! sees is seen.
 
-use lunarlight_shown::{Cut, Shown, ShownBytes, ShownLines, shown_within, wrapped, wrapped_whole};
+use lunarlight_shown::{
+    Cut, Shown, ShownBytes, ShownLines, is_default_ignorable, shown_within, wrapped, wrapped_whole,
+};
 use lunarlight_testkit::vectors::{Vector, quoted, unhex};
 use lunarlight_unicode::columns;
 use serde::Deserialize;
@@ -47,6 +51,7 @@ enum Texts {
     Columns(Vec<String>),
     Within(Within),
     Wrapped(Wrapped),
+    DefaultIgnorable(Vec<String>),
 }
 
 /// Texts cut to a number of columns.
@@ -93,6 +98,7 @@ impl Texts {
             Self::Columns(_) => "columns",
             Self::Within(_) => "within",
             Self::Wrapped(_) => "wrapped",
+            Self::DefaultIgnorable(_) => "ignorable",
         }
     }
 
@@ -102,7 +108,8 @@ impl Texts {
             Self::Shown(texts)
             | Self::ShownLines(texts)
             | Self::ShownBytes(texts)
-            | Self::Columns(texts) => texts,
+            | Self::Columns(texts)
+            | Self::DefaultIgnorable(texts) => texts,
             Self::Within(held) => &held.texts,
             Self::Wrapped(held) => &held.texts,
         }
@@ -118,6 +125,7 @@ impl Texts {
             Self::Within(held) => json!(held.shown(text)),
             Self::Wrapped(held) if held.whole => json!(wrapped_whole(text, held.columns)),
             Self::Wrapped(held) => json!(wrapped(text, held.columns)),
+            Self::DefaultIgnorable(_) => json!(is_default_ignorable(character(text))),
         }
     }
 }
@@ -126,6 +134,12 @@ impl Texts {
 #[cfg(test)]
 fn bytes(text: &str) -> Vec<u8> {
     unhex(text).unwrap()
+}
+
+/// The one character `text` is.
+#[cfg(test)]
+fn character(text: &str) -> char {
+    text.parse().unwrap()
 }
 
 /// Each text of `texts`, and how it is shown.
@@ -206,6 +220,10 @@ fn a_vector_names_one_wrapper_and_nothing_else() {
         written(r#"{ "wrapped": { "columns": 2, "whole": true, "texts": ["abc"] } }"#).unwrap(),
         [json!(["abc"])]
     );
+    assert_eq!(
+        written(r#"{ "default_ignorable": ["a", "\ufe0f"] }"#).unwrap(),
+        [false, true]
+    );
     assert_eq!(written(r#"{ "within": { "texts": ["abc"] } }"#), None);
     assert_eq!(written(r#"{ "shown": ["a"], "shown_lines": ["b"] }"#), None);
     assert_eq!(written(r#"{ "shownlines": ["a"] }"#), None);
@@ -225,6 +243,7 @@ fn the_directory_holds_vectors_of_every_kind_and_each_is_read_by_its_case() {
         "columns/widths",
         "within/cut",
         "wrapped/words",
+        "ignorable/characters",
     ] {
         assert!(cases.iter().any(|read| read == case), "{case}");
     }
