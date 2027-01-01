@@ -207,6 +207,16 @@ fn an_answer_written_is_sent_under_the_keys_its_caller_keeps() {
     assert_eq!(bodies(&requests), bodies(&drawn));
     assert_eq!(bodies(&requests)[0]["lunarlight.button"], "deploy");
 
+    // A key is the whole of the transaction id, byte for byte.
+    let own = IdempotencyKey::new("app.0123456789abcdef0123456789abcdef.3").unwrap();
+    let sent = target.answer_written_keyed(&reply(None), &[(parts[0], &own)], Seen::Asker, &[]);
+    assert_eq!(
+        urls(&sent.unwrap()),
+        [
+            "https://m.example/_matrix/client/v3/rooms/%21asked%3Am.example/send/m.room.message/app.0123456789abcdef0123456789abcdef.3"
+        ]
+    );
+
     let under = |keyed: &[(Written<'_>, &IdempotencyKey)]| {
         refused(target.answer_written_keyed(&reply(None), keyed, Seen::Asker, &[]))
     };
@@ -214,6 +224,14 @@ fn an_answer_written_is_sent_under_the_keys_its_caller_keeps() {
     assert_eq!(under(&twice), (Kind::NoKey, None));
     let step = IdempotencyKey::new("..").unwrap();
     assert_eq!(under(&[(parts[0], &step)]), (Kind::BadId, None));
+    let many: Vec<IdempotencyKey> = (0..=ANSWER_PARTS)
+        .map(|index| IdempotencyKey::new(format!("app.{index}")).unwrap())
+        .collect();
+    let many: Vec<_> = many.iter().map(|key| (parts[0], key)).collect();
+    assert_eq!(
+        under(&many),
+        (Kind::TooManyParts, Some((ANSWER_PARTS + 1, ANSWER_PARTS)))
+    );
     let slack = slack()
         .answer_written_keyed(&hooked(), &keyed, Seen::Asker, &[])
         .unwrap_err();
