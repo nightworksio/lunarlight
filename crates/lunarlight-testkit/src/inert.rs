@@ -17,6 +17,7 @@
 //! shares no code with the writers, so a mistake in one is not made again
 //! in the other, but for which `&` could start a character reference:
 //! that is the one cautious rule of every dialect, `starts_a_reference`.
+//! A percent-escape is read by `lunarlight-encoding`, as it is for them.
 //! A link's target is read as Markdown reads its escapes, by `unescaped`,
 //! which no writer uses.
 //!
@@ -34,6 +35,7 @@
 
 use std::borrow::Cow;
 
+use lunarlight_encoding::percent::decode;
 #[cfg(feature = "markdown")]
 use lunarlight_markdown::chat::{Escape, Links, Message, Profile, starts_a_reference};
 #[cfg(feature = "markdown")]
@@ -264,6 +266,33 @@ fn anchors(markup: &str) -> Vec<String> {
 
 fn allowed(url: &str) -> bool {
     SCHEMES.iter().any(|scheme| url.starts_with(scheme))
+}
+
+/// Whether `url` leads to an address that starts with `prefix`, as the two
+/// are written or as a browser opens them.
+fn leads(url: &str, prefix: &str) -> bool {
+    url.starts_with(prefix) || opened(url).starts_with(&opened(prefix))
+}
+
+/// `url` with what a browser reads of it in one way: each percent-escape as
+/// its character, and its host in lower case with no login before it, and
+/// no port of its scheme's own and no dot after it.
+///
+/// It reads no more than that, by no code of the writers, so a spelling it
+/// does not know is one it says nothing of.
+fn opened(url: &str) -> String {
+    let url = String::from_utf8_lossy(&decode(url)).into_owned();
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url;
+    };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (authority, after) = rest.split_at(end);
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let port = if scheme == "https" { ":443" } else { ":80" };
+    let host = host.strip_suffix(port).unwrap_or(host);
+    let host = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
+    let slash = if after.starts_with('/') { "" } else { "/" };
+    format!("{scheme}://{host}{slash}{after}")
 }
 
 /// Where the link in angle brackets at the start of `rest` ends: the byte
@@ -543,13 +572,16 @@ fn tags(markup: &str, reading: &Reading) -> Result<(), String> {
                         rest.get(open.saturating_add(close).saturating_add(1)..)
                             .unwrap_or_default(),
                         tag,
-                    ) && tag.strip_prefix("a href=\"").is_some_and(|href| {
-                        allowed(href)
-                            && !reading
-                                .mention_prefixes
-                                .iter()
-                                .any(|prefix| href.starts_with(prefix))
-                    }))
+                    ) && tag
+                        .strip_prefix("a href=\"")
+                        .and_then(|rest| rest.split('"').next())
+                        .is_some_and(|href| {
+                            allowed(href)
+                                && !reading
+                                    .mention_prefixes
+                                    .iter()
+                                    .any(|prefix| leads(href, prefix))
+                        }))
             }
             "code" => tag == "code" || tag == "/code" || tag.starts_with("code class=\"language-"),
             "ol" => tag == "ol" || tag == "/ol" || numbered(tag),
@@ -584,6 +616,7 @@ pub const PIECES: &[&str] = &[
     "<script>x</script>",
     "https://mention.example/@a",
     "[pill](https://mention.example/@a)",
+    "[pill](https://MENTION.example:443/%40a)",
     "[x](<https://a b>)",
     "[x](https://a>b|c)",
     "[x](mailto:a@b.c)",
