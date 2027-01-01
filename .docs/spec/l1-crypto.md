@@ -110,6 +110,9 @@ and its implementations; the other values are in [L1 values](l1.md) and
   own name. A JWS
   carrying `x5c` is checked by its
   first certificate once the chain holds (`Compact::verify_chained`).
+  One signed by a key of a set is checked by the key it names, an RSA key
+  from the bits the caller takes (`Compact::verify_among`), and a time it
+  claims is read by its value (`claimed_instant`).
 - `Certificate::alternative_names` reads the names a certificate is made
   out to beside its subject, each an `AlternativeName` of its kind:
   `email`, `dns`, `uri`, `address`, `directory`, `registered`, `other`,

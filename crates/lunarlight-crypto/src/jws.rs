@@ -61,7 +61,7 @@ use crate::x509::{Certificate, ChainError, Check, MOST_CHAIN};
 
 mod claims;
 
-pub use claims::{Claims, jwt_header, typed_jwt_header};
+pub use claims::{Claims, claimed_instant, claimed_whole, jwt_header, typed_jwt_header};
 
 /// The most bytes a token is read from, unless the caller says otherwise:
 /// room for a header, the claims of any token an issuer hands out, and the
@@ -375,6 +375,38 @@ impl<'a> Compact<'a> {
         self.verified(verifier, algorithm, key)
     }
 
+    /// Whether one of `keys` signed the token under `algorithm`, as
+    /// `verifier` checks it: the key the token names, as [`Compact::key`]
+    /// finds it, which is one worth checking with, an RSA key of `floor`
+    /// bits and more, and of `fewest` and more where the caller asks for
+    /// more.
+    ///
+    /// Leading zero bytes add no bits, and the key is measured without them:
+    /// a short key padded with zeros is still short. A key below the floor
+    /// every implementation keeps cannot be used at all; one between it and
+    /// the caller's is a key the caller does not take for this, and is
+    /// unfit. Whether an Ed25519 key's bytes are a point worth checking with
+    /// is the signature check's to say, which refuses one that fits more
+    /// than one message.
+    ///
+    /// # Errors
+    ///
+    /// As [`Compact::key`]; [`JwsError::UnusableKey`] where the key is a
+    /// shared one or an RSA key below `floor`, as
+    /// [`PublicKey::takes_from`](crate::PublicKey::takes_from) says;
+    /// [`JwsError::UnfitKey`] where it is one below `fewest`; and as
+    /// [`Compact::verify`].
+    pub fn verify_among<'s>(
+        &'s self,
+        verifier: &'s impl Verifier,
+        keys: &'s JwkSet,
+        algorithm: Algorithm,
+        floor: usize,
+        fewest: usize,
+    ) -> impl Future<Output = Result<(), JwsError>> + Send + 's {
+        self.among(verifier, keys, algorithm, (floor, fewest))
+    }
+
     /// The certificates the header's `x5c` carries, the key's own first.
     ///
     /// # Errors
@@ -439,6 +471,26 @@ impl<'a> Compact<'a> {
         }
         self.holds(verifier, algorithm, own.key().into()).await?;
         Ok(own)
+    }
+
+    /// What [`Compact::verify_among`] answers, as a future of a type nobody
+    /// names, which `verify_among` promises is `Send`.
+    async fn among(
+        &self,
+        verifier: &impl Verifier,
+        keys: &JwkSet,
+        algorithm: Algorithm,
+        (floor, fewest): (usize, usize),
+    ) -> Result<(), JwsError> {
+        let key = self.key(keys, algorithm)?;
+        let public = key.public();
+        if !public.is_some_and(|key| key.takes_from(floor)) {
+            return Err(JwsError::UnusableKey);
+        }
+        if !public.is_some_and(|key| key.takes_from(fewest)) {
+            return Err(JwsError::UnfitKey);
+        }
+        self.verified(verifier, algorithm, key).await
     }
 
     /// What [`Compact::verify`] answers, as a future of a type nobody names,

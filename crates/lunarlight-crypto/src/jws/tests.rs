@@ -294,6 +294,61 @@ fn a_signature_is_checked_through_the_verifier() {
     );
 }
 
+/// A verifier that holds a signature of `good`, whatever the key.
+struct Good;
+
+impl Verifier for Good {
+    fn verify(
+        &self,
+        _: Algorithm,
+        _: VerifyingKey<'_>,
+        _: &[u8],
+        signature: &[u8],
+    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
+        ready(Ok(signature == b"good"))
+    }
+}
+
+/// A key a token names is asked its size before its signature: one below
+/// the floor is a key that cannot be used, and one between it and the bits
+/// the caller asks for a key it does not take.
+#[test]
+fn a_signature_is_checked_by_the_key_of_a_set_that_is_long_enough() {
+    let rsa = |n: &[u8]| {
+        let n = encode_base64url(n);
+        let text = format!(r#"{{"keys":[{{"kty":"RSA","kid":"one","n":"{n}","e":"AQAB"}}]}}"#);
+        JwkSet::read(text.as_bytes()).unwrap()
+    };
+    let signed = |signature| token(r#"{"alg":"RS256","kid":"one"}"#, "{}", signature);
+    let check = |written: &str, keys: &JwkSet, fewest| {
+        let read = Compact::read(written).unwrap();
+        let rs = Algorithm::RsaPkcs1Sha256;
+        answered(read.verify_among(&Good, keys, rs, 2041, fewest))
+    };
+    let (good, bad) = (signed(b"good"), signed(b"bad"));
+    // A modulus of 256 bytes whose first is 1 has 2041 bits.
+    let mut shortest = [0xC5; 256];
+    shortest[0] = 1;
+    let (shortest, longer) = (rsa(&shortest), rsa(&[0xC5; 384]));
+    assert_eq!(check(&good, &shortest, 2041), Ok(()));
+    assert_eq!(check(&bad, &shortest, 2041), Err(JwsError::WrongSignature));
+    assert_eq!(check(&good, &shortest, 3072), Err(JwsError::UnfitKey));
+    assert_eq!(check(&good, &longer, 3072), Ok(()));
+    let short = rsa(&[0xC5; 255]);
+    assert_eq!(check(&good, &short, 2041), Err(JwsError::UnusableKey));
+    assert_eq!(check(&good, &short, 3072), Err(JwsError::UnusableKey));
+    let other = token(r#"{"alg":"RS256","kid":"two"}"#, "{}", b"good");
+    assert_eq!(check(&other, &longer, 2041), Err(JwsError::UnknownKey));
+    // A shared key has no public half to measure.
+    let hs = token(r#"{"alg":"HS256"}"#, "{}", b"good");
+    let read = Compact::read(&hs).unwrap();
+    let keys = shared(None, "");
+    assert_eq!(
+        answered(read.verify_among(&Good, &keys, Algorithm::HmacSha256, 2041, 2041)),
+        Err(JwsError::UnusableKey)
+    );
+}
+
 #[test]
 fn a_token_shows_its_algorithm_and_key_and_nothing_it_says() {
     let written = token(
