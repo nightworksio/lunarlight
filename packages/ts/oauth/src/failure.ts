@@ -1,4 +1,4 @@
-import type { BaseFault } from '@nightworksio/lunarlight-http';
+import { type BaseFault, aroundAnswer } from '@nightworksio/lunarlight-http';
 import { type Message, refused, type Said, type Says } from '@nightworksio/lunarlight-said';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
@@ -155,14 +155,7 @@ function messageOf(
     kind: Reason,
     { status, code, number, retryAfter, mostBytes, fault, endpoint }: Details,
 ): Message {
-    let said = SAID[kind]();
-    if (mostBytes !== undefined) {
-        said = messages.partLimit(said, mostBytes);
-    }
-    said = named(said, code, number);
-    if (status !== undefined) {
-        said = messages.partStatus(said, status);
-    }
+    let said = named(aroundAnswer(SAID[kind](), { status, mostBytes }), code, number);
     if (retryAfter !== undefined) {
         said = messages.partWait(said, wholeSeconds(retryAfter));
     }

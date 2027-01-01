@@ -80,18 +80,6 @@ export function reasonUnfitKey(): said.Message {
     return new said.Message('oauth.reason.unfit_key', 'the provider publishes no key that fits how the token is signed');
 }
 
-/** It follows one of the messages under `reason`, or that with another part after it. The answer was longer than this many bytes. */
-export function partLimit(what: said.Message, most: number | bigint): said.Message {
-    const given = [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('most', said.whole(most)),
-    ];
-    if (said.one(most)) {
-        return new said.Message('oauth.part.limit', `${what.english}, which is ${most} byte`, given);
-    }
-    return new said.Message('oauth.part.limit', `${what.english}, which is ${most} bytes`, given);
-}
-
 /** It follows one of the messages under `reason`, or that with another part after it. The code is the word the service named its refusal by. */
 export function partCode(what: said.Message, code: string): said.Message {
     return new said.Message('oauth.part.code', `${what.english}: ${code}`, [
@@ -114,14 +102,6 @@ export function partNumber(what: said.Message, number: number | bigint): said.Me
     return new said.Message('oauth.part.number', `${what.english}: ${number}`, [
         said.publicly('what', said.nested(what.said)),
         said.publicly('number', said.whole(number)),
-    ]);
-}
-
-/** It follows one of the messages under `reason`, or that with another part after it. The status is the number of an HTTP answer, such as 400. */
-export function partStatus(what: said.Message, status: number | bigint): said.Message {
-    return new said.Message('oauth.part.status', `${what.english}, status ${status}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('status', said.whole(status)),
     ]);
 }
 

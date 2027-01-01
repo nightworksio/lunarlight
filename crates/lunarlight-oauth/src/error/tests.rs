@@ -75,7 +75,7 @@ fn a_refusal_says_its_code_its_number_and_its_status() {
     let refused = Error::refused(Some(400), Some("invalid_client"), Some(7_000_215));
     assert_eq!(
         refused.to_string(),
-        "the service refused: invalid_client (7000215), status 400"
+        "the service refused (400): invalid_client (7000215)"
     );
     assert_eq!(
         (refused.status(), refused.code(), refused.number()),
@@ -83,11 +83,11 @@ fn a_refusal_says_its_code_its_number_and_its_status() {
     );
     assert_eq!(
         Error::refused(Some(401), Some("invalid_grant"), None).to_string(),
-        "the service refused: invalid_grant, status 401"
+        "the service refused (401): invalid_grant"
     );
     assert_eq!(
         Error::refused(Some(400), None, Some(50034)).to_string(),
-        "the service refused: 50034, status 400"
+        "the service refused (400): 50034"
     );
     assert_eq!(
         Error::refused(None, None, None).to_string(),
@@ -100,13 +100,13 @@ fn a_service_that_asks_for_a_wait_says_how_long() {
     let limited = Error::waiting(Reason::RateLimited, 429, Some(Duration::from_secs(7)));
     assert_eq!(
         limited.to_string(),
-        "the service's rate limit was reached, status 429, for 7s"
+        "the service's rate limit was reached (429), for 7s"
     );
     assert_eq!(limited.retry_after(), Some(Duration::from_secs(7)));
     let busy = Error::waiting(Reason::Busy, 503, None);
     assert_eq!(
         busy.to_string(),
-        "the service asked to be asked again later, status 503"
+        "the service asked to be asked again later (503)"
     );
     assert_eq!(busy.retry_after(), None);
 }
@@ -273,7 +273,7 @@ fn an_answer_too_long_names_the_limit_that_held() {
         assert_eq!(
             said(&error),
             format!(
-                r#"{{"id":"oauth.part.limit","arguments":{{"what":{{"id":"oauth.reason.too_large","arguments":{{}}}},"most":{most}}}}}"#
+                r#"{{"id":"http.answer.limit","arguments":{{"fault":{{"id":"oauth.reason.too_large","arguments":{{}}}},"most":{most}}}}}"#
             )
         );
     }

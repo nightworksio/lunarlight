@@ -82,19 +82,6 @@ pub(crate) const fn reason_unfit_key() -> Message<'static> {
     Message::plain("oauth.reason.unfit_key", "the provider publishes no key that fits how the token is signed")
 }
 
-/// It follows one of the messages under `reason`, or that with another part after it. The answer was longer than this many bytes.
-pub(crate) fn part_limit(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
-    let most: Whole = most.into();
-    let english = if most.is_one() {
-        format!("{what}, which is {most} byte")
-    } else {
-        format!("{what}, which is {most} bytes")
-    };
-    Message::new("oauth.part.limit", english)
-        .public("what", what.said())
-        .public("most", most)
-}
-
 /// It follows one of the messages under `reason`, or that with another part after it. The code is the word the service named its refusal by.
 pub(crate) fn part_code<'m>(what: &'m dyn Says, code: &'m str) -> Message<'m> {
     let english = format!("{what}: {code}");
@@ -120,15 +107,6 @@ pub(crate) fn part_number(what: &dyn Says, number: impl Into<Whole>) -> Message<
     Message::new("oauth.part.number", english)
         .public("what", what.said())
         .public("number", number)
-}
-
-/// It follows one of the messages under `reason`, or that with another part after it. The status is the number of an HTTP answer, such as 400.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what}, status {status}");
-    Message::new("oauth.part.status", english)
-        .public("what", what.said())
-        .public("status", status)
 }
 
 /// It follows one of the messages under `reason`, or that with another part after it. The s stands for seconds.

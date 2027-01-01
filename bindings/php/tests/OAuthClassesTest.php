@@ -506,9 +506,9 @@ final class OAuthClassesTest extends TestCase
             [Reason::RateLimited, 'rate_limited', 429, 2000, null],
             [$refused->reason, $refused->kind(), $refused->status, $refused->retryAfter, $refused->fault],
         );
-        self::assertSame("the service's rate limit was reached, status 429, for 2s", $refused->getMessage());
+        self::assertSame("the service's rate limit was reached (429), for 2s", $refused->getMessage());
         $said = $refused->said();
-        self::assertSame(['oauth.part.wait', 'oauth.part.status', 'oauth.reason.rate_limited'], Said::ids($said));
+        self::assertSame(['oauth.part.wait', 'http.answer.status', 'oauth.reason.rate_limited'], Said::ids($said));
         $written = json_encode($said, JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString('slow_down', $written, 'the code the service named it by is private');
         $code = Code::declare('ACME-2', 503, 'Busy', 'Ask again later.', 'https://acme.example/errors');

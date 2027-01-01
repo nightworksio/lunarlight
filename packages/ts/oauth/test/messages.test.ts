@@ -75,18 +75,6 @@ test.each([
         {},
     ],
     [
-        messages.partLimit(within, 1),
-        'within, which is 1 byte',
-        'oauth.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 1 },
-    ],
-    [
-        messages.partLimit(within, 2),
-        'within, which is 2 bytes',
-        'oauth.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 2 },
-    ],
-    [
         messages.partCode(within, 'c1'),
         'within: c1',
         'oauth.part.code',
@@ -103,12 +91,6 @@ test.each([
         'within: 2',
         'oauth.part.number',
         { what: { id: 'acme.within', arguments: {} }, number: 2 },
-    ],
-    [
-        messages.partStatus(within, 2),
-        'within, status 2',
-        'oauth.part.status',
-        { what: { id: 'acme.within', arguments: {} }, status: 2 },
     ],
     [
         messages.partWait(within, 2),
