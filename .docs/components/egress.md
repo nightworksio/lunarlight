@@ -101,7 +101,9 @@ the same checks as a request.
 that opens the tunnels they ask for with `CONNECT`. Its `Tunnels` say whom
 it `Admits`: anyone, for a proxy only its clients reach, or whoever sends
 one of its logins. `TunnelBounds::per_client` bounds what one of them holds
-at a time. A client refused is told why, and nothing of its request is
+at a time.
+
+A client refused is told why, and nothing of its request is
 repeated; `TunnelProxy::answering` writes the answer yourself. A client that
 sends no `Host` is refused, unless you take it with `Tunnels::without_host`.
 

@@ -597,9 +597,10 @@ See the [crate README](../../crates/lunarlight-forges/README.md) and
 
 ## `vendors`
 
-What a vendor's own word for a refusal means, listed once for every client
-of the vendor, so that `mail`, `translate` and `llm` read Google's
-`dailyLimitExceeded` alike:
+One vendor answers several clients: Google is Gmail to `mail`, Cloud
+Translation to `translate` and Gemini to `llm`. What its words for a refusal
+mean is listed here once, so each client reads `dailyLimitExceeded` as a
+quota spent, which no wait cures, and none as a rate limit:
 
 <!-- from: crates/lunarlight-vendors/src/google.rs -->
 
@@ -610,6 +611,11 @@ assert_eq!(google::meaning("dailyLimitExceeded"), Some(Meaning::Quota));
 assert_eq!(google::meaning("RESOURCE_EXHAUSTED"), Some(Meaning::RateLimited));
 assert_eq!(google::meaning("resource_exhausted"), None);
 ```
+
+A `Meaning` is a quota spent, a credential refused, a rate limit reached, a
+service overloaded, or one that failed on its side. `google::WORDS` lists
+Google's words. An application seldom names it: each client maps a meaning
+to a kind of its own.
 
 See the [crate README](../../crates/lunarlight-vendors/README.md) and
 [the spec](../spec/l1.md).
@@ -705,17 +711,3 @@ DeepL's glossaries are created, listed and deleted the same way. An
 
 See the [crate README](../../crates/lunarlight-translate/README.md) and
 [the spec](../spec/l2-services.md).
-
-## `vendors`
-
-One vendor answers several clients: Google is Gmail to `mail`, Cloud
-Translation to `translate` and Gemini to `llm`. What its words for a refusal
-mean is listed here once, so each client reads `dailyLimitExceeded` as a
-quota spent, which no wait cures, and none as a rate limit.
-
-- `Meaning`: a quota spent, a credential refused, a rate limit reached, a
-  service overloaded, or one that failed on its side.
-- `google::meaning` reads Google's words, and `google::WORDS` lists them.
-
-An application seldom names it: each client maps a meaning to a kind of its
-own. See the [crate README](../../crates/lunarlight-vendors/README.md).
