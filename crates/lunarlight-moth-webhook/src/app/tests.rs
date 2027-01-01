@@ -78,6 +78,18 @@ fn minute() -> Schedule {
 }
 
 #[tokio::test]
+async fn webhooks_chosen_as_a_program_starts_are_asked_as_any_are() {
+    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let http = Arc::new(ScriptedHttp::default());
+    let chosen: Box<dyn DynSends + Send> = Box::new(hooks(&sql, &http));
+    assert!(chosen.lay_out().await.unwrap() > 0);
+    assert_eq!(chosen.lay_out().await.unwrap(), 0, "its tables are made");
+    // Nothing is due, so the client is asked nothing.
+    chosen.run().await.unwrap();
+    http.finish().unwrap();
+}
+
+#[tokio::test]
 async fn a_webhook_a_handler_writes_is_sent_from_the_job() {
     let sql = Arc::new(Sqlite::in_memory().unwrap());
     let answer = Response::new(200, Headers::new(), "");

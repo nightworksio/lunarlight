@@ -49,7 +49,7 @@ pub trait AppWebhooks<C>: Sized {
     /// already.
     fn run_webhooks<W>(self, when: impl Into<When>) -> Result<Self, JobError>
     where
-        W: Sends,
+        W: Sends + Send + 'static,
         C: Holds<Arc<W>>;
 
     /// The application, with a `POST` of `template` that `hook` verifies
@@ -79,7 +79,7 @@ pub trait AppWebhooks<C>: Sized {
 impl<C: Send + Sync + 'static, K: Hold> AppWebhooks<C> for App<C, K> {
     fn run_webhooks<W>(self, when: impl Into<When>) -> Result<Self, JobError>
     where
-        W: Sends,
+        W: Sends + Send + 'static,
         C: Holds<Arc<W>>,
     {
         let laid = <C as Holds<Arc<W>>>::part(self.context());
@@ -100,15 +100,32 @@ impl<C: Send + Sync + 'static, K: Hold> AppWebhooks<C> for App<C, K> {
     }
 }
 
-/// The webhooks an application sends, as its start and its job ask them:
-/// [`Webhooks`] over any ports, which an application names once, as an
-/// alias, for [`AppWebhooks::run_webhooks`] and for [`Sending`].
-pub trait Sends: Send + Sync + 'static {
-    /// Makes their tables, answering how many statements that took.
-    fn lay_out(&self) -> impl Future<Output = Result<usize, MigrateError>> + Send;
+lunarlight_port::port! {
+    /// The webhooks an application sends, as its start and its job ask them:
+    /// [`Webhooks`] over any ports, which an application names once, as an
+    /// alias, for [`AppWebhooks::run_webhooks`] and for [`Sending`].
+    ///
+    /// A reference to them, a `Box` of them and an `Arc` of them are each
+    /// one, and so is a `dyn DynSends`.
+    pub trait Sends: Sync {
+        /// Makes their tables, answering how many statements that took.
+        ///
+        /// # Errors
+        ///
+        /// A [`MigrateError`] where a table could not be made.
+        fn lay_out(&self) -> impl Future<Output = Result<usize, MigrateError>> + Send => lay_out_boxed;
 
-    /// Sends what is due, and answers what it came to.
-    fn run(&self) -> impl Future<Output = Result<Ran, RunError>> + Send;
+        /// Sends what is due, and answers what it came to.
+        ///
+        /// # Errors
+        ///
+        /// A [`RunError`] where the database failed, as
+        /// [`Webhooks::run`] says.
+        fn run(&self) -> impl Future<Output = Result<Ran, RunError>> + Send => run_boxed;
+    }
+    /// [`Sends`] as a trait object, for an application that chooses the ports
+    /// of its webhooks as it starts: every `Sends` is one.
+    pub trait DynSends;
 }
 
 impl<N, H, R, S, C, D> Sends for Webhooks<N, H, R, S, C, D>

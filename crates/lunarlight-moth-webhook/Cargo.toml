@@ -13,11 +13,11 @@ categories = ["web-programming::http-server"]
 
 [features]
 default = ["problem"]
-# Every error of the engine explains itself as a
+# Every error of this crate and of the engine explains itself as a
 # `lunarlight_problem::Problem` under the application's code. On by
 # default, as Moth's core is, since an application answers each error as a
 # problem; an application that answers otherwise turns it off.
-problem = ["lunarlight-moth/problem", "lunarlight-webhook-sender/problem"]
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-webhook-sender/problem"]
 
 [dependencies]
 # The method of a webhook's route.
@@ -34,6 +34,9 @@ lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
 # The application, its start, its jobs and what a handler takes.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The port the application's start and its job ask the webhooks by.
+lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # The draws that spread a wait.
 lunarlight-rand.workspace = true
 # The words a refused delivery is answered in.

@@ -19,7 +19,8 @@ What is here:
   data it tells of. It says what it needs in its wiring: an application
   that has a handler write webhooks and runs none does not start.
 - `Sends`, what the webhooks are to the job:
-  `Webhooks` over any ports.
+  `Webhooks` over any ports, with
+  `DynSends` for the application that chooses them as it starts.
 - `app.webhook(template, hook, handler)`, a route whose request a
   `Webhook` verifies by its vendor's scheme before its handler runs,
   which takes what was proven as a `Delivery`, with a replay refused
@@ -38,9 +39,9 @@ other feature crate, builds for both wasm32 targets, and reaches no
 runtime. This one names Moth's core, the engines, and the ports they are
 made of. Its row in the architecture table lists `http` alone.
 
-With the `problem` feature, on by default as Moth's core has it, each
-error of the engine explains itself as a `lunarlight_problem::Problem`
-under the application's code.
+With the `problem` feature, on by default as Moth's core has it, an
+`Unverified` and each error of the engine explain themselves as a
+`lunarlight_problem::Problem` under the application's code.
 
 ## Moth
 

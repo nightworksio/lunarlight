@@ -17,7 +17,8 @@
 //!   data it tells of. It says what it needs in its wiring: an application
 //!   that has a handler write webhooks and runs none does not start.
 //! - [`Sends`], what the webhooks are to the job:
-//!   [`Webhooks`](lunarlight_webhook_sender::Webhooks) over any ports.
+//!   [`Webhooks`](lunarlight_webhook_sender::Webhooks) over any ports, with
+//!   [`DynSends`] for the application that chooses them as it starts.
 //! - `app.webhook(template, hook, handler)`, a route whose request a
 //!   [`Webhook`] verifies by its vendor's scheme before its handler runs,
 //!   which takes what was proven as a [`Delivery`], with a replay refused
@@ -36,9 +37,9 @@
 //! runtime. This one names Moth's core, the engines, and the ports they are
 //! made of. Its row in the architecture table lists `http` alone.
 //!
-//! With the `problem` feature, on by default as Moth's core has it, each
-//! error of the engine explains itself as a `lunarlight_problem::Problem`
-//! under the application's code.
+//! With the `problem` feature, on by default as Moth's core has it, an
+//! [`Unverified`] and each error of the engine explain themselves as a
+//! `lunarlight_problem::Problem` under the application's code.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
@@ -50,9 +51,11 @@ mod inbound;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
+#[cfg(feature = "problem")]
+mod problem;
 mod refused;
 
-pub use app::{AppWebhooks, JOB, Sending, Sends};
+pub use app::{AppWebhooks, DynSends, JOB, Sending, Sends};
 pub use inbound::{Delivery, Webhook};
 pub use refused::Unverified;
 
