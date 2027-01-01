@@ -258,7 +258,7 @@ fn a_host_is_told_before_the_key_is_looked_up_and_not_where_no_place_is_left() {
     let held = leave.place().unwrap();
     let (request, waited) = lasting(leaving(&leave));
     assert_eq!(kind(&answered(&app, request)), "busy");
-    assert!(over(&waited).is_empty());
+    assert_eq!(over(&waited).len(), 0);
     drop(held);
     bench.kv.fail_next(StoreError::unavailable("down"));
     let (request, waited) = lasting(leaving(&leave));
