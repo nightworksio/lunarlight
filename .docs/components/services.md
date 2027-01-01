@@ -118,7 +118,7 @@ server, itself and the algorithms. `AccessTokens` checks a JWT (RFC 9068), and
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_oauth::{Client, Introspector};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{StoppedClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
 let endpoint = "https://id.example/introspect";
 let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
