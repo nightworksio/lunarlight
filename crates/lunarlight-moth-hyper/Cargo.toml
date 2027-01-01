@@ -101,11 +101,13 @@ lunarlight-json.workspace = true
 lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit"] }
 # The events the tests' streams are handed.
 lunarlight-sse.workspace = true
+# The keys of a request sent again, which a test's client hangs up on.
+lunarlight-store = { workspace = true, features = ["once"] }
 # A database in memory, whose table the tests' queues are kept in.
 lunarlight-store-sqlite.workspace = true
-# The fakes: a clock and its timer, a directory of a test's own, a backlog
-# and a schedule.
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue", "schedule"] }
+# The fakes: a clock and its timer, a directory of a test's own, a backlog,
+# random bytes, a schedule and a store.
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue", "rand", "schedule", "store"] }
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "test-util"] }
 
 [lints]
