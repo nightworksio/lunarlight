@@ -1,8 +1,8 @@
 // What a generated type prints of a secret it holds, asked of the types themselves: each of the
 // vector `generate/<language>/secret` and `secret-open` is made with one and printed in every way its
-// language has, nested ones too. Rust's are asked in the crate's `tests/secret.rs`.
+// language has, nested ones too. Rust's are asked in the crate's `tests/secret.rs`, and what Python's
+// shapes are held in in `hiding.test.ts`.
 
-import { spawnSync } from 'node:child_process';
 import { inspect } from 'node:util';
 
 import { Limits, Schema } from '@nightworksio/lunarlight-schema';
@@ -12,48 +12,7 @@ import { expect, test } from 'vitest';
 import { type File, Generator, LANGUAGES, Shown } from '../src/index.ts';
 import { namesItself } from '../src/generate/plan.ts';
 import { given } from '../src/generate/preset.ts';
-import { answer } from './answer.ts';
-import { cases } from './cases.ts';
-
-/** The files the vector `name` answers. */
-function filesOf(name: string): File[] {
-    const [vector] = cases().filter(({ path }) => path.endsWith(`generate/${name}.json`));
-    return (answer(vector?.input ?? {}) as { files: File[] }).files;
-}
-
-/** What `command` prints of `script`, handed `files` as JSON. */
-function printed(command: string, args: readonly string[], files: readonly File[]): string {
-    const input = JSON.stringify(files.map(({ path, text }) => ({ path, text })));
-    const run = spawnSync(command, args, { input, encoding: 'utf8' });
-    expect(run.stderr).toBe('');
-    expect(run.status).toBe(0);
-    return run.stdout;
-}
-
-/** The value each secret below holds, and the one each value that is none does. */
-const HIDDEN = 'hunter2';
-const SEEN = 'seen';
-
-/** Python's package of the files, made in memory, and then `use` of it as `g`. */
-function python(files: readonly File[], use: string): string {
-    const load = `
-import json, sys, types, typing
-files = {file["path"]: file["text"] for file in json.loads(sys.stdin.read())}
-g = types.ModuleType("g")
-g.__path__ = []
-sys.modules["g"] = g
-first = [path for path in files if path == "_unset.py"]
-last = ["__init__.py"]
-for path in first + [path for path in files if path not in first + last] + last:
-    name = "g" if path == "__init__.py" else "g." + path[:-3]
-    module = g if name == "g" else types.ModuleType(name)
-    module.__package__ = "g"
-    sys.modules[name] = module
-    exec(compile(files[path], path, "exec"), module.__dict__)
-x = "${HIDDEN}"
-`;
-    return printed('python3', ['-I', '-c', load + use], files);
-}
+import { HIDDEN, filesOf, printed, python, SEEN } from './printed.ts';
 
 /** The fields of the vector `secret-depths`, each of which holds a secret at a depth of its own. */
 const DEPTHS = [
@@ -307,6 +266,8 @@ test('a copy of a shape to print holds no secret, at any depth, and all that is 
         filesOf('python/secret-shapes-told'),
         `
 r = "[REDACTED]"
+def open_doc(path):
+    return files[path]
 value = {"name": "${SEEN}", "bare": x, "nullable": x, "list": [x, x], "map": {"a": x}, "tuple": ["${SEEN}", x],
     "deep": {"a": [[x], []]}, "object": {"a": x, "b": "${SEEN}"}, "union": {"kind": "a", "key": x},
     "option": {"key": x}, "named": [x]}
@@ -327,7 +288,8 @@ for field in ${JSON.stringify(DEPTHS)}:
             continue
         print(field, g._redacted("Depths", {field: wrong}))
 # Each shape says what not to print, one that holds no secret nothing.
-assert 'print \`_redacted("Held", value)\` of it, or leave out \`a\`.' in g.Held.__doc__, g.Held.__doc__
+assert 'hold it as \`_hiding("Held", value)\`, print \`_redacted("Held", value)\` of it, or leave out \`a\`.' in g.Held.__doc__
+assert 'hold a dict or a list of it as \`_hiding("Tokens", value)\`, or print' in open_doc("tokens.py")
 assert "secret" not in (g.DepthsUnionB.__doc__ or "")
 print("done")
 `,

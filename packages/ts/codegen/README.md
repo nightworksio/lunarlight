@@ -105,6 +105,9 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   each with a doc that says what not to print. `_HIDDEN` beside them has the
   paths of the secrets in each type by its name, and `_redacted(name, value)`
   is a copy to print, with `[REDACTED]` in place of each.
+- `_hiding(name, value)` beside them is the value as a dict that prints without
+  its secrets, in a log or an exception too, and is read, compared and written
+  as JSON as it is. What is read out of it, and `dict(held)`, prints whole.
 - TypeScript's types are gone when the code runs, so what reads the JSON makes
   a `_Secret` of each value a type says is one, and names such a field in an
   error without its value. `JSON.stringify` writes
