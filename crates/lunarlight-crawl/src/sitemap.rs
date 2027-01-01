@@ -10,11 +10,12 @@ mod write;
 use crate::error::{Error, WriteError};
 use crate::limits::Limits;
 
-/// The most bytes of a sitemap, as the sitemap protocol has it: 50 MiB,
-/// uncompressed.
+/// The most bytes of a sitemap that is written, as the sitemap protocol has
+/// it: 50 MiB, uncompressed.
 pub const MOST_SITEMAP_BYTES: usize = 52_428_800;
 
-/// The most entries of a sitemap, as the sitemap protocol has it.
+/// The most entries of a sitemap that is written, as the sitemap protocol
+/// has it.
 pub const MOST_ENTRIES: usize = 50_000;
 
 /// The most images written for one page: the most a search engine reads of
