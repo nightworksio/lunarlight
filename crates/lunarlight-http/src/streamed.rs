@@ -9,6 +9,7 @@
 //! piece that would pass it, so no adapter counts for itself.
 
 use std::fmt;
+use std::future::ready;
 
 use crate::capped::TooLong;
 use crate::error::HttpError;
@@ -229,8 +230,8 @@ impl From<Response> for Streamed {
 struct Held(Option<Vec<u8>>);
 
 impl BodyPieces for Held {
-    async fn piece(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
-        Ok(self.0.take())
+    fn piece(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, HttpError>> + Send {
+        ready(Ok(self.0.take()))
     }
 }
 

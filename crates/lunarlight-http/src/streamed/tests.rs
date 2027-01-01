@@ -24,7 +24,7 @@ type Turn = Result<Option<&'static str>, HttpError>;
 /// A body of `turns`, which waits once before each where it is `slow`, and
 /// counts itself `dropped`.
 struct Turns {
-    turns: std::vec::IntoIter<Turn>,
+    left: std::vec::IntoIter<Turn>,
     slow: bool,
     waited: bool,
     dropped: Arc<AtomicUsize>,
@@ -37,7 +37,7 @@ impl BodyPieces for Turns {
             std::future::pending::<()>().await;
         }
         self.waited = false;
-        let turn = self.turns.next().expect("it is not asked past its end");
+        let turn = self.left.next().expect("it is not asked past its end");
         turn.map(|piece| piece.map(|piece| piece.as_bytes().to_vec()))
     }
 }
@@ -51,7 +51,7 @@ impl Drop for Turns {
 fn turns(turns: Vec<Turn>, slow: bool) -> (Turns, Arc<AtomicUsize>) {
     let dropped = Arc::new(AtomicUsize::new(0));
     let turns = Turns {
-        turns: turns.into_iter(),
+        left: turns.into_iter(),
         slow,
         waited: false,
         dropped: Arc::clone(&dropped),
@@ -212,10 +212,10 @@ fn what_stands_before_a_client_wraps_the_pieces_and_not_the_count() {
 struct Issuing;
 
 impl StreamedHttp for Issuing {
-    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
+    fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
         let headers = Headers::received([("Set-Cookie", a_credential())]);
         let head = Response::new(200, headers, a_credential()).within(request.reads());
-        Ok(Streamed::from(head))
+        std::future::ready(Ok(Streamed::from(head)))
     }
 }
 
