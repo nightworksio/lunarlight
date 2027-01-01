@@ -316,7 +316,10 @@ async fn each_flaw_fails_the_case_that_is_about_it() {
         (Flaw::ReadsText, &["a value is read back as it was bound"]),
         (
             Flaw::BindsBackwards,
-            &["a parameter is the one its number names"],
+            &[
+                "a parameter is the one its number names",
+                "a value cast as what it is goes where another type is",
+            ],
         ),
         (Flaw::CountsRows, &["a statement answers what it was asked"]),
         (
