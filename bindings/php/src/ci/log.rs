@@ -116,7 +116,7 @@ impl Log {
         within: Option<i64>,
     ) -> Result<String, PhpException> {
         let within = within.map(|within| count::<usize>(within, "a number of bytes"));
-        let within = within.transpose()?.unwrap_or(lunarlight_ci::STEP_SUMMARY);
+        let within = within.transpose()?.unwrap_or(lunarlight_ci::MOST_STEP_SUMMARY_BYTES);
         let summary = lunarlight_ci::Summary::new(head, &sections).within(within);
         Ok(summary.written(|cut| {
             leftOut
