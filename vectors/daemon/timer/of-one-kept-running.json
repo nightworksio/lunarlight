@@ -1,0 +1,13 @@
+{
+  "component": "daemon",
+  "case": "timer/of-one-kept-running",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "daemon",
+  "case": "task/given-a-time-to-stop",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "person": "ACME\\ann",
+    "stop": 30
+  },
+  "expect": {
+    "error": "unsaid",
+    "what": "stop"
+  }
+}

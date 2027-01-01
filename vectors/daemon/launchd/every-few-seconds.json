@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "launchd/every-few-seconds",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "every": 1
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "every"
+  }
+}

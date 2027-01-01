@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "timer/longer-than-31-days",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "every": 2678401
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "every"
+  }
+}

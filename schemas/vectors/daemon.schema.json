@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:systemd/|launchd/|task/|shown/|printed/|queried/|owned/)"
+      "pattern": "^(?:systemd/|timer/|launchd/|task/|shown/|printed/|queried/|owned/)"
     },
     "component": {
       "const": "daemon"
