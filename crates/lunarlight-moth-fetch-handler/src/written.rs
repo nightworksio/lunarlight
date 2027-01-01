@@ -430,12 +430,14 @@ where
     T: Timer + Clone + Send + Sync + 'static,
     P: Piping,
 {
-    let now = SystemTime::try_from(SystemClock.now()).unwrap_or(SystemTime::UNIX_EPOCH);
-    let due = wake.fires_at(now);
-    if let Ok(wait) = due.duration_since(now)
-        && !wait.is_zero()
+    let now = || SystemTime::try_from(SystemClock.now()).unwrap_or(SystemTime::UNIX_EPOCH);
+    let due = wake.fires_at(now());
+    // A runtime's timer goes for 24 days at most, and one may go off a moment
+    // early, so the clock is read again after each wait.
+    while let Ok(left) = due.duration_since(now())
+        && !left.is_zero()
     {
-        over.timer.sleep(wait).await;
+        over.timer.sleep(left).await;
     }
     match app.fire(wake.job(), due).await {
         Ok(next) => next,
