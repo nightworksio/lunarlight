@@ -17,7 +17,8 @@ pub(crate) const PROPERTIES: &str =
     "ActiveState,ExecMainExitTimestampMonotonic,ExecMainStatus,FragmentPath,UnitFileState";
 
 /// The unit that has systemd keep `daemon` running, marked as `owner`'s: the
-/// text of `<name>.service`.
+/// text of `<name>.service`. One that is run [every](Daemon::every) so long
+/// is started by the [`timer`] beside it and by nothing else.
 ///
 /// Each word of the command line is quoted as systemd reads a quoted word:
 /// a `\`, a `"` and a control character behind a `\`, and the `%` of its
@@ -31,6 +32,7 @@ pub(crate) const PROPERTIES: &str =
 pub fn unit(daemon: &Daemon, owner: &Name, scope: Scope) -> Result<String, Error> {
     daemon.hold_variables()?;
     daemon.hold_account(scope)?;
+    let (turns, stops) = (daemon.turns()?, daemon.stops()?);
     let program = rooted("program", &daemon.program)?;
     // The program's own path is no word a variable is read in.
     let mut command = quoted("program", program, false)?;
@@ -43,7 +45,7 @@ pub fn unit(daemon: &Daemon, owner: &Name, scope: Scope) -> Result<String, Error
         format!("Description={}", plain("description", &daemon.description)?),
         String::new(),
         "[Service]".to_owned(),
-        "Type=exec".to_owned(),
+        format!("Type={}", if turns.is_some() { "oneshot" } else { "exec" }),
         format!("ExecStart={command}"),
     ];
     if let Some(directory) = &daemon.directory {
@@ -62,24 +64,64 @@ pub fn unit(daemon: &Daemon, owner: &Name, scope: Scope) -> Result<String, Error
         lines.push(format!("StandardOutput=append:{output}"));
         lines.push(format!("StandardError=append:{output}"));
     }
-    let restart = match daemon.restart {
-        Restart::OnFailure => "on-failure",
-        Restart::Always => "always",
-        Restart::Never => "no",
-    };
-    lines.push(format!("Restart={restart}"));
-    lines.push(format!("RestartSec={RESTART_SECONDS}"));
-    let wanted = match scope {
-        Scope::User => "default.target",
-        Scope::Machine => "multi-user.target",
-    };
-    lines.extend([
-        String::new(),
-        "[Install]".to_owned(),
-        format!("WantedBy={wanted}"),
-        String::new(),
-    ]);
+    if turns.is_none() {
+        let restart = match daemon.restart {
+            Restart::OnFailure => "on-failure",
+            Restart::Always => "always",
+            Restart::Never => "no",
+        };
+        lines.push(format!("Restart={restart}"));
+        lines.push(format!("RestartSec={RESTART_SECONDS}"));
+    }
+    if let Some(stops) = stops {
+        lines.push(format!("TimeoutStopSec={stops}"));
+    }
+    if turns.is_none() {
+        let wanted = match scope {
+            Scope::User => "default.target",
+            Scope::Machine => "multi-user.target",
+        };
+        lines.extend([
+            String::new(),
+            "[Install]".to_owned(),
+            format!("WantedBy={wanted}"),
+        ]);
+    }
+    lines.push(String::new());
     Ok(ours::unit(owner)?.mark(&lines.join("\n")))
+}
+
+/// The timer that has systemd run `daemon` [every](Daemon::every) so long,
+/// marked as `owner`'s: the text of `<name>.timer`, which goes beside the
+/// [`unit`]. There is none for a program that is kept running.
+///
+/// The first turn is as the timer starts, and each after it as long after the
+/// last one began. Unless it is told, systemd moves a turn by up to a minute
+/// to wake the machine less often, so it is told a second.
+///
+/// # Errors
+///
+/// [`Error::Unwritable`] for a time or a description that is not one a timer
+/// takes.
+pub fn timer(daemon: &Daemon, owner: &Name) -> Result<Option<String>, Error> {
+    let Some(turns) = daemon.turns()? else {
+        return Ok(None);
+    };
+    let description = plain("description", &daemon.description)?;
+    let text = format!(
+        "[Unit]
+Description={description}
+
+[Timer]
+OnActiveSec=0
+OnUnitActiveSec={turns}
+AccuracySec=1
+
+[Install]
+WantedBy=timers.target
+"
+    );
+    Ok(Some(ours::unit(owner)?.mark(&text)))
 }
 
 /// `text` as one quoted word, with each `$` doubled where `variables` are

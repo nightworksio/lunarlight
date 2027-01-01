@@ -17,14 +17,16 @@ pub enum Error {
     /// The manager has no way to do what is asked, so nothing is written
     /// that would leave it out in silence.
     Unsaid {
-        /// What it cannot do: `account`, `output`, `restart` or `variable`.
+        /// What it cannot do: `account`, `output`, `restart`, `stop` or
+        /// `variable`.
         what: &'static str,
     },
     /// A value holds what the definition has no spelling for, such as a
     /// line's end in a path.
     Unwritable {
         /// Which: `account`, `argument`, `description`, `directory`,
-        /// `length`, `output`, `person`, `program` or `variable`.
+        /// `every`, `length`, `output`, `person`, `program`, `stop` or
+        /// `variable`.
         what: &'static str,
     },
     /// A path is not absolute: a manager starts in no directory of the

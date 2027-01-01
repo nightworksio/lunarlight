@@ -21,6 +21,7 @@ use crate::state::State;
 pub fn property_list(daemon: &Daemon, owner: &Name, scope: Scope) -> Result<String, Error> {
     daemon.hold_variables()?;
     daemon.hold_account(scope)?;
+    let (turns, stops) = (daemon.turns()?, daemon.stops()?);
     let mut list = List(vec![
         "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">"
             .to_owned(),
@@ -61,7 +62,12 @@ pub fn property_list(daemon: &Daemon, owner: &Name, scope: Scope) -> Result<Stri
     }
     list.key("RunAtLoad");
     list.line(1, "<true/>");
+    if let Some(turns) = turns {
+        list.integer("StartInterval", turns);
+    }
     match daemon.restart {
+        // A turn comes by itself, and what ended is not kept alive between.
+        _ if turns.is_some() => {}
         Restart::Always => {
             list.key("KeepAlive");
             list.line(1, "<true/>");
@@ -74,6 +80,9 @@ pub fn property_list(daemon: &Daemon, owner: &Name, scope: Scope) -> Result<Stri
             list.line(1, "</dict>");
         }
         Restart::Never => {}
+    }
+    if let Some(stops) = stops {
+        list.integer(EXIT_TIME_OUT, stops);
     }
     list.line(0, "</dict>");
     list.line(0, "</plist>\n");
@@ -94,11 +103,31 @@ impl List {
         self.line(1, &format!("<key>{key}</key>"));
     }
 
+    /// `key` with the number `value`.
+    fn integer(&mut self, key: &str, value: u64) {
+        self.key(key);
+        self.line(1, &format!("<integer>{value}</integer>"));
+    }
+
     /// `key` with `value`, which is escaped.
     fn string(&mut self, key: &str, value: &str) {
         self.key(key);
         self.line(1, &format!("<string>{value}</string>"));
     }
+}
+
+/// What a property list names the seconds by that its program is given to
+/// stop.
+const EXIT_TIME_OUT: &str = "ExitTimeOut";
+
+/// The seconds `list` gives its program to stop, or launchd's own 20 where it
+/// says none.
+pub(crate) fn stops_within(list: &str) -> u64 {
+    list.split_once(&format!("<key>{EXIT_TIME_OUT}</key>"))
+        .and_then(|(_, rest)| rest.trim_start().strip_prefix("<integer>"))
+        .and_then(|rest| rest.split_once("</integer>"))
+        .and_then(|(seconds, _)| seconds.trim().parse().ok())
+        .unwrap_or(20)
 }
 
 /// What `launchctl print` says of a job, in lines of `name = value`. Only
@@ -123,5 +152,25 @@ pub fn printed(text: &str) -> State {
             .and_then(|code| code.split(':').next())
             .and_then(|code| code.parse().ok()),
         place: value("path").map(str::to_owned),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_time_a_list_gives_its_program_is_read_back_from_it() {
+        for (list, seconds) in [
+            ("<key>ExitTimeOut</key>\n\t<integer>45</integer>", 45),
+            ("<key>ExitTimeOut</key><integer> 5 </integer>", 5),
+            ("<key>ExitTimeOut</key><string>45</string>", 20),
+            ("<key>ExitTimeOut</key><integer>x</integer>", 20),
+            ("<key>ExitTimeOut</key><integer>45", 20),
+            ("<key>StartInterval</key><integer>45</integer>", 20),
+            ("", 20),
+        ] {
+            assert_eq!(stops_within(list), seconds, "{list}");
+        }
     }
 }
