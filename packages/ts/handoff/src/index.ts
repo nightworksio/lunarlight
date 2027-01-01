@@ -7,4 +7,5 @@
  */
 
 export { type Handoff, ModuleRequired, handoff } from './handoff.ts';
+export { type Holding, opened } from './holding.ts';
 export { type Detail, FAULT, Fault, type Own, through, translated } from './thrown.ts';
