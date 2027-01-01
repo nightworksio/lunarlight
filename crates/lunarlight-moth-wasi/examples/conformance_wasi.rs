@@ -9,7 +9,8 @@
 //! kept in the instance's memory, which no request finds again.
 //!
 //! `POST /after` leaves work for after its answer that waits for what never
-//! comes, which the host is to cut and say so in its log.
+//! comes, which the host is to cut and say so in its log. `POST /wake` has a
+//! job woken, which the host runs at no instant and says so there too.
 //!
 //! `GET /environment` answers the region the component's environment holds,
 //! as `wasi:cli` hands it over. Where the environment sets
@@ -20,11 +21,12 @@
 mod component {
     use std::error::Error;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::SystemTime;
 
     use http::StatusCode;
     use lunarlight_egress::{Outward, Policy};
     use lunarlight_files_s3::{Bucket, Credentials};
-    use lunarlight_moth::{After, App, Then, conformance};
+    use lunarlight_moth::{After, App, Response, Then, Wake, conformance};
     use lunarlight_moth_files::conformance::serving;
     use lunarlight_moth_wasi::Host;
     use lunarlight_port::Boxed;
@@ -53,6 +55,13 @@ mod component {
         StatusCode::ACCEPTED
     }
 
+    /// Wakes a job the host runs at no instant.
+    async fn wake() -> Response {
+        let mut answer = Response::new(b"woken".to_vec());
+        Wake::at("tick", SystemTime::UNIX_EPOCH).on(&mut answer);
+        answer
+    }
+
     fn app(host: &Host) -> Result<App<()>, Box<dyn Error>> {
         let told = host.var("CONFORMANCE_BUILD");
         assert!(
@@ -72,6 +81,7 @@ mod component {
         let bucket = Bucket::configured("notes", |name| host.var(name))?;
         let app = serving(app, host.files(&bucket, keys, http)?)?;
         let app = app.after(Lingering).post("/after", leave)?;
+        let app = app.post("/wake", wake)?;
         let app = app.get("/environment", move || {
             let environment = environment.clone();
             async move {

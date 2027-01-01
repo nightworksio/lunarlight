@@ -40,19 +40,40 @@ const lingered = async (send) => {
   return failures;
 };
 
+// A job that an answer wakes, which a host that waits for no instant runs at none: the
+// component says so.
+const UNWOKEN = "the job `tick` was to be woken, and is not: its host waits for no instant";
+const unwoken = async (send) => {
+  const before = log().length;
+  const { status, body } = await send({ method: "POST", path: "/wake", headers: [["host", "localhost"]], body: "" });
+  const told = () => log().slice(before).includes(UNWOKEN);
+  for (let tried = 0; tried < 50 && !told(); tried++) await new Promise((waited) => setTimeout(waited, 100));
+  const failures = [];
+  if (status !== 200 || body !== "woken") failures.push(`a request that wakes a job: ${status} ${body}`);
+  if (!told()) failures.push(`a job that is not woken is not told of: ${log().slice(before)}`);
+  return failures;
+};
+
 // The region the component's environment holds, as wasmtime was told it.
 const environed = async (send) => {
   const { status, body } = await send({ method: "GET", path: "/environment", headers: [["host", "localhost"]], body: "" });
   return status === 200 && body === REGION ? [] : [`the environment handed over: ${status} ${body}`];
 };
 
-// The shared suite, the work after an answer, the environment, and after them a
+// The shared suite, the work after an answer, a job one wakes, the environment, and
+// after them a
 // panic, which ends its instance.
 const asked = async (port) => {
   const send = overHttp(port);
   const held = { unwinds: false, clients: false, leave: leaving(port, () => log()) };
   const conforms = await conform(send, held);
-  return [...conforms, ...(await lingered(send)), ...(await environed(send)), ...(await panicked(send, () => log()))];
+  return [
+    ...conforms,
+    ...(await lingered(send)),
+    ...(await unwoken(send)),
+    ...(await environed(send)),
+    ...(await panicked(send, () => log())),
+  ];
 };
 
 // A component whose build panics before the application starts: its panic is a line
