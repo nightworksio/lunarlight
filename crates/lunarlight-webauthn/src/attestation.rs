@@ -41,7 +41,7 @@ mod packed;
 mod tpm;
 mod u2f;
 
-pub(crate) use android::{Description, KEY_DESCRIPTION};
+pub(crate) use android::described;
 pub(crate) use apple::{NONCE, nonce};
 
 /// The most statements a `compound` attestation carries: room for one of
