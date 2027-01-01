@@ -521,7 +521,7 @@ test('a playlist never shows what it says', () => {
         "Address { line: 3, role: 'attribute', tag: 'EXT-X-KEY', attribute: 'URI' }",
     );
     expect(JSON.stringify(read('#EXTM3U\n#EXT-X-VERSION:9'))).toBe(
-        '{"kind":"multivariant","version":"9","tags":2,"addresses":0,"skipped":0,"variables":0}',
+        '{"kind":"either","version":"9","tags":2,"addresses":0,"skipped":0,"variables":0}',
     );
     expect(inspect(new Options({ address: AT }))).not.toContain('door');
 });
