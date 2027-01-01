@@ -123,6 +123,7 @@ async fn an_application_that_writes_webhooks_and_sends_none_does_not_start() {
         "the application lacks what its routes take: POST /orders takes \
          the webhooks it sends, which `AppWebhooks::run_webhooks` gives"
     );
+    http.finish().unwrap();
 }
 
 #[tokio::test]
