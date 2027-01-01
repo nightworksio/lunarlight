@@ -256,6 +256,20 @@ fn a_sign_in_is_finished_once_with_its_verifier_and_its_nonce() {
 }
 
 #[test]
+fn a_sign_in_begun_at_one_provider_is_finished_at_another_made_anew() {
+    let ports = Ports::seeded(1);
+    let begun = begun(&ports, &provider());
+    let moved = "https://id.example/moved/token";
+    let client = oauth::Client::basic(CLIENT, Secret::new("client-secret".to_owned()));
+    let anew = Provider::new(client, AUTHORIZE, moved, REDIRECT).openid(Rules::new(ISSUER, CLIENT));
+    let token = id_token(begun.nonce.as_deref());
+    let http = ScriptedHttp::default().answering(Method::Post, moved, granted(Some(&token)));
+    let signed_in = finished(&ports, &anew, &http, &coded(&begun)).unwrap();
+    assert_eq!(signed_in.subject(), Some("person-1"));
+    http.finish().unwrap();
+}
+
+#[test]
 fn a_sign_in_is_finished_with_keys_that_are_fetched_once_and_kept() {
     let ports = Ports::seeded(1);
     let (provider, keys) = (provider(), kept());

@@ -101,12 +101,14 @@ fn an_answer_that_is_no_success_is_named_by_how_it_failed() {
         read(&moved, "person-1").unwrap_err(),
         unread(oauth::Reason::Refused)
     );
-    for busy in [429, 503] {
-        let busy = answer(busy, "");
-        assert_eq!(
-            read(&busy, "person-1").unwrap_err(),
-            unread(oauth::Reason::Busy)
-        );
+    for (status, reason) in [
+        (429, oauth::Reason::RateLimited),
+        (503, oauth::Reason::Busy),
+        (199, oauth::Reason::Refused),
+        (300, oauth::Reason::Refused),
+    ] {
+        let waiting = answer(status, "");
+        assert_eq!(read(&waiting, "person-1").unwrap_err(), unread(reason));
     }
 }
 

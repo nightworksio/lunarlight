@@ -312,7 +312,7 @@ impl Provider {
             .await?;
         let wait = match polling.read(response) {
             Ok(None) => polling.interval(),
-            Err(error) if error.reason() == oauth::Reason::Busy => {
+            Err(error) if error.reason().is_wait() => {
                 let waited = polling.timed_out();
                 error
                     .retry_after()

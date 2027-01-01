@@ -57,6 +57,39 @@ pub(crate) type Issued = (Option<Secret<String>>, Option<Secret<String>>);
 /// A provider a person signs in at: the client the application is to it,
 /// its endpoints, the address it sends the browser back to, and, for
 /// `OpenID` Connect, the rules its ID tokens are held to.
+///
+/// It is settings and nothing else: what a sign-in needs between its two
+/// requests, and the count each client is held to, are in the store. So one
+/// may be made for the whole program or anew for each request, which copies
+/// a few short texts, and a sign-in begun at one is finished at another that
+/// keeps its sign-ins below the same [`prefix`](Self::prefix) and under the
+/// same [`cookie`](Self::cookie).
+///
+/// An application that keeps a provider's metadata fresh, as
+/// [`oauth::ProviderMetadata`] does, makes one from the metadata it is
+/// answered for each sign-in, and so follows an endpoint the provider moves.
+/// The provider's keys are the one thing that is not made anew: a
+/// [`oauth::ProviderKeys`] holds what it fetched, so it is kept for the
+/// program, and another is made only where the metadata names another
+/// `jwks_uri`.
+///
+/// ```
+/// use lunarlight_oauth::{Client, Error, Metadata};
+/// use lunarlight_openid::Rules;
+/// use lunarlight_signin::Provider;
+///
+/// /// The provider `metadata` describes, for one sign-in.
+/// fn provider(client: &Client, metadata: &Metadata) -> Result<Provider, Error> {
+///     let needed = |endpoint: Option<&str>| {
+///         endpoint.map(str::to_owned).ok_or(lunarlight_oauth::Reason::Malformed)
+///     };
+///     let authorization = needed(metadata.authorization_endpoint())?;
+///     let token = needed(metadata.token_endpoint())?;
+///     let back = "https://notes.example/signed-in";
+///     Ok(Provider::new(client.clone(), &authorization, &token, back)
+///         .openid(Rules::new(metadata.issuer(), "notes")))
+/// }
+/// ```
 #[derive(Clone)]
 pub struct Provider {
     pub(crate) client: oauth::Client,
