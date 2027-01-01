@@ -40,16 +40,15 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, whole_second, whole_seconds};
-use lunarlight_crypto::jws::Compact;
+use lunarlight_crypto::jws::{Compact, claimed_instant, claimed_whole};
 use lunarlight_crypto::{Algorithm, Hash, JwkSet, Verifier};
 use lunarlight_encoding::encode_base64url;
+use lunarlight_json::strict::{Mark, unique_bounded};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
 use crate::refused::{Refused, Timing};
-use crate::{
-    FEWEST_RSA_BITS, ID, MOST_TOKEN_BYTES, instant, pattern, refused, signed, time, whole,
-};
+use crate::{FEWEST_RSA_BITS, ID, MOST_TOKEN_BYTES, pattern, refused};
 
 /// What a refusal of a token that is not in its form names.
 const WHAT: &str = "id_token";
@@ -329,8 +328,16 @@ impl Rules {
         clock: &impl Clock,
     ) -> Result<IdToken, Refused> {
         let (token, claims, algorithm) = self.read(token)?;
-        let floor = (algorithm, self.fewest_rsa_bits);
-        signed(verifier, &token, keys, floor, WHAT).await?;
+        token
+            .verify_among(
+                verifier,
+                keys,
+                algorithm,
+                FEWEST_RSA_BITS,
+                self.fewest_rsa_bits,
+            )
+            .await
+            .map_err(|error| refused(error, WHAT))?;
         let until = self.believed(&claims, algorithm, clock.now())?;
         let issuer = claims
             .get("iss")
@@ -396,7 +403,7 @@ impl Rules {
     ) -> Result<(Compact<'t>, Map<String, Value>, Algorithm), Refused> {
         let token =
             Compact::read_within(token, MOST_TOKEN_BYTES).map_err(|error| refused(error, WHAT))?;
-        let Ok(Value::Object(claims)) = crate::unique::read(token.payload()) else {
+        let Ok(Value::Object(claims)) = unique_bounded(token.payload(), Mark::Refused) else {
             return Err(Refused::Malformed {
                 what: WHAT.to_owned(),
             });
@@ -547,7 +554,7 @@ impl Rules {
         };
         let valid = claims
             .get("nbf")
-            .map(|valid| instant(valid).ok_or(outside(Timing::NotWhole)))
+            .map(|valid| claimed_instant(valid).ok_or(outside(Timing::NotWhole)))
             .transpose()?;
         let until = expires.saturating_add(leeway);
         let latest = now.saturating_add(leeway);
@@ -711,12 +718,18 @@ fn half_hash(algorithm: Algorithm, issued: &Secret<String>) -> Secret<String> {
     Secret::new(encode_base64url(half))
 }
 
+/// The time `claim` says, as [`claimed_instant`] reads it: `missing` where
+/// it is not there, and [`Timing::NotWhole`] where it is and is no time.
+fn time(claim: Option<&Value>, missing: Timing) -> Result<i64, Timing> {
+    claimed_instant(claim.ok_or(missing)?).ok_or(Timing::NotWhole)
+}
+
 /// The claim `name` of `claims`, as text the way a pattern reads it.
 fn claim(claims: &Map<String, Value>, name: &str) -> Option<String> {
     match claims.get(name)? {
         Value::String(text) => Some(text.clone()),
         Value::Bool(flag) => Some(flag.to_string()),
-        number => whole(number).map(|number| number.to_string()),
+        number => claimed_whole(number).map(|number| number.to_string()),
     }
 }
 
