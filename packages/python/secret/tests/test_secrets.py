@@ -33,6 +33,7 @@ from lunarlight.secret import (
     redaction,
     without_secrets,
 )
+from lunarlight.secret._secret import _Redacted
 from lunarlight_native import Fault
 from lunarlight_testing import Offsetless, raising
 
@@ -114,6 +115,21 @@ def test_a_secret_is_not_pickled() -> None:
                 pickle.dumps(value, protocol)
 
 
+def test_no_way_pickle_asks_for_a_secret_answers() -> None:
+    for asked in (object.__reduce__, object.__reduce_ex__, object.__getstate__):
+        name = asked.__name__
+        with pytest.raises(TypeError, match="a Secret is not pickled"):
+            getattr(Secret(VALUE), name)(*([4] if name == "__reduce_ex__" else []))
+
+
+def test_what_says_no_redaction_of_its_own_is_shown_as_nothing() -> None:
+    class Silent(_Redacted):
+        __slots__ = ()
+
+    with pytest.raises(NotImplementedError):
+        str(Silent())
+
+
 def test_a_copy_is_the_secret_itself() -> None:
     for value in every():
         assert copy.copy(value) is value
@@ -139,8 +155,24 @@ def test_a_secret_is_not_changed_nor_extended() -> None:
     address = Login("postgres", f"app:{VALUE}", "@db/app")
     with pytest.raises(AttributeError):
         address._rest = "x"
+    with pytest.raises(AttributeError):
+        del address._rest
     with pytest.raises(TypeError):
         extend(Login)
+
+    text = SecretText(["Bearer ", secret])
+    with pytest.raises(AttributeError):
+        text._segments = ()
+    with pytest.raises(AttributeError):
+        del text._segments
+    with pytest.raises(TypeError):
+        extend(SecretText)
+
+    key = Key(secret)
+    with pytest.raises(AttributeError, match="a Key is not changed"):
+        key.other = "x"
+    with pytest.raises(AttributeError, match="a Key is not changed"):
+        del key.other  # type: ignore[attr-defined]
 
 
 def test_the_value_leaves_through_expose() -> None:

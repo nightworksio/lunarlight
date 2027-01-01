@@ -105,3 +105,16 @@ def test_what_the_rules_withhold_a_strict_reading_withholds_too() -> None:
         more = strict.path_without_credentials(path).split("/")
         assert len(shown) == len(more), path
         assert all(part in (REDACTED, held) for part, held in zip(more, shown, strict=True)), path
+
+
+def test_a_withholder_says_its_marker() -> None:
+    assert Withholder().marker == REDACTED
+    named = Withholder.of("(set)")
+    assert named is not None
+    assert named.marker == "(set)"
+
+
+@pytest.mark.parametrize(("most", "raised"), [(True, TypeError), ("4", TypeError), (1.5, TypeError), (-1, ValueError)])
+def test_the_most_characters_of_an_excerpt_is_a_count(most: int, raised: type[Exception]) -> None:
+    with pytest.raises(raised, match="the most characters of an excerpt"):
+        excerpt("a", most)

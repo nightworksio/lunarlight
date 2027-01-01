@@ -21,10 +21,13 @@ from lunarlight.problem import (
     Said,
     State,
     Step,
+    _Answer,
+    _Written,
     document,
     explained,
     folded,
 )
+from lunarlight_native import Failure, _native
 from lunarlight_testing import raising, tables
 
 SHIPPED = Declared(
@@ -161,3 +164,17 @@ def test_a_wait_that_is_past_is_none_and_a_count_is_whole() -> None:
     retry = Retry(3)
     with pytest.raises(ValueError, match="cannot be read"):
         retry.after(-1)
+
+
+def test_what_is_on_its_way_prints_without_what_it_holds() -> None:
+    assert repr(_Written(held=VALUE)) == "{...}"
+    assert repr(_Answer(VALUE)) == "'...'"
+
+
+def test_a_question_the_engine_cannot_read_is_a_value_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuses(_: str) -> bool:
+        raise Failure('{"kind": "request", "message": "unread", "detail": {}}')
+
+    monkeypatch.setattr(_native, "problem_explained", refuses)
+    with pytest.raises(ValueError, match="unread"):
+        explained(SHIPPED)
