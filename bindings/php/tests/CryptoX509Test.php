@@ -165,7 +165,8 @@ final class CryptoX509Test extends TestCase
 
         self::assertTrue($issued->key()->equals($certified));
         self::assertSame($holder->subject()->der(), $issued->issuer()->der());
-        new Check([$holder], new DateTimeImmutable('@' . $issued->notBefore()))->verify([$issued]);
+        // At a moment the root holds too, as it is held to its own dates.
+        new Check([$holder], new DateTimeImmutable('@' . $holder->notBefore()))->verify([$issued]);
 
         $constraints = $holder->nameConstraints() ?? self::fail('the authority is constrained');
         $constraints->permits($issued);
