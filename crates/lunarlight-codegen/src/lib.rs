@@ -139,7 +139,7 @@ mod writer;
 pub use doc::{inert, span};
 pub use generate::{
     Collided, Collision, File, Generator, Objects, Opened, Shown, Unkept, Unread, WIDTHS,
-    named_objects, names, objects,
+    named_objects, names,
 };
 pub use language::Language;
 pub use literal::{Quote, Style};
