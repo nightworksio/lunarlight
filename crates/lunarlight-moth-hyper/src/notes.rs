@@ -99,6 +99,8 @@ impl Seldom {
 mod tests {
     use std::time::Duration;
 
+    use lunarlight_testkit::Program;
+
     use super::*;
     use crate::testing::kept;
 
@@ -156,12 +158,32 @@ mod tests {
         assert!(written.lock().unwrap().is_empty());
     }
 
+    /// What the next test writes to the standard error.
+    const WRITTEN: &str = "a line of the host's own tests";
+
+    /// The standard error is the process's own, so the next test is run again by
+    /// itself, as a program whose standard error is read.
+    #[test]
+    fn a_line_of_the_host_s_is_on_the_standard_error_of_its_process() {
+        let ran = Program::new(std::env::current_exe().unwrap())
+            .arguments([
+                "--exact",
+                "notes::tests::the_host_writes_a_line_each_through_every_rule_that_ships",
+                "--nocapture",
+            ])
+            .ran("")
+            .unwrap();
+        assert!(ran.status.success(), "{ran:?}");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(said.contains(WRITTEN), "{said}");
+    }
+
     #[test]
     fn the_host_writes_a_line_each_through_every_rule_that_ships() {
         let notes = Notes::new();
         assert!(notes.redactor.is_some());
         assert!(Notes::default().redactor.is_some(), "as a default does");
-        notes.write(Level::Debug, "a line of the host's own tests");
+        notes.write(Level::Debug, WRITTEN);
         let mut out = Vec::new();
         host_line(None, Level::Info, "written as it is").write_to(&mut out);
         host_line(None, Level::Info, "and again").write_to(&mut out);
