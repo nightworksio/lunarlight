@@ -98,6 +98,9 @@ mod heights;
 mod keeping;
 mod leaving;
 mod list;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod notice;
 mod plan;
 #[cfg(feature = "problem")]

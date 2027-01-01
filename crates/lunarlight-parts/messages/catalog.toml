@@ -1,0 +1,16 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "parts"
+# What a problem says to whoever called, in English.
+sentences = ["explained"]
+
+[features]
+explained = ["problem"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/parts/src/messages.ts"
+groups = ["kind", "placed"]
