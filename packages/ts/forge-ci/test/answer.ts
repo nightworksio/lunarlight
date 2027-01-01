@@ -147,6 +147,7 @@ function required(found: Required | undefined): unknown {
               protected: found.protected(),
               merge_queue: found.mergeQueue(),
               merge_queue_method: found.mergeQueueMethod() ?? null,
+              whole: found.whole(),
           };
 }
 
@@ -157,7 +158,14 @@ function verified(found: Commit | undefined): unknown {
 
 /** The runs `value` asks for. */
 function runQuery(value: unknown): RunQuery {
-    const asked = fields(value, ['status', 'scope', 'event', 'branch', 'head_sha']);
+    const asked = fields(value, [
+        'status',
+        'scope',
+        'event',
+        'branch',
+        'head_sha',
+        'last_changed_first',
+    ]);
     const named = (name: string) => (asked[name] === undefined ? undefined : text(asked[name]));
     let query = new RunQuery();
     const status = named('status');
@@ -169,6 +177,7 @@ function runQuery(value: unknown): RunQuery {
     query = scope === undefined ? query : query.scope(scope);
     query = event === undefined ? query : query.event(event);
     query = branch === undefined ? query : query.branch(branch);
+    query = asked['last_changed_first'] === true ? query.lastChangedFirst() : query;
     return sha === undefined ? query : query.headSha(sha);
 }
 
