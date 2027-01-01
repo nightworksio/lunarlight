@@ -13,7 +13,7 @@ import sys
 from typing import Any
 
 from wasmtime import Engine, Store, WasiConfig
-from wasmtime.component import Component, Func, Instance, Linker, Record, ResourceAny
+from wasmtime.component import Component, Func, Instance, Linker, Record, ResourceAny, Variant
 
 PACKAGE = "nightworksio:lunarlight"
 # The version of the world (wit/world.wit), which is not the engines' own.
@@ -57,12 +57,17 @@ class Lunarlight:
 
 
 def answered(result: Any) -> Any:
-    """The value of a result, or its failure as this host's error: a failure
-    is the record of a kind and a message alone."""
-    if isinstance(result, Record) and set(vars(result)) == {"kind", "message"}:
-        failure: Any = result
-        raise ValueError(failure.message)
-    return result
+    """The value of a result, or its failure as this host's error. A result
+    whose values are both records is tagged with which of the two it is, and
+    any other is the value itself, where a failure is the one record of a kind
+    and a message."""
+    value: Any = result
+    failed = isinstance(value, Record) and {"kind", "message"} <= set(vars(value))
+    if isinstance(result, Variant):
+        value, failed = result.payload, result.tag == "err"
+    if failed:
+        raise ValueError(value.message)
+    return value
 
 
 def redacted(lunarlight: Lunarlight, text: str) -> str:
@@ -95,14 +100,12 @@ def dialled(lunarlight: Lunarlight, host: str, names: dict[str, list[str]]) -> l
     dial = record(host=host, port=443, tls=True, cleartext=False, held=None)
     step = lunarlight.call("egress", "[method]policy.dialing", policy, dial, [])
     # A step that is a resource asks this host what a name stands for, and
-    # one that is not is the result, tagged as both of its values are records.
+    # one that is not is the result.
     while isinstance(step, ResourceAny):
         name = lunarlight.call("egress", "[method]dialing-lookup.host", step)
         step = lunarlight.call("egress", "[static]dialing-lookup.answer", step, names.get(name, "unresolved"))
     policy.drop(lunarlight.store)
-    if step.tag == "err":
-        raise ValueError(step.payload.message)
-    return step.payload.addresses
+    return answered(step).addresses
 
 
 def main() -> None:
