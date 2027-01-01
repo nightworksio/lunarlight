@@ -148,12 +148,7 @@ func (p *RelyingParty) String() string {
 // its challenge drawn from random.
 func begun(ctx context.Context, name string, request map[string]any, random []byte) (Begun, error) {
 	made, err := native.Run(ctx, component, func(f *native.Frame) (Begun, error) {
-		if _, err := f.Call(name, f.JSON(request), f.Bytes(random), f.OutBuffer()); err != nil {
-			return Begun{}, err
-		}
-		var read Begun
-		err := f.TakeJSON(&read)
-		return read, err
+		return native.JSONOf[Begun](f, name, f.JSON(request), f.Bytes(random))
 	})
 	return made, raised(err)
 }
@@ -183,12 +178,7 @@ func (p *RelyingParty) BeginAuthentication(ctx context.Context, now time.Time, r
 // asks.
 func finish(ctx context.Context, name string, request map[string]any) (finished, error) {
 	done, err := native.Run(ctx, component, func(f *native.Frame) (finished, error) {
-		if _, err := f.Call(name, f.JSON(request), f.OutBuffer()); err != nil {
-			return finished{}, err
-		}
-		var read finished
-		err := f.TakeJSON(&read)
-		return read, err
+		return native.JSONOf[finished](f, name, f.JSON(request))
 	})
 	return done, raised(err)
 }
@@ -228,10 +218,7 @@ func (p *RelyingParty) FinishAuthentication(ctx context.Context, ceremony, respo
 // written again as the crate writes it.
 func again(ctx context.Context, name, written string) (string, error) {
 	text, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call(name, f.Text(written), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf(name, f.Text(written))
 	})
 	return text, raised(err)
 }
