@@ -37,8 +37,8 @@ fn redact_check_shape(shape: &str) -> PyResult<()> {
 /// and its spelling is handed back as a text of its own.
 #[pyfunction]
 #[pyo3(signature = (spelling, value, name=None))]
-fn redact_spelled(spelling: &str, value: String, name: Option<String>) -> PyResult<String> {
-    let value = Secret::of_text(value, name.as_deref());
+fn redact_spelled(spelling: &str, value: String, name: Option<&str>) -> PyResult<String> {
+    let value = Secret::of_text(value, name);
     guarded(|| bridge::spelled(spelling, &value)).map(|spelled| text(&spelled))
 }
 
@@ -47,12 +47,8 @@ fn redact_spelled(spelling: &str, value: String, name: Option<String>) -> PyResu
 /// `either_case`, as a list of texts, none inside JSON.
 #[pyfunction]
 #[pyo3(signature = (value, either_case, name=None))]
-fn redact_spellings(
-    value: String,
-    either_case: bool,
-    name: Option<String>,
-) -> PyResult<Vec<String>> {
-    let value = Secret::of_text(value, name.as_deref());
+fn redact_spellings(value: String, either_case: bool, name: Option<&str>) -> PyResult<Vec<String>> {
+    let value = Secret::of_text(value, name);
     guarded(|| bridge::spellings(&value, either_case)).map(|spelled| texts(&spelled))
 }
 
