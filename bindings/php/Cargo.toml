@@ -47,6 +47,7 @@ lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-ical = { path = "../../crates/lunarlight-ical" }
 lunarlight-ident = { path = "../../crates/lunarlight-ident" }
+lunarlight-idna = { path = "../../crates/lunarlight-idna" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
@@ -67,6 +68,7 @@ lunarlight-said = { path = "../../crates/lunarlight-said" }
 lunarlight-schedule = { path = "../../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
+lunarlight-slack = { path = "../../crates/lunarlight-slack" }
 lunarlight-socket = { path = "../../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../../crates/lunarlight-statement" }
@@ -218,7 +220,7 @@ egress-tokio = ["dep:lunarlight-egress-tokio", "egress", "socket"]
 # the time as PHP's dates, waiting as `backoff`'s backoffs say, their waits
 # spread by draws from the caller's randomizer as `crypto` draws, and
 # Slack's request for a connection and its answer `http`'s.
-gateway = ["dep:lunarlight-gateway", "backoff", "crypto", "http"]
+gateway = ["dep:lunarlight-gateway", "dep:lunarlight-slack", "backoff", "crypto", "http"]
 # Globs, what their wildcards took of a path, and paths kept below their
 # root, matched and written as the crate matches and writes them.
 glob = ["dep:lunarlight-glob"]
@@ -261,7 +263,7 @@ locale = ["dep:lunarlight-locale"]
 # Messages written as RFC 5322 writes them, dated by PHP's dates, an SMTP
 # dialogue that does no I/O, its credentials `secret`'s, and a message
 # handed to a mail provider's HTTP API as `http`'s requests and answers.
-mail = ["dep:lunarlight-mail", "lunarlight-mail/vendors", "http"]
+mail = ["dep:lunarlight-idna", "dep:lunarlight-mail", "lunarlight-mail/vendors", "http"]
 # Two maps merged by their keys and two texts by their lines, over what both
 # started from, as the crate merges them.
 merge = ["dep:lunarlight-merge"]
@@ -478,6 +480,7 @@ lunarlight-glob = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ident = { workspace = true, optional = true }
+lunarlight-idna = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
@@ -504,6 +507,7 @@ lunarlight-said.workspace = true
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
+lunarlight-slack = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }

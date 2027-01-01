@@ -121,7 +121,7 @@ pub struct Session {
 impl Session {
     /// Where a session asks for a connection unless its settings say
     /// otherwise.
-    const API: &str = slack::API;
+    const API: &str = lunarlight_slack::API;
 
     /// The domain a session connects under unless its settings say
     /// otherwise.
