@@ -102,9 +102,10 @@ and its implementations; the other values are in [L1 values](l1.md) and
   says so; a certificate signed under RSASSA-PSS is read and signs nothing
   a chain is checked with, as no authenticator or root checked here signs
   under it, and it is checked once one does; and a root alone, or another
-  issue of it, vouches for no key. The roots are held to no dates: a trust
-  anchor is a name and a key the caller chose, not a certificate the chain
-  relies on for its validity, so one past its dates still anchors. A JWS
+  issue of it, vouches for no key. A root is held to the length of path it
+  allows too (`path_too_long`, after its dates), as RFC 5937 has a reader
+  apply an anchor's constraints, counting no certificate issued under its
+  own name. A JWS
   carrying `x5c` is checked by its
   first certificate once the chain holds (`Compact::verify_chained`).
 - `Certificate::alternative_names` reads the names a certificate is made
@@ -157,6 +158,18 @@ and its implementations; the other values are in [L1 values](l1.md) and
   the SHA-256 of its bits (RFC 7093). It signs under RSASSA-PKCS1-v1_5,
   ECDSA or Ed25519, as the key fits, and refuses as `no_name`, `name`,
   `common_name`, `dates` or `algorithm`; `x509/make/` vectors.
+- `x509::SelfSignedAuthority` makes an authority of the caller's own, signed
+  by its own key, its subject its common name alone. `permitting` names the
+  hosts it may vouch for, each with what is below it, in critical name
+  constraints, and `of_any_name` is asked for where it may vouch for any; it
+  allows no authority below it unless `with_path_length` says so, in critical
+  basic constraints; and its key signs certificates and revocation lists
+  alone. It refuses as `common_name`, `name`, `unreadable_constraints` (no
+  name permitted, or more than are read), `dates` or `algorithm`. The names
+  are names in DNS, so an address is not held by them. `x509/authority/`
+  vectors, and `x509/chain/own-authority-*`, each of which `openssl verify`
+  answers the same; webpki is asked them too, which holds a root to its
+  names and keeps nothing of its path length.
 - `x509::Authority` is an authority the caller holds, its certificate and
   its key, and `issue` the certificate a `SelfSigned` asks for, for the key
   of another. The bytes are those a certificate signed by its own key has,
@@ -470,7 +483,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   TypeScript adapter package every case of `sign/`, `verify/`, `seal/`,
   `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
   `coded-seal/`, `coded-open/`, `x509/chain/`, `x509/make/`,
-  `x509/issue/`, `pkcs12/`, `pkcs12-read/`, `drawn/`,
+  `x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `drawn/`,
   `hmac/` and `hmac-holds/`, the HMAC under a `SharedKey` (`hmac` and
   `hmacHolds`) asked of WebCrypto as every other signature is, so it
   answers with a promise where the crate's is computed at once, and an
