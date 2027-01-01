@@ -2,12 +2,15 @@
 //!
 //! # The shape of a vector
 //!
-//! A case below `systemd/`, `launchd/` or `task/` is a program's definition
-//! written for that manager. `input` holds its `name`, its `owner`, its
+//! A case below `systemd/`, `timer/`, `launchd/` or `task/` is a program's
+//! definition written for that manager, `timer/` the one of systemd's that
+//! says when it is run, which is `null` for a program kept running. `input` holds its `name`, its `owner`, its
 //! `program` and its `scope`, `user` or `machine`, and may hold a
 //! `description`, `arguments`, `variables`, each a name and a value, a
 //! `directory`, an `account`, an `output`, and a `restart`: `on_failure`
-//! unless it says `always` or `never`. A task of a user's holds the `person`
+//! unless it says `always` or `never`. `every` is the seconds between two turns
+//! of one that is run again and again, and `stop` those it is given to stop. A
+//! task of a user's holds the `person`
 //! too. `expect` is `{ "ok": … }`, the whole text, to the byte, or
 //! `{ "error", "what" }`: the kind of the refusal by name, and the value it
 //! names, where it names one.
@@ -25,10 +28,13 @@
 //!
 //! The definitions were written by a second implementation, apart from the
 //! crate's. macOS's `plutil` read each property list, and gave the arguments
-//! and the variables back as they went in.
+//! and the variables back as they went in. The cases of `every`, `stop` and
+//! `timer/` were made from those, by hand.
 
 #[cfg(test)]
 mod runner {
+    use std::time::Duration;
+
     use lunarlight_daemon::{Daemon, Error, Name, Restart, Scope, State, launchd, systemd, task};
     use lunarlight_testkit::vectors::{Vector, unhex};
     use serde::Deserialize;
@@ -58,6 +64,8 @@ mod runner {
         account: Option<String>,
         output: Option<String>,
         restart: Option<String>,
+        every: Option<u64>,
+        stop: Option<u64>,
     }
 
     /// What a manager said, one of the two.
@@ -113,21 +121,28 @@ mod runner {
             if let Some(output) = &self.output {
                 daemon = daemon.output(output);
             }
+            if let Some(every) = self.every {
+                daemon = daemon.every(Duration::from_secs(every));
+            }
+            if let Some(stop) = self.stop {
+                daemon = daemon.stops_within(Duration::from_secs(stop));
+            }
             Ok(daemon)
         }
 
-        fn written(&self, manager: &str) -> Result<String, Error> {
+        fn written(&self, manager: &str) -> Result<Option<String>, Error> {
             let daemon = self.daemon()?;
             let owner = Name::new(&self.owner)?;
             match manager {
-                "systemd" => systemd::unit(&daemon, &owner, self.scope()),
-                "launchd" => launchd::property_list(&daemon, &owner, self.scope()),
+                "timer" => systemd::timer(&daemon, &owner),
+                "systemd" => systemd::unit(&daemon, &owner, self.scope()).map(Some),
+                "launchd" => launchd::property_list(&daemon, &owner, self.scope()).map(Some),
                 "task" => {
                     let whom = match self.scope() {
                         Scope::User => task::For::Person(self.person.as_deref().unwrap()),
                         Scope::Machine => task::For::Machine,
                     };
-                    task::task(&daemon, &owner, whom)
+                    task::task(&daemon, &owner, whom).map(Some)
                 }
                 other => panic!("{other} is no manager"),
             }
@@ -157,7 +172,7 @@ mod runner {
     fn answer(case: &str, input: &Input) -> Json {
         let kind = case.split('/').next().unwrap_or_default();
         match (kind, input) {
-            ("systemd" | "launchd" | "task", Input::Definition(definition)) => {
+            ("systemd" | "timer" | "launchd" | "task", Input::Definition(definition)) => {
                 match definition.written(kind) {
                     Ok(text) => json!({ "ok": text }),
                     Err(error) => refusal(error),

@@ -9,7 +9,7 @@ use lunarlight_files::{Below, Files, FilesErrorKind, Kept};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::commands::{Commands, Program, Ran};
-use crate::daemon::{Daemon, Name, Scope};
+use crate::daemon::{Daemon, Name, STOPS, Scope};
 use crate::error::{DaemonError, Error};
 use crate::manager::Manager;
 use crate::state::State;
@@ -28,9 +28,20 @@ const MOST_SAID: usize = 400;
 /// How long is waited between two looks at a program that was told to stop.
 const PAUSE: Duration = Duration::from_millis(500);
 
-/// How often it is looked at. A manager kills a program that does not stop:
-/// launchd after 20 seconds.
-const LOOKS: u32 = 60;
+/// How many looks a second has.
+const LOOKS_A_SECOND: u32 = 2;
+
+/// How long a program is looked at past the time it is given to stop, and how
+/// long Task Scheduler is given in all, in seconds. A manager kills a program
+/// that does not stop.
+const PAST: u32 = 10;
+const ENDS: u32 = 30;
+
+/// What a file of a unit that is run ends in, of one that says when, and of a
+/// property list.
+const SERVICE: &str = "service";
+const TIMER: &str = "timer";
+const LIST: &str = "plist";
 
 /// What `launchctl` ends with where it knows no such job, and no such person
 /// that is signed in.
@@ -60,6 +71,8 @@ pub enum Whose {
     /// The caller's, and somebody changed it since. Task Scheduler does not
     /// tell.
     Changed,
+    /// The caller's, as [`Installer::adopting`] says of one without a mark.
+    Earlier,
     /// Somebody else's.
     Foreign,
 }
@@ -84,12 +97,47 @@ pub enum Installed {
     Same,
 }
 
+impl Installed {
+    /// What two files of one program came to together.
+    fn with(self, other: Self) -> Self {
+        if self == other { self } else { Self::Replaced }
+    }
+}
+
+/// One file of a program's definition.
+#[derive(Clone, Copy)]
+struct File<'n> {
+    name: &'n Name,
+    ends: &'static str,
+}
+
+impl<'n> File<'n> {
+    /// The timer beside the unit `name`.
+    const fn timer(name: &'n Name) -> Self {
+        Self { name, ends: TIMER }
+    }
+}
+
+impl fmt::Display for File<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}", self.name, self.ends)
+    }
+}
+
+/// A definition that is the owner's to write over and remove.
+struct Held {
+    text: String,
+    /// Whether it is one the caller says an earlier version wrote.
+    earlier: bool,
+}
+
 /// What installs programs with one manager, asks after them and takes them
 /// away, for one owner.
 ///
 /// A definition carries the owner's name and a digest. Under a name that has
 /// a definition without them, or one somebody changed since, nothing is
-/// written, stopped or removed.
+/// written, stopped or removed, unless the caller says of that one that it is
+/// theirs.
 ///
 /// Each step may be done again: installing or removing a program after a
 /// failure half way goes on from what it finds.
@@ -101,6 +149,8 @@ pub struct Installer<F, C, T> {
     commands: C,
     timer: T,
     over_changes: bool,
+    /// What the caller knows its earlier definitions by: a name, and a line.
+    earlier: Vec<(Name, String)>,
 }
 
 /// Its ports are not shown.
@@ -138,7 +188,30 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
             commands,
             timer,
             over_changes: false,
+            earlier: Vec::new(),
         }
+    }
+
+    /// The same, taking a definition under `name` that carries no mark for
+    /// the owner's own where it holds `line`: one an earlier version of the
+    /// program installed, before this crate wrote them. It is replaced and
+    /// removed as one with a mark is.
+    ///
+    /// `line` is a whole line of it, what stands before and after it apart,
+    /// that nobody else's would hold: `Description=Acme's agent` in a unit,
+    /// `<string>/opt/acme/agent</string>` in a property list,
+    /// `<Command>C:\Acme\agent.exe</Command>` in a task, which is read in
+    /// ASCII alone. A line of nothing is held by none. It may be said more
+    /// than once, for lines that changed between versions, and any of those
+    /// said of a name is enough.
+    ///
+    /// Nothing else is taken over by it: no definition under another name,
+    /// none that carries the mark of another owner, no link, and none in
+    /// another directory, as a package's is.
+    #[must_use]
+    pub fn adopting(mut self, name: Name, line: impl Into<String>) -> Self {
+        self.earlier.push((name, line.into()));
+        self
     }
 
     /// The same, writing over and removing a definition of the owner's that
@@ -154,6 +227,10 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
     /// Writes the definition of `daemon`, has the manager read it, and
     /// starts the program. One that is there as it is said is left running,
     /// and started where it does not run.
+    ///
+    /// One that is run [every](Daemon::every) so long is run once as it is
+    /// installed, and one that is there as it is said is left to its turns.
+    /// For systemd it is two files, its unit and the timer beside it.
     ///
     /// The program of a definition that differs is stopped before the new
     /// one is written. So a call that fails half way leaves none that runs
@@ -178,18 +255,22 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         if text.len() > MOST_DEFINITION_BYTES {
             return Err(Error::Unwritable { what: "length" }.into());
         }
-        let name = &daemon.name;
+        let (name, turns) = (&daemon.name, daemon.every.is_some());
         match &self.manager {
-            Manager::Systemd(scope) => self.install_unit(name, *scope, text).await,
-            Manager::Agent { .. } | Manager::Launchd => self.install_job(name, text).await,
+            Manager::Systemd(scope) => {
+                let timer = systemd::timer(daemon, owner)?;
+                self.install_unit(name, *scope, text, timer).await
+            }
+            Manager::Agent { .. } | Manager::Launchd => self.install_job(name, text, turns).await,
             Manager::PersonTask { .. } | Manager::MachineTask => {
-                self.install_task(name, &text).await
+                self.install_task(name, &text, turns).await
             }
         }
     }
 
     /// Whose the definition under `name` is, and what the manager says of
-    /// the program.
+    /// the program. Between two turns of one that is run every so long it
+    /// does not run, and it starts again where its turns do.
     ///
     /// # Errors
     ///
@@ -197,17 +278,25 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
     pub async fn known(&self, name: &Name) -> Result<Known, DaemonError> {
         match &self.manager {
             Manager::Systemd(scope) => {
-                let state = self.unit(name, *scope).await?;
-                let whose = self.found(name).await?.0;
+                let (unit, timer) = (self.file(name), File::timer(name));
+                let mut state = self.unit(unit, *scope).await?;
+                let whose = self.found(unit).await?.0;
                 // A unit of a package lies in a directory of the system's.
-                let elsewhere = whose == Whose::Nobody && self.is_elsewhere(name, &state);
-                let whose = if elsewhere { Whose::Foreign } else { whose };
+                let elsewhere = whose == Whose::Nobody && self.is_elsewhere(unit, &state);
+                let mut whose = if elsewhere { Whose::Foreign } else { whose };
+                let turns = self.found(timer).await?.0;
+                // Somebody else's timer says nothing of a unit that is ours.
+                if !matches!(turns, Whose::Nobody | Whose::Foreign) {
+                    state.starts = self.unit(timer, *scope).await?.starts;
+                    whose = of_both(whose, turns);
+                }
                 Ok(Known { whose, state })
             }
             Manager::Agent { .. } | Manager::Launchd => {
                 let job = self.job(name).await?;
-                let whose = self.found(name).await?.0;
-                let foreign = job.as_ref().is_some_and(|job| self.is_elsewhere(name, job));
+                let list = self.file(name);
+                let whose = self.found(list).await?.0;
+                let foreign = job.as_ref().is_some_and(|job| self.is_elsewhere(list, job));
                 Ok(Known {
                     whose: if foreign { Whose::Foreign } else { whose },
                     state: job.unwrap_or_default(),
@@ -235,26 +324,36 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
     pub async fn remove(&self, name: &Name) -> Result<bool, DaemonError> {
         match &self.manager {
             Manager::Systemd(scope) => {
-                let unit = format!("{name}.service");
-                if self.held(name).await?.is_none() {
+                let (unit, timer) = (self.file(name), File::timer(name));
+                let held = self.held(unit).await?.is_some();
+                let turns = self.turns(name, false).await?.is_some();
+                if !held && !turns {
                     return Ok(false);
                 }
-                self.systemctl(*scope, &["disable", "--now", &unit]).await?;
-                self.files.remove(&self.path(name)?).await?;
+                // The timer first: it would start the unit again.
+                for (file, there) in [(timer, turns), (unit, held)] {
+                    if there {
+                        let named = file.to_string();
+                        self.systemctl(*scope, &["disable", "--now", &named])
+                            .await?;
+                        self.files.remove(&path(file)?).await?;
+                    }
+                }
                 self.systemctl(*scope, &["daemon-reload"]).await?;
             }
             Manager::Agent { .. } | Manager::Launchd => {
-                if self.held(name).await?.is_none() {
+                let list = self.file(name);
+                let Some(held) = self.held(list).await? else {
                     return Ok(false);
-                }
-                self.unload(name).await?;
-                self.files.remove(&self.path(name)?).await?;
+                };
+                self.unload(name, &held).await?;
+                self.files.remove(&path(list)?).await?;
             }
             Manager::PersonTask { .. } | Manager::MachineTask => {
                 match self.registered(name).await?.0 {
                     Whose::Nobody => return Ok(false),
-                    Whose::Ours => {}
-                    Whose::Changed | Whose::Foreign => return Err(self.foreign(name)),
+                    Whose::Ours | Whose::Earlier => {}
+                    Whose::Changed | Whose::Foreign => return Err(Self::foreign(name)),
                 }
                 self.stop(name).await?;
                 let task = format!("\\{name}");
@@ -264,73 +363,140 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         Ok(true)
     }
 
+    /// Writes the unit of `name`, and the `timer` beside it of one that is run
+    /// every so long, and starts the one that starts the program.
     async fn install_unit(
         &self,
         name: &Name,
         scope: Scope,
         text: String,
+        timer: Option<String>,
     ) -> Result<Installed, DaemonError> {
-        let held = self.held(name).await?;
-        let known = self.unit(name, scope).await?;
-        if held.is_none() && self.is_elsewhere(name, &known) {
-            // A package's unit of this name, which one here would hide.
-            let place = known.place.unwrap_or_default();
-            return Err(DaemonError::Foreign { place });
+        let (unit, clock) = (self.file(name), File::timer(name));
+        let (named, ticks) = (unit.to_string(), clock.to_string());
+        let held = self.held(unit).await?;
+        let turns = self.turns(name, timer.is_some()).await?;
+        let known = self.unit(unit, scope).await?;
+        if held.is_none() {
+            self.hold_apart(unit, &known)?;
         }
-        let unit = format!("{name}.service");
-        if differs(held.as_ref(), &text) && known.running == Some(true) {
-            self.systemctl(scope, &["stop", &unit]).await?;
+        if timer.is_some() && turns.is_none() {
+            self.hold_apart(clock, &self.unit(clock, scope).await?)?;
         }
-        let installed = self.place(name, held.as_ref(), text).await?;
+        let changes = differs(held.as_ref(), &text);
+        if let Some(turns) = &turns
+            && (changes || timer.as_ref() != Some(&turns.text))
+        {
+            // First, as it would start the unit again.
+            self.systemctl(scope, &["disable", "--now", &ticks]).await?;
+            if timer.is_none() {
+                self.files.remove(&path(clock)?).await?;
+            }
+        }
+        if changes && known.running == Some(true) {
+            self.systemctl(scope, &["stop", &named]).await?;
+        }
+        // What an earlier version had it started by is asked of the unit as
+        // it stands, and so is a unit that is started by its timer from here
+        // on and was started by itself.
+        let begins = |held: &Held| held.earlier || (timer.is_some() && turns.is_none());
+        if held.as_ref().is_some_and(begins) {
+            self.systemctl(scope, &["disable", &named]).await?;
+        }
+        let mut installed = self.place(unit, held.as_ref(), text).await?;
+        let mut starts = &named;
+        if let Some(timer) = timer {
+            let placed = self.place(clock, turns.as_ref(), timer).await?;
+            installed = installed.with(placed);
+            starts = &ticks;
+        }
         self.systemctl(scope, &["daemon-reload"]).await?;
-        self.systemctl(scope, &["enable", &unit]).await?;
+        self.systemctl(scope, &["enable", starts]).await?;
         let begin = match installed {
             Installed::Same => "start",
             Installed::New | Installed::Replaced => "restart",
         };
-        self.systemctl(scope, &[begin, &unit]).await?;
+        self.systemctl(scope, &[begin, starts]).await?;
         Ok(installed)
     }
 
-    async fn install_job(&self, name: &Name, text: String) -> Result<Installed, DaemonError> {
-        let held = self.held(name).await?;
+    /// Refuses `file`, which is not there, where systemd reads one of its name
+    /// from another place: one here would hide a package's.
+    fn hold_apart(&self, file: File<'_>, known: &State) -> Result<(), DaemonError> {
+        match &known.place {
+            Some(place) if self.is_elsewhere(file, known) => Err(DaemonError::Foreign {
+                place: place.clone(),
+            }),
+            _ => Ok(()),
+        }
+    }
+
+    /// The timer beside the unit `name`, where it is the owner's. One of
+    /// somebody else's is refused where the program `needs` its own, and is
+    /// left, and not looked at, where it does not.
+    async fn turns(&self, name: &Name, needs: bool) -> Result<Option<Held>, DaemonError> {
+        match self.held(File::timer(name)).await {
+            Err(DaemonError::Foreign { .. }) if !needs => Ok(None),
+            held => held,
+        }
+    }
+
+    /// Writes the property list of `name` and hands it to launchd: of a
+    /// program that `turns`, one that is run every so long.
+    async fn install_job(
+        &self,
+        name: &Name,
+        text: String,
+        turns: bool,
+    ) -> Result<Installed, DaemonError> {
+        let list = self.file(name);
+        let held = self.held(list).await?;
         let job = self.job(name).await?;
         if let Some(job) = &job
-            && (held.is_none() || self.is_elsewhere(name, job))
+            && (held.is_none() || self.is_elsewhere(list, job))
         {
             let place = job.place.clone().unwrap_or_else(|| name.to_string());
             return Err(DaemonError::Foreign { place });
         }
-        if differs(held.as_ref(), &text) {
-            self.unload(name).await?;
+        if let Some(held) = &held
+            && held.text != text
+        {
+            self.unload(name, held).await?;
         }
-        let installed = self.place(name, held.as_ref(), text).await?;
+        let installed = self.place(list, held.as_ref(), text).await?;
         let (domain, target) = (self.domain(), self.target(name));
         if installed == Installed::Same
             && let Some(job) = job
         {
-            if job.running != Some(true) {
+            if !turns && job.running != Some(true) {
                 self.begin(&target).await?;
             }
             return Ok(installed);
         }
         self.launchctl(&["enable", &target]).await?;
-        self.launchctl(&["bootstrap", &domain, &self.absolute(name)])
+        self.launchctl(&["bootstrap", &domain, &self.absolute(list)])
             .await?;
         Ok(installed)
     }
 
-    async fn install_task(&self, name: &Name, text: &str) -> Result<Installed, DaemonError> {
+    /// Registers the task `text` as `name`: of a program that `turns`, one
+    /// that is run every so long.
+    async fn install_task(
+        &self,
+        name: &Name,
+        text: &str,
+        turns: bool,
+    ) -> Result<Installed, DaemonError> {
         let task = format!("\\{name}");
         let (whose, digest) = self.registered(name).await?;
         let installed = match whose {
             Whose::Nobody => Installed::New,
             Whose::Ours if digest == task::owned(text.as_bytes(), &self.owner) => Installed::Same,
-            Whose::Ours => Installed::Replaced,
-            Whose::Changed | Whose::Foreign => return Err(self.foreign(name)),
+            Whose::Ours | Whose::Earlier => Installed::Replaced,
+            Whose::Changed | Whose::Foreign => return Err(Self::foreign(name)),
         };
         if installed == Installed::Same {
-            if self.task(name).await?.running != Some(true) {
+            if !turns && self.task(name).await?.running != Some(true) {
                 self.schtasks(&["/Run", "/TN", &task]).await?;
             }
             return Ok(installed);
@@ -356,16 +522,16 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         Ok(installed)
     }
 
-    /// Writes `text` as the definition under `name`, in place of `held`.
+    /// Writes `text` as `file`, in place of `held`.
     async fn place(
         &self,
-        name: &Name,
-        held: Option<&String>,
+        file: File<'_>,
+        held: Option<&Held>,
         text: String,
     ) -> Result<Installed, DaemonError> {
-        let path = self.path(name)?;
+        let path = path(file)?;
         match held {
-            Some(held) if *held == text => return Ok(Installed::Same),
+            Some(held) if held.text == text => return Ok(Installed::Same),
             Some(_) => {
                 let written = text.into_bytes();
                 self.files.write(&path, written, Kept::SHARED).await?;
@@ -381,25 +547,29 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
             return Ok(Installed::New);
         }
         // Somebody made one since it was looked for.
-        Err(self.foreign(name))
+        Err(DaemonError::Foreign {
+            place: self.absolute(file),
+        })
     }
 
-    /// The definition under `name` where it is the owner's to write over and
-    /// remove; nothing where there is none.
-    async fn held(&self, name: &Name) -> Result<Option<String>, DaemonError> {
-        let place = || self.absolute(name);
-        match self.found(name).await? {
-            (Whose::Nobody, _) => Ok(None),
-            (Whose::Ours, text) => Ok(text),
-            (Whose::Changed, text) if self.over_changes => Ok(text),
-            (Whose::Changed, _) => Err(DaemonError::Changed { place: place() }),
-            (Whose::Foreign, _) => Err(DaemonError::Foreign { place: place() }),
+    /// What `file` holds where it is the owner's to write over and remove;
+    /// nothing where there is none.
+    async fn held(&self, file: File<'_>) -> Result<Option<Held>, DaemonError> {
+        let place = || self.absolute(file);
+        let (whose, text) = self.found(file).await?;
+        match whose {
+            Whose::Changed if !self.over_changes => Err(DaemonError::Changed { place: place() }),
+            Whose::Foreign => Err(DaemonError::Foreign { place: place() }),
+            _ => Ok(text.map(|text| Held {
+                text,
+                earlier: whose == Whose::Earlier,
+            })),
         }
     }
 
-    /// Whose the file of `name` is, with its text where it is the owner's.
-    async fn found(&self, name: &Name) -> Result<(Whose, Option<String>), DaemonError> {
-        let read = match self.files.read(&self.path(name)?, MOST).await {
+    /// Whose `file` is, with its text where it is the owner's.
+    async fn found(&self, file: File<'_>) -> Result<(Whose, Option<String>), DaemonError> {
+        let read = match self.files.read(&path(file)?, MOST).await {
             Ok(read) => read,
             // A link, as systemd masks a unit by, or a file no owner wrote.
             Err(error)
@@ -421,9 +591,20 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         let whose = match self.marker()?.check(&text) {
             Standing::Ours(_) => Whose::Ours,
             Standing::Changed => Whose::Changed,
+            Standing::Unmarked
+                if !ours::is_marked(&text) && ours::holds(&text, &self.lines(file.name)) =>
+            {
+                Whose::Earlier
+            }
             Standing::Unmarked => return Ok((Whose::Foreign, None)),
         };
         Ok((whose, Some(text)))
+    }
+
+    /// The lines the caller knows its earlier definitions under `name` by.
+    fn lines(&self, name: &Name) -> Vec<&str> {
+        let said = self.earlier.iter().filter(|(of, _)| of == name);
+        said.map(|(_, line)| line.as_str()).collect()
     }
 
     fn marker(&self) -> Result<Marker, Error> {
@@ -433,9 +614,9 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         }
     }
 
-    /// What systemd says of the unit of `name`.
-    async fn unit(&self, name: &Name, scope: Scope) -> Result<State, DaemonError> {
-        let unit = format!("{name}.service");
+    /// What systemd says of the unit `file`.
+    async fn unit(&self, file: File<'_>, scope: Scope) -> Result<State, DaemonError> {
+        let unit = file.to_string();
         let ask = ["show", "--property", systemd::PROPERTIES, "--", &unit];
         let said = self.systemctl(scope, &ask).await?;
         Ok(systemd::shown(&String::from_utf8_lossy(&said.output)))
@@ -462,18 +643,18 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         }
     }
 
-    /// Whether what `state` is of was read from another file than the one
-    /// under `name`.
-    fn is_elsewhere(&self, name: &Name, state: &State) -> bool {
+    /// Whether what `state` is of was read from another file than `file`.
+    fn is_elsewhere(&self, file: File<'_>, state: &State) -> bool {
         state
             .place
             .as_ref()
-            .is_some_and(|place| *place != self.absolute(name))
+            .is_some_and(|place| *place != self.absolute(file))
     }
 
-    /// Has launchd let the job of `name` go, and waits until it did: it
+    /// Has launchd let the job of `name` go, which runs as `held` says, and
+    /// waits until it did, for as long as the program is given to stop: it
     /// takes no job of a name whose last one is still stopping.
-    async fn unload(&self, name: &Name) -> Result<(), DaemonError> {
+    async fn unload(&self, name: &Name, held: &Held) -> Result<(), DaemonError> {
         if self.job(name).await?.is_none() {
             return Ok(());
         }
@@ -483,7 +664,10 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         if !ran.status.is_some_and(left) {
             return Err(refused(Program::Launchctl, &ran));
         }
-        for _ in 0..LOOKS {
+        // No more than a definition of this crate's gives one.
+        let given = launchd::stops_within(&held.text).min(STOPS.1);
+        let waits = u32::try_from(given).unwrap_or(ENDS).saturating_add(PAST);
+        for _ in 0..waits.saturating_mul(LOOKS_A_SECOND) {
             if self.job(name).await?.is_none() {
                 return Ok(());
             }
@@ -527,8 +711,13 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         match ran.status {
             Some(0) => {
                 let digest = task::owned(&ran.output, &self.owner);
-                let ours = digest.is_some();
-                let whose = if ours { Whose::Ours } else { Whose::Foreign };
+                let whose = if digest.is_some() {
+                    Whose::Ours
+                } else if task::holds(&ran.output, &self.lines(name)) {
+                    Whose::Earlier
+                } else {
+                    Whose::Foreign
+                };
                 Ok((whose, digest))
             }
             Some(NO_TASK) => Ok((Whose::Nobody, None)),
@@ -554,7 +743,7 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         if !matches!(ran.status, Some(0 | NOT_RUNNING)) {
             return Err(refused(Program::Schtasks, &ran));
         }
-        for _ in 0..LOOKS {
+        for _ in 0..ENDS.saturating_mul(LOOKS_A_SECOND) {
             if self.task(name).await?.running != Some(true) {
                 return Ok(());
             }
@@ -583,37 +772,45 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
         Ok(self.commands.run(program, arguments, Vec::new()).await?)
     }
 
-    fn foreign(&self, name: &Name) -> DaemonError {
-        let place = match &self.manager {
-            Manager::PersonTask { .. } | Manager::MachineTask => format!("\\{name}"),
-            _ => self.absolute(name),
-        };
-        DaemonError::Foreign { place }
+    /// The refusal of the task `name`, which is somebody else's.
+    fn foreign(name: &Name) -> DaemonError {
+        DaemonError::Foreign {
+            place: format!("\\{name}"),
+        }
     }
 
-    /// The name of the definition's file.
-    fn file(&self, name: &Name) -> String {
+    /// The file the program `name` is defined in.
+    const fn file<'n>(&self, name: &'n Name) -> File<'n> {
         let ends = match &self.manager {
-            Manager::Systemd(_) => "service",
-            _ => "plist",
+            Manager::Systemd(_) => SERVICE,
+            _ => LIST,
         };
-        format!("{name}.{ends}")
+        File { name, ends }
     }
 
-    /// The definition's file, below the root of the files.
-    fn path(&self, name: &Name) -> Result<Below, DaemonError> {
-        Below::new(&self.file(name)).map_err(|_| Error::Name.into())
-    }
-
-    /// The definition's file, as the manager is told of it.
-    fn absolute(&self, name: &Name) -> String {
-        format!("{}/{}", self.directory, self.file(name))
+    /// `file`, as the manager is told of it.
+    fn absolute(&self, file: File<'_>) -> String {
+        format!("{}/{file}", self.directory)
     }
 }
 
+/// `file`, below the root of the files.
+fn path(file: File<'_>) -> Result<Below, DaemonError> {
+    Below::new(&file.to_string()).map_err(|_| Error::Name.into())
+}
+
+/// Whose two files of one program are together: what keeps either from being
+/// replaced keeps both, and one that is not there says nothing.
+fn of_both(one: Whose, other: Whose) -> Whose {
+    [Whose::Foreign, Whose::Changed, Whose::Earlier]
+        .into_iter()
+        .find(|whose| [one, other].contains(whose))
+        .unwrap_or(Whose::Ours)
+}
+
 /// Whether `held` is there and is not `text`, which goes in its place.
-fn differs(held: Option<&String>, text: &str) -> bool {
-    held.is_some_and(|held| held != text)
+fn differs(held: Option<&Held>, text: &str) -> bool {
+    held.is_some_and(|held| held.text != text)
 }
 
 /// What `program` refused, in its own words: those of its errors, or of its

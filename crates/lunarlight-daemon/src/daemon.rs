@@ -1,11 +1,22 @@
 //! What a manager is asked to keep running.
 
 use std::fmt;
+use std::time::Duration;
 
 use crate::error::Error;
 
 /// The most bytes a [`Name`] holds.
 pub const MOST_NAME_BYTES: usize = 100;
+
+/// The least and the most seconds between two turns of a program that is run
+/// again and again: a minute and 31 days, which is what Task Scheduler takes,
+/// and every other manager does too.
+const TURNS: (u64, u64) = (60, 31 * 24 * 60 * 60);
+
+/// The least and the most seconds a program is given to stop. systemd's own
+/// bound is the most: `systemctl` answers once the program stopped, and is
+/// waited for in turn.
+pub(crate) const STOPS: (u64, u64) = (1, 90);
 
 /// The name a program is installed under, or the one who installs it: letters
 /// and digits of ASCII and `_`, in parts with one `.` or `-` between them,
@@ -70,7 +81,8 @@ pub enum Restart {
     Never,
 }
 
-/// A program a manager keeps running, said once for all of them.
+/// A program a manager keeps running, or runs again and again, said once for
+/// all of them.
 ///
 /// What a manager has no way to do is refused as its definition is written,
 /// as [`Error::Unsaid`], and never left out.
@@ -89,6 +101,8 @@ pub struct Daemon {
     pub(crate) account: Option<String>,
     pub(crate) output: Option<String>,
     pub(crate) restart: Restart,
+    pub(crate) every: Option<Duration>,
+    pub(crate) stop: Option<Duration>,
 }
 
 /// The arguments and the values of the variables are counted and not shown:
@@ -101,6 +115,7 @@ impl fmt::Debug for Daemon {
             .field("arguments", &self.arguments.len())
             .field("variables", &self.variables.len())
             .field("restart", &self.restart)
+            .field("every", &self.every)
             .finish_non_exhaustive()
     }
 }
@@ -120,6 +135,8 @@ impl Daemon {
             account: None,
             output: None,
             restart: Restart::OnFailure,
+            every: None,
+            stop: None,
         }
     }
 
@@ -184,11 +201,53 @@ impl Daemon {
         self
     }
 
-    /// The same, started again as `restart` says.
+    /// The same, kept running and started again as `restart` says, in place
+    /// of [`every`](Self::every) where that was said before.
     #[must_use]
     pub const fn restart(mut self, restart: Restart) -> Self {
         self.restart = restart;
+        self.every = None;
         self
+    }
+
+    /// The same, run at once and then each time `every` has passed, and not
+    /// kept running: for a program that does its work and ends. A turn that
+    /// comes while the last one still runs is left out, and one that failed
+    /// is run again at the next turn and not before. What
+    /// [`restart`](Self::restart) said before is over.
+    ///
+    /// It is whole seconds, from a minute to 31 days. Any other is refused
+    /// as the definition is written.
+    ///
+    /// A turn that came while the machine slept is not made up for.
+    #[must_use]
+    pub const fn every(mut self, every: Duration) -> Self {
+        self.every = Some(every);
+        self
+    }
+
+    /// The same, given `stop` to end once it is told to stop, and killed
+    /// after that: whole seconds, from one to 90. Unless it is said, systemd
+    /// gives a program 90 seconds and launchd 20. Task Scheduler ends a
+    /// program without telling it, so a task that asks for this is refused.
+    #[must_use]
+    pub const fn stops_within(mut self, stop: Duration) -> Self {
+        self.stop = Some(stop);
+        self
+    }
+
+    /// The seconds between two turns, where it is not kept running.
+    pub(crate) fn turns(&self) -> Result<Option<u64>, Error> {
+        self.every
+            .map(|every| seconds("every", every, TURNS))
+            .transpose()
+    }
+
+    /// The seconds it is given to stop, where that is said.
+    pub(crate) fn stops(&self) -> Result<Option<u64>, Error> {
+        self.stop
+            .map(|stop| seconds("stop", stop, STOPS))
+            .transpose()
     }
 
     /// Refuses a variable whose name is none a program can read.
@@ -210,6 +269,18 @@ impl Daemon {
             (Scope::User, Some(_)) => Err(Error::Unsaid { what: "account" }),
             _ => Ok(()),
         }
+    }
+}
+
+/// The seconds of `time`, where they are whole and no fewer and no more than
+/// `bounds` say.
+fn seconds(what: &'static str, time: Duration, bounds: (u64, u64)) -> Result<u64, Error> {
+    let (least, most) = bounds;
+    let whole = time.as_secs();
+    if time.subsec_nanos() == 0 && (least..=most).contains(&whole) {
+        Ok(whole)
+    } else {
+        Err(Error::Unwritable { what })
     }
 }
 
@@ -272,6 +343,37 @@ mod tests {
         let shown = format!("{daemon:?}");
         assert!(!shown.contains("hunter2"), "{shown}");
         assert!(shown.contains("arguments: 2, variables: 1"), "{shown}");
+    }
+
+    #[test]
+    fn a_time_is_whole_seconds_within_what_every_manager_takes() {
+        let daemon = || Daemon::new(Name::new("acme").unwrap(), "/bin/acme");
+        let day = 24 * 60 * 60;
+        for every in [60, 61, 31 * day] {
+            let turns = daemon().every(Duration::from_secs(every)).turns();
+            assert_eq!(turns, Ok(Some(every)));
+        }
+        for every in [
+            Duration::ZERO,
+            Duration::from_secs(59),
+            Duration::from_millis(60_500),
+            Duration::from_secs(31 * day + 1),
+        ] {
+            let refused = Err(Error::Unwritable { what: "every" });
+            assert_eq!(daemon().every(every).turns(), refused, "{every:?}");
+        }
+        for stop in [1, 90] {
+            let stops = daemon().stops_within(Duration::from_secs(stop)).stops();
+            assert_eq!(stops, Ok(Some(stop)));
+        }
+        for stop in [0, 91] {
+            let stops = daemon().stops_within(Duration::from_secs(stop)).stops();
+            assert_eq!(stops, Err(Error::Unwritable { what: "stop" }));
+        }
+        assert_eq!((daemon().turns(), daemon().stops()), (Ok(None), Ok(None)));
+        // The last that is said of when it runs holds.
+        let kept = daemon().every(Duration::ZERO).restart(Restart::Never);
+        assert_eq!(kept.turns(), Ok(None));
     }
 
     #[test]

@@ -418,6 +418,341 @@ mod installer {
         assert_eq!(machine.commands.asked(), Vec::<String>::new());
     }
 
+    /// What `systemctl show` is asked of the timer beside the unit.
+    fn show_timer() -> String {
+        SHOW.replace("acme.service", "acme.timer")
+    }
+
+    fn every_minute() -> Daemon {
+        daemon().every(Duration::from_mins(1))
+    }
+
+    fn timer() -> String {
+        systemd::timer(&every_minute(), &owner()).unwrap().unwrap()
+    }
+
+    fn once() -> String {
+        systemd::unit(&every_minute(), &owner(), Scope::User).unwrap()
+    }
+
+    #[test]
+    fn a_program_run_every_minute_is_a_unit_and_the_timer_that_starts_it() {
+        let machine = Machine::default();
+        for _ in 0..2 {
+            machine.commands.answer(0, NO_UNIT);
+        }
+        machine.does(3);
+        let installed = machine.ran(machine.units().install(&every_minute()));
+        assert_eq!(installed, Ok(Installed::New));
+        assert_eq!(machine.text("acme.service"), once());
+        assert_eq!(machine.text("acme.timer"), timer());
+        assert_eq!(
+            machine.commands.asked(),
+            [
+                SHOW,
+                &show_timer(),
+                "systemctl --user daemon-reload",
+                "systemctl --user enable acme.timer",
+                "systemctl --user restart acme.timer",
+            ]
+        );
+
+        // There as it is said, it is left to its turns.
+        machine.commands.answer(0, NO_UNIT);
+        machine.does(3);
+        let same = machine.ran(machine.units().install(&every_minute()));
+        assert_eq!(same, Ok(Installed::Same));
+        assert_eq!(
+            machine.commands.asked()[3],
+            "systemctl --user start acme.timer"
+        );
+
+        // It is asked of the unit whether it runs, and of the timer whether
+        // it is started.
+        machine.commands.answer(0, NO_UNIT);
+        machine.commands.answer(0, "UnitFileState=enabled\n");
+        let known = machine.ran(machine.units().known(&name())).unwrap();
+        assert_eq!(known.whose, Whose::Ours);
+        let state = (known.state.running, known.state.starts);
+        assert_eq!(state, (Some(false), Some(true)));
+        assert_eq!(machine.commands.asked(), [SHOW, &show_timer()]);
+
+        machine.does(3);
+        assert_eq!(machine.ran(machine.units().remove(&name())), Ok(true));
+        assert_eq!(machine.files.paths(), Vec::<String>::new());
+        assert_eq!(
+            machine.commands.asked(),
+            [
+                "systemctl --user disable --now acme.timer",
+                "systemctl --user disable --now acme.service",
+                "systemctl --user daemon-reload",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_program_goes_from_kept_running_to_its_turns_and_back() {
+        let machine = Machine::default();
+        machine.holds("acme.service", unit());
+        machine.commands.answer(0, RUNS);
+        machine.commands.answer(0, NO_UNIT);
+        machine.does(5);
+        let turned = machine.ran(machine.units().install(&every_minute()));
+        assert_eq!(turned, Ok(Installed::Replaced));
+        assert_eq!(machine.text("acme.service"), once());
+        assert_eq!(
+            machine.commands.asked()[2..],
+            [
+                "systemctl --user stop acme.service",
+                "systemctl --user disable acme.service",
+                "systemctl --user daemon-reload",
+                "systemctl --user enable acme.timer",
+                "systemctl --user restart acme.timer",
+            ]
+        );
+
+        machine.commands.answer(0, NO_UNIT);
+        machine.does(4);
+        let back = machine.ran(machine.units().install(&daemon()));
+        assert_eq!(back, Ok(Installed::Replaced));
+        assert_eq!(machine.files.paths(), ["acme.service"]);
+        assert_eq!(
+            machine.commands.asked()[1..],
+            [
+                "systemctl --user disable --now acme.timer",
+                "systemctl --user daemon-reload",
+                "systemctl --user enable acme.service",
+                "systemctl --user restart acme.service",
+            ]
+        );
+    }
+
+    #[test]
+    fn turns_that_change_are_told_to_the_timer_alone() {
+        let machine = Machine::default();
+        machine.holds("acme.service", once());
+        machine.holds("acme.timer", timer());
+        machine.commands.answer(0, NO_UNIT);
+        machine.does(4);
+        let hourly = daemon().every(Duration::from_hours(1));
+        let replaced = machine.ran(machine.units().install(&hourly));
+        assert_eq!(replaced, Ok(Installed::Replaced));
+        let at = Below::new("acme.service").unwrap();
+        assert_eq!(machine.files.writes(&at), 0);
+        assert!(machine.text("acme.timer").contains("UnitActiveSec=3600\n"));
+        assert_eq!(
+            machine.commands.asked()[1],
+            "systemctl --user disable --now acme.timer"
+        );
+    }
+
+    #[test]
+    fn a_timer_of_somebody_else_s_is_in_the_way_of_turns_alone() {
+        let machine = Machine::default();
+        machine.holds("acme.service", unit());
+        machine.holds("acme.timer", "[Timer]\nOnCalendar=daily\n");
+        let units = machine.units();
+        let place = format!("{UNITS}/acme.timer");
+        let refused = machine.ran(units.install(&every_minute()));
+        assert_eq!(refused, Err(DaemonError::Foreign { place }));
+        machine.commands.answer(0, RUNS);
+        machine.does(3);
+        assert_eq!(machine.ran(units.install(&daemon())), Ok(Installed::Same));
+        machine.commands.answer(0, RUNS);
+        let known = machine.ran(units.known(&name())).unwrap();
+        assert_eq!(known.whose, Whose::Ours);
+        machine.does(2);
+        assert_eq!(machine.ran(units.remove(&name())), Ok(true));
+        assert_eq!(machine.files.paths(), ["acme.timer"]);
+        assert_eq!(machine.ran(units.remove(&name())), Ok(false));
+
+        // As is one a package brought.
+        let machine = Machine::default();
+        let place = "/usr/lib/systemd/user/acme.timer";
+        machine.commands.answer(0, NO_UNIT);
+        machine
+            .commands
+            .answer(0, format!("FragmentPath={place}\n"));
+        let hidden = machine.ran(machine.units().install(&every_minute()));
+        let place = place.to_owned();
+        assert_eq!(hidden, Err(DaemonError::Foreign { place }));
+        assert_eq!(machine.files.paths(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn what_is_known_of_two_files_is_what_keeps_either() {
+        let units = [
+            (once(), timer(), Whose::Ours),
+            (once(), format!("{}Nice=5\n", timer()), Whose::Changed),
+            (format!("{}Nice=5\n", once()), timer(), Whose::Changed),
+            ("theirs".to_owned(), timer(), Whose::Foreign),
+        ];
+        for (unit, timer, whose) in units {
+            let machine = Machine::default();
+            machine.holds("acme.service", unit);
+            machine.holds("acme.timer", timer);
+            for _ in 0..2 {
+                machine.commands.answer(0, NO_UNIT);
+            }
+            let known = machine.ran(machine.units().known(&name())).unwrap();
+            assert_eq!(known.whose, whose);
+        }
+        // A timer whose unit is gone is still the owner's to take away.
+        let machine = Machine::default();
+        machine.holds("acme.timer", timer());
+        machine.does(2);
+        assert_eq!(machine.ran(machine.units().remove(&name())), Ok(true));
+        assert_eq!(machine.files.paths(), Vec::<String>::new());
+    }
+
+    /// A unit an earlier version of the program wrote.
+    const EARLIER: &str =
+        "[Unit]\nDescription=Acme's agent\n\n[Service]\nExecStart=/opt/acme/agent\n";
+
+    #[test]
+    fn a_unit_from_before_is_replaced_and_removed_where_the_caller_says_it_is_its_own() {
+        let machine = Machine::default();
+        machine.holds("acme.service", EARLIER);
+        let units = machine
+            .units()
+            .adopting(name(), "Description=Acme")
+            .adopting(name(), " Description=Acme's agent ");
+        machine.commands.answer(0, RUNS);
+        let known = machine.ran(units.known(&name())).unwrap();
+        assert_eq!(known.whose, Whose::Earlier);
+
+        machine.commands.answer(0, RUNS);
+        machine.does(5);
+        let replaced = machine.ran(units.install(&daemon()));
+        assert_eq!(replaced, Ok(Installed::Replaced));
+        assert_eq!(machine.text("acme.service"), unit());
+        assert_eq!(
+            machine.commands.asked()[2..4],
+            [
+                "systemctl --user stop acme.service",
+                "systemctl --user disable acme.service",
+            ]
+        );
+
+        machine.holds("acme.service", EARLIER);
+        machine.does(2);
+        assert_eq!(machine.ran(units.remove(&name())), Ok(true));
+        assert_eq!(machine.files.paths(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn nothing_else_is_taken_over_as_from_before() {
+        let other = Name::new("other").unwrap();
+        let theirs = systemd::unit(&daemon().described("Acme's agent"), &other, Scope::User);
+        for (held, of, line) in [
+            (EARLIER.to_owned(), name(), "Description=Acme"),
+            (EARLIER.to_owned(), name(), ""),
+            (
+                EARLIER.to_owned(),
+                other.clone(),
+                "Description=Acme's agent",
+            ),
+            (theirs.unwrap(), name(), "Description=Acme's agent"),
+        ] {
+            let machine = Machine::default();
+            machine.holds("acme.service", &held);
+            let units = machine.units().adopting(of, line);
+            let refused = machine.ran(units.install(&daemon())).unwrap_err();
+            assert_eq!(refused.kind(), "foreign", "{line}");
+            let kept = machine.ran(units.remove(&name())).unwrap_err();
+            assert_eq!(kept.kind(), "foreign", "{line}");
+            assert_eq!(machine.text("acme.service"), held);
+        }
+    }
+
+    #[test]
+    fn a_job_and_a_task_from_before_are_replaced_too() {
+        let machine = Machine::default();
+        let line = "<string>/opt/acme/agent</string>";
+        machine.holds("acme.plist", format!("<plist>\n  {line}\n</plist>\n"));
+        machine.commands.answer(NO_JOB, "");
+        machine.commands.answer(NO_JOB, "");
+        machine.does(2);
+        let agents = machine.agents().adopting(name(), line);
+        let replaced = machine.ran(agents.install(&daemon()));
+        assert_eq!(replaced, Ok(Installed::Replaced));
+        assert_eq!(machine.text("acme.plist"), list());
+
+        // `schtasks` may write a task in two bytes for each letter.
+        let line = r"<Command>C:\Acme\agent.exe</Command>";
+        let task = format!("<Task>\r\n  {line}\r\n</Task>");
+        let wide: Vec<u8> = task.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let tasks = machine.tasks().adopting(name(), line);
+        machine.commands.answer(0, wide.clone());
+        machine.commands.answer(NOT_RUNNING, "");
+        machine.commands.answer(0, row(0));
+        machine.does(2);
+        let replaced = machine.ran(tasks.install(&on_windows()));
+        assert_eq!(replaced, Ok(Installed::Replaced));
+        machine.commands.answer(0, wide.clone());
+        machine.commands.answer(NOT_RUNNING, "");
+        machine.commands.answer(0, row(0));
+        machine.does(1);
+        assert_eq!(machine.ran(tasks.remove(&name())), Ok(true));
+
+        // Not without the caller's word, nor one that carries a mark.
+        machine.commands.answer(0, wide);
+        let refused = machine.ran(machine.tasks().remove(&name()));
+        assert_eq!(refused.unwrap_err().kind(), "foreign");
+        let other = Name::new("other").unwrap();
+        let marked = task::task(&on_windows(), &other, task::For::Machine).unwrap();
+        machine.commands.answer(0, marked);
+        let refused = machine.ran(tasks.remove(&name()));
+        assert_eq!(refused.unwrap_err().kind(), "foreign");
+    }
+
+    #[test]
+    fn a_job_and_a_task_that_wait_for_their_turn_are_left_to_it() {
+        let machine = Machine::default();
+        let list = launchd::property_list(&every_minute(), &owner(), Scope::User).unwrap();
+        machine.holds("acme.plist", list);
+        let place = format!("{AGENTS}/acme.plist");
+        machine.commands.answer(0, job(&place, "not running"));
+        let same = machine.ran(machine.agents().install(&every_minute()));
+        assert_eq!(same, Ok(Installed::Same));
+
+        let daemon = on_windows().every(Duration::from_mins(1));
+        let person = task::For::Person(r"ACME\ann");
+        let text = task::task(&daemon, &owner(), person).unwrap();
+        machine.commands.answer(0, text);
+        let same = machine.ran(machine.tasks().install(&daemon));
+        assert_eq!(same, Ok(Installed::Same));
+        assert_eq!(machine.commands.asked().len(), 2);
+    }
+
+    #[test]
+    fn a_job_is_waited_for_as_long_as_it_is_given_to_stop() {
+        let place = format!("{AGENTS}/acme.plist");
+        let given = |seconds| {
+            let daemon = daemon().stops_within(Duration::from_secs(seconds));
+            launchd::property_list(&daemon, &owner(), Scope::User).unwrap()
+        };
+        let endless = "<plist>\nacme\n<key>ExitTimeOut</key><integer>3600</integer>\n</plist>";
+        for (list, looks) in [
+            (given(5), 30),
+            (given(90), 200),
+            // One from before that gives longer is given no more than that.
+            (endless.to_owned(), 200),
+        ] {
+            let machine = Machine::default();
+            machine.holds("acme.plist", list);
+            machine.commands.answer(0, job(&place, "running"));
+            machine.does(1);
+            for _ in 0..looks {
+                machine.commands.answer(0, job(&place, "running"));
+            }
+            let agents = machine.agents().adopting(name(), "acme");
+            let removed = machine.ran(agents.remove(&name()));
+            assert_eq!(removed, Err(DaemonError::Running));
+            assert_eq!(machine.commands.left(), 0);
+        }
+    }
+
     #[test]
     fn an_agent_is_written_and_handed_to_launchd() {
         let machine = Machine::default();

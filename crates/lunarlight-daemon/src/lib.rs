@@ -10,11 +10,13 @@
 //! What is here:
 //!
 //! - [`Daemon`], what is to run, said once: a [`Name`], a program, its
-//!   arguments and variables, where it runs, as whom, and when it is
-//!   started again, a [`Restart`].
-//! - [`systemd::unit`], [`launchd::property_list`] and [`task::task`], which
-//!   write it for each manager. They are functions of what they are handed
-//!   and reach nothing, for a tool that writes a package's files.
+//!   arguments and variables, where it runs, as whom, how long it is given
+//!   to stop, and when it is started again, a [`Restart`], or how often it is
+//!   run, by [`Daemon::every`].
+//! - [`systemd::unit`] with [`systemd::timer`], [`launchd::property_list`] and
+//!   [`task::task`], which write it for each manager. They are functions of
+//!   what they are handed and reach nothing, for a tool that writes a package's
+//!   files.
 //! - [`Installer`], which installs a program with a [`Manager`], says what
 //!   is [`Known`] of it, and removes it, over the port of files and
 //!   [`Commands`], the port that runs the manager's program, with
@@ -36,12 +38,25 @@
 //!   [`Installer::replacing_changes`] says otherwise. Task Scheduler keeps a
 //!   task in its own words, so a change to one is not seen.
 //!
+//! A program that was installed before it used this crate has definitions
+//! without a mark. [`Installer::adopting`] names one as the caller's, by its name
+//! and by a line it holds, and it is replaced and removed as theirs is.
+//!
+//! # A program run again and again
+//!
+//! [`Daemon::every`] has a program run at once and then every so long, for work
+//! that ends: by a timer of systemd's, launchd's `StartInterval` and a trigger
+//! of Task Scheduler's that repeats. A turn that comes while the last still runs
+//! is left out by each of them. The least is a minute, as Task Scheduler takes
+//! no less.
+//!
 //! # What each manager cannot do
 //!
 //! What a manager has no way to do is refused as the definition is written,
 //! and never left out in silence: Task Scheduler sets no variable, keeps no
-//! output, starts nothing again that ended well, and gives up on a program
-//! that failed 255 times. A person's own program runs as nobody else.
+//! output, gives no program time to stop, starts nothing again that ended
+//! well, and gives up on a program that failed 255 times. A person's own
+//! program runs as nobody else.
 //!
 //! A person's program under systemd ends as they sign out, unless they are
 //! allowed to linger: `loginctl enable-linger` is theirs or an

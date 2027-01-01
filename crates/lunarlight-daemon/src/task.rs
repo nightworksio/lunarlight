@@ -7,6 +7,7 @@ use lunarlight_csv::{Delimiter, Reading};
 
 use crate::daemon::{Daemon, Name, Restart, Scope, text};
 use crate::error::Error;
+use crate::ours;
 use crate::state::State;
 
 /// The last result of a task that runs, whatever language Windows speaks.
@@ -51,12 +52,17 @@ pub enum For<'p> {
 /// [`Error::Relative`] for a path that is not absolute,
 /// [`Error::Unwritable`] for a value a task has no spelling for, and
 /// [`Error::Unsaid`] for what a task cannot do: a variable, an output,
-/// [`Restart::Always`], and an account other than the two service accounts.
+/// [`Restart::Always`], a time to stop in, and an account other than the two
+/// service accounts.
 pub fn task(daemon: &Daemon, owner: &Name, whom: For<'_>) -> Result<String, Error> {
     for (what, asked) in [
         ("variable", !daemon.variables.is_empty()),
         ("output", daemon.output.is_some()),
-        ("restart", daemon.restart == Restart::Always),
+        (
+            "restart",
+            daemon.every.is_none() && daemon.restart == Restart::Always,
+        ),
+        ("stop", daemon.stop.is_some()),
     ] {
         if asked {
             return Err(Error::Unsaid { what });
@@ -145,6 +151,14 @@ pub fn owned(task: &[u8], owner: &Name) -> Option<String> {
     source.strip_prefix(&mark(owner)).map(str::to_owned)
 }
 
+/// Whether `task`, which carries no owner's mark, holds one of `lines` as a
+/// line of its own, read as [`owned`] reads it.
+pub(crate) fn holds(task: &[u8], lines: &[&str]) -> bool {
+    let ascii: Vec<u8> = task.iter().copied().filter(|byte| *byte != 0).collect();
+    let text = String::from_utf8_lossy(&ascii);
+    !text.contains("<Source>Written by ") && ours::holds(&text, lines)
+}
+
 /// The task, with `source` as what says who wrote it.
 fn written(daemon: &Daemon, whom: For<'_>, source: &str) -> Result<String, Error> {
     let program = path("program", &daemon.program)?;
@@ -166,6 +180,8 @@ fn written(daemon: &Daemon, whom: For<'_>, source: &str) -> Result<String, Error
     }
     let action = action.join("\n      ");
     let restart = match daemon.restart {
+        // One that failed is run again at its next turn.
+        _ if daemon.every.is_some() => String::new(),
         Restart::Never => String::new(),
         Restart::OnFailure | Restart::Always => format!(
             "
@@ -206,35 +222,57 @@ fn written(daemon: &Daemon, whom: For<'_>, source: &str) -> Result<String, Error
     ))
 }
 
+/// When a program that is run every so long is run for the first time, as the
+/// scheduler is told. It lies in the past, so each turn since is counted from
+/// it, and the next one comes whenever the task is made.
+const BEGAN: &str = "2000-01-01T00:00:00";
+
 /// What starts `daemon` for `whom`, and whom it runs as.
 fn run_for(daemon: &Daemon, whom: For<'_>) -> Result<(String, String), Error> {
-    let For::Person(person) = whom else {
-        let account = daemon.account.as_deref().unwrap_or(SYSTEM);
-        if account != SYSTEM && !SERVICES.contains(&account) {
-            return Err(Error::Unsaid { what: "account" });
-        }
-        let trigger = "<BootTrigger>
+    let (trigger, principal) = match whom {
+        For::Machine => {
+            let account = daemon.account.as_deref().unwrap_or(SYSTEM);
+            if account != SYSTEM && !SERVICES.contains(&account) {
+                return Err(Error::Unsaid { what: "account" });
+            }
+            let trigger = "<BootTrigger>
       <Enabled>true</Enabled>
     </BootTrigger>";
-        let principal = format!(
-            "<UserId>{account}</UserId>
+            let principal = format!(
+                "<UserId>{account}</UserId>
       <RunLevel>LeastPrivilege</RunLevel>"
-        );
-        return Ok((trigger.to_owned(), principal));
-    };
-    daemon.hold_account(Scope::User)?;
-    let person = text("person", person)?;
-    let trigger = format!(
-        "<LogonTrigger>
+            );
+            (trigger.to_owned(), principal)
+        }
+        For::Person(person) => {
+            daemon.hold_account(Scope::User)?;
+            let person = text("person", person)?;
+            let trigger = format!(
+                "<LogonTrigger>
       <Enabled>true</Enabled>
       <UserId>{person}</UserId>
     </LogonTrigger>"
-    );
-    let principal = format!(
-        "<UserId>{person}</UserId>
+            );
+            let principal = format!(
+                "<UserId>{person}</UserId>
       <LogonType>InteractiveToken</LogonType>
       <RunLevel>LeastPrivilege</RunLevel>"
-    );
+            );
+            (trigger, principal)
+        }
+    };
+    // A person's own is run while they are signed in, whatever starts it.
+    let trigger = daemon.turns()?.map_or(trigger, |turns| {
+        format!(
+            "<TimeTrigger>
+      <Enabled>true</Enabled>
+      <StartBoundary>{BEGAN}</StartBoundary>
+      <Repetition>
+        <Interval>PT{turns}S</Interval>
+      </Repetition>
+    </TimeTrigger>"
+        )
+    });
     Ok((trigger, principal))
 }
 
