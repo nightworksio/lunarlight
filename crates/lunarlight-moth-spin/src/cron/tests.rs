@@ -840,3 +840,41 @@ async fn rows_the_ledger_does_not_write_are_counted_and_the_jobs_run() {
     tick(&sqlite, &clock, &app, Polling::new()).await;
     assert_eq!(app.context().runs(), [("sweep".to_owned(), due(60))]);
 }
+
+#[tokio::test]
+async fn a_wake_past_the_most_of_a_job_is_said_by_the_job_s_name() {
+    let (sqlite, clock, app) = (
+        Sqlite::in_memory().unwrap(),
+        StoppedClock::at(at(30)),
+        posting(None),
+    );
+    let most = lunarlight_ledger::MOST_WAKES;
+    let fill = format!(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {most}) INSERT INTO lunarlight_wakes (job, due) SELECT 'post', i FROM n"
+    );
+    Ledger::new(&sqlite).lay_out().await.unwrap();
+    run_sql(&sqlite, &fill).await;
+    let full = keep(&sqlite, &clock, &app, &Wake::at("post", due(40))).await;
+    assert_eq!(
+        full.unwrap_err().to_string(),
+        "the job `post` is not woken: the job has as many wakes as the ledger holds of one"
+    );
+}
+
+#[tokio::test]
+async fn the_wakes_of_a_job_the_application_has_not_are_let_go_of_and_counted() {
+    let (sqlite, clock, app) = (
+        Sqlite::in_memory().unwrap(),
+        StoppedClock::at(at(30)),
+        posting(None),
+    );
+    Ledger::new(&sqlite).lay_out().await.unwrap();
+    Ledger::new(&sqlite).wake("gone", at(0)).await.unwrap();
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(held(&sqlite).await, [("gone".to_owned(), 0)]);
+    clock.set(at(86_400));
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    let said = "wakes let go of, as the application has no such job: 1";
+    assert_eq!(ticked.lines(), [(false, said.to_owned())]);
+    assert!(held(&sqlite).await.is_empty());
+}

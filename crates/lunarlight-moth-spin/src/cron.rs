@@ -87,6 +87,8 @@ pub(crate) struct Ticked {
     pub(crate) broke: Vec<Broke>,
     /// How many rows of the ledger were passed over, as none it writes.
     pub(crate) unreadable: usize,
+    /// How many wakes of a job the application has not were let go of.
+    pub(crate) forgotten: u64,
 }
 
 impl Ticked {
@@ -103,7 +105,8 @@ impl Ticked {
     /// The lines the host writes to the component's log, each whether it
     /// tells of a fault and its text: what the queues' polls came to where
     /// they handled anything, how many rows of the ledger it does not write
-    /// were passed over, and each thing that broke, with its fault. A
+    /// were passed over, how many wakes of no job of the application's were let
+    /// go of, and each thing that broke, with its fault. A
     /// job's run is the application's to log, which it does as it fires it.
     pub(crate) fn lines(&self) -> Vec<(bool, String)> {
         let mut lines = Vec::new();
@@ -116,6 +119,13 @@ impl Ticked {
                 self.unreadable
             );
             lines.push((true, line));
+        }
+        if self.forgotten > 0 {
+            let line = format!(
+                "wakes let go of, as the application has no such job: {}",
+                self.forgotten
+            );
+            lines.push((false, line));
         }
         let broke = self
             .broke
@@ -174,6 +184,9 @@ where
     let now = clock.now();
     let read = async {
         ledger.lay_out().await?;
+        let names = names(app);
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        ticked.forgotten = ledger.forget(&names, now).await?;
         Ok::<_, LedgerError>((ledger.read().await?, ledger.wakes(now).await?))
     };
     let (entries, wakes) = match read.await {
@@ -242,7 +255,7 @@ async fn run_job<S, C, X>(
     };
     match app.fire(name, due).await {
         Ok(Some(wake)) => {
-            if let Err(broke) = woken(ledger, clock, app, &wake).await {
+            if let Err(broke) = woken(ledger, clock, &names(app), &wake).await {
                 ticked.broke.push(broke);
             }
         }
@@ -282,27 +295,42 @@ where
     C: Clock,
     X: Send + Sync + 'static,
 {
-    let ledger = Ledger::new(sql);
-    ledger.lay_out().await.map_err(Broke::Ledger)?;
-    woken(&ledger, clock, app, wake).await
+    keep_of(sql, clock, &names(app), wake).await
 }
 
-/// Holds `wake` of a job of `app` in `ledger`: at its instant, or at `clock`'s
+/// The same of `wake`, which the work a handler left answers, `names` the jobs
+/// of the application.
+///
+/// # Errors
+///
+/// What broke: the job is not woken.
+pub(crate) async fn keep_of<S: Sql, C: Clock>(
+    sql: &S,
+    clock: &C,
+    names: &[String],
+    wake: &Wake,
+) -> Result<(), Broke> {
+    let ledger = Ledger::new(sql);
+    ledger.lay_out().await.map_err(Broke::Ledger)?;
+    woken(&ledger, clock, names, wake).await
+}
+
+/// The name of each job of `app`.
+pub(crate) fn names<X: Send + Sync + 'static>(app: &App<X>) -> Vec<String> {
+    let jobs = app.jobs().map(|(job, _)| job).chain(app.moments());
+    jobs.map(str::to_owned).collect()
+}
+
+/// Holds `wake` of a job of `names` in `ledger`: at its instant, or at `clock`'s
 /// now where that has passed.
-async fn woken<S, C, X>(
+async fn woken<S: Sql, C: Clock>(
     ledger: &Ledger<S>,
     clock: &C,
-    app: &App<X>,
+    names: &[String],
     wake: &Wake,
-) -> Result<(), Broke>
-where
-    S: Sql,
-    C: Clock,
-    X: Send + Sync + 'static,
-{
+) -> Result<(), Broke> {
     let name = wake.job();
-    let mut jobs = app.jobs().map(|(job, _)| job).chain(app.moments());
-    if !jobs.any(|job| job == name) {
+    if !names.iter().any(|job| job == name) {
         let said = format!("the job `{name}` was to be woken, and the application has none");
         return Err(Broke::Unwoken(said));
     }
@@ -311,7 +339,10 @@ where
         let said = format!("the job `{name}` was to be woken at an instant past the last there is");
         return Err(Broke::Unwoken(said));
     };
-    ledger.wake(name, at).await.map_err(Broke::Ledger)
+    ledger.wake(name, at).await.map_err(|broke| match broke {
+        LedgerError::Full => Broke::Unwoken(format!("the job `{name}` is not woken: {broke}")),
+        broke => Broke::Ledger(broke),
+    })
 }
 
 /// Polls `queues` through the table of `sql`, as `polling` says.
