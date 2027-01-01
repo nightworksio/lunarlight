@@ -63,8 +63,8 @@ const FORGEJO_KIND = 'gitea';
 const MATRIX = 'matrix';
 
 /**
- * The room of a Matrix server a Forgejo hook writes to: the homeserver's URL, and the room's id as it
- * was given. The token it writes with is a header Forgejo lists beside it, which is not read.
+ * The room of a Matrix server a Forgejo hook writes to: the homeserver's URL, and the room's id as
+ * it was given. The token it writes with is a header Forgejo lists beside it, which is not read.
  */
 export interface MatrixRoom {
     readonly homeserver: string;
@@ -109,9 +109,9 @@ export class Hook {
     }
 
     /**
-     * The names of the parts of its URL GitLab masks, its `url_variables`: each stands in the URL as
-     * its name in braces, such as `{token}`, and GitLab never says its value. A hook with any cannot
-     * be made again elsewhere by its URL, which has to be asked of whoever holds it.
+     * The names of the parts of its URL GitLab masks, its `url_variables`: each stands in the URL
+     * as its name in braces, such as `{token}`, and GitLab never says its value. A hook with any
+     * cannot be made again elsewhere by its URL, which has to be asked of whoever holds it.
      */
     masked(): readonly string[] {
         return this.#of.masked;

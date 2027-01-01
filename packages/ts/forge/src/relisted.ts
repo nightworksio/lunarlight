@@ -78,8 +78,8 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
      *
      * The last page of a listing is one that is not full, or lists nothing where the forge is read
      * to such a page, so an item added changes it. Told so of a listing its limits stopped, it says
-     * nothing changed where a later page did; and told nothing by its validators, it is listed whole
-     * as it is without this.
+     * nothing changed where a later page did; and told nothing by its validators, it is listed
+     * whole as it is without this.
      */
     ended(): this {
         this.#ended = true;

@@ -99,8 +99,8 @@ export class Rechecking implements Flow<Rechecked | undefined> {
 
     /**
      * This rechecking, told that both listings ended with the last page their validators name, as
-     * they did where the checks listed with them were `whole`: no page past those is asked where none
-     * of them changed, as `Relisting.ended` says.
+     * they did where the checks listed with them were `whole`: no page past those is asked where
+     * none of them changed, as `Relisting.ended` says.
      */
     ended(): this {
         this.#ended = true;
