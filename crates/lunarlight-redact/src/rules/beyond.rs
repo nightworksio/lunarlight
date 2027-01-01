@@ -1033,8 +1033,8 @@ fn opens(
         past.hidden = Some(past.since);
     }
     let next = opener.stop.and_then(|stop| after_stop(seen, at, stop));
-    opened.hidden = opened.hidden.or(next);
-    opened
+    past.hidden = past.hidden.or(next);
+    past
 }
 
 /// Where what follows a key starts that stands in place of a tag or an anchor and ends
