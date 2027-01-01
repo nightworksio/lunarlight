@@ -10,8 +10,9 @@ import {
     type Quoting,
     read,
     readAll,
-    type Scalar,
     Sequence,
+    Tagged,
+    type Tree,
     Yaml,
     YamlError,
 } from '../src/index.ts';
@@ -101,16 +102,19 @@ export function answer(input: Fields): unknown {
             const file = Yaml.read(yaml, options);
             switch (how) {
                 case 'put':
-                    file.put(steps, scalarOf(given));
+                    file.put(steps, treeOf(given));
+                    break;
+                case 'put_at':
+                    file.putAt(steps, number(index), treeOf(given));
                     break;
                 case 'set':
-                    file.set(steps, scalarOf(given));
+                    file.set(steps, treeOf(given));
                     break;
                 case 'push':
-                    file.push(steps, scalarOf(given));
+                    file.push(steps, treeOf(given));
                     break;
                 case 'insert_at':
-                    file.insertAt(steps, number(index), scalarOf(given));
+                    file.insertAt(steps, number(index), treeOf(given));
                     break;
                 case 'remove_at':
                     file.removeAt(steps, number(index));
@@ -125,18 +129,37 @@ export function answer(input: Fields): unknown {
     }
 }
 
-/** The value an edit writes, as a vector writes one: an integer past a double's as `$integer`. */
-function scalarOf(given: unknown): Scalar {
+/**
+ * The value an edit writes, as a vector writes one: an integer past a double's as `$integer`, a text
+ * with its tag as `$tagged`, and a mapping as its members in `$mapping`.
+ */
+function treeOf(given: unknown): Tree {
     if (typeof given === 'number') {
         return BigInt(given);
-    }
-    if (typeof given === 'object' && given !== null) {
-        return BigInt(text((given as Record<string, unknown>)['$integer']));
     }
     if (given === null || typeof given === 'boolean' || typeof given === 'string') {
         return given;
     }
-    throw new TypeError('a value is a scalar');
+    if (Array.isArray(given)) {
+        return given.map(treeOf);
+    }
+    const {
+        $integer: integer,
+        $tagged: tagged,
+        $mapping: mapping,
+    } = given as Record<string, unknown>;
+    if (Array.isArray(mapping)) {
+        return new Map(
+            mapping.map((member: readonly unknown[]): readonly [string, Tree] => [
+                text(member[0]),
+                treeOf(member[1]),
+            ]),
+        );
+    }
+    if (Array.isArray(tagged)) {
+        return new Tagged(text(tagged[0]), text(tagged[1]));
+    }
+    return BigInt(text(integer));
 }
 
 /**

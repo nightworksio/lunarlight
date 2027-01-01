@@ -58,7 +58,7 @@ export function block(
         .slice(mark + 1, header)
         .find((character) => character !== '+' && character !== '-');
     let indent = digit === undefined ? undefined : Number(digit);
-    const line = lineEnd(chars, header);
+    const line = lineStop(chars, header);
     // A block of no lines says nothing of where its lines start.
     const column =
         indent === undefined ? (detected(chars, line, holder) ?? holder + STEP) : holder + indent;
@@ -155,7 +155,7 @@ function unfolded(lines: readonly string[]): string[] {
  * Where the header after the block's mark at `mark` ends: past two indicators at most, which the
  * reader checked.
  */
-function headerEnd(chars: readonly string[], mark: number): number {
+export function headerEnd(chars: readonly string[], mark: number): number {
     let header = mark + 1;
     for (const character of chars.slice(mark + 1, mark + 3)) {
         if (!INDICATORS.includes(character)) {
@@ -187,7 +187,7 @@ function indented(lines: readonly string[], column: number, ending: string): str
 }
 
 /** Where the line that `from` is on ends: at its line end, or at the end of `chars`. */
-function lineEnd(chars: readonly string[], from: number): number {
+export function lineStop(chars: readonly string[], from: number): number {
     let at = from;
     while (at < chars.length && chars[at] !== '\n' && chars[at] !== '\r') {
         at++;
@@ -204,7 +204,7 @@ function* lines(chars: readonly string[], from: number): Generator<readonly [num
             return;
         }
         const start = at + (pair ? 2 : 1);
-        at = lineEnd(chars, start);
+        at = lineStop(chars, start);
         yield [start, chars.slice(start, at).join('')];
     }
 }

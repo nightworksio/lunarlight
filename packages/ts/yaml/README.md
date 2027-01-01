@@ -99,7 +99,7 @@ file.get(['service', 'port'])?.asInteger(); // 80n
 ```
 
 A step names a key, or an item of a sequence by its index in decimal
-digits. A value is `null`, a boolean, a `bigint` or a string; a string keeps
+digits. A scalar is `null`, a boolean, a `bigint` or a string; a string keeps
 the quotes the old value had where they hold it, and is quoted wherever the
 core schema would take it for anything else. A value that already says the
 same is left as it is.
@@ -112,6 +112,25 @@ A string set over a block, `|` or `>` and its lines, is a block of the same
 mark at the same column, its chomping indicator saying how the string ends.
 Where no block can hold it there, it is quoted.
 
+An array is written as a sequence, and a `Map` or a plain object as a
+mapping, of values as deep as they go. In a block each item and each key is
+a line, indented as the text indents its own, and the comment beside the
+value written over stays beside its key; in brackets they are written in
+some of their own. A sequence or a mapping that is there is not written over.
+`putAt` puts a key before the member at an index, above its comments, and a
+key put under a null, as `a:` with nothing after it is, makes it a mapping.
+
+```ts
+import { Options, Tagged, Yaml } from '@nightworksio/lunarlight-yaml';
+
+const app = Yaml.read('name: web\nkeys: none # for now\n', new Options({ tags: true }));
+app.set(['keys'], ['a', { id: 'b', token: new Tagged('!secret', 'b_token') }]);
+// app.text: 'name: web\nkeys: # for now\n  - a\n  - id: b\n    token: !secret b_token\n'
+app.putAt(['image'], 1, 'nginx'); // app.text: 'name: web\nimage: nginx\nkeys: …'
+```
+
+A `Tagged` is a text with its tag, written where the options take tags.
+
 A path that names no value is `no_path`, one that steps into a scalar
 `mismatch`, one that names a collection `not_scalar`, one that reaches its
 value through an alias or an anchor `shared`, a key that would go into a
@@ -122,7 +141,8 @@ characters, which a reader takes for no key on its line, `long_key`.
 
 `push` adds an item after a sequence's last, `insertAt` adds one at an
 index, and `removeAt` takes one out, in a block or in brackets. A comment
-above an item stays above it, and `[]` is left where the last item goes.
+above an item stays above it, and `[]` is left where the last item goes. An
+item added where a null is makes it a sequence.
 
 ```ts
 import { Yaml } from '@nightworksio/lunarlight-yaml';
