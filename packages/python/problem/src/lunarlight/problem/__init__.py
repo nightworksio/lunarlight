@@ -135,7 +135,7 @@ class Came(StrEnum):
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Declared:
     """A code as a registry declares it: the ``code``, the HTTP ``status`` it
     answers with, its ``title``, the ``docs`` that say what to do, and the
@@ -177,7 +177,7 @@ class Declared:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Remedy:
     """Something else to do about a problem: the ``action``, and the ``place``
     it is done, a command, a page or a setting, where it names one. It prints
@@ -198,7 +198,7 @@ class Remedy:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Step:
     """One step of the work a problem ended: its ``name``, what it ``came``
     to, ``because`` of what, a word of the application's own, and whether
@@ -222,7 +222,7 @@ class Step:
 
 
 @final
-@dataclass(frozen=True, slots=True, kw_only=True, repr=False)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Problem:
     """A problem: its code as ``declared``, ``what`` happened, what it
     ``means``, and what there is ``todo`` about it, done at ``todo_at`` where
@@ -273,9 +273,8 @@ class Problem:
             what=whole(self.what),
             means=whole(self.means),
             todo=whole(self.todo),
+            state=State(self.state).value,
         )
-        if self.state is not State.ACTIONABLE:
-            written["state"] = State(self.state).value
         if self.remedies:
             written["remedies"] = [remedy._written() for remedy in self.remedies]
         if self.steps:

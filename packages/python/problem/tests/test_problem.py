@@ -120,16 +120,22 @@ def test_a_document_says_where_a_problem_stands_and_what_else_there_is_to_do() -
         state=State.GUIDED,
         todo_at="/orders/7",
         remedies=[Remedy("Call the carrier."), Remedy("Open the order.", "/orders/7")],
-        steps=[Step("label", Came.FAILED, "unreachable"), Step("mail", Came.NOT_REACHED)],
+        steps=[
+            Step("charge", Came.DONE, lasting=True),
+            Step("label", Came.FAILED, "unreachable"),
+            Step("mail", Came.NOT_REACHED),
+        ],
     )
     written = json.loads(document(told).document)
+    assert "state" not in json.loads(document(PROBLEM).document)
     assert written["state"] == "guided"
     assert written["remedies"] == [
         {"action": "Return it.", "place": "/orders/7"},
         {"action": "Call the carrier."},
         {"action": "Open the order.", "place": "/orders/7"},
     ]
-    assert [step["came"] for step in written["steps"]] == ["failed", "not_reached"]
+    assert [step["came"] for step in written["steps"]] == ["done", "failed", "not_reached"]
+    assert [step.get("lasting", False) for step in written["steps"]] == [True, False, False]
 
 
 def test_a_member_whose_text_looks_like_the_end_of_the_answer_is_written_as_it_is() -> None:
@@ -140,6 +146,9 @@ def test_a_member_whose_text_looks_like_the_end_of_the_answer_is_written_as_it_i
     with pytest.raises(MemberError) as refused:
         document(replace(PROBLEM, members=[("status", "1")]))
     assert refused.value.kind == "reserved"
+    with pytest.raises(MemberError) as unfolded:
+        folded([PROBLEM, replace(PROBLEM, members=[("status", "1")])])
+    assert unfolded.value.kind == "reserved"
 
 
 def test_a_code_that_does_not_explain_itself_is_refused() -> None:
