@@ -86,6 +86,14 @@ impl Guest for Component {
         )?)?)
     }
 
+    fn holds_hex(token: SecretBorrow<'_>, hex: String) -> Result<bool, Failure> {
+        let request = Request::of(&Hashed { lent: token })?.with("hex", hex);
+        Ok(answered(&token::hash(
+            &request.text(),
+            &request.secrets(),
+        )?)?)
+    }
+
     fn code_mint(coding: Coding<'_>, random: Vec<u8>) -> Result<Coded, Failure> {
         let request = Request::of(&coding)?;
         let random = Zeroizing::new(random);
