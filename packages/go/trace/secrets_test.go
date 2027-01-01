@@ -6,9 +6,11 @@ import (
 	"encoding/gob"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/secret"
 	"github.com/nightworksio/lunarlight-go/trace"
 )
@@ -116,6 +118,20 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 		if err := gob.NewEncoder(&out).Encode(held); err == nil {
 			t.Errorf("%s is encoded by gob", name)
 		}
+	}
+}
+
+func TestACollectorsAnswerIsShownByItsStatusAndTheLengthOfItsBody(t *testing.T) {
+	sent := trace.Sent{Status: 401, Headers: []lunarlight.Header{{Name: "set-cookie", Value: token}}, Body: []byte("no " + token)}
+	const shown = "Sent(401, 35 bytes)"
+	for place, one := range shownEvery(sent)[:7] {
+		if one != shown {
+			t.Errorf("the answer is shown as %q, asked the way at %d", one, place)
+		}
+	}
+	heldBack(t, "the answer", shownEvery(sent))
+	if sent.GoString() != shown || !sent.LogValue().Equal(slog.StringValue(shown)) {
+		t.Errorf("the answer is shown to Go as %q, and logged as %v", sent.GoString(), sent.LogValue())
 	}
 }
 

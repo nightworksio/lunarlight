@@ -387,6 +387,22 @@ type Sent struct {
 	Body    []byte
 }
 
+// String names the answer by its status and the length of its body: what a
+// collector says, and its headers, may hold a credential.
+func (s Sent) String() string { return fmt.Sprintf("Sent(%d, %d bytes)", s.Status, len(s.Body)) }
+
+// GoString is as String.
+func (s Sent) GoString() string { return s.String() }
+
+// Format writes String, whatever the verb.
+func (s Sent) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, s.String()) }
+
+// MarshalJSON writes String.
+func (s Sent) MarshalJSON() ([]byte, error) { return json.Marshal(s.String()) }
+
+// LogValue is String.
+func (s Sent) LogValue() slog.Value { return slog.StringValue(s.String()) }
+
 // Unanswered is the way a request went unanswered.
 type Unanswered string
 
