@@ -3,8 +3,9 @@ import Lunarlight
 import LunarlightSecret
 
 /// Every address a player might find in a text, whether or not it is a
-/// playlist: each line that is no tag and no comment, and each quoted `URI` of
-/// a tag, known or not.
+/// playlist: each line that is no tag and no comment, and each `URI` of a tag,
+/// known or not, in quotes or not. One that is the whole value of a tag names
+/// the tag and no attribute.
 ///
 /// It is for a proxy whose player takes what ``Playlist`` refuses. An address
 /// may carry a token, so it is shown by how many there are.
