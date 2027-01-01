@@ -650,6 +650,37 @@ impl FakeFiles {
         }
         answered
     }
+
+    /// Makes the file `path` where nothing stands, its name taken empty first.
+    fn create_empty_first(
+        &self,
+        path: &Below,
+        contents: Vec<u8>,
+        kept: Kept,
+    ) -> Result<bool, FilesError> {
+        let taken = self.answer(path.into(), Call::Create, |tree| {
+            if kept.is_named_whole() {
+                let detail = "a file takes its name empty first here";
+                return Err(FilesError::new(FilesErrorKind::Unsupported, path, detail));
+            }
+            tree.create(path, Vec::new(), kept)
+        })?;
+        if !taken {
+            return Ok(false);
+        }
+        let between = self.0.lock().told.taken(path.segments());
+        if let Some(between) = between {
+            between(self);
+        }
+        let mut tree = self.0.lock();
+        if tree
+            .read(path, u64::MAX)?
+            .is_some_and(|held| !held.is_empty())
+        {
+            return Ok(false);
+        }
+        tree.write(path, contents, kept).map(|()| true)
+    }
 }
 
 impl Files for FakeFiles {
@@ -672,8 +703,14 @@ impl Files for FakeFiles {
         contents: Vec<u8>,
         kept: Kept,
     ) -> Result<bool, FilesError> {
-        let create = |tree: &mut Tree| tree.create(path, contents, kept);
-        awaited(|| self.answer(path.into(), Call::Create, create)).await
+        awaited(|| {
+            if self.0.lock().told.names_empty_first() {
+                return self.create_empty_first(path, contents, kept);
+            }
+            let create = |tree: &mut Tree| tree.create(path, contents, kept);
+            self.answer(path.into(), Call::Create, create)
+        })
+        .await
     }
 
     async fn rename(&self, from: &Below, to: &Below, kept: Kept) -> Result<bool, FilesError> {
