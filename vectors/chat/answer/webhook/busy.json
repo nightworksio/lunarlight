@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "answer/webhook/busy",
+  "input": {
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc"
+    },
+    "status": 503,
+    "headers": [
+      [
+        "Retry-After",
+        "7"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "down",
+    "status": 503,
+    "wait_ms": 7000
+  }
+}

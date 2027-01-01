@@ -1,0 +1,15 @@
+{
+  "component": "chat",
+  "case": "call/webhook/json-after-a-byte-order-mark",
+  "input": {
+    "call": "json",
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc"
+    },
+    "json": "﻿{}"
+  },
+  "expect": {
+    "error": "bad_payload"
+  }
+}

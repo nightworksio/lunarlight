@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "answer/webhook/redirect",
+  "input": {
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc",
+      "token": "test-token"
+    },
+    "status": 307,
+    "headers": [
+      [
+        "Location",
+        "https://elsewhere.example/"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "refused",
+    "status": 307
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "component": "chat",
+  "case": "post/apprise/at-an-address-to-services",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "webhook": "https://apprise.example/notify",
+      "urls": [
+        "slack://a/b/c",
+        "mailto://u:p@example.org"
+      ],
+      "tone": "warning",
+      "user": "ann",
+      "password": "pw"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "t",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://apprise.example/notify",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Authorization: Basic YW5uOnB3",
+            "Accept: application/json"
+          ],
+          "body": {
+            "title": "t",
+            "body": "x",
+            "type": "warning",
+            "urls": [
+              "slack://a/b/c",
+              "mailto://u:p@example.org"
+            ]
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

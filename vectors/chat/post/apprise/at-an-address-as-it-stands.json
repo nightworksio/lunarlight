@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "post/apprise/at-an-address-as-it-stands",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "webhook": "https://apprise.example/notify"
+    },
+    "post": {
+      "title": "Disk 2 * 3",
+      "markdown": "**91%** of /var_log\n\n<b>@all</b>",
+      "link": "https://ci.example/a_b",
+      "footer": "_end_"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Disk 2 * 3",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://apprise.example/notify",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Accept: application/json"
+          ],
+          "body": {
+            "title": "Disk 2 * 3",
+            "body": "**91%** of /var_log\n\n<b>@all</b>\n\nhttps://ci.example/a_b\n\n_end_"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

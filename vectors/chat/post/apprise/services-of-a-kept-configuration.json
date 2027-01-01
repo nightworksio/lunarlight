@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/apprise/services-of-a-kept-configuration",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "base": "https://apprise.example",
+      "place": "team-1",
+      "urls": [
+        "slack://a/b/c"
+      ]
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

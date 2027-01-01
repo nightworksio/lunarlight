@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/apprise/service-with-a-space",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "webhook": "https://apprise.example/notify",
+      "urls": [
+        "slack://a b"
+      ]
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}
