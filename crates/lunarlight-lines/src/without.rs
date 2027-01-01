@@ -165,35 +165,35 @@ mod tests {
         // `é` is the two bytes 1 and 2.
         let text = "a\u{e9}\nb";
         let refusals = [
-            (vec![2..1], Error::OutOfOrder { start: 1, after: 2 }),
-            (vec![3..5, 0..1], Error::OutOfOrder { start: 0, after: 3 }),
+            (vec![(2, 1)], Error::OutOfOrder { start: 1, after: 2 }),
             (
-                vec![0..6],
+                vec![(3, 5), (0, 1)],
+                Error::OutOfOrder { start: 0, after: 3 },
+            ),
+            (
+                vec![(0, 6)],
                 Error::PastEnd {
                     offset: 6,
                     length: 5,
                 },
             ),
             (
-                vec![0..1, 6..7],
+                vec![(0, 1), (6, 7)],
                 Error::PastEnd {
                     offset: 7,
                     length: 5,
                 },
             ),
-            (vec![2..4], Error::InsideCharacter { start: 1 }),
-            (vec![0..2], Error::InsideCharacter { start: 1 }),
+            (vec![(2, 4)], Error::InsideCharacter { start: 1 }),
+            (vec![(0, 2)], Error::InsideCharacter { start: 1 }),
         ];
         for (ranges, refused) in refusals {
-            assert_eq!(
-                without(text, Ends::All, ranges.clone()),
-                Err(refused),
-                "{ranges:?}"
-            );
+            let named = ranges.iter().map(|&(start, end)| start..end);
+            assert_eq!(without(text, Ends::All, named), Err(refused), "{ranges:?}");
         }
         // The edges of the text and of each character are named.
         assert_eq!(left(text, Ends::All, [0..1, 1..3, 3..5]), "");
-        assert_eq!(left(text, Ends::All, [5..5]), text);
+        assert_eq!(left(text, Ends::All, std::iter::once(5..5)), text);
         assert_eq!(left(text, Ends::All, [1..3, 1..3]), "a\nb");
     }
 }
