@@ -365,16 +365,24 @@ fn deleted(state: &mut State, body: &Value) -> Result<Value, Refused> {
 /// The most items DynamoDB takes in one transaction.
 const TRANSACTED: usize = 100;
 
-/// What a transaction asks of one item: the key it is at, and whether it
-/// puts it, with the item it puts.
+/// What a transaction asks of one item: the key it is at, and what it does
+/// there.
 struct Transacted<'b> {
     at: (String, String),
     asked: &'b Value,
-    put: Option<&'b Item>,
+    does: Does<'b>,
 }
 
-/// One item of a transaction: a put or a delete of the table, and nothing
-/// else.
+/// What a transaction does to an item whose condition holds.
+enum Does<'b> {
+    Put(&'b Item),
+    Delete,
+    /// Nothing: a `ConditionCheck` is its condition alone.
+    Check,
+}
+
+/// One item of a transaction: a put or a delete of the table or a check of
+/// its condition, and nothing else.
 fn transacted_item<'b>(item: &'b Value, table: &str) -> Result<Transacted<'b>, Refused> {
     let item = item.as_object().ok_or((INVALID, "an item is an object"))?;
     let (kind, asked) = match (item.len(), item.iter().next()) {
@@ -398,15 +406,23 @@ fn transacted_item<'b>(item: &'b Value, table: &str) -> Result<Transacted<'b>, R
             Ok(Transacted {
                 at,
                 asked,
-                put: Some(put),
+                does: Does::Put(put),
             })
         }
         "Delete" => Ok(Transacted {
             at: key(asked, "Key")?,
             asked,
-            put: None,
+            does: Does::Delete,
         }),
-        _ => Err((INVALID, "the store puts and deletes in a transaction")),
+        "ConditionCheck" => Ok(Transacted {
+            at: key(asked, "Key")?,
+            asked,
+            does: Does::Check,
+        }),
+        _ => Err((
+            INVALID,
+            "the store puts, deletes and checks in a transaction",
+        )),
     }
 }
 
@@ -457,10 +473,10 @@ fn transacted(state: &mut State, body: &Value, table: &str) -> Response {
         return Response::new(400, Headers::new(), body.to_string());
     }
     for item in asked {
-        if let Some(put) = item.put {
-            state.items.insert(item.at, put.clone());
-        } else {
-            state.items.remove(&item.at);
+        match item.does {
+            Does::Put(put) => drop(state.items.insert(item.at, put.clone())),
+            Does::Delete => drop(state.items.remove(&item.at)),
+            Does::Check => {}
         }
     }
     Response::new(200, Headers::new(), json!({}).to_string())
