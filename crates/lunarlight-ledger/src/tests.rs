@@ -471,6 +471,19 @@ async fn a_row_of_no_instant_is_refused_for_its_own_job_and_holds_back_no_other(
     assert_eq!(run.unwrap(), Taken::Run(at(60)));
 }
 
+/// The instant is asked for as text, so a store that answers one otherwise is
+/// not read as it: a row of that job alone, which it refuses for itself.
+#[test]
+fn an_instant_is_read_as_text_and_as_nothing_else() {
+    let row = |at| row_of(vec![Value::Text("sweep".to_owned()), at]);
+    let job = |at| Some(("sweep".to_owned(), at));
+    assert_eq!(row(Value::Text("7".to_owned())), job(Some(7)));
+    for other in [Value::Integer(7), Value::Null, Value::Bytes(vec![b'7'])] {
+        assert_eq!(row(other), job(None));
+    }
+    assert_eq!(row_of(vec![Value::Integer(7), Value::Integer(7)]), None);
+}
+
 #[tokio::test]
 async fn a_schedule_read_up_to_no_instant_there_is_is_met_and_runs_from_its_next() {
     let when = minutely();
