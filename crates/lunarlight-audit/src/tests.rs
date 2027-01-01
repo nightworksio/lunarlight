@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use lunarlight_said::Says as _;
 use lunarlight_store::Kv;
 use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
@@ -394,4 +395,52 @@ fn each_field_names_itself_and_its_bound() {
         AuditError::Taken.to_string(),
         "the audit entry's key holds an entry already"
     );
+}
+
+#[test]
+fn an_error_holds_a_fault_s_words_and_a_strange_key_apart() {
+    let json = |error: &AuditError| error.said().json();
+    let too_long = AuditError::TooLong {
+        field: Field::Actor,
+        most: 256,
+    };
+    assert_eq!(
+        too_long.to_string(),
+        "the audit entry's actor is longer than 256 bytes"
+    );
+    assert_eq!(
+        json(&too_long),
+        r#"{"id":"audit.field.too_long","arguments":{"field":"actor","most":256}}"#
+    );
+    assert_eq!(
+        json(&AuditError::Clock),
+        r#"{"id":"audit.clock","arguments":{}}"#
+    );
+    let down = AuditError::from(StoreError::unavailable("the store is down"));
+    assert!(
+        down.to_string()
+            .starts_with("the audit log's store failed: ")
+    );
+    assert!(down.to_string().contains("the store is down"));
+    assert!(json(&down).contains("audit.store"), "{}", json(&down));
+    assert!(!json(&down).contains("is down"), "{}", json(&down));
+    let undrawn = AuditError::Undrawn {
+        fault: RandomError::unavailable("no entropy"),
+    };
+    assert!(
+        undrawn
+            .to_string()
+            .starts_with("no random bytes were drawn for the audit entry's key: ")
+    );
+    assert!(json(&undrawn).contains("audit.undrawn"));
+    assert!(!json(&undrawn).contains("no entropy"));
+    // What another program wrote there is shown with nothing hidden in it.
+    let strange = AuditError::Unreadable {
+        entry: "a\u{1b}[2J".to_owned(),
+    };
+    assert_eq!(
+        strange.to_string(),
+        "the audit log holds no entry it can read at `a\\u{1b}[2J`"
+    );
+    assert!(!json(&strange).contains("[2J"));
 }

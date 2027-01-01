@@ -1,0 +1,96 @@
+# Why an entry of an audit log was not written, or the log was not read.
+
+[field.empty]
+note = "An audit log holds who did what to what, and when, an entry for each. The field is the name of a part of an entry, actor, action or target, and stays as it is."
+message = "the audit entry's {$field} is empty"
+arguments.field = { kind = "text", shown = "public", holds = "name" }
+
+[field.too_long]
+note = "An audit log holds who did what to what, and when, an entry for each. The field is the name of a part of an entry, actor, action or target, and stays as it is."
+message = "the audit entry's {$field} is longer than {$most :integer useGrouping=never} bytes"
+arguments.field = { kind = "text", shown = "public", holds = "name" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[field.control]
+note = "An audit log holds who did what to what, and when, an entry for each. The field is the name of a part of an entry, actor, action or target, and stays as it is."
+message = "the audit entry's {$field} holds a control or invisible character"
+arguments.field = { kind = "text", shown = "public", holds = "name" }
+
+[clock]
+note = "An audit log holds who did what to what, and when, an entry for each. "
+message = "the clock reads an instant the audit log cannot keep, before 1970 or past 2554"
+
+[undrawn]
+note = "An audit log holds who did what to what, and when, an entry for each. Why follows it."
+message = "no random bytes were drawn for the audit entry's key"
+
+[store]
+note = "An audit log holds who did what to what, and when, an entry for each. The store is the database it is kept in. Why follows it."
+message = "the audit log's store failed"
+
+[taken]
+note = "An audit log holds who did what to what, and when, an entry for each. The key is what the entry is kept under."
+message = "the audit entry's key holds an entry already"
+
+[unreadable]
+note = "An audit log holds who did what to what, and when, an entry for each. The entry is the key of what is there, which another program may have written."
+message = "the audit log holds no entry it can read at `{$entry}`"
+arguments.entry = { kind = "text", shown = "private", holds = "name" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unwritten]
+note = "An audit log holds who did what to what, and when, an entry for each. "
+message = "Nothing was written to the log."
+
+[explained.unfit.what]
+note = "An audit log holds who did what to what, and when, an entry for each. "
+message = "An audit entry does not fit the log."
+
+[explained.unfit.todo]
+note = "An audit log holds who did what to what, and when, an entry for each. "
+message = "Write the entry within the log's bounds, as the detail says."
+
+[explained.unkeyed.what]
+note = "An audit log holds who did what to what, and when, an entry for each. The key is what the entry is kept under."
+message = "An audit entry could not be given its key."
+
+[explained.unkeyed.todo]
+note = "The host is the machine or the platform the program runs on."
+message = "Mend the host's clock or its source of random bytes, as the detail says."
+
+[explained.store.what]
+note = "An audit log holds who did what to what, and when, an entry for each. The store is the database it is kept in."
+message = "The audit log's store failed."
+
+[explained.store.means]
+note = "An audit log holds who did what to what, and when, an entry for each. "
+message = "An entry being written may be kept or not; reading the log tells."
+
+[explained.store.todo]
+note = "An audit log holds who did what to what, and when, an entry for each. The store is the database it is kept in."
+message = "Mend the store, as the detail says, and try again."
+
+[explained.taken.what]
+note = "An audit log holds who did what to what, and when, an entry for each. The key is what the entry is kept under."
+message = "An audit entry's key holds an entry already."
+
+[explained.taken.means]
+note = "An audit log holds who did what to what, and when, an entry for each. "
+message = "The entry kept there is kept as it is, and this one was not written."
+
+[explained.taken.todo]
+note = "An audit log holds who did what to what, and when, an entry for each. The key is what the entry is kept under."
+message = "Write the entry again, under a key of its own."
+
+[explained.unreadable.what]
+note = "An audit log holds who did what to what, and when, an entry for each. "
+message = "The audit log holds what it does not write."
+
+[explained.unreadable.means]
+note = "An audit log holds who did what to what, and when, an entry for each. "
+message = "The log was not read."
+
+[explained.unreadable.todo]
+note = "The prefix is what the key of each entry begins with."
+message = "Find what wrote under the log's prefix, as the detail says, and move it."

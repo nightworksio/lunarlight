@@ -521,6 +521,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-problem",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-store",

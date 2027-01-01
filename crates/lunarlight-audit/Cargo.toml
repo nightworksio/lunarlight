@@ -27,9 +27,12 @@ lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The bytes an entry's key ends in, drawn from the host.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # An entry's actor and target, which may name a credential.
 lunarlight-secret.workspace = true
-# The characters that show as nothing, which a field may not hold.
+# The characters that show as nothing, which a field may not hold, and a
+# key another program wrote, shown as it is.
 lunarlight-shown.workspace = true
 # The key-value store the log is kept in.
 lunarlight-store.workspace = true

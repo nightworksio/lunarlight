@@ -673,3 +673,5 @@ under one prefix, at the instant the host's clock reads.
   stop retention.
 - It names no request and no application. Moth's core answers its
   `AuditError` as a problem document, behind the core's `audit` feature.
+- What an `AuditError` says is a message of the crate's catalog. What the
+  host or the store said, and a key another program wrote, are private in it.

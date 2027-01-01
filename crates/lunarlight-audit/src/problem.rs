@@ -3,7 +3,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::AuditError;
+use crate::{AuditError, messages};
 
 /// An entry that does not fit is the caller's to write within the log's
 /// bounds; one the host's clock or random bytes, or its store, kept from
@@ -14,32 +14,32 @@ impl Explain for AuditError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Self::Empty { .. } | Self::TooLong { .. } | Self::Control { .. } => (
-                "An audit entry does not fit the log.",
-                "Nothing was written to the log.",
-                "Write the entry within the log's bounds, as the detail says.",
+                messages::explained_unfit_what(),
+                messages::explained_unwritten(),
+                messages::explained_unfit_todo(),
             ),
             Self::Clock | Self::Undrawn { .. } => (
-                "An audit entry could not be given its key.",
-                "Nothing was written to the log.",
-                "Mend the host's clock or its source of random bytes, as the detail says.",
+                messages::explained_unkeyed_what(),
+                messages::explained_unwritten(),
+                messages::explained_unkeyed_todo(),
             ),
             Self::Store { .. } => (
-                "The audit log's store failed.",
-                "An entry being written may be kept or not; reading the log tells.",
-                "Mend the store, as the detail says, and try again.",
+                messages::explained_store_what(),
+                messages::explained_store_means(),
+                messages::explained_store_todo(),
             ),
             Self::Taken => (
-                "An audit entry's key holds an entry already.",
-                "The entry kept there is kept as it is, and this one was not written.",
-                "Write the entry again, under a key of its own.",
+                messages::explained_taken_what(),
+                messages::explained_taken_means(),
+                messages::explained_taken_todo(),
             ),
             Self::Unreadable { .. } => (
-                "The audit log holds what it does not write.",
-                "The log was not read.",
-                "Find what wrote under the log's prefix, as the detail says, and move it.",
+                messages::explained_unreadable_what(),
+                messages::explained_unreadable_means(),
+                messages::explained_unreadable_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -91,6 +91,11 @@ mod tests {
         assert_eq!(
             unreadable.detail(),
             Some("the audit log holds no entry it can read at `x`")
+        );
+        assert!(unreadable.said().is_some());
+        assert_eq!(
+            unreadable.detail_said().map(lunarlight_said::Said::json),
+            Some(r#"{"id":"audit.unreadable","arguments":{"entry":null}}"#.to_owned())
         );
     }
 }

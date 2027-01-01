@@ -31,6 +31,9 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 
@@ -42,9 +45,19 @@ use std::time::{Duration, SystemTime};
 use lunarlight_clock::Clock;
 use lunarlight_json::{Options, Value, parse_unique, quote_into};
 use lunarlight_rand::{Random, RandomError};
+use lunarlight_said::{Message, joined};
 use lunarlight_secret::Secret;
-use lunarlight_shown::is_invisible;
+use lunarlight_shown::{Shown, is_invisible};
 use lunarlight_store::{DynKv, Kv, StoreError};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why an
+/// entry was not written, or the log not read, into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
 
 /// The most bytes of an entry's actor, in UTF-8: a user's id, an email
 /// address or a client's name, and never a document.
@@ -183,37 +196,32 @@ impl AuditError {
     }
 }
 
-/// Names the field and its bound, and never what it held.
-impl fmt::Display for AuditError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl AuditError {
+    /// Names the field and its bound, and never what it held. What another
+    /// program left under the log's prefix is shown with nothing hidden in
+    /// it, and what the host or the store said is withheld from what leaves
+    /// the program in another language.
+    fn message(&self) -> Message<'static> {
         match self {
-            Self::Empty { field } => write!(f, "the audit entry's {field} is empty"),
-            Self::TooLong { field, most } => {
-                write!(f, "the audit entry's {field} is longer than {most} bytes")
-            }
-            Self::Control { field } => {
-                write!(
-                    f,
-                    "the audit entry's {field} holds a control or invisible character"
-                )
-            }
-            Self::Clock => f.write_str(
-                "the clock reads an instant the audit log cannot keep, before 1970 or past 2554",
-            ),
+            Self::Empty { field } => messages::field_empty(field.name()),
+            Self::TooLong { field, most } => messages::field_too_long(field.name(), *most),
+            Self::Control { field } => messages::field_control(field.name()),
+            Self::Clock => messages::clock(),
             Self::Undrawn { fault } => {
-                write!(
-                    f,
-                    "no random bytes were drawn for the audit entry's key: {fault}"
-                )
+                joined::because_withheld(&messages::undrawn(), fault).into_owned()
             }
-            Self::Store { fault } => write!(f, "the audit log's store failed: {fault}"),
-            Self::Taken => f.write_str("the audit entry's key holds an entry already"),
+            Self::Store { fault } => {
+                joined::because_withheld(&messages::store(), fault).into_owned()
+            }
+            Self::Taken => messages::taken(),
             Self::Unreadable { entry } => {
-                write!(f, "the audit log holds no entry it can read at `{entry}`")
+                messages::unreadable(&Shown(entry).to_string()).into_owned()
             }
         }
     }
 }
+
+lunarlight_said::says!(AuditError);
 
 impl Error for AuditError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
