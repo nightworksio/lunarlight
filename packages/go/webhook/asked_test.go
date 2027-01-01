@@ -29,3 +29,14 @@ func TestTheHeadersOfARequestKeepEachOfTheirValues(t *testing.T) {
 		t.Errorf("the headers are %d, and not the %d there are", len(headers), len(want))
 	}
 }
+
+func TestADeliveryNamesOnlyWhatSomethingSaysOfIt(t *testing.T) {
+	bare := &Verified{}
+	_, named := bare.ID()
+	until, timed := bare.Until()
+	_, keyed := bare.Key()
+	_, digested := bare.Digest()
+	if named || timed || keyed || digested || !until.IsZero() {
+		t.Errorf("a delivery nothing is said of names an id: %v, a time: %v, a key: %v, a digest: %v", named, timed, keyed, digested)
+	}
+}
