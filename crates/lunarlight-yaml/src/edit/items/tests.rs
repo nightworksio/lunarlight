@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Limits, Quoting, Yaml};
+use crate::{Limits, Quoting, Scalar, Yaml};
 
 /// `text` with `value` pushed onto the sequence at `path`, as a file read
 /// within `options` pushes it.
