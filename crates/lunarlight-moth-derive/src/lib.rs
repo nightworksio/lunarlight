@@ -396,9 +396,10 @@ pub fn named(written: TokenStream) -> TokenStream {
 /// use lunarlight_moth_derive::Typed;
 /// use lunarlight_typed::{Described, Typed, Types};
 ///
-/// #[derive(Typed)]
+/// #[derive(serde::Deserialize, Typed)]
 /// struct Owner {
-///     #[schema(name = "ownerEmail", format = "email")]
+///     #[serde(rename = "ownerEmail")]
+///     #[schema(format = "email")]
 ///     email: String,
 /// }
 ///
