@@ -18,6 +18,8 @@ What is here:
   be told to fail or to lose its writes to another process.
   `FakePresence` says whether the holder of a claim lives, and
   `FakeCommands` answers for a manager of programs.
+  `MeddledKv` puts a test in the way of a store's calls: it fails
+  them, lets another writer in, and keeps what was asked.
   `LaggingKv` is a store that answers old reads for a while, and
   `FalselyCurrent` one that says it does not.
   `FakeSender` keeps each message a queue is sent, `FakeBacklog` is a

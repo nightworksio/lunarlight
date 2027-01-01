@@ -11,8 +11,10 @@ use crate::awaited::awaited;
 use crate::held::Held;
 
 mod lagging;
+mod meddled;
 
 pub use lagging::{FalselyCurrent, LaggingKv};
+pub use meddled::{KvCall, MeddledKv};
 
 /// A [`Kv`] in memory, for the tests of what keeps its state in one: the store's
 /// own [`MemoryKv`], which can be told to fail. It passes
