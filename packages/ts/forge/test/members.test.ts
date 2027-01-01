@@ -4,7 +4,7 @@
 // crate reads one into a `serde_json::Value`, keeps the last of a member written twice.
 import { expect, test } from 'vitest';
 
-import { Commit, ForgeError, Issue, Requiring } from '../src/index.ts';
+import { Account, Commit, ForgeError, Issue, Requiring } from '../src/index.ts';
 import { hubInfo } from '../src/info.ts';
 import { permissions } from '../src/permissions.ts';
 import { items, lastIn, maybeFlag, members, root, textIn } from '../src/read.ts';
@@ -80,11 +80,22 @@ test("the account GitHub matched a commit's author to is read whole, its kind to
     const commit = (author: string): string =>
         `{"sha":"s","commit":{"message":"m"},"author":${author}}`;
     expect(Commit.one('github', commit('{"login":"ana","type":"User"}')).login()).toBe('ana');
-    expect(Commit.one('github', commit('null')).login()).toBeUndefined();
+    for (const nobody of ['null', '{}', '{"login":null}']) {
+        expect(Commit.one('github', commit(nobody)).authorAccount()).toBeUndefined();
+        expect(Commit.one('github', commit(nobody)).login()).toBeUndefined();
+    }
+    const both = Commit.one(
+        'github',
+        '{"sha":"s","commit":{"message":"m"},"author":{"login":"ana","id":3},"committer":{"login":"web-flow","id":7}}',
+    );
+    expect([both.authorAccount()?.id(), both.committerAccount()?.id()]).toEqual([3, 7]);
+    expect([Account.named('ci[bot]').bot(), Account.named('ana').bot()]).toEqual([true, false]);
+    expect(Account.named('ana').id()).toBeUndefined();
     for (const author of [
         '{"login":"ana","type":"User","type":"Bot"}',
         '{"login":"ana","type":5}',
         '{"type":"User"}',
+        '{"id":3}',
     ]) {
         expect(kindOf(() => Commit.one('github', commit(author)))).toBe('malformed');
     }

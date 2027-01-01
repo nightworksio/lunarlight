@@ -66,6 +66,32 @@ export class Account {
         return node === undefined ? undefined : Account.read(forge, node);
     }
 
+    /**
+     * The account GitHub or Forgejo tied a commit to as `node`, or nothing where it is no
+     * account's: GitHub writes `null` or an empty object there.
+     *
+     * @throws {ForgeError} `malformed` where it is part of an account and names no login: a commit
+     *   somebody's account is tied to is not to be read as nobody's
+     * @internal
+     */
+    static tied(forge: Forge, node: Node | undefined): Account | undefined {
+        if (node === undefined) {
+            return undefined;
+        }
+        const found = members(node);
+        const parts = [
+            maybeText(found, 'login'),
+            maybeNumber(found, 'id'),
+            maybeText(found, 'type'),
+        ];
+        return parts.every((part) => part === undefined) ? undefined : Account.read(forge, node);
+    }
+
+    /** The account GitHub or Forgejo names by its login alone, as a push's commits do. */
+    static named(login: string): Account {
+        return new Account(login, undefined, login.endsWith(BOT_SUFFIX));
+    }
+
     /** Its login, as the forge writes it: GitHub's and Forgejo's `login`, GitLab's `username`. */
     login(): string {
         return this.#login;
