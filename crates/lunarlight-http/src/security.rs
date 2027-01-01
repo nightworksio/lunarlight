@@ -30,9 +30,8 @@
 use core::time::Duration;
 
 use crate::base::Base;
-use crate::csp::{BETWEEN, Csp, Directive, NameError, Nonce, ReportGroup, listed};
+use crate::csp::{BETWEEN, Csp, Directive, NameError, Nonce, ReportGroup, key, listed};
 use crate::host::HostName;
-use crate::structured::is_key;
 
 /// How long a browser asks for a site over TLS alone unless the caller
 /// says another: a year, in seconds.
@@ -155,11 +154,7 @@ impl Feature {
     ///
     /// [`NameError`] where it is no key.
     pub fn new(name: &str) -> Result<Self, NameError> {
-        if is_key(name) {
-            Ok(Self(name.to_owned()))
-        } else {
-            Err(NameError)
-        }
+        key(name).map(Self)
     }
 
     /// The name, as it was given.

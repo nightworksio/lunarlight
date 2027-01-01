@@ -207,6 +207,24 @@ impl Authorization {
     }
 }
 
+/// Whether `text` is one scope of an access token, as OAuth writes it in a
+/// request, a challenge and an answer (RFC 6749, section 3.3): printable
+/// ASCII with no space, quote or backslash, and not empty.
+///
+/// ```
+/// use lunarlight_http::authorization::is_scope;
+///
+/// assert!(is_scope("repo:status"));
+/// assert!(!is_scope("repo user"));
+/// ```
+#[must_use]
+pub fn is_scope(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && !matches!(byte, b'"' | b'\\'))
+}
+
 /// `rest`, where it is one token68 and nothing after it (RFC 9110,
 /// section 11.2): letters, digits and `-._~+/`, then any `=`.
 fn token68(rest: &str) -> Option<&str> {

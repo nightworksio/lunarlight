@@ -238,6 +238,20 @@ lunarlight_said::says!(NameError => messages::name_refused());
 
 impl std::error::Error for NameError {}
 
+/// `name`, where it is a key of a structured field: what a report group and
+/// a browser's feature are each named by.
+///
+/// # Errors
+///
+/// [`NameError`] where it is no key.
+pub(crate) fn key(name: &str) -> Result<String, NameError> {
+    if is_key(name) {
+        Ok(name.to_owned())
+    } else {
+        Err(NameError)
+    }
+}
+
 /// The name of a group of endpoints a browser reports to (the Reporting
 /// API), as `Reporting-Endpoints` names it and `report-to` reads it: a key
 /// of a structured field, a lower-case letter or `*`, then lower-case
@@ -252,11 +266,7 @@ impl ReportGroup {
     ///
     /// [`NameError`] where it is no key.
     pub fn new(name: &str) -> Result<Self, NameError> {
-        if is_key(name) {
-            Ok(Self(name.to_owned()))
-        } else {
-            Err(NameError)
-        }
+        key(name).map(Self)
     }
 
     /// The name, as it was given.
