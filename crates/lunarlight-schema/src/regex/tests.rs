@@ -244,8 +244,10 @@ fn a_pattern_compiles_to_no_more_instructions_than_the_limit() {
 /// A class of `count` ranges, each one character, none touching the next,
 /// written `{repeated}` times.
 fn wide(count: u32, repeated: u32) -> String {
-    let class: String = (0..count)
-        .filter_map(|at| char::from_u32(0x4e00 + at * 2))
+    let class: String = (0x4e00..)
+        .step_by(2)
+        .zip(0..count)
+        .filter_map(|(point, _)| char::from_u32(point))
         .collect();
     format!("[{class}]{{{repeated}}}")
 }
