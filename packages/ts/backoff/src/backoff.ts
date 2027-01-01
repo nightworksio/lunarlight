@@ -42,7 +42,9 @@ export function share(whole: number, drawn: number): number {
  * moved = half + half × draw ÷ 65,536, rounded down
  * ```
  *
- * Where no draw can be made, the wait is not moved.
+ * Where no draw can be made, the wait is not moved. A wait of any time at all is at least a
+ * millisecond, moved or not, so rounding never has a client try again at once: only a first wait of
+ * no time does.
  */
 export class Backoff {
     /**
@@ -94,7 +96,7 @@ export class Backoff {
             return wait;
         }
         const half = Math.floor(wait / 2);
-        return half + share(half, drawn);
+        return Math.max(half + share(half, drawn), Math.min(wait, 1));
     }
 }
 

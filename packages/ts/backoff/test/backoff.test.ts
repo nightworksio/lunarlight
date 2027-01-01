@@ -38,6 +38,12 @@ test('the longest waits are worked out exactly', () => {
     expect(Jitter.TENTH.spread(most, 0)).toBe(most - Math.floor(most / 10));
 });
 
+test('a jittered wait of a millisecond is never moved to none', () => {
+    const shortest = new Backoff(1, 1000, true);
+    expect([shortest.wait(0, 0), shortest.wait(0, 0xffff), shortest.wait(1, 0)]).toEqual([1, 1, 1]);
+    expect(new Backoff(0, 1000, true).wait(3, 0xffff)).toBe(0);
+});
+
 test('a jitter is a whole share from none to all', () => {
     expect(Jitter.TENTH.get()).toBe(10);
     expect(Jitter.percent(0)?.get()).toBe(0);
