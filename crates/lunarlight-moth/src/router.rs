@@ -9,7 +9,8 @@
 //! parameters aside. A path is read from the root one segment at a time,
 //! and where several children match a segment the most specific is tried
 //! first: text before a parameter, and of two segments with parameters
-//! the one with more text, then the one added first. A child that leads to
+//! the one with more text, then the one added first. The rest of a path,
+//! `{+path}`, is the least specific and is tried last. A child that leads to
 //! no route gives way to the next, so `/a/{x}/c` answers `/a/b/c` beside
 //! `/a/b/d`.
 //!
@@ -18,7 +19,7 @@
 //! each segment with parameters once at most: however many ways a path
 //! could be read, finding it takes no more steps than twice the nodes of
 //! the table. A path with more segments than the deepest route is refused
-//! before a step is taken.
+//! before a step is taken, unless a route takes the rest of one.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -155,6 +156,8 @@ pub(crate) struct Router<H> {
     added: Vec<(usize, usize)>,
     /// The most segments of any route's template.
     deepest: usize,
+    /// Whether a route takes the rest of a path, however deep it is.
+    takes_rest: bool,
 }
 
 /// A node of the table: the routes that end there, and its children.
@@ -163,6 +166,8 @@ struct Node<H> {
     fixed: BTreeMap<String, usize>,
     /// The children of a segment with parameters, most specific first.
     patterned: Vec<Patterned>,
+    /// The child of the rest of a path, with the template that reads it.
+    rest: Option<(PathTemplate, usize)>,
     /// The routes whose template ends here, one for each method.
     routes: Vec<Route<H>>,
 }
@@ -187,6 +192,7 @@ impl<H> Node<H> {
         Self {
             fixed: BTreeMap::new(),
             patterned: Vec::new(),
+            rest: None,
             routes: Vec::new(),
         }
     }
@@ -240,6 +246,12 @@ impl<H> Node<H> {
                     },
                 );
             }
+            Segment::Rest(matcher) => {
+                if let Some((_, child)) = &self.rest {
+                    return Some(*child);
+                }
+                self.rest = Some((matcher, made));
+            }
         }
         None
     }
@@ -268,6 +280,7 @@ impl<H> Router<H> {
             nodes: vec![Node::new()],
             added: Vec::new(),
             deepest: 0,
+            takes_rest: false,
         }
     }
 
@@ -314,6 +327,7 @@ impl<H> Router<H> {
         });
         self.added.extend(added.map(|place| (at, place)));
         self.deepest = self.deepest.max(template_depth(written));
+        self.takes_rest |= template.rest().is_some();
         Ok(template)
     }
 
@@ -336,14 +350,15 @@ impl<H> Router<H> {
     ///
     /// `path` is the path alone, as a request writes it. A path that does
     /// not start with `/`, the `*` of `OPTIONS *` among them, is routed
-    /// nowhere, and so is one with a `.` or `..` segment, encoded or not, as
-    /// no template has one.
+    /// nowhere, and so is one with a `.` or `..` segment, encoded or not:
+    /// [`PathTemplate::matches`] refuses one for each segment read into a
+    /// parameter, and no template's text is one.
     pub(crate) fn find(&self, method: &Method, path: &str, steps: &mut usize) -> Found<'_, H> {
-        let Some(pieces) = pieces(path, self.deepest) else {
+        let Some(starts) = starts(path, self.deepest, self.takes_rest) else {
             return Found::Unrouted;
         };
         let mut allowed = Vec::new();
-        // The nodes still to try, each with how many of the path's pieces
+        // The nodes still to try, each with how many of the path's segments
         // lead to it.
         let mut pending: Vec<_> = self
             .nodes
@@ -353,7 +368,7 @@ impl<H> Router<H> {
             .collect();
         while let Some((node, depth)) = pending.pop() {
             *steps = steps.saturating_add(1);
-            let Some(piece) = pieces.get(depth) else {
+            let Some(left) = starts.get(depth).and_then(|from| path.get(*from..)) else {
                 if let Some(route) = node.answering(method) {
                     return Found::Route(route);
                 }
@@ -363,6 +378,13 @@ impl<H> Router<H> {
             let next = depth.saturating_add(1);
             // The last pushed is the first tried: the least specific child
             // goes in first, and the segment of text last.
+            if let Some((matcher, child)) = &node.rest {
+                *steps = steps.saturating_add(1);
+                if matcher.matches(left).is_some() {
+                    pending.extend(self.nodes.get(*child).map(|node| (node, starts.len())));
+                }
+            }
+            let piece = first_segment(left);
             for child in node.patterned.iter().rev() {
                 *steps = steps.saturating_add(1);
                 if child.matcher.matches(piece).is_some() {
@@ -395,6 +417,7 @@ impl<H> Router<H> {
                         .find(|child| child.shape == *shape)?
                         .node
                 }
+                Segment::Rest(_) => node.rest.as_ref()?.1,
             };
         }
         Some(at)
@@ -430,6 +453,8 @@ enum Segment<'t> {
         /// The segment as a template of one segment.
         matcher: PathTemplate,
     },
+    /// The rest of a path, as a template of its own.
+    Rest(PathTemplate),
 }
 
 /// The refusal of the template `written`, which `fault` says is no path
@@ -457,6 +482,10 @@ fn segments(written: &str) -> Result<Vec<Segment<'_>>, RouteError> {
         }
         let matcher = PathTemplate::new(&format!("{SLASH}{segment}"))
             .map_err(|fault| unparsed(written, fault))?;
+        if matcher.rest().is_some() {
+            segments.push(Segment::Rest(matcher));
+            continue;
+        }
         let (shape, text) = unnamed(segment);
         segments.push(Segment::Patterned {
             shape,
@@ -498,27 +527,31 @@ fn template_depth(written: &str) -> usize {
     written.matches(SLASH).count()
 }
 
-/// Each segment of `path` with the `/` before it, where the path starts
-/// with `/` and has no more segments than `deepest`.
+/// Where each segment of `path` starts, at the `/` before it, where the path
+/// starts with `/` and has no more segments than `deepest`, or more where a
+/// route `takes_rest`.
 ///
 /// Its segments are counted first, so that a path longer than any route is
-/// not read any further.
-fn pieces(path: &str, deepest: usize) -> Option<Vec<&str>> {
+/// not read any further. Of one a route may take the rest of, no more is kept
+/// than one segment past the deepest, which says that the path goes on.
+fn starts(path: &str, deepest: usize, takes_rest: bool) -> Option<Vec<usize>> {
     if !path.starts_with(SLASH) {
         return None;
     }
     let count = path.matches(SLASH).count();
-    if count > deepest {
+    if count > deepest && !takes_rest {
         return None;
     }
-    let mut pieces = Vec::with_capacity(count);
-    let mut from = 0;
-    for (at, _) in path.match_indices(SLASH).skip(1) {
-        pieces.push(path.get(from..at)?);
-        from = at;
-    }
-    pieces.push(path.get(from..)?);
-    Some(pieces)
+    let most = count.min(deepest.saturating_add(1));
+    let segments = path.match_indices(SLASH).take(most);
+    Some(segments.map(|(at, _)| at).collect())
+}
+
+/// The first segment of `left`, what is left of a path, with the `/` before
+/// it.
+fn first_segment(left: &str) -> &str {
+    let after = left.match_indices(SLASH).nth(1);
+    after.and_then(|(at, _)| left.get(..at)).unwrap_or(left)
 }
 
 #[cfg(test)]

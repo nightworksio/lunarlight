@@ -95,6 +95,72 @@ fn a_segment_with_more_text_is_tried_before_one_with_less() {
 }
 
 #[test]
+fn the_rest_of_a_path_is_taken_last_and_as_deep_as_it_goes() {
+    for routes in [
+        [
+            (Method::GET, "/files/{+path}", "rest"),
+            (Method::GET, "/files/{id}", "one"),
+            (Method::GET, "/files/{id}/meta", "meta"),
+        ],
+        [
+            (Method::GET, "/files/{id}/meta", "meta"),
+            (Method::GET, "/files/{id}", "one"),
+            (Method::GET, "/files/{+path}", "rest"),
+        ],
+    ] {
+        let router = table(&routes);
+        for (path, name) in [
+            ("/files/a", "one"),
+            ("/files/a/meta", "meta"),
+            ("/files/a/other", "rest"),
+            ("/files/a/meta/b/c/d/e/f", "rest"),
+            ("/files/a/b/", "rest"),
+            ("/files/", "unrouted"),
+            ("/files", "unrouted"),
+            ("/files//a", "unrouted"),
+            ("/files/a//b", "unrouted"),
+            ("/files/a/../b", "unrouted"),
+            ("/files/a/b/c/%2E%2e", "unrouted"),
+            ("/other/a/b/c/d", "unrouted"),
+        ] {
+            assert_eq!(found(&router, &Method::GET, path), name, "{path}");
+        }
+    }
+}
+
+#[test]
+fn the_rest_of_a_path_answers_a_method_no_closer_route_does() {
+    let router = table(&[
+        (Method::PUT, "/files/{id}", "put"),
+        (Method::GET, "/files/{+path}", "rest"),
+    ]);
+    assert_eq!(found(&router, &Method::GET, "/files/a"), "rest");
+    assert_eq!(found(&router, &Method::PUT, "/files/a"), "put");
+    assert_eq!(
+        found(&router, &Method::DELETE, "/files/a"),
+        "unallowed: PUT GET HEAD"
+    );
+    assert_eq!(
+        found(&router, &Method::PUT, "/files/a/b"),
+        "unallowed: GET HEAD"
+    );
+}
+
+#[test]
+fn the_rest_of_a_path_is_one_route_whatever_it_is_named() {
+    let mut router = table(&[(Method::GET, "/files/{+path}", "rest")]);
+    let added = router.add(Method::GET, "/files/{+other}", "again");
+    assert_eq!(added.unwrap_err().kind(), "repeated");
+    router.add(Method::PUT, "/files/{+other}", "put").unwrap();
+    assert_eq!(found(&router, &Method::PUT, "/files/a/b"), "put");
+    assert_eq!(router.nodes(), 3);
+    // The root, the text, the rest tested and then visited, however long
+    // the path is.
+    let long = format!("/files{}", "/a".repeat(1000));
+    assert_eq!(steps(&router, &Method::GET, &long), 4);
+}
+
+#[test]
 fn of_two_segments_as_specific_the_one_added_first_is_tried_first() {
     let dashed = table(&[
         (Method::GET, "/v/{a}-{b}", "dash"),

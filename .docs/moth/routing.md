@@ -12,6 +12,8 @@ A route is a method, a path template and a handler:
   `App::route` takes any method the `http` crate holds.
 - A template is `lunarlight-http`'s: `/notes/{id}`, or
   `/v1/{name}:cancel`.
+- `/files/{+path}` takes the rest of a path, one segment or more. It is the
+  last segment, and is tried after every other route.
 - Text is tried before a parameter. A path no route matches is `404`,
   unless the application has [a fallback](#a-path-no-route-matches), and
   one routed for other methods `405`, with an `Allow` header.
@@ -144,6 +146,9 @@ A path's value is refused where it holds a control character. It may still
 hold a `/`, a `\` or `..` once decoded, as `%2F` is a `/`. A value that names
 a file is read as a `Segment`, which refuses those:
 `type Value = Segment;` in your `Parameter`.
+
+The value of `{+path}` is several segments. Split what `Incoming::value` gives
+at its `/`s before you decode each, as decoded a `%2F` is a `/` like any other.
 
 `Json<T>` reads a body whose one `Content-Type` is JSON, within the
 application's limits, each member named once:
