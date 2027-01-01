@@ -58,7 +58,8 @@
           "parent": "19:abc@thread.tacv2",
           "roles": null,
           "member": "6b2b6f1e-0000-4000-8000-000000000001",
-          "interaction": null
+          "interaction": null,
+          "activity": "f:1700000000002"
         }
       ],
       "acknowledgement": "{\"statusCode\":200,\"type\":\"application/vnd.microsoft.activity.message\",\"value\":\"Subscribing\"}"
