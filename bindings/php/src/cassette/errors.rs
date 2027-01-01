@@ -4,7 +4,6 @@
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_said::Says as _;
 
 use crate::entries::{runtime_exception, unexpected_value_exception};
 #[cfg(feature = "problem")]
@@ -28,10 +27,8 @@ use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct ReadError {
-    kind: &'static str,
-    meant: Option<&'static str>,
-    /// The crate's error, which explains itself.
-    #[cfg(feature = "problem")]
+    /// The crate's error, which none is where PHP made the exception with no
+    /// constructor, which PHP never does of a final class of an extension.
     error: Option<lunarlight_cassette::ReadError>,
 }
 
@@ -40,38 +37,28 @@ impl ReadError {
     /// The name of the refusal in every language, such as `invalid`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
-        self.kind
+        self.error
+            .as_ref()
+            .map_or_else(Default::default, lunarlight_cassette::ReadError::kind)
     }
 
     /// The same name, which every refusal answers as its kind.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.get_reason()
     }
 
     /// The name of the format that a misspelt one most likely meant, where
     /// that is what is wrong.
     #[php(getter)]
     pub fn get_meant(&self) -> Option<&'static str> {
-        self.meant
+        self.error.as_ref()?.meant()
     }
 }
 
 impl ReadError {
     /// The crate's refusal, to be thrown.
     pub(super) fn thrown(error: lunarlight_cassette::ReadError) -> PhpException {
-        let message = error.to_string();
-        let said = error.said().into_owned();
-        let fields = Self {
-            kind: error.kind(),
-            meant: error.meant(),
-            #[cfg(feature = "problem")]
-            error: Some(error),
-        };
-        Made {
-            said: Some(said),
-            ..Made::new(fields, message)
-        }
-        .thrown()
+        Made::told(error, |error| Self { error }).thrown()
     }
 }
 
@@ -100,10 +87,7 @@ impl Explain for ReadError {
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Refused {
-    kind: &'static str,
-    places: Vec<String>,
-    /// The crate's refusal, which explains itself.
-    #[cfg(feature = "problem")]
+    /// The crate's refusal, or none as a `ReadError`'s.
     error: Option<lunarlight_cassette::Refused>,
 }
 
@@ -112,41 +96,30 @@ impl Refused {
     /// The name of the refusal in every language, such as `leak`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
-        self.kind
+        self.error
+            .as_ref()
+            .map_or_else(Default::default, lunarlight_cassette::Refused::kind)
     }
 
     /// The same name, which every refusal answers as its kind.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.get_reason()
     }
 
     /// Where a credential still is, and nothing where that is not why.
     #[php(getter)]
     pub fn get_places(&self) -> Vec<String> {
-        self.places.clone()
+        match &self.error {
+            Some(lunarlight_cassette::Refused::Leak(leaks)) => leaks.places().to_vec(),
+            _ => Vec::new(),
+        }
     }
 }
 
 impl Refused {
     /// The crate's refusal, to be thrown.
     pub(super) fn thrown(error: lunarlight_cassette::Refused) -> PhpException {
-        let message = error.to_string();
-        let said = error.said().into_owned();
-        let places = match &error {
-            lunarlight_cassette::Refused::Leak(leaks) => leaks.places().to_vec(),
-            _ => Vec::new(),
-        };
-        let fields = Self {
-            kind: error.kind(),
-            places,
-            #[cfg(feature = "problem")]
-            error: Some(error),
-        };
-        Made {
-            said: Some(said),
-            ..Made::new(fields, message)
-        }
-        .thrown()
+        Made::told(error, |error| Self { error }).thrown()
     }
 }
 
@@ -200,12 +173,7 @@ impl Unused {
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Strayed {
-    /// The crate's name of it.
-    kind: &'static str,
-    unmatched: Vec<String>,
-    unused: Vec<Unused>,
-    /// What the crate says strayed, which explains itself.
-    #[cfg(feature = "problem")]
+    /// What the crate says strayed, or none as a `ReadError`'s.
     error: Option<lunarlight_cassette::Strayed>,
 }
 
@@ -215,43 +183,38 @@ impl Strayed {
     /// order they were sent.
     #[php(getter)]
     pub fn get_unmatched(&self) -> Vec<String> {
-        self.unmatched.clone()
+        let strayed = self.error.as_ref();
+        strayed.map_or_else(Vec::new, |strayed| strayed.unmatched().to_vec())
     }
 
     /// Each exchange that had to be asked for and was not.
     #[php(getter)]
     pub fn get_unused(&self) -> Vec<Unused> {
-        self.unused.clone()
+        let unused = self
+            .error
+            .iter()
+            .flat_map(lunarlight_cassette::Strayed::unused);
+        unused
+            .map(|(place, request)| Unused {
+                place: whole(*place),
+                request: request.clone(),
+            })
+            .collect()
     }
 
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, which every refusal answers.
     pub fn kind(&self) -> &'static str {
-        self.kind
+        self.error
+            .as_ref()
+            .map_or_else(Default::default, lunarlight_cassette::Strayed::kind)
     }
 }
 
 impl Strayed {
     /// What the crate says strayed, to be thrown.
     pub(super) fn thrown(strayed: lunarlight_cassette::Strayed) -> PhpException {
-        let message = strayed.to_string();
-        let said = strayed.said().into_owned();
-        let unused = strayed.unused().iter().map(|(place, request)| Unused {
-            place: whole(*place),
-            request: request.clone(),
-        });
-        let fields = Self {
-            kind: strayed.kind(),
-            unmatched: strayed.unmatched().to_vec(),
-            unused: unused.collect(),
-            #[cfg(feature = "problem")]
-            error: Some(strayed),
-        };
-        Made {
-            said: Some(said),
-            ..Made::new(fields, message)
-        }
-        .thrown()
+        Made::told(strayed, |error| Self { error }).thrown()
     }
 }
 
