@@ -14,11 +14,10 @@
 
 use std::path::Path;
 
-use crate::layout::Facts;
-use crate::source::{Finding, Rule, read, shipped};
+use crate::source::{Finding, Rule, read};
 use crate::workspace::{Kind, Package, ReadError, Workspace};
 
-use super::{Implemented, Item, crate_items, implemented, is_error};
+use super::{Component, Implemented, Item, implemented, is_error};
 
 /// The crate of problems, by its name without the table's prefix: the crate
 /// that declares `Explain`, and the feature of a crate that converts its
@@ -57,30 +56,30 @@ pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
 /// # Errors
 ///
 /// When a crate's source or manifest cannot be read.
-pub(super) fn findings(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
-    let problem = format!("{}{PROBLEM}", table.prefix);
-    let Some((explainer, rank)) = workspace
-        .packages
+pub(super) fn findings(
+    workspace: &Workspace,
+    components: &[Component<'_>],
+    prefix: &str,
+) -> Result<Vec<Finding>, ReadError> {
+    let problem = format!("{prefix}{PROBLEM}");
+    let Some(explaining) = components
         .iter()
-        .find(|package| package.name == problem)
-        .zip(table.row(&problem).map(|row| row.rank))
+        .find(|component| component.package.name == problem)
     else {
         return Ok(Vec::new());
     };
-    let explaining = crate_items(workspace, &shipped(explainer)?);
+    let (explainer, rank) = (explaining.package, explaining.row.rank);
     let mut found = Vec::new();
-    for package in &workspace.packages {
-        let Some(row) = table.row(&package.name) else {
-            continue;
-        };
-        let short = package
-            .name
-            .strip_prefix(table.prefix)
-            .unwrap_or(&package.name);
-        if !row.role.is_component() || UNEXPLAINED.iter().any(|(name, _)| *name == short) {
+    for Component {
+        package,
+        row,
+        items,
+    } in components
+    {
+        let short = package.name.strip_prefix(prefix).unwrap_or(&package.name);
+        if UNEXPLAINED.iter().any(|(name, _)| *name == short) {
             continue;
         }
-        let items = crate_items(workspace, &shipped(package)?);
         let impls: Vec<(&Item, Implemented)> = items
             .iter()
             .filter(|item| item.keyword == "impl")
@@ -103,7 +102,7 @@ pub(super) fn findings(table: &Facts, workspace: &Workspace) -> Result<Vec<Findi
                     .strip_prefix(workspace.label(&explainer.directory))
                     .is_ok_and(|inner| inner.with_extension("") == file || inner.starts_with(&file))
             };
-            let theirs: Vec<&Item> = explaining.iter().filter(own).collect();
+            let theirs: Vec<&Item> = explaining.items.iter().filter(own).collect();
             let place = format!("`{problem}`'s `src/{short}.rs`");
             found.extend(unexplained(&errors, &theirs, &place));
         } else {

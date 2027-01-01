@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::layout::{Role, Row, Table};
+use crate::shape::components;
 use crate::shape::tests::{Scratch, said};
 use crate::workspace::Dependency;
 
@@ -41,6 +42,12 @@ fn manifest(name: &str, features: &str) -> String {
     format!("[package]\nname = \"{name}\"\n\n[features]\n{features}")
 }
 
+/// What the rule finds in `workspace`, its components read first.
+fn explained(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
+    let table = TABLE.ranked();
+    findings(workspace, &components(&table, workspace)?, table.prefix)
+}
+
 /// What the rule finds in `packages`, each written into `scratch` first
 /// with its root's source and the manifest its features make.
 fn found(scratch: &Scratch, packages: &[(Package, &str)]) -> Vec<String> {
@@ -69,7 +76,7 @@ fn found(scratch: &Scratch, packages: &[(Package, &str)]) -> Vec<String> {
             .map(|(package, _)| package.clone())
             .collect(),
     );
-    said(findings(&TABLE.ranked(), &workspace))
+    said(explained(&workspace))
 }
 
 /// `package` with the features `features`, each with what it turns on.
@@ -326,13 +333,10 @@ fn a_manifest_that_cannot_be_read_is_an_error() {
     scratch.write("crates/upper/src/lib.rs", ERROR);
     scratch.write("crates/problem/src/lib.rs", "");
     let workspace = scratch.workspace(vec![scratch.package("problem"), upper]);
-    assert!(
-        findings(&TABLE.ranked(), &workspace).is_err(),
-        "no manifest"
-    );
+    assert!(explained(&workspace).is_err(), "no manifest");
     let workspace = scratch.workspace(vec![scratch.package("problem"), scratch.package("gone")]);
     assert!(
-        findings(&TABLE.ranked(), &workspace).is_ok(),
+        explained(&workspace).is_ok(),
         "an unplaced crate is not read"
     );
 }

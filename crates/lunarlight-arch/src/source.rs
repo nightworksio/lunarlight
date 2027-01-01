@@ -34,22 +34,21 @@
 //!
 //! What each rule cannot see is written on the function that holds it.
 
-use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 use crate::layout::{Facts, Table};
-use crate::workspace::{Package, ReadError, Workspace, entries, inherits_lints};
+use crate::workspace::{Package, ReadError, Workspace, inherits_lints};
 
+use files::{Marks, TestCode, sources};
+pub(crate) use files::{Parsed, all, collect, shipped};
 pub use strangers::{READ_PAST_JSON, ReadsPastJson, strangers};
 pub(crate) use tokens::{
     Attribute, after_prelude, group, is_ident, is_punct, item_end, line, trees,
 };
-use tokens::{
-    declared_module, declares_constant, derived, identifier, lone_colon, suppresses, type_end,
-};
+use tokens::{declares_constant, derived, identifier, lone_colon, suppresses, type_end};
 
 /// Which rule a finding breaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,7 +205,13 @@ pub fn scan(file: &str, text: &str, unsafe_allowed: bool) -> Scan {
         scan: Scan::default(),
     };
     match text.parse::<TokenStream>() {
-        Ok(stream) => scanner.level(&trees(stream), false, false, true),
+        Ok(stream) => {
+            let tokens = trees(stream);
+            let marks = Marks::of(&tokens);
+            scanner.scan.test_modules = marks.modules;
+            scanner.scan.wholly_test = marks.wholly;
+            scanner.level(&tokens, false, false);
+        }
         Err(error) => scanner.find(
             1,
             Rule::Unreadable,
@@ -311,26 +316,6 @@ fn allowed_stops(
         .collect()
 }
 
-/// Every source file of a package, sorted: all of its `src/`, and for each
-/// crate root the directory the root is in. A root that lies directly in
-/// the package's directory is read alone, because its tests and its build
-/// script lie there too. A root within `src/` reads files `src/` holds,
-/// and each is kept once.
-fn sources(package: &Package) -> Result<Vec<PathBuf>, ReadError> {
-    let src = package.directory.join("src");
-    let mut paths = Vec::new();
-    collect(&src, &mut paths)?;
-    for root in &package.roots {
-        match root.parent() {
-            Some(beside) if beside != package.directory => collect(beside, &mut paths)?,
-            _ => paths.push(root.clone()),
-        }
-    }
-    paths.sort();
-    paths.dedup();
-    Ok(paths)
-}
-
 /// Whether a crate is under the workspace's lints and forbids `unsafe` at
 /// each of its roots. A crate the table allows `unsafe` in is asked
 /// neither: its manifest sets its own lints, and its blocks are judged one
@@ -388,45 +373,18 @@ pub fn judge(
         .iter()
         .map(|(path, text)| scan(&label(path), text, unsafe_allowed))
         .collect();
-    let tests = test_code(files, &scans);
+    let mut tests = TestCode::default();
+    for ((path, _), scan) in files.iter().zip(&scans) {
+        tests.add(path, scan.wholly_test, &scan.test_modules);
+    }
     scans
         .into_iter()
-        .zip(tests)
-        .flat_map(|(scan, test)| {
+        .zip(files)
+        .flat_map(|(scan, (path, _))| {
+            let test = tests.holds(path);
             scan.findings.into_iter().filter(move |finding| {
                 !(test && matches!(finding.rule, Rule::Stops | Rule::Strangers))
             })
-        })
-        .collect()
-}
-
-/// Which of the files of one `src/` are test code, each answer in its
-/// file's place, given what [`scan`] found in each.
-///
-/// A file is test code when a file beside it declares it as
-/// `#[cfg(test)] mod name;`, or when it opens with `#![cfg(test)]`, and so
-/// is every file in the directory of its child modules.
-fn test_code(files: &[(PathBuf, String)], scans: &[Scan]) -> Vec<bool> {
-    let mut test_files = Vec::new();
-    let mut test_directories = Vec::new();
-    for ((path, _), scan) in files.iter().zip(scans) {
-        let children = module_directory(path);
-        if scan.wholly_test {
-            test_files.push(path.clone());
-            test_directories.push(children.clone());
-        }
-        for name in &scan.test_modules {
-            test_files.push(children.join(format!("{name}.rs")));
-            test_directories.push(children.join(name));
-        }
-    }
-    files
-        .iter()
-        .map(|(path, _)| {
-            test_files.contains(path)
-                || test_directories
-                    .iter()
-                    .any(|directory| path.starts_with(directory))
         })
         .collect()
 }
@@ -439,37 +397,6 @@ fn read_sources(package: &Package) -> Result<Vec<(PathBuf, String)>, ReadError> 
         files.push((path, text));
     }
     Ok(files)
-}
-
-/// The source files of a package that are not test code, read, as
-/// [`judge`] tells the two apart. An item under `#[cfg(test)]` in a shipped
-/// file is the caller's to pass over.
-///
-/// # Errors
-///
-/// When a source file or a directory cannot be read.
-pub(crate) fn shipped(package: &Package) -> Result<Vec<(PathBuf, String)>, ReadError> {
-    let files = read_sources(package)?;
-    let scans: Vec<Scan> = files
-        .iter()
-        .map(|(_, text)| scan("", text, false))
-        .collect();
-    let tests = test_code(&files, &scans);
-    Ok(files
-        .into_iter()
-        .zip(tests)
-        .filter(|(_, test)| !test)
-        .map(|(file, _)| file)
-        .collect())
-}
-
-/// The directory the modules a file declares are looked for in.
-fn module_directory(file: &Path) -> PathBuf {
-    let parent = file.parent().unwrap_or(Path::new(""));
-    match file.file_stem().and_then(OsStr::to_str) {
-        Some("lib" | "main" | "mod") | None => parent.to_path_buf(),
-        Some(stem) => parent.join(stem),
-    }
 }
 
 /// The text of the file at `path`. Every rule reads a file through it, so
@@ -490,21 +417,6 @@ pub(crate) fn read_if_file(path: &Path) -> Result<Option<String>, ReadError> {
     read(path).map(Some)
 }
 
-/// Every `.rs` file under `directory`, which may not exist.
-pub(crate) fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
-    if !directory.is_dir() {
-        return Ok(());
-    }
-    for path in entries(directory)? {
-        if path.is_dir() {
-            collect(&path, files)?;
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            files.push(path);
-        }
-    }
-    Ok(())
-}
-
 struct Scanner<'a> {
     file: &'a str,
     lines: Vec<&'a str>,
@@ -522,15 +434,14 @@ impl Scanner<'_> {
         });
     }
 
-    /// Reads one nesting level of tokens. `top` is the file's own level,
-    /// where a declared test module names a file beside this one, and
-    /// `in_const` says the compiler evaluates the level as it builds.
+    /// Reads one nesting level of tokens. `in_const` says the compiler
+    /// evaluates the level as it builds.
     ///
     /// Each turn moves on by a token at least, so there are no more turns
     /// than tokens. The loop is bounded by that count rather than by the
     /// index alone, so a reading that ever fell back or stood still would
     /// end, with what it found so far, rather than turn for ever.
-    fn level(&mut self, tokens: &[TokenTree], in_test: bool, in_const: bool, top: bool) {
+    fn level(&mut self, tokens: &[TokenTree], in_test: bool, in_const: bool) {
         // Within a `const` or a `static` item, from its name to the `;`
         // that ends it.
         let mut item = false;
@@ -540,7 +451,7 @@ impl Scanner<'_> {
                 break;
             };
             if let Some(attribute) = Attribute::at(tokens, at) {
-                at = self.attribute(tokens, &attribute, top);
+                at = self.attribute(tokens, &attribute);
                 continue;
             }
             item = (item && !is_punct(Some(tree), ';')) || declares_constant(tokens, at);
@@ -552,7 +463,7 @@ impl Scanner<'_> {
                             at.checked_sub(1).and_then(|before| tokens.get(before)),
                             "const",
                         );
-                    self.level(&trees(inner.stream()), in_test, evaluated || block, false);
+                    self.level(&trees(inner.stream()), in_test, evaluated || block);
                 }
                 TokenTree::Ident(ident) => {
                     let name = ident.to_string();
@@ -572,7 +483,7 @@ impl Scanner<'_> {
     }
 
     /// Judges an attribute, and answers where reading goes on.
-    fn attribute(&mut self, tokens: &[TokenTree], attribute: &Attribute, top: bool) -> usize {
+    fn attribute(&mut self, tokens: &[TokenTree], attribute: &Attribute) -> usize {
         if suppresses(&attribute.body) {
             self.find(
                 attribute.line,
@@ -582,15 +493,7 @@ impl Scanner<'_> {
             );
         }
         if let Some((code, end)) = attribute.tested(tokens) {
-            let whole = top && attribute.inner;
-            self.scan.wholly_test |= whole;
-            if top
-                && !whole
-                && let Some(name) = declared_module(code)
-            {
-                self.scan.test_modules.push(name);
-            }
-            self.level(code, true, false, whole);
+            self.level(code, true, false);
             return end;
         }
         let derives = derived(&attribute.body);
@@ -962,6 +865,7 @@ fn holds_secret(kept: &[TokenTree], built: bool) -> bool {
 }
 
 mod address;
+mod files;
 mod plain;
 mod strangers;
 mod tokens;

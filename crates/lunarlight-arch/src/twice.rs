@@ -71,12 +71,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
-use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, Ident, Spacing, TokenStream, TokenTree};
 
-use crate::source::{Attribute, group, is_ident, is_punct, line, read, shipped, trees};
-use crate::workspace::{Package, ReadError, Workspace, entries};
+use crate::source::{Attribute, all, group, is_ident, is_punct, line, trees};
+use crate::workspace::{ReadError, Workspace};
 pub use captures::FORMATS;
 use captures::{captures, format_string};
 use marks::{Marks, marks, resolved};
@@ -174,11 +173,16 @@ enum Level {
 /// `#[cfg(test)]`, where a function of a module is a helper.
 #[must_use]
 pub fn functions(file: &str, text: &str, shipped: bool) -> Vec<Function> {
-    let Ok(stream) = text.parse::<TokenStream>() else {
-        return Vec::new();
-    };
+    text.parse::<TokenStream>().map_or_else(
+        |_| Vec::new(),
+        |stream| functions_of(file, &trees(stream), shipped),
+    )
+}
+
+/// [`functions`], over the file's tokens.
+fn functions_of(file: &str, tokens: &[TokenTree], shipped: bool) -> Vec<Function> {
     let mut reading = Reading::default();
-    walk(&trees(stream), &[], Level::Module, false, &mut reading);
+    walk(tokens, &[], Level::Module, false, &mut reading);
     let kept: BTreeSet<&str> = reading
         .found
         .iter()
@@ -902,16 +906,11 @@ pub fn every(workspace: &Workspace) -> Result<Vec<Function>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
         let source = package.directory.join("src");
-        let shipped: Vec<PathBuf> = shipped(package)?
-            .into_iter()
-            .map(|(path, _)| path)
-            .filter(|path| path.starts_with(&source))
-            .collect();
-        for path in files(package)? {
-            found.extend(functions(
-                &workspace.label(&path),
-                &read(&path)?,
-                shipped.contains(&path),
+        for file in all(package)? {
+            found.extend(functions_of(
+                &workspace.label(&file.path),
+                &file.tokens,
+                file.shipped && file.path.starts_with(&source),
             ));
         }
     }
@@ -930,48 +929,6 @@ pub fn findings(workspace: &Workspace, list: &str) -> Result<Vec<String>, ReadEr
         Ok(known) => Ok(compare(&copies(&every(workspace)?), &known)),
         Err(wrong) => Ok(wrong),
     }
-}
-
-/// Every `.rs` file of a package, sorted: what lies under its directory,
-/// and a crate root outside it.
-pub(crate) fn files(package: &Package) -> Result<Vec<PathBuf>, ReadError> {
-    let mut paths = Vec::new();
-    collect(&package.directory, &mut paths)?;
-    paths.extend(
-        package
-            .roots
-            .iter()
-            .filter(|root| !root.starts_with(&package.directory))
-            .cloned(),
-    );
-    paths.sort();
-    paths.dedup();
-    Ok(paths)
-}
-
-/// Every `.rs` file under `directory`, but in a `target/`, and in a
-/// directory with a manifest of its own, which is a package to itself.
-///
-/// So is a project `moth new` writes, which a host's tests build from
-/// `tests/starter/`: its manifest is kept there as `Cargo.toml.txt`, so
-/// that cargo packs it with the host's crate. Its application is the same
-/// file in the project of every host, as `moth new` writes it, and
-/// `lunarlight-moth-cli`'s tests hold each copy to the one template, so no
-/// copy drifts from another.
-fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
-    for path in entries(directory)? {
-        if path.is_dir() {
-            let apart = path.file_name().is_some_and(|name| name == "target")
-                || path.join("Cargo.toml").is_file()
-                || path.join("Cargo.toml.txt").is_file();
-            if !apart {
-                collect(&path, files)?;
-            }
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            files.push(path);
-        }
-    }
-    Ok(())
 }
 
 mod captures;
