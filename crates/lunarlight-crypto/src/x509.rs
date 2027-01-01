@@ -896,11 +896,9 @@ fn basic_constraints(value: &[u8]) -> Option<BasicConstraints> {
             if digits.len() > 4 || !authority {
                 return None;
             }
-            Some(
-                digits
-                    .iter()
-                    .fold(0_u32, |sum, byte| (sum << 8) + u32::from(*byte)),
-            )
+            Some(digits.iter().fold(0_u32, |sum, byte| {
+                (sum << 8).saturating_add(u32::from(*byte))
+            }))
         }
     };
     reader.end()?;
@@ -943,7 +941,7 @@ pub(crate) fn dotted(content: &[u8]) -> Option<String> {
             return None;
         }
         // A group shifted past the next, so the sum is the bits of both.
-        arc = (arc << 7) + u64::from(byte & 0x7f);
+        arc = (arc << 7).saturating_add(u64::from(byte & 0x7f));
         fresh = byte & 0x80 == 0;
         if fresh {
             arcs.push(arc);
