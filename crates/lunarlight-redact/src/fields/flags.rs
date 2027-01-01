@@ -145,13 +145,13 @@ impl<'l> Flags<'l> {
             return [None, None];
         }
         // A word may have a list end at every byte, and is read for a flag once.
-        if self.read.start < at && at < self.read.end {
+        if self.read.contains(&at) {
             return [None, None];
         }
         let length = scan::run(from, |byte| is_word(byte) && !b"=,".contains(&byte));
         let flag = from.get(..length).unwrap_or_default();
         let end = at.saturating_add(length);
-        self.read = at..end;
+        self.read = at.saturating_add(1)..end;
         // `-ps3cret;sshpass` ends as a key does, and that is the name of the next
         // command: what is glued to the flag is its own all the same, and what the
         // name takes is read as well.

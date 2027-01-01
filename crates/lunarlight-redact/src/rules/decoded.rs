@@ -7,7 +7,6 @@
 //! these escapes, and a value found in a reading is taken out of the bytes
 //! it was read from. One reading answers for every encoder of its kind.
 
-use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::ops::Range;
 
@@ -61,7 +60,7 @@ impl Escapes {
             }
             (Self::Percent | Self::Form, [b'%', high, low, ..]) => {
                 let high = hex_digit(*high)?;
-                out.push((high << 4) | hex_digit(*low)?);
+                out.push((high << 4).saturating_add(hex_digit(*low)?));
                 Some(3)
             }
             (Self::Json, [b'\\', sign, ..]) => {
@@ -143,7 +142,7 @@ fn code(text: &[u8]) -> Option<u32> {
         return None;
     };
     digits.get(..4)?.iter().try_fold(0_u32, |number, digit| {
-        Some((number << 4) | u32::from(hex_digit(*digit)?))
+        Some((number << 4).saturating_add(u32::from(hex_digit(*digit)?)))
     })
 }
 
@@ -183,19 +182,15 @@ pub(crate) fn quiet(text: &[u8], at: usize) -> usize {
         from.saturating_add(escapes.read(rest, &mut out).unwrap_or(1))
     };
     let (mut percent, mut json, mut quiet) = (0, 0, 0);
-    while percent <= at && json <= at {
-        match percent.cmp(&json) {
-            Ordering::Equal => {
-                quiet = percent;
-                if percent == text.len() {
-                    break;
-                }
-                percent = next(Escapes::Percent, percent);
-                json = next(Escapes::Json, json);
-            }
-            Ordering::Less => percent = next(Escapes::Percent, percent),
-            Ordering::Greater => json = next(Escapes::Json, json),
+    while json <= at {
+        if percent < json {
+            percent = next(Escapes::Percent, percent);
+            continue;
         }
+        if percent == json {
+            quiet = json;
+        }
+        json = next(Escapes::Json, json);
     }
     quiet
 }

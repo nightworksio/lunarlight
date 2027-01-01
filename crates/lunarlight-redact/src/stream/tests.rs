@@ -10,6 +10,7 @@ use crate::testing::{joined, known, looks, named};
 mod body;
 mod held;
 mod past;
+mod stood;
 
 /// What `stream` answers for `pieces`, put together, and what it reported.
 fn streamed<'p>(

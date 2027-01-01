@@ -127,22 +127,14 @@ impl Entry {
 }
 
 /// Whether `word` is in `name`. A name is a few bytes long, where the search the
-/// standard library readies costs more than looking; a longer one is searched, as
-/// looking would cost the product of the two.
+/// standard library readies costs more than looking.
 fn holds_word(name: &str, word: &str) -> bool {
-    let Some(first) = word.as_bytes().first() else {
-        return true;
-    };
-    if name.len() > SHORT {
-        return name.contains(word);
-    }
-    name.as_bytes()
-        .windows(word.len())
-        .any(|part| part.first() == Some(first) && part == word.as_bytes())
+    (0..name.len()).any(|at| {
+        name.as_bytes()
+            .get(at..)
+            .is_some_and(|rest| rest.starts_with(word.as_bytes()))
+    })
 }
-
-/// The longest name that is looked through for each word.
-const SHORT: usize = 64;
 
 /// The keys whose value is removed whatever it contains.
 ///

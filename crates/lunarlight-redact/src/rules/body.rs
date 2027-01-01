@@ -185,17 +185,11 @@ impl Rules {
         next: usize,
         looked: &mut Looked,
     ) -> Option<Above> {
-        let at = looked.above.partition_point(|(end, _)| *end < next);
-        let kept = looked
-            .above
-            .get(at)
-            .filter(|(end, _)| *end == next)
-            .map(|(_, above)| *above);
-        let whole = if let Some(above) = kept {
-            above
+        let whole = if let Some(above) = looked.above.get(&next) {
+            *above
         } else {
             let above = self.above(text, 0, next)?;
-            looked.above.insert(at, (next, above));
+            looked.above.insert(next, above);
             above
         };
         if whole.start >= floor {

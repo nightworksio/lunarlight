@@ -409,7 +409,6 @@ impl Rest {
         }
         Self {
             values: vec![trimmed(&seen.view, from..end)],
-            end,
             ..self
         }
     }
@@ -471,13 +470,13 @@ impl Rules {
             while let Some(range) = gone.peek().filter(|range| range.start <= line.end) {
                 taken.push((*range).clone());
                 // It goes on in the next line, which looks at it again.
-                if range.end > line.end {
+                if range.contains(&line.end) {
                     break;
                 }
                 gone.next();
             }
             let breaking = line.end < text.len();
-            let over = taken.last().is_some_and(|range| range.end > line.end);
+            let over = taken.last().is_some_and(|range| range.contains(&line.end));
             let ends = breaking && !over;
             let joined = carried.joined;
             // The last line leaves what it is itself: nothing ends it here.
@@ -561,7 +560,7 @@ fn without(
     }
     let first = walls.partition_point(|wall| wall.range.end <= line.start);
     let walls = walls.get(first..).unwrap_or_default();
-    for wall in walls.iter().take_while(|wall| wall.range.start < line.end) {
+    for wall in walls.iter().take_while(|wall| (..line.end).contains(&wall.range.start)) {
         take(&mut raw, &wall.range);
     }
     (view, raw)
@@ -605,7 +604,7 @@ fn reads(fields: &Fields, seen: &Seen, openers: &[Opener], carried: &mut Beyond)
     for opener in openers {
         let at = opener.at.saturating_sub(seen.start);
         // What is written within a string is none of its line.
-        if at >= since && from.is_none_or(|from| at < from) {
+        if (since..from.unwrap_or(usize::MAX)).contains(&at) {
             continue;
         }
         let opened = opens(fields, seen, at, opener, count(at), glued);
@@ -686,9 +685,7 @@ fn goes_on(
                 rest.map_or_else(Default::default, |rest| (rest.values, rest.until));
             carried.until = either(until, on).map(|until| (key, until));
             parts.extend(values.into_iter().map(|value| (key, value)));
-            if word > 0 {
-                parts.push((key, 0..word));
-            }
+            parts.push((key, 0..word));
             Some(0)
         }
         Until::Rest => {
@@ -794,7 +791,7 @@ fn is_padded(word: &[u8]) -> bool {
         Some(b'_' | b'-' | b'<')
     );
     let written = word.len().saturating_sub(first).is_multiple_of(4);
-    word.len().saturating_sub(last) <= 2 && first < last && written && !part
+    word.len().saturating_sub(last) <= 2 && written && !part
 }
 
 /// Whether the `word` of `text` ends as a key or a flag does before its value, which
@@ -939,3 +936,6 @@ fn unblank(text: &[u8], part: Range<usize>) -> Option<Range<usize>> {
     let last = scan::back(content, is_space);
     (first < last).then(|| part.start.saturating_add(first)..part.start.saturating_add(last))
 }
+
+#[cfg(test)]
+mod tests;

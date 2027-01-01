@@ -91,7 +91,6 @@ fn value_at(
         return Opened {
             below: below(true, true),
             tail: Some(Tail::Shut),
-            since: at,
             ..Opened::default()
         };
     }
@@ -193,7 +192,7 @@ where
         0
     };
     let end = from.saturating_add(word);
-    let argument = word > 0 && end == seen.view.len();
+    let argument = word > 0;
     // A value that ends as a key does has the next word for that, but where a colon
     // may end a sentence.
     let keyed = !yaml || skipped > 0;
@@ -349,9 +348,7 @@ pub(super) fn given_to(
         let rest = seen.view.get(here.after..).unwrap_or_default();
         let length = scan::run(rest, |byte| !is_space(byte) && byte != GONE);
         let end = here.after.saturating_add(length);
-        opened
-            .values
-            .extend((length > 0).then_some(here.after..end));
+        opened.values.push(here.after..end);
         let last = seen.raw.get(here.after..end).and_then(<[u8]>::last);
         if last.copied().is_some_and(is_key_sign) {
             opened.hidden = opened.hidden.or(Some(here.after));

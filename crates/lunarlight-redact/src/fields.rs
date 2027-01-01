@@ -348,15 +348,17 @@ impl Fields {
         let after = scan::run(rest, is_space);
         let rest = rest.get(after..)?;
         let from = at.saturating_add(separator).saturating_add(after);
-        let spaced = closed < at || after > 0;
+        // Whether a blank is after the sign.
+        let apart = after > 0;
+        let spaced = closed < at || apart;
         let quoted = end < closed && !assigned;
         let written = Written::of(name, quoted, colon, spaced, behind);
-        let form = Form::of(colon, after > 0);
+        let form = Form::of(colon, apart);
         let indent = place.starts.then(|| indent(before.get(..start)?)).flatten();
         let header = colon && indent.is_some() && self.is_header(rest, place.ends);
         // With no blank before it, what looks like a tag begins the value, and
         // may hold another key.
-        let tagged = header || (colon && after > 0);
+        let tagged = header || (colon && apart);
         let Properties {
             words: given,
             at: first,
@@ -389,12 +391,12 @@ impl Fields {
         let value = rest.get(first..)?;
         // Nothing is given here, or a note alone. What is below may be the
         // value.
-        let noted = after > 0 && is_note(value, false);
+        let noted = apart && is_note(value, false);
         if header || command || stop.is_some() || value.is_empty() || noted {
             return Some(read);
         }
         let start = from.saturating_add(first);
-        let site = form.site(after > 0, place.ends, behind.here);
+        let site = form.site(apart, place.ends, behind.here);
         if let Some(here) = here_in(line, start, site) {
             let withheld = here.withheld(self, line).into_iter();
             read.found
@@ -403,7 +405,7 @@ impl Fields {
         }
         let look = scan::window(value);
         // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
-        let unset = assigned && closed == at && after > 0 && self.next.is_match(look);
+        let unset = assigned && closed == at && apart && self.next.is_match(look);
         if unset || (matches!(written, Written::Colon { .. }) && self.is_sentence(name, look)) {
             read.opener = read.opener.filter(|_| value.starts_with(b"#"));
             return Some(read);
@@ -525,7 +527,7 @@ impl Fields {
             let prose = matches!(written, Written::Colon { .. }) && quote.is_backtick();
             if !prose || closing.is_none() {
                 let end = closing.map_or(content.len(), |closing| closing.start);
-                return (end > 0).then(|| (start..start.saturating_add(end), false));
+                return Some((start..start.saturating_add(end), false));
             }
         }
         if rest.first().is_some_and(|byte| b"[{".contains(byte))

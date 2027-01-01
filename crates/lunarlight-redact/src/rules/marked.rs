@@ -320,17 +320,12 @@ impl<'r> Showing<'r> {
 /// value with such a text by that, one of a name that is shown by the marker
 /// that names it, where values are shown `by_name`, and every other by the
 /// marker.
-///
-/// Nothing is said of any where none is shown otherwise than by the marker.
 pub(super) fn shown(
     marker: &str,
     by_name: bool,
     known: &[(&Secret<String>, Option<&str>)],
 ) -> (Vec<String>, Vec<Shown>) {
     let mut walls: Vec<String> = Vec::new();
-    if !by_name && known.iter().all(|(_, replacement)| replacement.is_none()) {
-        return (walls, Vec::new());
-    }
     let shown = known
         .iter()
         .map(|(secret, replacement)| {

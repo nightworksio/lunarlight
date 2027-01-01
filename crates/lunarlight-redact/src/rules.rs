@@ -1,6 +1,6 @@
 //! Where in a text the rules match, and writing it without what they matched.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::Range;
 
@@ -141,8 +141,8 @@ pub(crate) struct Looked {
     /// key and to be of a body.
     ended: usize,
     /// What each line read for a body still to come is to it, by where the
-    /// line after it begins, in order.
-    above: Vec<(usize, Above)>,
+    /// line after it begins.
+    above: BTreeMap<usize, Above>,
 }
 
 impl Looked {
@@ -153,11 +153,14 @@ impl Looked {
         for (_, range) in &mut self.found {
             *range = range.start.saturating_sub(length)..range.end.saturating_sub(length);
         }
-        self.above.retain(|(_, above)| above.start() >= length);
-        for (next, above) in &mut self.above {
-            *next = next.saturating_sub(length);
-            above.forget(length);
-        }
+        self.above = std::mem::take(&mut self.above)
+            .into_iter()
+            .filter(|(_, above)| above.start() >= length)
+            .map(|(next, mut above)| {
+                above.forget(length);
+                (next.saturating_sub(length), above)
+            })
+            .collect();
         self.read = self.read.saturating_sub(length);
         self.ended = self.ended.saturating_sub(length);
     }
