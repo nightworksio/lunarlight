@@ -76,6 +76,12 @@ impl Redactor {
         answered(|| texts(&self.0.taken(text)))
     }
 
+    /// The name of each known value it does not look for, as it is shorter than
+    /// the rules say, as a JSON list: null for one without a name.
+    fn left_out(&self) -> PyResult<String> {
+        answered(|| self.0.left_out())
+    }
+
     /// Each secret the rules find in `text`, as a JSON list of
     /// `{ "rule", "offset", "line" }`.
     fn scan(&self, text: &str) -> PyResult<String> {
@@ -185,7 +191,7 @@ impl Alike {
 
 /// Values learned while the process runs, removed by the redactor it hands
 /// out. Each method that sets something answers a new object with the same
-/// values, so calls chain.
+/// values, so calls chain, and is refused once a value is learned.
 ///
 /// The values are behind a lock, under which the engine reads the time,
 /// so a method that may read it reads the clock first, as `clock` says, and
@@ -210,14 +216,19 @@ impl Learned {
     }
 
     /// The same values, let go by `clock`, or by none.
-    fn timed_by(&self, py: Python<'_>, clock: Option<Clock>) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// A `request` once a value is learned, and the clock is the one it was.
+    fn timed_by(&self, py: Python<'_>, clock: Option<Clock>) -> Result<Self, Failed> {
         let told = clock
             .as_ref()
             .map_or_else(bridge::Told::new, |clock| clock.told().clone());
-        *self.clock.lock().unwrap_or_else(PoisonError::into_inner) = clock.map(Arc::new);
         // A clock that is never told the time tells the first instant there
         // is, at which no value is let go: the values are held for good.
-        self.with(py.detach(|| self.held.told(&told)))
+        let held = py.detach(|| self.held.told(&told))?;
+        *self.clock.lock().unwrap_or_else(PoisonError::into_inner) = clock.map(Arc::new);
+        Ok(self.with(held))
     }
 
     /// Tells the engine the time where it has a clock, before a method
@@ -262,12 +273,12 @@ impl Learned {
     /// number, reads as `NaN`, the first instant there is, at which no value
     /// is let go.
     fn timed(&self, py: Python<'_>, now: Py<PyAny>) -> PyResult<Self> {
-        answered(|| self.timed_by(py, Some(Clock::new(now))))
+        guarded(|| self.timed_by(py, Some(Clock::new(now))))
     }
 
     /// The same values, let go by no clock: each is held for good.
     fn for_good(&self, py: Python<'_>) -> PyResult<Self> {
-        answered(|| self.timed_by(py, None))
+        guarded(|| self.timed_by(py, None))
     }
 
     /// The same, holding a value `seconds` past its expiry.
@@ -287,7 +298,7 @@ impl Learned {
 
     /// The same, removing each value in every spelling as well.
     fn spelled(&self, py: Python<'_>) -> PyResult<Self> {
-        answered(|| py.detach(|| self.with(self.held.spelled())))
+        guarded(|| py.detach(|| self.held.spelled().map(|held| self.with(held))))
     }
 
     /// The secret `value`, reported under `name` where it is given one,
