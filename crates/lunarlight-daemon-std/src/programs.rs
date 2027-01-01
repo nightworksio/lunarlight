@@ -161,13 +161,11 @@ impl<W: FnOnce() -> Result<Ran, Unrun> + Send + Unpin + 'static> Future for Runn
                         waker.wake();
                     }
                 };
-                match thread::Builder::new().spawn(working) {
-                    Ok(_) => {
-                        *this = Self::Started(told);
-                        Poll::Pending
-                    }
-                    Err(error) => Poll::Ready(Err(Unrun::System(error))),
-                }
+                thread::Builder::new()
+                    .spawn(working)
+                    .map_err(Unrun::System)?;
+                *this = Self::Started(told);
+                Poll::Pending
             }
             Self::Started(told) => {
                 let answer = {
@@ -347,14 +345,22 @@ mod tests {
     #[test]
     fn nothing_runs_before_the_future_is_polled() {
         let ran = Arc::new(AtomicBool::new(false));
-        let running = Arc::clone(&ran);
-        let unpolled = Running::Unstarted(move || {
-            running.store(true, Ordering::SeqCst);
-            Err::<Ran, _>(Unrun::Late)
-        });
-        drop(unpolled);
+        let work = || {
+            let running = Arc::clone(&ran);
+            Running::Unstarted(move || {
+                running.store(true, Ordering::SeqCst);
+                Err::<Ran, _>(Unrun::Late)
+            })
+        };
+        drop(work());
         thread::sleep(LOOKS);
         assert!(!ran.load(Ordering::SeqCst));
+        // The same work, polled once, runs.
+        let (counted, waker) = Counted::waker();
+        let mut polled = work();
+        assert!(poll_with(Pin::new(&mut polled), &waker).is_pending());
+        assert!(woken(&counted, 1), "the work did not end");
+        assert!(ran.load(Ordering::SeqCst));
         drop(Programs::new().run(Program::Launchctl, Vec::new(), Vec::new()));
     }
 
