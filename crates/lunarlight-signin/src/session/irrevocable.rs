@@ -74,7 +74,7 @@ const AHEAD: i64 = 60;
 /// use lunarlight_crypto_rustcrypto::RustCrypto;
 /// use lunarlight_secret::Secret;
 /// use lunarlight_signin::{CookieKeys, IrrevocableSessions};
-/// use lunarlight_testkit::{StoppedClock, FakeRandom, answered};
+/// use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 ///
 /// let key = SharedKey::new(Secret::named("COOKIE_KEY", vec![7; 32]))?;
 /// let sessions = IrrevocableSessions::new(CookieKeys::new(key)?);

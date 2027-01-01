@@ -18,7 +18,7 @@
 //! ```
 //! use http::{HeaderMap, HeaderValue, Response};
 //! use lunarlight_signin::Sessions;
-//! use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom, answered};
+//! use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 //!
 //! let (kv, clock, random) = (FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(7));
 //! let sessions = Sessions::new();
@@ -291,7 +291,7 @@
 //! ```compile_fail,E0277
 //! use http::HeaderMap;
 //! use lunarlight_signin::Sessions;
-//! use lunarlight_testkit::{StoppedClock, LaggingKv};
+//! use lunarlight_testkit::{LaggingKv, StoppedClock};
 //!
 //! async fn admitted(headers: &HeaderMap) {
 //!     let (kv, clock) = (LaggingKv::new(1), StoppedClock::default());
