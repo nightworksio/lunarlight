@@ -71,8 +71,8 @@ fn a_length_is_written_in_hours_minutes_and_seconds() {
         (Duration::from_secs(60), "PT1M"),
         (Duration::from_secs(3_600), "PT1H"),
         (Duration::from_secs(3_723), "PT1H2M3S"),
-        (Duration::from_secs(5_400), "PT1H30M"),
-        (Duration::from_secs(129_600), "PT36H"),
+        (Duration::from_mins(90), "PT1H30M"),
+        (Duration::from_hours(36), "PT36H"),
         (Duration::from_secs(3_601), "PT1H1S"),
         (Duration::from_millis(250), "PT0.25S"),
         (Duration::from_nanos(1), "PT0.000000001S"),
@@ -80,7 +80,7 @@ fn a_length_is_written_in_hours_minutes_and_seconds() {
         (Duration::new(3_600, 1), "PT1H0.000000001S"),
     ] {
         assert_eq!(write(duration), written, "{duration:?}");
-        let parts = parts(&write(duration)).unwrap();
+        let parts = parts(written).unwrap();
         assert!(parts.iter().all(Part::timed));
     }
 }
