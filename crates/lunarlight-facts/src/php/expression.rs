@@ -9,75 +9,41 @@ use php_ast::{
 };
 
 use super::Reader;
+use crate::expression::{self, First, Made, Reads, Rest};
 use crate::place::{ANYWHERE, Place};
 use crate::scope::Sees;
 use crate::{
-    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, MOST_DEPTH, Position,
-    Value,
+    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, Position, Value,
 };
 
-/// What is left to read of an expression once its first part is read.
-enum Rest<'tree, 'arena, 'source> {
-    Nothing,
-    /// One more part.
-    Part(&'tree Expr<'arena, 'source>, Place),
-    /// Two more parts, in the same place.
-    Parts([&'tree Expr<'arena, 'source>; 2], Place),
-    /// The name of what is called, where it is worked out, and the arguments
-    /// of the call at a place in the facts.
-    Called(
-        Option<&'tree Expr<'arena, 'source>>,
-        &'tree [Arg<'arena, 'source>],
-        usize,
-    ),
+/// What is left to read of a call.
+pub(super) struct Called<'tree, 'arena, 'source> {
+    /// What is called, where its name is worked out.
+    name: Option<&'tree Expr<'arena, 'source>>,
+    arguments: &'tree [Arg<'arena, 'source>],
+    /// The call's place in the facts.
+    call: usize,
 }
 
-impl Reader<'_> {
-    /// Reads `expression`, which is there for `place`.
-    ///
-    /// An expression starts with another one, and that with another: `$a`
-    /// starts `$a->b()`, which starts `$a->b()->c()`. There is no end to how
-    /// far that goes, so it is followed in a loop, where a function that
-    /// calls itself would run out of stack.
-    pub(super) fn expression(&mut self, expression: &Expr<'_, '_>, place: Place) {
-        let mut rests = Vec::new();
-        let mut next = Some((expression, place));
-        while let Some((expression, place)) = next {
-            next = self.first(expression, place).map(|(first, place, rest)| {
-                rests.push(rest);
-                (first, place)
-            });
-        }
-        for rest in rests.into_iter().rev() {
-            match rest {
-                Rest::Nothing => {}
-                Rest::Part(part, place) => self.expression(part, place),
-                Rest::Parts(parts, place) => {
-                    for part in parts {
-                        self.expression(part, place);
-                    }
-                }
-                Rest::Called(name, arguments, call) => {
-                    if let Some(name) = name {
-                        self.expression(name, ANYWHERE);
-                    }
-                    self.arguments(arguments, |index| Position::Argument { call, index });
-                }
-            }
-        }
-    }
+impl<'tree, 'arena, 'source> Reads<'tree, Expr<'arena, 'source>> for Reader<'_>
+where
+    'arena: 'tree,
+    'source: 'tree,
+{
+    type Call = Called<'tree, 'arena, 'source>;
 
-    /// The expression that `expression` starts with, and what comes after
-    /// it. One that starts with no other is read here and answers `None`.
-    fn first<'tree, 'arena, 'source>(
+    fn first(
         &mut self,
         expression: &'tree Expr<'arena, 'source>,
         place: Place,
-    ) -> Option<(
-        &'tree Expr<'arena, 'source>,
-        Place,
-        Rest<'tree, 'arena, 'source>,
-    )> {
+    ) -> Option<First<'tree, Expr<'arena, 'source>, Self::Call>> {
+        let called = |name, arguments: &'tree [Arg<'arena, 'source>], call| {
+            Rest::Called(Called {
+                name,
+                arguments,
+                call,
+            })
+        };
         let span = expression.span;
         Some(match &expression.kind {
             ExprKind::Parenthesized(inner)
@@ -115,23 +81,23 @@ impl Reader<'_> {
             }
             ExprKind::FunctionCall(call) => {
                 let place = self.call(CallKind::Function, call.name, None, &call.args, span);
-                (call.name, ANYWHERE, Rest::Called(None, &call.args, place))
+                (call.name, ANYWHERE, called(None, &call.args, place))
             }
             ExprKind::MethodCall(call) | ExprKind::NullsafeMethodCall(call) => {
                 let on = Some(call.object);
                 let place = self.call(CallKind::Method, call.method, on, &call.args, span);
-                let rest = Rest::Called(Some(call.method), &call.args, place);
+                let rest = called(Some(call.method), &call.args, place);
                 (call.object, ANYWHERE, rest)
             }
             ExprKind::StaticMethodCall(call) => {
                 let on = Some(call.class);
                 let place = self.call(CallKind::Static, call.method, on, &call.args, span);
-                (call.class, ANYWHERE, Rest::Called(None, &call.args, place))
+                (call.class, ANYWHERE, called(None, &call.args, place))
             }
             ExprKind::StaticMethodCallDynamic(call) => {
                 let on = Some(call.class);
                 let place = self.call(CallKind::Static, call.method, on, &call.args, span);
-                let rest = Rest::Called(Some(call.method), &call.args, place);
+                let rest = called(Some(call.method), &call.args, place);
                 (call.class, ANYWHERE, rest)
             }
             _ => {
@@ -139,6 +105,21 @@ impl Reader<'_> {
                 return None;
             }
         })
+    }
+
+    fn rest(&mut self, called: Self::Call) {
+        if let Some(name) = called.name {
+            self.expression(name, ANYWHERE);
+        }
+        let call = called.call;
+        self.arguments(called.arguments, |index| Position::Argument { call, index });
+    }
+}
+
+impl Reader<'_> {
+    /// Reads `expression`, which is there for `place`.
+    pub(super) fn expression(&mut self, expression: &Expr<'_, '_>, place: Place) {
+        expression::read(self, expression, place);
     }
 
     /// Reads an expression that starts with no other.
@@ -354,9 +335,9 @@ impl Reader<'_> {
 
     /// What `expression` is, inside `depth` joined values and choices. An
     /// array inside an array makes this call itself, and
-    /// [`tokens`](super::tokens) bounds those.
+    /// [`depth`](super::depth) bounds those.
     fn value_in(&self, expression: &Expr<'_, '_>, depth: usize) -> Value {
-        let inner = bare(expression);
+        let inner = expression.bare();
         let kind = match &inner.kind {
             ExprKind::Array(elements) => Kind::Array(
                 elements
@@ -365,50 +346,14 @@ impl Reader<'_> {
                     .collect(),
             ),
             ExprKind::Variable(name) => self.scopes.parameter(name).unwrap_or(Kind::Name),
-            _ => self.made(inner, depth),
+            _ => expression::made(inner, depth, |part, depth| self.value_in(part, depth))
+                .or_else(|| self.text(inner).map(Kind::Text))
+                .unwrap_or_else(|| kind(inner)),
         };
         Value {
             at: self.at(inner.span),
             kind,
         }
-    }
-
-    /// What `expression` is that is neither an array nor a variable, inside
-    /// `depth` joined values and choices. A joined value or a choice makes
-    /// [`value_in`](Self::value_in) call itself, and [`MOST_DEPTH`] bounds
-    /// those: deeper than that, [`kind`] says that they are something else.
-    fn made(&self, expression: &Expr<'_, '_>, depth: usize) -> Kind {
-        if depth < MOST_DEPTH {
-            if let Some(parts) = joins(expression) {
-                return Kind::Joined(self.operands(parts, depth.saturating_add(1), joins));
-            }
-            if let Some(parts) = chooses(expression) {
-                return Kind::Choice(self.operands(parts, depth.saturating_add(1), chooses));
-            }
-        }
-        self.text(expression)
-            .map_or_else(|| kind(expression), Kind::Text)
-    }
-
-    /// The values that `parts` are made of, in their order, each one at
-    /// `depth`, where `of` says what a part is made of. They are taken apart
-    /// in a loop, so a long row of them takes no stack.
-    fn operands<'tree, 'arena, 'source>(
-        &self,
-        parts: Vec<&'tree Expr<'arena, 'source>>,
-        depth: usize,
-        of: fn(&'tree Expr<'arena, 'source>) -> Option<Vec<&'tree Expr<'arena, 'source>>>,
-    ) -> Vec<Value> {
-        let mut found = Vec::new();
-        let mut waiting: Vec<_> = parts.into_iter().rev().collect();
-        while let Some(next) = waiting.pop() {
-            let next = bare(next);
-            match of(next) {
-                Some(more) => waiting.extend(more.into_iter().rev()),
-                None => found.push(self.value_in(next, depth)),
-            }
-        }
-        found
     }
 
     /// What one element of an array is.
@@ -422,42 +367,35 @@ impl Reader<'_> {
     }
 }
 
-/// `expression` without the parentheses around it.
-fn bare<'tree, 'arena, 'source>(
-    expression: &'tree Expr<'arena, 'source>,
-) -> &'tree Expr<'arena, 'source> {
-    let mut inner = expression;
-    while let ExprKind::Parenthesized(next) = &inner.kind {
-        inner = next;
-    }
-    inner
-}
-
-/// What `expression` joins, where it joins text.
-fn joins<'tree, 'arena, 'source>(
-    expression: &'tree Expr<'arena, 'source>,
-) -> Option<Vec<&'tree Expr<'arena, 'source>>> {
-    match &expression.kind {
-        ExprKind::Binary(binary) if binary.op == BinaryOp::Concat => {
-            Some(vec![binary.left, binary.right])
+impl Made for Expr<'_, '_> {
+    fn bare(&self) -> &Self {
+        let mut inner = self;
+        while let ExprKind::Parenthesized(next) = &inner.kind {
+            inner = next;
         }
-        _ => None,
+        inner
     }
-}
 
-/// The values `expression` chooses among, where it is one of several
-/// values. Without a second part, the first part of `?:` is one of them.
-fn chooses<'tree, 'arena, 'source>(
-    expression: &'tree Expr<'arena, 'source>,
-) -> Option<Vec<&'tree Expr<'arena, 'source>>> {
-    match &expression.kind {
-        ExprKind::Ternary(choice) => Some(vec![
-            choice.then_expr.unwrap_or(choice.condition),
-            choice.else_expr,
-        ]),
-        ExprKind::NullCoalesce(either) => Some(vec![either.left, either.right]),
-        ExprKind::Match(choice) => Some(choice.arms.iter().map(|arm| &arm.body).collect()),
-        _ => None,
+    fn joins(&self) -> Option<Vec<&Self>> {
+        match &self.kind {
+            ExprKind::Binary(binary) if binary.op == BinaryOp::Concat => {
+                Some(vec![binary.left, binary.right])
+            }
+            _ => None,
+        }
+    }
+
+    /// Without a second part, the first part of `?:` is one of the values.
+    fn chooses(&self) -> Option<Vec<&Self>> {
+        match &self.kind {
+            ExprKind::Ternary(choice) => Some(vec![
+                choice.then_expr.unwrap_or(choice.condition),
+                choice.else_expr,
+            ]),
+            ExprKind::NullCoalesce(either) => Some(vec![either.left, either.right]),
+            ExprKind::Match(choice) => Some(choice.arms.iter().map(|arm| &arm.body).collect()),
+            _ => None,
+        }
     }
 }
 

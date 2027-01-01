@@ -8,10 +8,11 @@ use syn::visit::{self, Visit};
 use syn::{Arm, BinOp, Block, Expr, ExprCall, Lit, Macro, Stmt, Token, UnOp};
 
 use super::{Reader, depth};
+use crate::expression::{self, Made};
 use crate::place::{ANYWHERE, Place};
 use crate::{
-    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, MOST_DEPTH, Piece,
-    Position, Quote, Text, Value,
+    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, Piece, Position,
+    Quote, Text, Value,
 };
 
 impl Reader<'_> {
@@ -289,11 +290,9 @@ impl Reader<'_> {
 
     /// What `expression` is, inside `depth` joined values and choices. A
     /// list inside a list makes this call itself, and [`depth`] bounds
-    /// those. A joined value or a choice does too, and [`MOST_DEPTH`] bounds
     /// those.
     pub(super) fn value_in(&self, expression: &Expr, depth: usize) -> Value {
-        let expression = bare(expression);
-        let deeper = depth < MOST_DEPTH;
+        let expression = expression.bare();
         let kind = match expression {
             Expr::Array(list) => self.list(&list.elems, depth),
             Expr::Tuple(list) => self.list(&list.elems, depth),
@@ -310,22 +309,6 @@ impl Reader<'_> {
             }
             Expr::Path(path) => self.path(path),
             Expr::Field(_) | Expr::Index(_) => Kind::Name,
-            // Deeper than that, they are something else.
-            expression if deeper && !joins(expression).is_empty() => {
-                let mut found = Vec::new();
-                for operand in operands(expression, joins) {
-                    self.join(&mut found, operand, depth.saturating_add(1));
-                }
-                Kind::Joined(found)
-            }
-            expression if deeper && !chooses(expression).is_empty() => {
-                let values = operands(expression, chooses).into_iter();
-                Kind::Choice(
-                    values
-                        .map(|value| self.value_in(value, depth.saturating_add(1)))
-                        .collect(),
-                )
-            }
             // A macro inside a macro is as deep as its tokens may nest.
             Expr::Macro(called) => {
                 let joined = self.joined_by(&called.mac, depth.saturating_add(1));
@@ -333,21 +316,14 @@ impl Reader<'_> {
             }
             Expr::Call(_) | Expr::MethodCall(_) | Expr::Struct(_) => Kind::Call,
             Expr::Closure(_) => Kind::Function,
-            _ => Kind::Other,
+            expression => {
+                expression::made(expression, depth, |part, depth| self.value_in(part, depth))
+                    .unwrap_or(Kind::Other)
+            }
         };
         Value {
             at: self.at(expression.span()),
             kind,
-        }
-    }
-
-    /// Keeps what `expression` is among values that are joined, or what it
-    /// joins where a macro joins it.
-    pub(super) fn join(&self, found: &mut Vec<Value>, expression: &Expr, depth: usize) {
-        let value = self.value_in(expression, depth);
-        match value.kind {
-            Kind::Joined(values) => found.extend(values),
-            kind => found.push(Value { kind, ..value }),
         }
     }
 
@@ -410,65 +386,44 @@ fn operand(operator: &BinOp, place: Place) -> Place {
     }
 }
 
-/// What `expression` is made of where `parts` answers any, and what those
-/// are made of, in their order. They are taken apart in a loop, so a long
-/// row of them takes no stack.
-fn operands<'tree>(
-    expression: &'tree Expr,
-    parts: fn(&'tree Expr) -> Vec<&'tree Expr>,
-) -> Vec<&'tree Expr> {
-    let mut found = Vec::new();
-    let mut waiting = vec![expression];
-    while let Some(next) = waiting.pop() {
-        let next = bare(next);
-        let inner = parts(next);
-        if inner.is_empty() {
-            found.push(next);
-        } else {
-            waiting.extend(inner.into_iter().rev());
+impl Made for Expr {
+    /// The `&` before a value is around it too.
+    fn bare(&self) -> &Self {
+        let mut inner = self;
+        loop {
+            inner = match inner {
+                Self::Paren(next) => &next.expr,
+                Self::Reference(next) => &next.expr,
+                inner => return inner,
+            };
         }
     }
-    found
-}
 
-/// `expression` without the parentheses and the `&` before it.
-fn bare(expression: &Expr) -> &Expr {
-    let mut inner = expression;
-    loop {
-        inner = match inner {
-            Expr::Paren(next) => &next.expr,
-            Expr::Reference(next) => &next.expr,
-            inner => return inner,
-        };
-    }
-}
-
-/// What `expression` joins with `+`, or nothing.
-fn joins(expression: &Expr) -> Vec<&Expr> {
-    match expression {
-        Expr::Binary(binary) if matches!(binary.op, BinOp::Add(_)) => {
-            vec![&binary.left, &binary.right]
+    fn joins(&self) -> Option<Vec<&Self>> {
+        match self {
+            Self::Binary(binary) if matches!(binary.op, BinOp::Add(_)) => {
+                Some(vec![binary.left.as_ref(), binary.right.as_ref()])
+            }
+            _ => None,
         }
-        _ => Vec::new(),
     }
-}
 
-/// The values `expression` chooses among, or nothing: the arms of a `match`
-/// and the branches of an `if` that has an `else`. A branch that ends with a
-/// statement gives no value, and is not among them.
-fn chooses(expression: &Expr) -> Vec<&Expr> {
-    match expression {
-        Expr::Match(choice) => (choice.arms.iter())
-            .filter_map(|arm| tail(&arm.body))
-            .collect(),
-        Expr::If(choice) => match &choice.else_branch {
-            Some((_, otherwise)) => {
+    /// The arms of a `match` and the branches of an `if` that has an `else`. A
+    /// branch that ends with a statement gives no value, and is not among
+    /// them.
+    fn chooses(&self) -> Option<Vec<&Self>> {
+        let values: Vec<_> = match self {
+            Self::Match(choice) => (choice.arms.iter())
+                .filter_map(|arm| tail(&arm.body))
+                .collect(),
+            Self::If(choice) => {
+                let (_, otherwise) = choice.else_branch.as_ref()?;
                 let then = last(&choice.then_branch);
                 then.into_iter().chain(tail(otherwise)).collect()
             }
-            None => Vec::new(),
-        },
-        _ => Vec::new(),
+            _ => return None,
+        };
+        (!values.is_empty()).then_some(values)
     }
 }
 

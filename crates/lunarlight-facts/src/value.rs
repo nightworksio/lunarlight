@@ -18,7 +18,7 @@ pub struct Value {
     pub kind: Kind,
 }
 
-#[cfg(feature = "php")]
+#[cfg(any(feature = "php", feature = "rust", feature = "script"))]
 impl Value {
     /// The value as parts of what it is joined into: the values it joins
     /// itself, where it does, as none of those a joined value has is joined.
