@@ -269,12 +269,15 @@ mod tests {
         assert_eq!(lasting.kept(4..9), Kept::Lasting(b""));
         let own = Form::new(b"plain".to_vec());
         assert_eq!(own.bytes(), b"plain");
-        let Kept::Shared { bytes, range } = own.kept(1..3) else {
-            panic!("bytes of its own are shared");
+        let shared = |form: &Form, range| match form.kept(range) {
+            Kept::Shared { bytes, range } => Some((bytes, range)),
+            Kept::Lasting(_) => None,
         };
+        assert_eq!(shared(&lasting, 1..3), None);
+        let (bytes, range) = shared(&own, 1..3).unwrap();
         assert_eq!((&*bytes, range), (&b"plain"[..], 1..3));
-        let again = own.kept(0..5);
-        assert!(matches!(again, Kept::Shared { bytes: other, .. } if Arc::ptr_eq(&bytes, &other)));
+        let (again, _) = shared(&own, 0..5).unwrap();
+        assert!(Arc::ptr_eq(&bytes, &again));
     }
 
     #[test]
