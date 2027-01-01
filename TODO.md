@@ -345,11 +345,12 @@ The owner's answers of 2026-12-18 (Q-release):
   Go, Swift and the two PHP repositories take a deploy key each, the
   extension's release a token for that repository alone, and Maven
   Central its signing key and Portal token.
-- **The first release:** crates.io creates five new crates at once and
-  one more each ten minutes, so `crates-publish` is run again until all
-  are there; PyPI takes three pending publishers at a time, so the `pypi`
-  jobs go in rounds; then `trust.py crates` and `trust.py npm` set the
-  trusted publishers, and both tokens are revoked.
+- **The first release:** `0.1.0-rc.1` goes to every registry first, and
+  `0.1.0` after it (owner, 2027-01-01). crates.io creates five new crates at
+  once and one more each ten minutes, and `release.yml` goes on by itself;
+  PyPI takes three pending publishers at a time, so the `pypi` jobs go in
+  rounds; then `trust.py` sets the trusted publishers, and both tokens are
+  revoked. npm stages each version, which the owner approves.
 - **Cadence:** the train leaves on demand, when the owner starts it.
 - **Version:** lockstep during 0.x, worked out by git-cliff from the
   conventional commits since the last tag: a breaking change bumps the
@@ -384,26 +385,18 @@ The owner's answers of 2026-12-18 (Q-release):
 - [ ] Vectors green in every implementation (Rust, the bridge and the
       C ABI, the PHP extension, the Python packages, the Go module, the
       Swift package, the JVM packages, the TS packages and the wasm build).
-- [ ] Each fuzz target run for an hour without a finding: a green run of `fuzz-hour.yml`, started by hand. Left: a way to
-      start it, as the nightly run gives each target two minutes.
+- [ ] Each fuzz target run for an hour without a finding: a green run of
+      `fuzz-hour.yml`, started by hand.
 - [ ] The owner's setup of the registries, as
       [publishing](.docs/guides/publishing.md) lists it. The environments,
       the mirror repositories and the names of their secrets are there.
       Left: the npm organization, the two tokens, PyPI's pending publishers
       in rounds of three, and that each key works, which no run has shown.
-- [ ] Cut `v0.1.0-rc.1` with the train, to every registry, and ask each for
-      what it holds.
-- [ ] Cut `v0.1.0` with the train, to every registry. The release puts
-      both licences and `NOTICE.md` into each crate, Composer and npm
-      package before it is packaged, and fails a package that lacks one, or
-      a binary without the notices of its crates (`.github/scripts/licences.py`
-      and `third_party.py`).
-- [ ] After `v0.1.0`: `trust.py crates` and `trust.py npm`, then the two
-      tokens deleted from their environments and revoked.
-- [ ] `@nightworksio/lunarlight-wasm` on npm: a package over what
-      `bindings/wasm/build.sh default` writes, packed by `npm-package`. The
-      docs install it from there.
-- [ ] `lunarlight-testkit` on crates.io, so a port written outside the
-      repository runs the conformance suites, and the docs' tests can be run:
-      its suites read crypto's fixtures from outside its directory, which a
-      package cannot hold. The docs install it from there.
+- [ ] Cut `v0.1.0-rc.1` with the train, to every registry, and install it from
+      each. The release puts both licences and `NOTICE.md` into each crate,
+      Composer and npm package before it is packaged, and fails a package that
+      lacks one, or a binary without the notices of its crates
+      (`.github/scripts/licences.py` and `third_party.py`).
+- [ ] `trust.py crates` and `trust.py npm` on the day `v0.1.0` is cut, and the
+      two tokens deleted from their environments and revoked.
+- [ ] Cut `v0.1.0` with the train.
