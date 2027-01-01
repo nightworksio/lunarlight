@@ -234,6 +234,8 @@ jacoco {
 // tests ran, and the vectors' through every package, read at once, as a
 // line of the engine is run by the tests of the packages over it. A project
 // whose tests did not run fails, as JaCoCo cannot read what was not written.
+// The limit is each file's, in lines and not as a share of them, so what
+// fails is named, with how many of its lines no test runs.
 tasks.register('coverage', JacocoCoverageVerification) {
     description = 'Fails where a line of the packages is run by no test'
     group = 'verification'
@@ -248,10 +250,11 @@ tasks.register('coverage', JacocoCoverageVerification) {
     }
     violationRules {
         rule {
+            element = 'SOURCEFILE'
             limit {
                 counter = 'LINE'
-                value = 'COVEREDRATIO'
-                minimum = 1.0
+                value = 'MISSEDCOUNT'
+                maximum = 0
             }
         }
     }
