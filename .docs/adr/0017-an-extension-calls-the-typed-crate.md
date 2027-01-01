@@ -11,10 +11,10 @@ wasm module, the WIT world, and the packages layered over them in Go,
 Swift, the JVM and Python. Each of those hosts writes a request, the bridge
 reads it into the crate's types, calls the crate and writes the answer back.
 
-PHP's extension is different in kind. It is Rust, it runs in PHP's process, and
-its classes are the API a PHP application names: no package of PHP's own is
-layered over it. Most of its components are glue over their crates, calling the
-typed API and turning the answer into PHP's values directly.
+PHP's extension is different in kind. It is Rust, it runs in PHP's process,
+and its classes are the API a PHP application names: no package of PHP's
+own is layered over it. Most of its components are glue over their crates,
+calling the typed API and turning the answer into PHP's values directly.
 
 Eight of them, `redact`, `webhook`, `statement`, `locale`, `messageformat`,
 `cassette`, `doctor` and `trace`, are written over the bridge instead: each
