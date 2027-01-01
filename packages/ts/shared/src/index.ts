@@ -122,6 +122,7 @@ export {
     wellFormedSteps,
     widthOf,
 } from './text.ts';
+export { search } from './search.ts';
 export { halves, turned32, turned64 } from './words.ts';
 export {
     type Attribute as XmlAttribute,

@@ -1,4 +1,5 @@
 import { ESCAPED } from './escaped.ts';
+import { search } from './search.ts';
 
 /**
  * Bytes in memory of their own, which is what WebCrypto takes: never memory another thread can
@@ -418,17 +419,8 @@ function escaped(code: number): boolean {
         });
     const runs = QUOTED.escaped;
     // The first run that does not end before `code`, which holds it where it begins at or before.
-    let low = 0;
-    let high = runs.length;
-    while (low < high) {
-        const middle = (low + high) >>> 1;
-        if (Number(runs[middle]?.[1]) < code) {
-            low = middle + 1;
-        } else {
-            high = middle;
-        }
-    }
-    return Number(runs[low]?.[0]) <= code;
+    const at = search(runs.length, (place) => Number(runs[place]?.[1]) < code);
+    return Number(runs[at]?.[0]) <= code;
 }
 
 /**
