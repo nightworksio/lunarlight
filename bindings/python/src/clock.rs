@@ -36,11 +36,13 @@ impl Clock {
     ///
     /// A clock that raises, or answers no number, tells `NaN`, the first
     /// instant there is, at which no value is let go and a recording is
-    /// dated at no time. This is the one place a clock that fails is passed
-    /// over: no package swallows what its clock raises again.
+    /// dated at no time. So does one that answers a time no timestamp holds,
+    /// whose refusal is passed over as what a clock raises is. This is the one
+    /// place a clock that fails is passed over: no package swallows what its
+    /// clock raises again.
     pub(crate) fn read(&self, py: Python<'_>) {
         let read = self.now.bind(py).call0().ok();
         let millis = read.and_then(|read| read.extract::<f64>().ok());
-        self.told.set(millis.unwrap_or(f64::NAN));
+        drop(self.told.set(millis.unwrap_or(f64::NAN)));
     }
 }
