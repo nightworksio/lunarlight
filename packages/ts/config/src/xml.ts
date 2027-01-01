@@ -14,6 +14,7 @@ import {
     placed,
     spliced,
     stepIndex,
+    thrownAs,
     utf8,
     wellFormed,
     type XmlElement,
@@ -21,7 +22,7 @@ import {
     xmlHolds,
     xmlOwnText,
     XmlReader,
-    type XmlRefusal,
+    XmlRefusal,
 } from '@nightworksio/lunarlight-shared';
 
 import { ConfigError } from './error.ts';
@@ -109,7 +110,7 @@ function readBack(written: string, path: readonly string[], limits: Limits): str
         return gotXml(written, path, limits);
     } catch (error) {
         // A file is refused with nothing but a `ConfigError`.
-        if ((error as ConfigError).isBound()) {
+        if (thrownAs(error, ConfigError).isBound()) {
             throw error;
         }
         return undefined;
@@ -149,7 +150,7 @@ function read(text: string, limits: Limits): XmlElement {
         return root;
     } catch (error) {
         // The reader refuses a file with nothing but an `XmlRefusal`.
-        const { kind, at } = error as XmlRefusal;
+        const { kind, at } = thrownAs(error, XmlRefusal);
         const place = placed(utf8(text), bytesBefore(text, at));
         throw kind === 'too_deep'
             ? ConfigError.bound('too_deep', XML_MOST_DEPTH, place)
