@@ -120,14 +120,25 @@ export {
     type KeyOrigin,
     unverifiedKeyDescription,
 } from './keyDescription.ts';
-export { METADATA_ROOT, METADATA_SIGNER, METADATA_URL, MetadataService } from './metadata.ts';
+export {
+    type Anchor,
+    type Loosened,
+    METADATA_ROOT,
+    METADATA_SIGNER,
+    METADATA_URL,
+    MetadataService,
+} from './metadata.ts';
 export { METADATA_KINDS, MetadataError, type MetadataKind } from './metadataError.ts';
 export {
+    ATTACHMENTS,
+    type Attachment,
+    type Judging,
     MODEL_STATUSES,
     Model,
     type ModelMembers,
     type ModelStatus,
     Models,
+    type Overdue,
     REFUSED_STATUSES,
     type Report,
 } from './models.ts';

@@ -149,6 +149,13 @@ const strict = RelyingParty.of({ ...settings, formats: ['packed', 'tpm'], models
 
 A list vouches for nothing once the day its next is due is over.
 
+`fetch` makes every check the FIDO Metadata Service asks for. A server that
+is handed the metadata by hand calls `check`, and names each check it does
+without: `'unchecked'` in place of the revocation lists, `overdue:
+'allowed'`, and `anchor: 'name_and_key'`, which trusts the root's name and
+key and not its dates. `Models.withJudging('latest')` has a model judged by
+its latest report alone. What is no longer known then is said beside each.
+
 ## The wasm module
 
 The Rust crate, built as `@nightworksio/lunarlight-wasm` with `webauthn`, is
