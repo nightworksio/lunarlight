@@ -41,7 +41,7 @@ export {
     ReleaseEvent,
 } from './event.ts';
 export { ALERT_ACTIONS, type AlertAction, AlertEvent } from './alert-event.ts';
-export { CheckEvent, CheckSuiteEvent } from './check-event.ts';
+export { CheckEvent, CheckSuiteEvent, GITHUB_MOST_STATUS_BRANCHES } from './check-event.ts';
 export {
     COMMENT_ACTIONS,
     COMMENT_ONS,
