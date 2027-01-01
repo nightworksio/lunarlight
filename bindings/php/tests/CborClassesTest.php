@@ -183,14 +183,21 @@ final class CborClassesTest extends TestCase
         } catch (CborError $refused) {
             self::assertNull($refused->at);
             self::assertSame(Reason::TooLong, $refused->reason);
-            self::assertSame('the CBOR is longer than is read', $refused->getMessage());
-            self::assertSame(['id' => 'cbor.too_long', 'arguments' => []], $refused->said());
+            self::assertSame(1, $refused->most);
+            self::assertSame('the CBOR is longer than is read, which is 1 byte', $refused->getMessage());
+            self::assertSame(
+                [
+                    'id' => 'cbor.part.bytes',
+                    'arguments' => ['what' => ['id' => 'cbor.too_long', 'arguments' => []], 'most' => 1],
+                ],
+                $refused->said(),
+            );
         }
         try {
             Document::read("\x00\x00");
             self::fail('read');
         } catch (CborError $refused) {
-            self::assertSame(['trailing', 1], [$refused->kind(), $refused->at]);
+            self::assertSame(['trailing', 1, null], [$refused->kind(), $refused->at, $refused->most]);
         }
     }
 

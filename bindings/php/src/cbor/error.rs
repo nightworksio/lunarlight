@@ -45,10 +45,10 @@ pub enum Reason {
 }
 
 impl Reason {
-    /// The crate's reason this case is.
+    /// The crate's reason this case is, one that is a limit with none passed.
     pub(crate) const fn read(self) -> lunarlight_cbor::Reason {
         match self {
-            Self::TooLong => lunarlight_cbor::Reason::TooLong,
+            Self::TooLong => lunarlight_cbor::Reason::TooLong { most: 0 },
             Self::Truncated => lunarlight_cbor::Reason::Truncated,
             Self::Reserved => lunarlight_cbor::Reason::Reserved,
             Self::Indefinite => lunarlight_cbor::Reason::Indefinite,
@@ -57,8 +57,8 @@ impl Reason {
             Self::Float => lunarlight_cbor::Reason::Float,
             Self::Simple => lunarlight_cbor::Reason::Simple,
             Self::Utf8 => lunarlight_cbor::Reason::Utf8,
-            Self::Depth => lunarlight_cbor::Reason::Depth,
-            Self::Items => lunarlight_cbor::Reason::Items,
+            Self::Depth => lunarlight_cbor::Reason::Depth { most: 0 },
+            Self::Items => lunarlight_cbor::Reason::Items { most: 0 },
             Self::Unsorted => lunarlight_cbor::Reason::Unsorted,
             Self::DuplicateKey => lunarlight_cbor::Reason::DuplicateKey,
             Self::Trailing => lunarlight_cbor::Reason::Trailing,
@@ -68,7 +68,7 @@ impl Reason {
     /// The case the crate's reason is, or none where the crate refuses for
     /// a reason PHP has no case for yet: the crate's reasons may grow.
     fn of(reason: lunarlight_cbor::Reason) -> Option<Self> {
-        enumeration::case_of(&Self::ALL, Self::read, &reason)
+        enumeration::case_of(&Self::ALL, |case| case.read().kind(), &reason.kind())
     }
 
     /// Every case, in the order they are declared.
@@ -156,6 +156,7 @@ enumeration::enumeration!(
 pub struct CborError {
     reason: Reason,
     at: Option<i64>,
+    most: Option<i64>,
 }
 
 #[php_impl]
@@ -173,6 +174,13 @@ impl CborError {
     #[php(getter)]
     pub fn get_at(&self) -> Option<i64> {
         self.at
+    }
+
+    /// The limit the bytes passed, for a reason that is one: in bytes, in
+    /// levels of maps and arrays, or in items.
+    #[php(getter)]
+    pub fn get_most(&self) -> Option<i64> {
+        self.most
     }
 
     /// Why the bytes were refused.
@@ -193,7 +201,9 @@ impl CborError {
     pub(crate) fn thrown(error: lunarlight_cbor::Error) -> PhpException {
         let unknown = error.kind();
         let at = error.position().map(whole);
-        let made = Reason::of(error.reason()).map(|reason| Made::of(Self { reason, at }, &error));
+        let most = error.reason().most().map(whole);
+        let made = Reason::of(error.reason());
+        let made = made.map(|reason| Made::of(Self { reason, at, most }, &error));
         made.map(Made::thrown)
             .ok_or(unknown)
             .unwrap_or_else(failure::uncased)

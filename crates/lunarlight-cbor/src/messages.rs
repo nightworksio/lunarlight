@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::Message;
+use lunarlight_said::{Message, Says, Whole};
 
 /// CBOR is the name of a way to write values as bytes.
 pub(crate) const fn too_long() -> Message<'static> {
@@ -73,4 +73,43 @@ pub(crate) const fn duplicate_key() -> Message<'static> {
 /// An item is one value of CBOR, and the bytes hold one alone.
 pub(crate) const fn trailing() -> Message<'static> {
     Message::plain("cbor.trailing", "something follows the item")
+}
+
+/// What is one of the messages above. The number is the most that is read.
+pub(crate) fn part_bytes(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("{what}, which is {most} byte")
+    } else {
+        format!("{what}, which is {most} bytes")
+    };
+    Message::new("cbor.part.bytes", english)
+        .public("what", what.said())
+        .public("most", most)
+}
+
+/// What is one of the messages above. The number is the most that is read.
+pub(crate) fn part_levels(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("{what}, which is {most} level")
+    } else {
+        format!("{what}, which is {most} levels")
+    };
+    Message::new("cbor.part.levels", english)
+        .public("what", what.said())
+        .public("most", most)
+}
+
+/// What is one of the messages above. The number is the most that is read.
+pub(crate) fn part_items(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("{what}, which is {most} item")
+    } else {
+        format!("{what}, which is {most} items")
+    };
+    Message::new("cbor.part.items", english)
+        .public("what", what.said())
+        .public("most", most)
 }
