@@ -246,6 +246,34 @@ final class RedactAnswersTest extends TestCase
         self::assertSame('[REDACTED] [REDACTED]', $learned->redactor()->text('a b c a%20b%20c'));
     }
 
+    public function testASettingIsRefusedOnceAValueIsLearned(): void
+    {
+        foreach ([
+            static fn(Learned $learned): mixed => $learned->timed(Moving::at('2026-01-01T00:00:00Z')),
+            static fn(Learned $learned): mixed => $learned->forGood(),
+            static fn(Learned $learned): mixed => $learned->margin(60),
+            static fn(Learned $learned): mixed => $learned->retained(60),
+            static fn(Learned $learned): mixed => $learned->crowdedPast(2),
+            static fn(Learned $learned): mixed => $learned->spelled(),
+        ] as $at => $set) {
+            $learned = new Learned(4);
+            // What only says how it is made settles nothing.
+            self::assertSame(4096, $learned->many());
+            $learned->__debugInfo();
+            self::assertSame($learned, $set($learned));
+            $before = $learned->__debugInfo();
+            $learned->keep(Secret::of('hunter2'));
+            try {
+                $set($learned);
+                self::fail("setting {$at} was taken");
+            } catch (ValueError $error) {
+                self::assertSame('how the values are held is set before the first is learned', $error->getMessage());
+            }
+            self::assertSame($before, $learned->__debugInfo());
+            self::assertSame('[REDACTED]', $learned->redactor()->text('hunter2'));
+        }
+    }
+
     public function testPastManyItIsSaidOnce(): void
     {
         $learned = new Learned(4)->crowdedPast(2);

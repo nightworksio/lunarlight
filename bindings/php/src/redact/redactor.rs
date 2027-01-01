@@ -133,6 +133,14 @@ impl Redactor {
         Ok(redacted)
     }
 
+    /// The name of each known value this looks for nowhere, as it is shorter
+    /// than `Rules::withShortestKnown()` says: null for one without a name,
+    /// and never a value. Each is shown wherever it is written, so a caller
+    /// that finds any here warns of it, or refuses to go on.
+    pub fn left_out(&self) -> Vec<Option<String>> {
+        self.engine.left_out().to_vec()
+    }
+
     /// A stream that answers as `text` does, for text that arrives in pieces,
     /// but for one answer: what eight readings leave goes with its whole
     /// line, and beside a known value that spans lines a stream takes out the

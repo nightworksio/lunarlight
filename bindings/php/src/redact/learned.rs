@@ -11,7 +11,11 @@
 //! cannot call: the clock is asked before each call that may let a value go,
 //! and the clock the engine reads, `Told`, tells it that moment. Held for
 //! good, it is told the first instant there is, at which nothing is let go.
+//!
+//! How the values are held is set before the first is learned, as in every
+//! language: a setting after that would say nothing of those held already.
 
+use std::cell::OnceCell;
 use std::num::NonZeroUsize;
 
 use ext_php_rs::boxed::ZBox;
@@ -19,6 +23,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_redact::LearnedBuilder;
 
 use super::rules::not_text;
 use super::{Gate, Redactor, Rules, invalid};
@@ -32,6 +37,10 @@ use crate::time::{self, Told};
 const HANDS: &str =
     "values handed are a redactor's alone: hand them to the redactor that shows them";
 
+/// Why a setting is refused once a value is learned: what is held was held
+/// as the settings before it said.
+const SETTLED: &str = "how the values are held is set before the first is learned";
+
 /// Every value learned while the process runs. A dump shows the fewest
 /// characters it removes a value of, how many values are many and whether
 /// it is told the time, and none of the values.
@@ -39,7 +48,10 @@ const HANDS: &str =
 #[php(name = "Lunarlight\\Redact\\Learned")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Learned {
-    engine: lunarlight_redact::Learned,
+    /// How the values are held, which its settings change until there is one.
+    builder: LearnedBuilder,
+    /// The values, from the first thing it is told or asked on.
+    engine: OnceCell<lunarlight_redact::Learned>,
     /// What the redactors it hands out write in place of what they remove.
     marker: String,
     /// The fewest characters of a value it removes, as it was given.
@@ -92,7 +104,8 @@ impl Learned {
                 .map_err(|refusal| failure::value_error(refusal.to_string()))?;
             let told = Told::default();
             Ok(Self {
-                engine: lunarlight_redact::Learned::new(builder, least).timed(told.clone()),
+                builder: lunarlight_redact::Learned::builder(builder, least).timed(told.clone()),
+                engine: OnceCell::new(),
                 marker: rules.marker().to_owned(),
                 shortest,
                 clock: None,
@@ -122,7 +135,8 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A `TypeError` where `clock` is neither, and what its `now()` throws.
+    /// A `TypeError` where `clock` is neither, a `ValueError` once a value is
+    /// learned, and what its `now()` throws.
     pub fn timed<'a>(
         self_: &'a ZendClassObject<Learned>,
         clock: &Zval,
@@ -131,6 +145,7 @@ impl Learned {
         // the first value it would let go.
         time::told(Some(clock))?;
         let mut learned = self_.try_borrow_mut()?;
+        learned.open()?;
         learned.clock = Some(clock.shallow_clone());
         learned.for_good = false;
         Ok(self_)
@@ -140,11 +155,12 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// None but one PHP makes of a borrow it cannot give.
+    /// A `ValueError` once a value is learned.
     pub fn for_good(
         self_: &ZendClassObject<Learned>,
     ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
+        learned.open()?;
         learned.clock = None;
         learned.for_good = true;
         Ok(self_)
@@ -154,13 +170,14 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `seconds` is no length of time.
+    /// A `ValueError` where `seconds` is no length of time, and once a value is
+    /// learned.
     pub fn margin(
         self_: &ZendClassObject<Learned>,
         seconds: f64,
     ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
-        learned.engine = learned.engine.clone().margin(duration(seconds)?);
+        learned.builder = learned.open()?.margin(duration(seconds)?);
         Ok(self_)
     }
 
@@ -169,13 +186,14 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `seconds` is no length of time.
+    /// A `ValueError` where `seconds` is no length of time, and once a value is
+    /// learned.
     pub fn retained(
         self_: &ZendClassObject<Learned>,
         seconds: f64,
     ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
-        learned.engine = learned.engine.clone().retained(duration(seconds)?);
+        learned.builder = learned.open()?.retained(duration(seconds)?);
         Ok(self_)
     }
 
@@ -183,14 +201,14 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `many` is below 1.
+    /// A `ValueError` where `many` is below 1, and once a value is learned.
     pub fn crowded_past(
         self_: &ZendClassObject<Learned>,
         many: i64,
     ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
         let many = counted(held(many), "how many are many")?;
-        learned.engine = learned.engine.clone().crowded_past(many);
+        learned.builder = learned.open()?.crowded_past(many);
         Ok(self_)
     }
 
@@ -198,12 +216,12 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// None but one PHP makes of a borrow it cannot give.
+    /// A `ValueError` once a value is learned.
     pub fn spelled(
         self_: &ZendClassObject<Learned>,
     ) -> Result<&ZendClassObject<Learned>, PhpException> {
         let mut learned = self_.try_borrow_mut()?;
-        learned.engine = learned.engine.clone().spelled();
+        learned.builder = learned.open()?.spelled();
         Ok(self_)
     }
 
@@ -222,7 +240,7 @@ impl Learned {
     #[php(sensitive(secret))]
     pub fn keep(&self, secret: &Secret) -> Result<(), PhpException> {
         self.tell()?;
-        self.engine.keep(&handed(secret)?);
+        self.held().keep(&handed(secret)?);
         Ok(())
     }
 
@@ -238,7 +256,7 @@ impl Learned {
     pub fn keep_until(&self, secret: &Secret, expires: &Zval) -> Result<(), PhpException> {
         let expires = time::given(expires)?;
         self.tell()?;
-        self.engine.keep_until(&handed(secret)?, expires);
+        self.held().keep_until(&handed(secret)?, expires);
         Ok(())
     }
 
@@ -255,14 +273,14 @@ impl Learned {
     #[php(sensitive(text))]
     pub fn sent(&self, text: &SecretText) -> Result<(), PhpException> {
         self.tell()?;
-        self.engine.sent(&text.0);
+        self.held().sent(&text.0);
         Ok(())
     }
 
     /// How many values are many: `MANY_VALUES`, or what `crowdedPast()`
     /// set, for a caller to warn as it nears it.
     pub fn many(&self) -> i64 {
-        number::whole(self.engine.many().get())
+        number::whole(self.builder.many().get())
     }
 
     /// How many values are held, where more are held than are many, told
@@ -273,7 +291,7 @@ impl Learned {
     /// What the clock throws.
     pub fn crowded(&self) -> Result<Option<i64>, PhpException> {
         self.tell()?;
-        Ok(self.engine.crowded().map(number::whole))
+        Ok(self.held().crowded().map(number::whole))
     }
 
     /// A redactor of the rules and every value held now.
@@ -285,7 +303,7 @@ impl Learned {
     /// then. And what the clock throws.
     pub fn redactor(&self) -> Result<Redactor, PhpException> {
         self.tell()?;
-        let engine = self.engine.redactor().map_err(invalid)?;
+        let engine = self.held().redactor().map_err(invalid)?;
         Ok(Redactor::of(engine, self.marker.clone()))
     }
 
@@ -297,11 +315,28 @@ impl Learned {
     /// looked for at once, and what the clock throws.
     pub fn gate(&self) -> Result<Gate, PhpException> {
         self.tell()?;
-        self.engine.gate().map(Gate::learned).map_err(invalid)
+        self.held().gate().map(Gate::learned).map_err(invalid)
     }
 }
 
 impl Learned {
+    /// How the values are held, to be set otherwise.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` once it was told or asked of a value.
+    fn open(&self) -> Result<LearnedBuilder, PhpException> {
+        match self.engine.get() {
+            Some(_) => Err(failure::value_error(SETTLED)),
+            None => Ok(self.builder.clone()),
+        }
+    }
+
+    /// The values, which its settings hold for from now on.
+    fn held(&self) -> &lunarlight_redact::Learned {
+        self.engine.get_or_init(|| self.builder.clone().build())
+    }
+
     /// Tells the engine the moment its clock tells, PHP's where it was
     /// given none, and no moment where it is held for good.
     ///

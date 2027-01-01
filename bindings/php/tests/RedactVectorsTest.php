@@ -161,6 +161,7 @@ final class RedactVectorsTest extends VectorsTestCase
         $redactor = self::redactor($input->object('rules'));
         try {
             return ['ok' => match (true) {
+                $input->any('left_out') === true => $redactor->leftOut(),
                 $text !== null => self::text($redactor, $text),
                 $taken !== null => [
                     'text' => $redactor->text($taken),
@@ -216,8 +217,15 @@ final class RedactVectorsTest extends VectorsTestCase
         self::assertCount(0, $again);
 
         $answer = ['text' => $once, 'report' => $report];
-        for ($at = 0; $at <= \strlen($text); ++$at) {
-            $streamed = self::streamed($redactor->stream(), [substr($text, 0, $at), substr($text, $at)]);
+        // A stream removes a line past its bound, and a text has none. So one that is longer is read
+        // by a stream that holds all of it, cut at a few places.
+        $length = \strlen($text);
+        $isLong = $length > Redactor::LONGEST_LINE;
+        for ($at = 0; $at <= $length; $at += $isLong ? intdiv($length, 16) + 1 : 1) {
+            $streamed = self::streamed(
+                $redactor->stream(max($length, Redactor::LONGEST_LINE)),
+                [substr($text, 0, $at), substr($text, $at)],
+            );
             // A report shows what it counted as JSON alone.
             self::assertSame(Vector::json($answer), Vector::json($streamed), "cut at {$at}");
         }
@@ -359,8 +367,15 @@ final class RedactVectorsTest extends VectorsTestCase
         // rules give them: a name keeps the place of its first value, which its list fills.
         $known = [];
         $named = [];
+        $replaced = [];
         foreach ($rules->objects('known') as $each) {
             $name = $each->maybe('name');
+            $replacement = $each->maybe('replacement');
+            if ($replacement !== null) {
+                $value = $each->text('value');
+                $replaced[] = [$replacement, $name === null ? [$value] : [$name => $value]];
+                continue;
+            }
             if ($name === null) {
                 $known[] = $each->text('value');
             } else {
@@ -377,7 +392,7 @@ final class RedactVectorsTest extends VectorsTestCase
                 : new Shape(
                     $shape->text('name'),
                     $shape->text('pattern'),
-                    $shape->maybe('proof'),
+                    self::proof($shape),
                     $shape->maybe('checksum'),
                 ),
             $rules->objects('shapes'),
@@ -392,9 +407,25 @@ final class RedactVectorsTest extends VectorsTestCase
             references: $rules->has('references') ? self::keys($rules->object('references')) : null,
             handed: $rules->texts('handed'),
         );
+        foreach ($replaced as [$replacement, $values]) {
+            $made = $made->withKnownAs($replacement, $values);
+        }
+        if ($rules->has('shortest_known')) {
+            $made = $made->withShortestKnown($rules->number('shortest_known'));
+        }
         $key = $rules->maybe('marker_key');
 
         return $key === null ? $made : $made->withMarkerKey($key);
+    }
+
+    /**
+     * What proves a shape: a pattern, several, or none.
+     *
+     * @return string|list<string>|null
+     */
+    private static function proof(Input $shape): string|array|null
+    {
+        return \is_array($shape->any('proof')) ? $shape->texts('proof') : $shape->maybe('proof');
     }
 
     /**

@@ -31,6 +31,8 @@ use crate::php::lossy;
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Withholder {
     marker: String,
+    /// Whether it withholds what only may be a credential too.
+    strict: bool,
 }
 
 #[php_impl]
@@ -49,6 +51,7 @@ impl Withholder {
     pub fn standard() -> Self {
         Self {
             marker: REDACTED.to_owned(),
+            strict: false,
         }
     }
 
@@ -59,7 +62,27 @@ impl Withholder {
     pub fn marking(marker: String) -> Option<Self> {
         lunarlight_withheld::Withholder::new(&marker)
             .is_some()
-            .then_some(Self { marker })
+            .then_some(Self {
+                marker,
+                strict: false,
+            })
+    }
+
+    /// The same, withholding what only may be a credential too: a run of 20
+    /// letters and digits or more that holds both, and what follows a path
+    /// segment with a word for a credential anywhere in it. For a text that
+    /// leaves the house, where a name lost is no harm.
+    pub fn strict(&self) -> Self {
+        Self {
+            marker: self.marker.clone(),
+            strict: true,
+        }
+    }
+
+    /// Whether it withholds what only may be a credential too.
+    #[php(getter)]
+    pub fn get_is_strict(&self) -> bool {
+        self.strict
     }
 
     /// What is shown in place of a value.
@@ -166,13 +189,13 @@ impl Withholder {
 }
 
 impl Withholder {
-    /// The crate's rules, with this marker, which `marking` checked.
+    /// The crate's rules, as strict as this, with this marker, which `marking` checked.
     fn rules(&self) -> lunarlight_withheld::Withholder<'_> {
         // The crate's default is of a marker that lives for ever, which the
         // shorter-lived rules of this marker take only as a value of their
         // own type.
-        let standard: lunarlight_withheld::Withholder<'_> =
-            lunarlight_withheld::Withholder::default();
-        lunarlight_withheld::Withholder::new(&self.marker).unwrap_or(standard)
+        let standard: lunarlight_withheld::Withholder<'_> = lunarlight_withheld::Withholder::default();
+        let rules = lunarlight_withheld::Withholder::new(&self.marker).unwrap_or(standard);
+        if self.strict { rules.strict() } else { rules }
     }
 }

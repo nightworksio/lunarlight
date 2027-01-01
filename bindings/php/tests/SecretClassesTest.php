@@ -404,6 +404,17 @@ final class SecretClassesTest extends TestCase
         self::assertSame(1, preg_match('/' . Withholder::JWT . '/', ' eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln'));
     }
 
+    public function testAStrictWithholderWithholdsWhatOnlyMayBeACredential(): void
+    {
+        $standard = Withholder::standard();
+        $strict = $standard->strict();
+        self::assertSame([false, true, true], [$standard->isStrict, $strict->isStrict, $strict->strict()->isStrict]);
+        self::assertSame('/rsskey/x', $standard->pathWithoutCredentials('/rsskey/x'));
+        self::assertSame('/rsskey/[REDACTED]', $strict->pathWithoutCredentials('/rsskey/x'));
+        $worded = Withholder::marking('(set, not shown)')?->strict();
+        self::assertSame('at (set, not shown)', $worded?->withheld('at a1a1a1a1a1a1a1a1a1a1'));
+    }
+
     public function testTheWithholderReadsWhatIsNotUtf8AsItsReplacement(): void
     {
         self::assertSame("note: caf\u{FFFD}", Withholder::standard()->withheld("note: caf\xE9"));

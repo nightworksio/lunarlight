@@ -22,6 +22,7 @@ namespace Lunarlight\Redact {
     use SensitiveParameter;
     use Stringable;
     use TypeError;
+    use ValueError;
 
     /** Why a value was not redacted: it holds more values than a redactor reads. */
     final class TooMany extends OverflowException implements Explain, Refusal
@@ -56,7 +57,7 @@ namespace Lunarlight\Redact {
     /** Why a redactor could not be made from the rules it was given. */
     final class InvalidRule extends InvalidArgumentException implements Explain, Refusal
     {
-        /** `marker`, `pattern`, `known` or `marker_key`. */
+        /** `marker`, `pattern`, `known`, `marker_key` or `replacement`. */
         public readonly string $reason;
 
         private function __construct()
@@ -76,6 +77,10 @@ namespace Lunarlight\Redact {
         }
 
         public static function markerKey(): self
+        {
+        }
+
+        public static function replacement(): self
         {
         }
 
@@ -198,10 +203,17 @@ namespace Lunarlight\Redact {
     {
         public readonly string $name;
 
+        /**
+         * @param string|list<string>|null $proof a pattern, or several, each of which has to be found
+         *                                        in what would be removed
+         *
+         * @throws InvalidRule where a pattern cannot be read
+         * @throws TypeError   where a proof is no text
+         */
         public function __construct(
             string $name,
             string $pattern,
-            ?string $proof = null,
+            string|array|null $proof = null,
             ?string $checksum = null,
         ) {
         }
@@ -273,6 +285,30 @@ namespace Lunarlight\Redact {
         {
         }
 
+        /**
+         * The same rules, and each value of `known`, listed as the constructor takes them, replaced by
+         * `replacement` in place of the marker, as written. A value listed without one too goes as
+         * this says. A {@see Redactor} refuses a text it cannot write, as an {@see InvalidRule}.
+         *
+         * @param array<string|list<string>> $known
+         *
+         * @throws TypeError where a known value is none, or one or its name is not UTF-8
+         */
+        public function withKnownAs(string $replacement, #[SensitiveParameter] array $known): self
+        {
+        }
+
+        /**
+         * The same rules, looking for no known value of fewer characters than `shortest`: one letter
+         * stands for every such letter of a text. Such a value is **shown** wherever it is written,
+         * and {@see Redactor::leftOut()} names each.
+         *
+         * @throws ValueError where `shortest` is below 1
+         */
+        public function withShortestKnown(int $shortest): self
+        {
+        }
+
         /** @return array{marker: string, known: int, handed: int} */
         public function __debugInfo(): array
         {
@@ -314,6 +350,18 @@ namespace Lunarlight\Redact {
         }
 
         public function value(#[SensitiveParameter] mixed $value, ?Report $report = null): mixed
+        {
+        }
+
+        /**
+         * The name of each known value this looks for nowhere, as it is shorter than
+         * {@see Rules::withShortestKnown()} says: null for one without a name, and never a value.
+         * Each is shown wherever it is written, so a caller that finds any here warns of it, or
+         * refuses to go on.
+         *
+         * @return list<?string>
+         */
+        public function leftOut(): array
         {
         }
 

@@ -117,7 +117,7 @@ pub struct InvalidRule {
 #[php_impl]
 impl InvalidRule {
     /// The name of the error in every language: `marker`, `pattern`,
-    /// `known` or `marker_key`.
+    /// `known`, `marker_key` or `replacement`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
         self.refusal
@@ -175,6 +175,15 @@ impl InvalidRule {
     /// None in practice: memory for the message.
     pub fn marker_key() -> Result<ZBox<ZendClassObject<InvalidRule>>, PhpException> {
         Self::made(RuleError::MarkerKey).object()
+    }
+
+    /// That a text cannot be written in place of a known value.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the message.
+    pub fn replacement() -> Result<ZBox<ZendClassObject<InvalidRule>>, PhpException> {
+        Self::made(RuleError::Replacement).object()
     }
 }
 

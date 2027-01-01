@@ -29,7 +29,7 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendHashTable, ZendObject};
+use ext_php_rs::types::{ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::ce;
 use lunarlight_redact::{Checksum as Sum, RuleError};
 #[cfg(feature = "cassette")]
@@ -212,18 +212,20 @@ impl Shape {
 #[php_impl]
 impl Shape {
     /// The shape `name`, matched by `pattern`, and with a `proof`, only
-    /// where that is found in what would be removed, and with a `checksum`,
+    /// where that is found in what would be removed, or with a list of them,
+    /// where each of them is, and with a `checksum`,
     /// the value of a case of `Checksum`, only where what would be
     /// removed starts with a value that holds to it.
     ///
     /// # Errors
     ///
-    /// An `InvalidRule` where a pattern cannot be read, and a `ValueError`,
-    /// in the engine's words, where `checksum` is the value of no case.
+    /// An `InvalidRule` where a pattern cannot be read, a `TypeError` where a
+    /// proof is no text, and a `ValueError`, in the engine's words, where
+    /// `checksum` is the value of no case.
     pub fn __construct(
         name: &str,
         pattern: &str,
-        proof: Option<&str>,
+        proof: Option<&Zval>,
         checksum: Option<&str>,
     ) -> Result<Self, PhpException> {
         // A checksum there is none of is refused before the pattern is
@@ -232,20 +234,22 @@ impl Shape {
             .map(|named| Sum::named(named).ok_or_else(|| unknown_checksum(named)))
             .transpose()?;
         let shape = lunarlight_redact::Shape::new(name, pattern).map_err(invalid)?;
-        let shape = match proof {
-            Some(proof) => shape.proven_by(proof).map_err(invalid)?,
-            None => shape,
-        };
+        let proofs = proofs(proof)?;
+        let shape = proofs
+            .iter()
+            .try_fold(shape, |shape, proof| shape.proven_by(proof))
+            .map_err(invalid)?;
         let engine = match sum {
             Some(sum) => shape.checked_by(sum),
             None => shape,
         };
         #[cfg(feature = "cassette")]
         let written = {
-            let given = [("proof", proof), ("checksum", checksum)];
+            let proof = (!proofs.is_empty()).then(|| json!(proofs));
+            let given = [("proof", proof), ("checksum", checksum.map(Value::from))];
             let given = given
                 .into_iter()
-                .filter_map(|(field, value)| Some((field.to_owned(), json!(value?))));
+                .filter_map(|(field, value)| Some((field.to_owned(), value?)));
             let rule = [("name", name), ("pattern", pattern)]
                 .map(|(field, value)| (field.to_owned(), json!(value)));
             Value::Object(Map::from_iter(rule.into_iter().chain(given)))
@@ -297,6 +301,26 @@ impl Shape {
     #[php(getter)]
     pub fn get_name(&self) -> String {
         self.engine.name().to_owned()
+    }
+}
+
+/// The patterns `proof` is, one or a list of them, and none where it is null.
+///
+/// # Errors
+///
+/// A `TypeError` where it is neither, or one in the list is no text.
+fn proofs(proof: Option<&Zval>) -> Result<Vec<String>, PhpException> {
+    let text = |one: &Zval| {
+        one.str()
+            .map(ToOwned::to_owned)
+            .ok_or_else(|| failure::type_error("a proof is a pattern, or a list of patterns"))
+    };
+    match proof.filter(|proof| !proof.is_null()) {
+        None => Ok(Vec::new()),
+        Some(proof) => match proof.array() {
+            Some(list) => list.values().map(text).collect(),
+            None => Ok(vec![text(proof)?]),
+        },
     }
 }
 

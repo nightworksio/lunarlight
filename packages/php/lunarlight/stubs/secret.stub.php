@@ -533,6 +533,9 @@ namespace Lunarlight\Secret {
         /** What is shown in place of a value. */
         public readonly string $marker;
 
+        /** Whether what only may be a credential is withheld too, as {@see self::strict()} says. */
+        public readonly bool $isStrict;
+
         /** The rules, showing `[REDACTED]` in place of a value. */
         public static function standard(): self
         {
@@ -540,6 +543,15 @@ namespace Lunarlight\Secret {
 
         /** The rules, showing `marker` in place of a value; null where it is blank. */
         public static function marking(string $marker): ?self
+        {
+        }
+
+        /**
+         * The same, withholding what only may be a credential too: a run of 20 letters and digits or
+         * more that holds both, and what follows a path segment with a word for a credential
+         * anywhere in it. What the rules withhold without it, they withhold with it.
+         */
+        public function strict(): self
         {
         }
 
