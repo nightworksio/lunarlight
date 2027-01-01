@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn a_reason_of_any_length_is_read_as_why_it_was_not_done() {
-        let long = "x".repeat(2 << 20);
+        let long = "busy ".repeat(1 << 19);
         let cut = &long[..MOST_REASON_CHARS];
         let crossed = read::<Name>(&replied::<Name>(Err(Failure::never(&long))));
         assert_eq!(crossed, Err(Uncalled::Failed(Failure::never(cut))));
