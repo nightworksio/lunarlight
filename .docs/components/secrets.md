@@ -345,7 +345,8 @@ does nothing to the terminal.
 
 Bytes that are no text are shown as `\xff` is, by `ShownBytes`;
 `shown_within` cuts a value to a number of columns, and `wrapped` breaks
-text into lines of a width, both as a terminal counts columns.
+text into lines of a width, both as a terminal counts columns. `Cut` cuts a
+value in the middle, and `wrapped_whole` breaks no word.
 
 <!-- from: crates/lunarlight-shown/src/lib.rs -->
 

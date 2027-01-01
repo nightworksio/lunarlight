@@ -14,6 +14,10 @@
 //! wrapped/  { "wrapped": { "columns": 8, "texts": [ … ] } }
 //! ```
 //!
+//! `within` has `"middle": true` for a cut in the middle, and `"mark"` for
+//! what stands in the place of what is left out, as [`Cut`] takes them;
+//! `wrapped` has `"whole": true` for [`wrapped_whole`].
+//!
 //! `expect` is `{ "ok": { "<text>": <answer>, … } }`: each text of the list,
 //! and what [`Shown`], [`ShownLines`] and [`ShownBytes`] write for it, its
 //! [`columns`], what [`shown_within`] writes, or the list of the lines
@@ -24,7 +28,9 @@
 //! printable ASCII, so that where two answers differ a character nobody
 //! sees is seen.
 
-use lunarlight_shown::{Shown, ShownBytes, ShownLines, columns, shown_within, wrapped};
+use lunarlight_shown::{
+    Cut, Shown, ShownBytes, ShownLines, columns, shown_within, wrapped, wrapped_whole,
+};
 use lunarlight_testkit::vectors::{Vector, quoted, unhex};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -40,15 +46,40 @@ enum Texts {
     ShownLines(Vec<String>),
     ShownBytes(Vec<String>),
     Columns(Vec<String>),
-    Within(Held),
-    Wrapped(Held),
+    Within(Within),
+    Wrapped(Wrapped),
 }
 
-/// Texts held to a number of columns.
+/// Texts cut to a number of columns.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Held {
+struct Within {
     columns: usize,
+    #[serde(default)]
+    middle: bool,
+    mark: Option<String>,
+    texts: Vec<String>,
+}
+
+impl Within {
+    /// `text` cut as the vector asks.
+    fn shown(&self, text: &str) -> String {
+        let cut = match &self.mark {
+            Some(mark) => Cut::new(self.columns).mark(mark),
+            None if self.middle => Cut::new(self.columns),
+            None => return shown_within(text, self.columns),
+        };
+        if self.middle { cut.middle() } else { cut }.shown(text)
+    }
+}
+
+/// Texts wrapped to a number of columns.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Wrapped {
+    columns: usize,
+    #[serde(default)]
+    whole: bool,
     texts: Vec<String>,
 }
 
@@ -73,7 +104,8 @@ impl Texts {
             | Self::ShownLines(texts)
             | Self::ShownBytes(texts)
             | Self::Columns(texts) => texts,
-            Self::Within(held) | Self::Wrapped(held) => &held.texts,
+            Self::Within(held) => &held.texts,
+            Self::Wrapped(held) => &held.texts,
         }
     }
 
@@ -84,7 +116,8 @@ impl Texts {
             Self::ShownLines(_) => json!(ShownLines(text).to_string()),
             Self::ShownBytes(_) => json!(ShownBytes(&bytes(text)).to_string()),
             Self::Columns(_) => json!(columns(text)),
-            Self::Within(held) => json!(shown_within(text, held.columns)),
+            Self::Within(held) => json!(held.shown(text)),
+            Self::Wrapped(held) if held.whole => json!(wrapped_whole(text, held.columns)),
             Self::Wrapped(held) => json!(wrapped(text, held.columns)),
         }
     }
@@ -165,6 +198,14 @@ fn a_vector_names_one_wrapper_and_nothing_else() {
     assert_eq!(
         written(r#"{ "wrapped": { "columns": 2, "texts": ["abc"] } }"#).unwrap(),
         [json!(["ab", "c"])]
+    );
+    assert_eq!(
+        written(r#"{ "within": { "columns": 2, "middle": true, "texts": ["abc"] } }"#).unwrap(),
+        ["a\u{2026}"]
+    );
+    assert_eq!(
+        written(r#"{ "wrapped": { "columns": 2, "whole": true, "texts": ["abc"] } }"#).unwrap(),
+        [json!(["abc"])]
     );
     assert_eq!(written(r#"{ "within": { "texts": ["abc"] } }"#), None);
     assert_eq!(written(r#"{ "shown": ["a"], "shown_lines": ["b"] }"#), None);
