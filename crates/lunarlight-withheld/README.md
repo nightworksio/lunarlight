@@ -25,22 +25,26 @@ cannot reach up into a crate above itself to have them cleaned. `lunarlight-secr
 whose types hold a credential that is known to be one, stands above it too and
 hands it on as its `withheld`.
 
-Two shapes arrive here and they are told apart by shape. A settings line is a name,
-a separator and a value, and its name is a name: one word, no spaces, with a value
-after it rather than a clause. A sentence has a colon in it because English does.
-Reading the front of a sentence as the name of what follows is how "the indexer
-refused the key: your subscription has expired" becomes "the indexer refused the
-key: `[REDACTED]`", a diagnosis with its diagnosis removed, on every such error, every
-time, and how "Unauthorized: the request was refused" loses its reason to its own
-first word.
+Two shapes arrive here and they are told apart by shape. A settings line is
+a name, a separator and a value, and its name is a name: one word, no
+spaces, with a value after it rather than a clause. A sentence has a colon
+in it because English does.
 
-So the two directions are balanced differently on purpose. Where there is a name to
-read, the name decides and withholding is the default: that is the settings surface,
-and the caller's own allow-list is what answers it, through `withheld_by`. Where
-there is no name, there is no list to consult and every rule is a guess about
-somebody else's words: a guess that fires wrongly destroys the one sentence the
-operator needed, so `withheld` fires only the narrow rules that read as
-configuration wherever they appear.
+Reading the front of a sentence as the name of what follows is how "the
+indexer refused the key: your subscription has expired" becomes "the indexer
+refused the key: `[REDACTED]`", a diagnosis with its diagnosis removed, on
+every such error, every time, and how "Unauthorized: the request was
+refused" loses its reason to its own first word.
+
+So the two directions are balanced differently on purpose. Where there is a
+name to read, the name decides and withholding is the default: that is the
+settings surface, and the caller's own allow-list is what answers it,
+through `withheld_by`.
+
+Where there is no name, there is no list to consult and every rule is a
+guess about somebody else's words: a guess that fires wrongly destroys the
+one sentence the operator needed, so `withheld` fires only the narrow
+rules that read as configuration wherever they appear.
 
 What a caller chooses is therefore the list and the marker, never the splitting: one
 line cannot be read as a setting on one surface and as a sentence on another. A rule
