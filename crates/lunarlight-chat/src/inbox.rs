@@ -859,6 +859,13 @@ impl Inbox {
 /// a path that starts with `/`, and the whole URL printable ASCII. Every
 /// URL a delivery names is held to a base this way, so that no answer goes
 /// anywhere else, whatever a delivery says.
+///
+/// It is another question than [`Base::holds`](lunarlight_http::Base::holds)
+/// asks, and decides which deliveries are read. The base itself lies under
+/// it, as an activity may name its service by the origin alone, and so does
+/// a path with a `\` or a dot segment; `holds` refuses each. The base is
+/// compared as it is written, where `holds` takes its host in another case
+/// or with its scheme's own port, and the query is held to ASCII too.
 pub(crate) fn under<'u>(url: &'u str, base: &str) -> Option<&'u str> {
     url.strip_prefix(base)
         .filter(|rest| rest.is_empty() || rest.starts_with('/'))

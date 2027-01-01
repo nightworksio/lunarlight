@@ -1,8 +1,8 @@
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_encoding::percent;
-use lunarlight_http::Headers;
 use lunarlight_http::base::origin_of;
+use lunarlight_http::{Base, Headers, Plain};
 use lunarlight_testkit::{StoppedClock, answered};
 use lunarlight_webhook::{Key, Keys, verify};
 use serde_json::{Value as Json, json};
@@ -807,6 +807,134 @@ fn a_url_lies_under_a_base_past_a_slash_and_in_printable_ascii() {
     assert_eq!(under("https://a.example/a b", base), None);
     assert_eq!(under("https://a.example/\u{e9}", base), None);
     assert_eq!(under("https://b.example/x", base), None);
+}
+
+/// Which URL lies under a base decides which delivery is read, and the two
+/// rules part at each of these: one in place of the other would refuse a
+/// delivery that is taken, or take one that is refused.
+#[test]
+fn a_url_under_a_base_is_not_told_as_the_base_s_own_rule_tells_one() {
+    for (base, url, rest, holds) in [
+        ("https://a.example", "https://a.example", Some(""), false),
+        ("https://a.example", "https://a.example/", Some("/"), true),
+        (
+            "https://a.example",
+            "https://a.example/x/..",
+            Some("/x/.."),
+            false,
+        ),
+        (
+            "https://a.example",
+            "https://a.example/%2E./x",
+            Some("/%2E./x"),
+            false,
+        ),
+        (
+            "https://a.example",
+            r"https://a.example/\x",
+            Some(r"/\x"),
+            false,
+        ),
+        (
+            "https://a.example/hooks",
+            "https://a.example/hooks/../x",
+            Some("/../x"),
+            false,
+        ),
+        ("https://a.example", "HTTPS://a.example/x", None, true),
+        ("https://a.example", "https://A.example/x", None, true),
+        ("https://a.example", "https://a.example:443/x", None, true),
+        (
+            "https://a.example",
+            "https://a.example/x?q=\u{e9}",
+            None,
+            true,
+        ),
+        // Neither takes these.
+        ("https://a.example", "https://a.example?x", None, false),
+        ("https://a.example", "https://a.example:8443/x", None, false),
+        (
+            "https://a.example",
+            "https://a.example@b.example/x",
+            None,
+            false,
+        ),
+        ("https://a.example", "https://u@a.example/x", None, false),
+        (
+            "https://a.example",
+            r"https://a.example\@b.example/x",
+            None,
+            false,
+        ),
+        ("https://a.example", "http://a.example/x", None, false),
+        (
+            "https://a.example/hooks",
+            "https://a.example/hooksx",
+            None,
+            false,
+        ),
+    ] {
+        assert_eq!(under(url, base), rest, "{url}");
+        let base = Base::new(base, Plain::Refused).unwrap();
+        assert_eq!(base.holds(url), holds, "{url}");
+    }
+}
+
+/// A response URL is a path below Slack's own, and the bare origin, with a
+/// `/` or none, is no place an answer goes to.
+#[test]
+fn a_slash_command_is_read_by_where_its_response_url_lies() {
+    for (url, read) in [
+        ("https://hooks.slack.com/c", true),
+        ("https://hooks.slack.com/c/../d", true),
+        (r"https://hooks.slack.com/c\d", true),
+        ("https://hooks.slack.com", false),
+        ("https://hooks.slack.com/", false),
+        ("https://Hooks.slack.com/c", false),
+        ("https://hooks.slack.com:443/c", false),
+        ("https://hooks.slack.com@evil.example/c", false),
+        ("https://hooks.slack.com/\u{e9}", false),
+        ("https://hooks.slack.com/c?q=\u{e9}", false),
+    ] {
+        let fields = [
+            ("command", "/d"),
+            ("channel_id", "C1"),
+            ("user_id", "U1"),
+            ("response_url", url),
+        ];
+        assert_eq!(slack_one(&form(&fields)).is_some(), read, "{url}");
+    }
+}
+
+/// An activity may name its service by the origin alone, with a `/` or
+/// none, and the token that vouches for it names the same.
+#[test]
+fn a_teams_activity_is_read_by_where_its_service_lies() {
+    let origin = public();
+    for (rest, read) in [
+        ("", true),
+        ("/", true),
+        ("/emea", true),
+        ("/emea/../amer", true),
+        (r"/emea\amer", true),
+        (":443/emea", false),
+        ("?emea", false),
+        ("@evil.example/emea", false),
+        ("/\u{e9}", false),
+        ("/emea?q=\u{e9}", false),
+    ] {
+        let service = format!("{origin}{rest}");
+        let mut body = activity();
+        body["serviceUrl"] = json!(service);
+        let taken = teams::read(&origin, Some(&service), body.to_string().as_bytes());
+        let refused = taken.err().map(|error| error.reason());
+        assert_eq!(refused, (!read).then_some(Kind::Unvouched), "{service}");
+    }
+    let capitals = origin.to_uppercase();
+    let mut body = activity();
+    body["serviceUrl"] = json!(capitals);
+    let taken = teams::read(&origin, Some(&capitals), body.to_string().as_bytes());
+    assert_eq!(taken.unwrap_err().reason(), Kind::Unvouched);
 }
 
 mod answers;
