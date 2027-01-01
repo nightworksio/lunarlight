@@ -11,6 +11,13 @@ const failures = [];
 const check = (what, held) => {
   if (!held) failures.push(what);
 };
+const holds = (what, found, part) => check(`${what}: ${found}, without ${part}`, String(found).includes(part));
+// What `promise` is refused with, or that it was not.
+const refusal = (promise) =>
+  promise.then(
+    () => "it was not refused",
+    (error) => error.message,
+  );
 const same = (what, found, expected) => {
   const [left, right] = [JSON.stringify(found), JSON.stringify(expected)];
   check(`${what}: ${left}, not ${right}`, left === right);
@@ -231,6 +238,17 @@ const fired = async (storage, kept, info = { retryCount: 0 }) => {
   now = storage.alarm;
   same("a job whose run was cut is run again", await fired(storage, made(storage)), [["slow", at]]);
   same("and then done", [storage.entries.size, storage.alarm], [0, null]);
+
+  // One that takes its object down at its last try is kept no more.
+  const last = made(storage);
+  await last.wake("slow", now);
+  for (const wake of storage.entries.values()) wake.failed = 6;
+  never = true;
+  now += 1;
+  ran.length = 0;
+  void last.alarm({ retryCount: 0 });
+  while (ran.length === 0) await new Promise(setImmediate);
+  same("one cut at its last try is given up on", [storage.entries.size, storage.alarm], [0, null]);
 }
 
 // A job that wakes another as it runs, kept as it is done; and one woken meanwhile.
@@ -248,7 +266,8 @@ const fired = async (storage, kept, info = { retryCount: 0 }) => {
   same("what it woke and what was woken meanwhile are kept", [storage.entries.size, storage.alarm], [2, began + 400]);
   now = began + 500;
   same("and each runs", await fired(storage, kept), [["tock", began + 400], ["tick", began + 500]]);
-  // A job that wakes another and then fails wakes nothing.
+  // What work that was left wakes is kept too, beside a job that failed and once its
+  // job is done.
   does.chime = async (given) => {
     given.wake("tick", now);
     throw new Error("it failed");
@@ -256,7 +275,41 @@ const fired = async (storage, kept, info = { retryCount: 0 }) => {
   await kept.wake("chime", now);
   now += 1;
   await fired(storage, kept);
-  same("a job that failed wakes nothing", [...storage.entries.values()].map(({ job }) => job), ["chime"]);
+  const jobs = () => [...storage.entries.values()].map(({ job }) => job).sort();
+  same("what left work wakes beside a job that failed", jobs(), ["chime", "tick"]);
+  let late;
+  does.chime = async (given) => {
+    late = given;
+  };
+  now += 2_000;
+  await fired(storage, kept);
+  same("each ran", jobs(), []);
+  await late.wake("tock", now + 50);
+  await new Promise((done) => setTimeout(done, 20));
+  same("what left work wakes once its job is done", [jobs(), storage.alarm], [["tock"], now + 50]);
+}
+
+// A job has so many wakes waiting, and another job is none the worse for it.
+{
+  const storage = new Storage();
+  const kept = made(storage);
+  for (let at = 1; at <= 1_024; at += 1) await kept.wake("tick", now + at);
+  holds("one wake too many", await refusal(kept.wake("tick", now + 2_000)), "the job `tick` has 1024 wakes waiting");
+  await kept.wake("tick", now + 1_024);
+  await kept.wake("tock", now + 2_000);
+  same("how many are kept", storage.entries.size, 1_025);
+  // One a run wakes past it is said, and the run done all the same.
+  does.chime = async (given) => given.wake("tick", now + 9_000);
+  await kept.wake("chime", now);
+  now += 1;
+  storage.entries = new Map([...storage.entries].filter(([, { job, at }]) => job !== "tick" || at > now));
+  await kept.wake("tick", now + 5_000);
+  now += 1;
+  lines.length = 0;
+  await fired(storage, kept);
+  holds("one a run wakes too many", lines.join(), "is not kept");
+  same("the run is done", [...storage.entries.values()].some(({ job }) => job === "chime"), false);
+  delete does.chime;
 }
 
 // An alarm whose storage is down throws, and its wakes stay; the last time it says so.
@@ -331,7 +384,9 @@ const fired = async (storage, kept, info = { retryCount: 0 }) => {
   };
   const served = host(app, { name: "worker" });
   const wakes = () => new Request(`http://localhost/tick?at=${now + 7}`);
-  await served.fetch(wakes(), { wake: waker(namespace) });
+  const within = [];
+  await served.fetch(wakes(), { wake: waker(namespace), waitUntil: (work) => within.push(work) });
+  same("a wake is kept within waitUntil as well, as one left work wakes is", within.length, 1);
   same("a wake is kept before the answer is sent", storage.alarm, now + 7);
   await served.fetch(wakes(), { wake: waker(namespace, "reminders") });
   same("the object a wake is left with", asked, ["wakes", "reminders"]);

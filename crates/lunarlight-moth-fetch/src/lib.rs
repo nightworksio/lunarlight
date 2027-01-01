@@ -266,10 +266,11 @@
 //!
 //! A handler that leaves a job to be run later puts a
 //! [`Wake`](lunarlight_moth::Wake) on its
-//! answer, and a job answers one: the name of a job of the application's and the
-//! instant it is to run at. The host hands it to `given.wake(job, at)`. Where
-//! that answers a promise, the event is answered once it settled, so what a
-//! client was told of is kept; one that is refused is a line on the console.
+//! answer, a job answers one, and so may the work a handler left: the name of a
+//! job of the application's and the instant it is to run at. The host hands it to
+//! `given.wake(job, at)`. Where that answers a promise, the event is answered
+//! once it settled, so what a client was told of is kept; one that is refused is
+//! a line on the console. What left work wakes is kept within `given.waitUntil`.
 //!
 //! Where no `wake` is handed in, the host waits until that instant within
 //! `given.waitUntil`, and then fires the job, and so the one that wakes in its
@@ -318,6 +319,8 @@
 //!   It holds no other job back meanwhile. One given up on is a line on the
 //!   console that names it.
 //! - **Jobs that are due together** run one after another, the earliest first.
+//! - **So many**: a job has 1,024 wakes waiting at most, as in the ledger of a
+//!   native process. One more is not kept, which a line on the console says.
 //! - **An alarm that throws**, as one whose storage is down, is fired again by
 //!   the platform the same way, and its wakes stay. After its last retry they
 //!   wait until another is left, and a line says so.

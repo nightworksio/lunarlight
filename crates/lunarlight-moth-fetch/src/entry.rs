@@ -212,9 +212,14 @@ impl Served {
             Carried::Sent(answer) => answer,
             Carried::Socket { .. } => unserved(Some(app), &Unserved::Unheld),
         };
-        afterwards(app, &given);
+        let after = After {
+            host: Rc::clone(&host),
+            given,
+            over,
+        };
+        after.worked();
         if let Some(wake) = wake {
-            woken(&host, &given, wake, over);
+            after.wakes(wake);
         }
         answer
     }
@@ -258,11 +263,15 @@ impl Served {
         } else {
             app.fire(job, due).await
         };
-        let given = Given::new(given);
-        afterwards(app, &given);
+        let after = After {
+            host: Rc::clone(&host),
+            given: Given::new(given),
+            over: over(&self.ports),
+        };
+        after.worked();
         let wake = ran.map_err(|failed| VOICE.thrown(&failed))?;
         if let Some(wake) = wake {
-            woken(&host, &given, wake, over(&self.ports));
+            after.wakes(wake);
         }
         Ok(())
     }
@@ -351,33 +360,53 @@ impl Served {
     }
 }
 
-/// Hands the work `app` does once it has answered to `given`'s `waitUntil`,
-/// which keeps the runtime going until it is done.
-fn afterwards(app: &dyn Answering, given: &Given) {
-    if let Some(work) = app.afterwards(Then::Stops) {
-        given.wait_until(work);
-    }
+/// What goes on after an event of the application: the work it does once it
+/// has answered or a job has run, and the jobs that are woken, each as `given`
+/// says.
+#[derive(Clone)]
+struct After {
+    host: Rc<Host>,
+    given: Given,
+    over: Over<FetchTimer, Ports>,
 }
 
-/// Hands `wake` to `given`'s `wake`, or, where it has none, waits until its
-/// instant within `given`'s `waitUntil` and fires the job then, and the work
-/// after it, as `over` writes what the host says; and the same with the job
-/// that one wakes in its turn, for as long as the runtime goes on.
-fn woken(host: &Rc<Host>, given: &Given, wake: Wake, over: Over<FetchTimer, Ports>) {
-    if given.woken(&wake) {
-        return;
+impl After {
+    /// Hands the work the application does once it has answered to `given`'s
+    /// `waitUntil`, which keeps the runtime going until it is done, and has each
+    /// job the work its handlers left wakes run.
+    fn worked(&self) {
+        let Some(work) = self.host.app.afterwards(Then::Stops) else {
+            return;
+        };
+        let after = self.clone();
+        self.given
+            .wait_until(Box::pin(send_wrapper::SendWrapper::new(async move {
+                work.await;
+                for wake in after.host.woken() {
+                    after.wakes(wake);
+                }
+            })));
     }
-    let host = Rc::clone(host);
-    let after = given.clone();
-    given.wait_until(Box::pin(send_wrapper::SendWrapper::new(async move {
-        let app = host.app.as_ref();
-        let mut next = Some(wake);
-        while let Some(wake) = next {
-            next = woke(&over, app, &wake).await;
-            afterwards(app, &after);
-            next = next.filter(|wake| !after.woken(wake));
+
+    /// Hands `wake` to `given`'s `wake`, or, where it has none, waits until its
+    /// instant within `given`'s `waitUntil` and fires the job then, and the work
+    /// after it, as `over` writes what the host says; and the same with the job
+    /// that one wakes in its turn, for as long as the runtime goes on.
+    fn wakes(&self, wake: Wake) {
+        if self.given.woken(&wake) {
+            return;
         }
-    })));
+        let after = self.clone();
+        self.given
+            .wait_until(Box::pin(send_wrapper::SendWrapper::new(async move {
+                let mut next = Some(wake);
+                while let Some(wake) = next {
+                    next = woke(&after.over, after.host.app.as_ref(), &wake).await;
+                    after.worked();
+                    next = next.filter(|wake| !after.given.woken(wake));
+                }
+            })));
+    }
 }
 
 /// An object of `members`.

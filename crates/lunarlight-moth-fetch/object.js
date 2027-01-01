@@ -18,6 +18,7 @@
 //   six times at most, and holds no other job back. So is one whose run was cut, as an
 //   object that is let go of cuts one. So a job runs at least once, and is one that may
 //   run twice.
+// - A job has 1,024 wakes waiting at most, and one more is not kept, which is said.
 // - An alarm that could not read or write the storage throws, and the platform fires it
 //   again the same way. The wakes stay where they are.
 import { host } from "./fetch.js";
@@ -29,6 +30,9 @@ const WAIT = 2_000;
 
 // The last millisecond after the epoch a `Date` holds, and so an alarm.
 const LAST = 8_640_000_000_000_000;
+
+// How many wakes of one job wait at most, as in the ledger of a native process.
+const MOST_WAKES = 1_024;
 
 // Where the wakes are in the object's storage, before the instant each is due at.
 const WAKES = "lunarlight_wakes:";
@@ -76,7 +80,7 @@ export const object = (DurableObject, app, portsOf) =>
       if (typeof job !== "string" || !(at >= 0)) {
         throw new TypeError("a wake is the name of a job and milliseconds since the epoch");
       }
-      await this.#write((storage) => storage.put(...wakeOf(job, at)));
+      await this.#write((storage) => this.#keep(storage, job, at));
     }
 
     // The object's alarm: each job that is due, run.
@@ -130,6 +134,17 @@ export const object = (DurableObject, app, portsOf) =>
       return due.values();
     }
 
+    // Keeps a wake of `job` at `at` in `storage`, which holds `MOST_WAKES` of one job at
+    // most: one run does what every wake that has come asks for, so the soonest are
+    // enough.
+    async #keep(storage, job, at) {
+      const [key, wake] = wakeOf(job, at);
+      const waiting = await storage.list({ prefix: WAKES });
+      const others = [...waiting].filter(([other, { job }]) => other !== key && job === wake.job);
+      if (others.length >= MOST_WAKES) throw new Error(`the job \`${job}\` has ${MOST_WAKES} wakes waiting, and is not woken once more`);
+      await storage.put(key, wake);
+    }
+
     // Runs the job of `wake`, kept under `keys`.
     //
     // It is kept as one to run again before it runs, so that one whose run is cut is
@@ -140,35 +155,31 @@ export const object = (DurableObject, app, portsOf) =>
       const wait = WAIT * 2 ** wake.failed;
       const again = { ...wake, failed: wake.failed + 1 };
       const last = wake.failed >= RETRIES;
-      let kept = keyOf(Date.now() + wait, wake);
+      const kept = keyOf(Date.now() + wait, wake);
       await this.#write(async (storage) => {
         for (const key of keys) await storage.delete(key);
         if (!last) await storage.put(kept, again);
       });
-      const woken = [];
-      try {
-        await this.#served.run(
-          wake.job,
-          wake.at,
-          this.#given((job, at) => {
-            woken.push(wakeOf(job, at));
-          }),
-        );
-      } catch (error) {
+      // What the run wakes, and, once that is kept, what work it left wakes after it.
+      let woken = [];
+      const given = this.#given((job, at) => (woken ? void woken.push([job, at]) : this.wake(job, at)));
+      const failure = await this.#served.run(wake.job, wake.at, given).then(
+        () => undefined,
+        (error) => ({ error }),
+      );
+      if (failure) {
         const then = last ? "and is not run again" : `and is run again in ${wait / 1_000} s`;
-        console.error(`lunarlight-moth-fetch: the job \`${wake.job}\`, which was woken, failed, ${then}`, error);
-        if (last) return;
-        // The wait is counted from the failure.
-        await this.#write(async (storage) => {
-          await storage.delete(kept);
-          kept = keyOf(Date.now() + wait, wake);
-          await storage.put(kept, again);
-        });
-        return;
+        console.error(`lunarlight-moth-fetch: the job \`${wake.job}\`, which was woken, failed, ${then}`, failure.error);
       }
+      const left = woken;
+      woken = undefined;
       await this.#write(async (storage) => {
         await storage.delete(kept);
-        for (const [key, next] of woken) await storage.put(key, next);
+        // The wait is counted from the failure.
+        if (failure && !last) await storage.put(keyOf(Date.now() + wait, wake), again);
+        for (const [job, at] of left) {
+          await this.#keep(storage, job, at).catch((error) => console.error("lunarlight-moth-fetch: a job that was woken is not kept:", error));
+        }
       });
     }
   };

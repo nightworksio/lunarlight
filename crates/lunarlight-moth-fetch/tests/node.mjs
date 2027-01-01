@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { conform, leaving, listening, overHttp, said, waking } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, overHttp, said, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const crate = join(import.meta.dirname, "..");
 const built = execFileSync(
@@ -190,7 +190,7 @@ try {
     check("the job a job wakes runs after it", chime.includes("chimed") && chime.indexOf("ticked") > chime.indexOf("chimed"));
 
     // And the suite's own way of asking, over HTTP, where the work runs by itself.
-    failures.push(...(await waking(send, () => log)));
+    failures.push(...(await waking(send, () => log)), ...(await wakingLeft(send, () => log)));
 
     // A body that trickles in, a byte a second, past the five seconds the application
     // reads one in is answered 408, and the stream it came through is cancelled.
