@@ -121,7 +121,7 @@ impl SecurityHeaders {
 impl SecurityHeaders {
     /// How long a browser asks for a site over TLS alone unless told
     /// another: a year, in seconds.
-    const HSTS_SECONDS: i64 = 31_536_000;
+    const HSTS_SECONDS: u64 = security::HSTS_SECONDS;
 
     /// Every part, as strict as a page that is all its own can be held:
     /// `Csp::strict()`, a year of TLS alone for this host, `nosniff`,

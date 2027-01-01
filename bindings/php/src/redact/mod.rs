@@ -25,9 +25,6 @@ mod sighting;
 mod spelling;
 mod value;
 
-use std::collections::BTreeMap;
-use std::num::NonZeroU64;
-
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
@@ -303,16 +300,10 @@ impl Shape {
     }
 }
 
-/// That there is no checksum `name`, naming the one it most likely meant
-/// where one is near it, in the words every language refuses it in.
+/// That there is no checksum `name`, in the words every language refuses it
+/// in.
 fn unknown_checksum(name: &str) -> PhpException {
-    failure::value_error(match Sum::nearest(name) {
-        Some(meant) => format!(
-            "there is no checksum {name}; the nearest is {}",
-            meant.name()
-        ),
-        None => format!("there is no checksum {name}"),
-    })
+    failure::value_error(Sum::unknown(name))
 }
 
 /// Which rule fired, and how often.
@@ -321,28 +312,22 @@ fn unknown_checksum(name: &str) -> PhpException {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(implements(ce = ce::countable, stub = "\\Countable"))]
 #[php(implements(ce = json_serializable, stub = "\\JsonSerializable"))]
-pub struct Report(BTreeMap<String, u64>);
-
-/// An empty report, as its constructor makes one.
-impl Default for Report {
-    fn default() -> Self {
-        Self::__construct()
-    }
-}
+#[derive(Default)]
+pub struct Report(lunarlight_redact::Report);
 
 #[php_impl]
 impl Report {
     /// An empty report.
     pub fn __construct() -> Self {
-        Self(BTreeMap::new())
+        Self::default()
     }
 
     /// How often the rule named `rule` fired, or how many markers were
     /// written in all.
     pub fn count(&self, rule: Option<&str>) -> u64 {
         match rule {
-            Some(rule) => self.0.get(rule).copied().unwrap_or_default(),
-            None => self.0.values().sum(),
+            Some(rule) => self.0.count(rule),
+            None => self.0.total(),
         }
     }
 
@@ -353,8 +338,8 @@ impl Report {
     /// None in practice: memory for the array.
     pub fn to_array(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let mut fired = ZendHashTable::new();
-        for (rule, count) in &self.0 {
-            fired.insert(rule.as_str(), *count)?;
+        for (rule, count) in self.0.iter() {
+            fired.insert(rule, count)?;
         }
         Ok(fired)
     }
@@ -367,32 +352,9 @@ impl Report {
     /// None in practice: memory for the object.
     pub fn json_serialize(&self) -> Result<ZBox<ZendObject>, PhpException> {
         let mut fired = ZendObject::new_stdclass();
-        for (rule, count) in &self.0 {
-            fired.set_property(rule, *count)?;
+        for (rule, count) in self.0.iter() {
+            fired.set_property(rule, count)?;
         }
         Ok(fired)
-    }
-}
-
-impl Report {
-    /// Adds what `fired` counted.
-    fn add(&mut self, fired: &lunarlight_redact::Report) {
-        for (rule, count) in fired.iter() {
-            *self.0.entry(rule.to_owned()).or_default() += count;
-        }
-    }
-
-    /// Adds what `fired` counted beyond what `already` did.
-    fn add_beyond(
-        &mut self,
-        fired: &lunarlight_redact::Report,
-        already: &lunarlight_redact::Report,
-    ) {
-        for (rule, count) in fired.iter() {
-            let before = already.count(rule);
-            if let Some(beyond) = NonZeroU64::new(count.saturating_sub(before)) {
-                *self.0.entry(rule.to_owned()).or_default() += beyond.get();
-            }
-        }
     }
 }

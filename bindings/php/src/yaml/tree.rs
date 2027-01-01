@@ -10,7 +10,7 @@ use crate::failure;
 use crate::thrown::never_made;
 
 /// How deep a value is built.
-const MOST_DEPTH: usize = 256;
+const MOST_DEPTH: usize = lunarlight_yaml::Tree::MOST_DEPTH;
 
 /// A value an `Edit` writes that is more than `null`, a bool, an int or a
 /// string: a sequence or a mapping of values, or a text with a tag. In a
@@ -27,7 +27,7 @@ impl Tree {
     /// How many sequences and mappings deep a value is built: more than a
     /// file kept by hand nests, and few enough that building one costs
     /// little.
-    const MOST_DEPTH: i64 = 256;
+    const MOST_DEPTH: usize = MOST_DEPTH;
 
     /// Refuses to make one: only its factories do (see `never_made`).
     ///
@@ -138,19 +138,6 @@ impl Written {
             }
         }
     }
-
-    /// How many sequences and mappings it nests: none for a scalar, and one
-    /// for a collection that holds no other.
-    fn depth(&self) -> usize {
-        match self {
-            Self::Sequence(items) => 1 + items.iter().map(Self::depth).max().unwrap_or(0),
-            Self::Mapping(entries) => {
-                let depths = entries.iter().map(|(_, value)| value.depth());
-                1 + depths.max().unwrap_or(0)
-            }
-            _ => 0,
-        }
-    }
 }
 
 /// The key and the value of `entry`, a list of the two.
@@ -182,7 +169,7 @@ fn entry(entry: &Zval) -> Result<(String, Written), PhpException> {
 ///
 /// A `ValueError` where it nests deeper.
 fn within(value: Written) -> Result<Tree, PhpException> {
-    if value.depth() > MOST_DEPTH {
+    if value.tree().depth() > MOST_DEPTH {
         return Err(failure::value_error(format!(
             "a value nests at most {MOST_DEPTH} sequences and mappings deep"
         )));

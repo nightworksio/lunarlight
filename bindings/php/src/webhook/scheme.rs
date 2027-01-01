@@ -3,8 +3,6 @@
 //! its signed time and the bound on the signatures a delivery carries that
 //! its caller set.
 
-use std::cmp::Ordering;
-
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -82,10 +80,19 @@ impl Bounds {
     ) -> lunarlight_webhook::Scheme<'_> {
         let mut scheme = scheme;
         if let Some(seconds) = self.tolerance {
-            scheme = scheme.tolerance(seconds.lasting());
+            scheme = match seconds {
+                Number::Whole(seconds) => scheme.tolerance(SignedDuration::from_secs(seconds)),
+                Number::Part(seconds) => scheme.tolerance_in_seconds(seconds),
+            };
         }
         if let Some(most) = self.most_signatures {
-            scheme = scheme.most_signatures(most.counted());
+            scheme = match most {
+                // One below none is none, which the crate holds to one.
+                Number::Whole(most) => {
+                    scheme.most_signatures(usize::try_from(most).unwrap_or_default())
+                }
+                Number::Part(most) => scheme.most_signatures_of(most),
+            };
         }
         scheme
     }
@@ -115,38 +122,6 @@ impl Number {
             _ => Err(failure::type_error(refused)),
         }
     }
-
-    /// The number, a tolerance in seconds, as a duration the engine takes
-    /// in whole seconds: one past what a duration holds as the longest or
-    /// the shortest there is, which the engine takes as its bound or as
-    /// none.
-    fn lasting(self) -> SignedDuration {
-        match self {
-            Self::Whole(seconds) => SignedDuration::from_secs(seconds),
-            Self::Part(seconds) => SignedDuration::try_from_secs_f64(seconds).unwrap_or(
-                match seconds.partial_cmp(&0.0) {
-                    Some(Ordering::Less) => SignedDuration::MIN,
-                    // Past the longest: the engine holds it to its own
-                    // bound.
-                    _ => SignedDuration::MAX,
-                },
-            ),
-        }
-    }
-
-    /// The number, a bound on the signatures, as the whole number the
-    /// engine takes: its fraction dropped, and none below none. The engine
-    /// holds what is past its bound, however far, to the bound, and none to
-    /// one.
-    fn counted(self) -> usize {
-        match self {
-            Self::Whole(count) => usize::try_from(count).unwrap_or_default(),
-            Self::Part(count) => (1..=lunarlight_webhook::MOST_SIGNATURES)
-                .rev()
-                .find(|&whole| u32::try_from(whole).is_ok_and(|whole| count >= f64::from(whole)))
-                .unwrap_or_default(),
-        }
-    }
 }
 
 /// How one vendor proves that a delivery is its own.
@@ -160,7 +135,7 @@ const NO_PREFIX: &str = "";
 
 /// What the signatures of a stamped scheme are named, where nothing else is
 /// asked.
-const STAMP_LABEL: &str = "v1";
+const STAMP_LABEL: &str = lunarlight_webhook::STAMP_LABEL;
 
 /// The scheme of the vendor `vendor` names, a case of `Vendor` or the
 /// case's value.

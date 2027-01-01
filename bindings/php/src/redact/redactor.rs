@@ -76,9 +76,7 @@ impl Redactor {
         let mut fired = Report::default();
         let redacted = redacted(&self.engine, text.into(), &mut fired);
         if let Some(report) = report {
-            for (rule, count) in fired.0 {
-                *report.0.entry(rule).or_default() += count;
-            }
+            report.0.add_all(&fired.0);
         }
         Binary::from(redacted)
     }
@@ -130,9 +128,7 @@ impl Redactor {
         let redacted =
             value::Walk::new(&self.engine, &self.marker, &mut fired).redacted(value, 0)?;
         if let Some(report) = report {
-            for (rule, count) in fired.0 {
-                *report.0.entry(rule).or_default() += count;
-            }
+            report.0.add_all(&fired.0);
         }
         Ok(redacted)
     }
@@ -192,7 +188,7 @@ pub(super) fn redacted(
         out.extend(stream.finish());
         (out, stream.report().clone())
     };
-    report.add(&fired);
+    report.0.add_all(&fired);
     redacted
 }
 
@@ -258,8 +254,7 @@ impl Stream {
             .report
             .try_extract::<ClassRefMut<Report>>()
             .map_err(PhpException::from)?;
-        report.0.clear();
-        report.add(self.engine.report());
+        report.0.clone_from(self.engine.report());
         Ok(())
     }
 }

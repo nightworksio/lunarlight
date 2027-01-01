@@ -181,7 +181,7 @@ impl<'a> Walk<'a> {
             .is_some_and(|text| self.engine.is_marker(text));
         let Some(scalar) = scalar else {
             if marked {
-                self.report.add_beyond(&fired, &alone);
+                self.report.0.add_all(&fired.beyond(&alone));
                 return self.marker.into_zval(false).map_err(PhpException::from);
             }
             self.another()?;
@@ -190,7 +190,7 @@ impl<'a> Walk<'a> {
         if !(marked && self.removed(&name, &scalar, &answered)) {
             self.another()?;
         }
-        self.report.add_beyond(&fired, &alone);
+        self.report.0.add_all(&fired.beyond(&alone));
         php_of(&answered)
     }
 
@@ -241,7 +241,7 @@ impl<'a> Walk<'a> {
 
     /// The marker of a value that could not be read to its end.
     fn overlong(&mut self) -> Result<Zval, PhpException> {
-        *self.report.0.entry(OVERLONG.to_owned()).or_default() += 1;
+        self.report.0.add(OVERLONG);
         self.marker.into_zval(false).map_err(PhpException::from)
     }
 }
