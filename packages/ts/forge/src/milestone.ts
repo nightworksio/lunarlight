@@ -42,6 +42,9 @@ interface MilestoneFields {
     readonly closed: Moment | undefined;
 }
 
+/** What reads a time a forge writes, where it writes one. */
+type When = (written: string | undefined) => Moment | undefined;
+
 /** A milestone, as any of the forges describes it. */
 export class Milestone {
     readonly #of: MilestoneFields;
@@ -50,9 +53,14 @@ export class Milestone {
         this.#of = fields;
     }
 
-    /** The milestone `node` describes, as `forge` writes one. */
-    static read(forge: Forge, node: Node): Milestone {
-        return new Milestone(forge === 'gitlab' ? labMilestone(node) : hubMilestone(forge, node));
+    /**
+     * The milestone `node` describes, as `forge` writes one, GitLab's times read by `when`, as its
+     * webhooks write a time another way than its API does.
+     */
+    static read(forge: Forge, node: Node, when: When = atAny): Milestone {
+        return new Milestone(
+            forge === 'gitlab' ? labMilestone(node, when) : hubMilestone(forge, node),
+        );
     }
 
     /**
@@ -182,8 +190,8 @@ function hubMilestone(forge: Forge, node: Node): MilestoneFields {
     };
 }
 
-/** A milestone, as GitLab describes it. */
-function labMilestone(node: Node): MilestoneFields {
+/** A milestone, as GitLab describes it, its times read by `when`. */
+function labMilestone(node: Node, when: When): MilestoneFields {
     const found = members(node);
     const read = {
         id: number(found, 'id'),
@@ -210,8 +218,8 @@ function labMilestone(node: Node): MilestoneFields {
         openIssues: undefined,
         closedIssues: undefined,
         url: read.url,
-        created: atAny(read.created),
-        updated: atAny(read.updated),
+        created: when(read.created),
+        updated: when(read.updated),
         closed: undefined,
     };
 }

@@ -170,6 +170,22 @@ describe('what CI said', () => {
         ]);
     });
 
+    test('what is required is whole unless its rules were cut', async () => {
+        const rules = '[{"type":"merge_queue"}]';
+        for (const [pages, answers] of [
+            [1, ['{}', rules]],
+            [2, ['{}', rules, '[]']],
+        ] as const) {
+            const found = await Api.github()
+                .limits(new Limits().page(1).pages(pages))
+                .repository('a/b')
+                .requiredChecks('main')
+                .run(answering(...answers));
+            expect([found?.whole(), found?.mergeQueue()]).toEqual([pages === 2, true]);
+        }
+        expect(new Required().whole()).toBe(true);
+    });
+
     test('every flow is run with any client', async () => {
         const checks = await Api.github()
             .repository('a/b')

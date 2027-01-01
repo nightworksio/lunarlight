@@ -431,6 +431,16 @@ export class Required {
         return this.#branch.mergeQueue;
     }
 
+    /**
+     * Whether it is everything the branch requires: not where GitHub lists more rules of the branch
+     * than the limits read. A check that must pass may then be one that is not named, and a merge
+     * queue one that is not said, so a caller that merges by what is required merges nothing by
+     * this.
+     */
+    whole(): boolean {
+        return !this.#branch.cut;
+    }
+
     /** How GitHub's merge queue merges what it holds, where its rule says so in a way read here. */
     mergeQueueMethod(): MergeMethod | undefined {
         return this.#branch.mergeQueueMethod;
@@ -447,6 +457,8 @@ export type MergeMethod = 'merge' | 'squash' | 'rebase' | 'fast_forward';
 
 /** What a branch is when read, beside the checks it requires. */
 interface Branched {
+    /** Whether the rules were cut before their end. */
+    readonly cut: boolean;
     readonly head: string | undefined;
     readonly protected: boolean;
     readonly mergeQueue: boolean;
@@ -455,6 +467,7 @@ interface Branched {
 
 /** A branch of no head, unprotected, merged through no queue. */
 const UNBRANCHED: Branched = {
+    cut: false,
     head: undefined,
     protected: false,
     mergeQueue: false,
@@ -571,6 +584,7 @@ export class Requiring implements Flow<Required | undefined> {
                 this.#stage = 'rules';
                 return step;
             }
+            this.#branched = { ...this.#branched, cut: step.found?.whole() === false };
             // A GitHub that keeps no rulesets has no such listing.
             for (const rule of step.found?.items() ?? []) {
                 if ('check' in rule) {
