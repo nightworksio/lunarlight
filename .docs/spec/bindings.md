@@ -23,22 +23,19 @@ is built, what it holds and what a package over it adds.
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So
   no command of the main workspace needs PHP. `lunarlight-arch` reads it
   beside the main workspace and holds it to the same rules.
-- The classes of `trace` are under `Lunarlight\Native\…`, and take and
-  give what the crate's API does, in PHP's values. Every other component's classes,
-  and every enum, exception and interface a host application names, are
-  under `Lunarlight\<Component>\`, as it names, catches and implements
-  them, whichever build runs. A component a second binding carries is
-  reached through `bridge`; one the extension alone carries is wrapped
-  over its crate.
+- Every component's classes, and every enum, exception and interface a
+  host application names, are under `Lunarlight\<Component>\`, as it
+  names, catches and implements them, whichever build runs. Each class
+  wraps its crate's own types and takes and gives what the crate's API
+  does, in PHP's values: no call is written as JSON for `bridge` to read
+  (ADR-0017).
 - A refusal a caller constructs in PHP says what the engine says of it:
-  the extension asks the bridge for the words, and holds no copy of them.
-  Each such refusal, constructed or thrown, implements `Problem\Explain`
-  where the build carries `problem`: the bridge's failure brings the
-  engine's own error along, behind the `explain` feature, which the
-  extension alone asks for. No engine's error holds a secret.
-- A failure of the bridge's own, a request the extension wrote or a kind
-  no case of PHP's enum names, is an `Error` that names the failure, never
-  a `ValueError`.
+  the extension makes the crate's own error of it and asks that for the
+  words, and holds no copy of them. Each such refusal, constructed or
+  thrown, implements `Problem\Explain` where the build carries `problem`,
+  as the crate's error explains itself. No engine's error holds a secret.
+- A kind of the engine's that no case of PHP's enum names is an `Error`
+  that names the failure, never a `ValueError`.
 - The extension's `messageformat` classes include `PluralForms`, gettext's
   `Plural-Forms` header, beside the messages. Its counts are decimal
   strings in PHP, held in the 64 bits of a PHP int.
