@@ -513,11 +513,13 @@ impl<'a> Withholder<'a> {
                 // says, but for another name.
                 announced = Announced::default();
                 shown.push_str(self.withheld_piece(name));
-            } else if announced.suspect && !names::is_a_key_name(name) {
+            } else if announced.next == Next::Suspect && !names::is_a_key_name(name) {
                 // It goes whole, and what it says of the next is what it says to every
                 // reading.
                 self.push_pieces(&mut String::new(), name, &mut announced);
-                announced.suspect = false;
+                if announced.next == Next::Suspect {
+                    announced.next = Next::Any;
+                }
                 shown.push_str(self.withheld_piece(name));
             } else {
                 self.push_pieces(&mut shown, name, &mut announced);
@@ -775,14 +777,20 @@ impl Withholder<'_> {
     /// strict reading withholds it, it says what it does without that reading.
     fn is_keyed(&self, standing: &str, announced: &mut Announced) -> bool {
         let named = !names::is_a_key_name(standing);
-        let sure = (announced.credential && named)
+        let sure = (announced.next == Next::Credential && named)
             || key::reads_as_key(before_a_commit(standing, announced.owned), announced.commit)
             || jwt_in(standing, 0).is_some();
-        let keyed =
-            sure || (announced.suspect && named) || (self.strict && key::holds_a_run(standing));
+        let keyed = sure
+            || (announced.next == Next::Suspect && named)
+            || (self.strict && key::holds_a_run(standing));
         *announced = Announced {
-            credential: !sure && names::names_a_key(standing),
-            suspect: self.strict && !keyed && names::holds_a_credential_word(standing),
+            next: if !sure && names::names_a_key(standing) {
+                Next::Credential
+            } else if self.strict && !keyed && names::holds_a_credential_word(standing) {
+                Next::Suspect
+            } else {
+                Next::Any
+            },
             commit: !sure && names::names_a_commit(standing),
             owned: !sure,
         };
@@ -813,11 +821,8 @@ impl Withholder<'_> {
 /// What a segment of a path says of the next one.
 #[derive(Clone, Copy, Default)]
 struct Announced {
-    /// That it is a credential.
-    credential: bool,
-    /// That a strict reading takes it for one, which is kept apart: what the rules
-    /// withhold without that reading, they withhold with it.
-    suspect: bool,
+    /// What it names the next one.
+    next: Next,
     /// That forty hexadecimal digits in it are a commit's hash.
     commit: bool,
     /// That it stands behind another that is shown, as a name behind its owner's does.
