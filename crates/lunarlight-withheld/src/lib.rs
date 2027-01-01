@@ -508,7 +508,7 @@ impl<'a> Withholder<'a> {
                 // An empty segment is none, nor is one a client takes out, and stands
                 // between a name and its credential.
                 shown.push_str(name);
-            } else if announced.credential && !names::is_a_key_name(name) {
+            } else if announced.next == Next::Credential && !names::is_a_key_name(name) {
                 // What follows a credential's name is the credential, whole, whatever it
                 // says, but for another name.
                 announced = Announced::default();
