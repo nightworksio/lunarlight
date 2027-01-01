@@ -295,10 +295,10 @@ def test_a_value_that_is_no_text_in_utf_8_is_refused_and_not_shown(value: str) -
     assert VALUE not in raising(partial(Secret, value))
 
 
-def test_a_value_that_is_no_str_is_refused_and_not_shown() -> None:
-    no_str: Any = VALUE.encode()
+def test_a_value_that_is_neither_str_nor_bytes_is_refused_and_not_shown() -> None:
+    no_value: Any = bytearray(VALUE.encode())
     no_name: Any = 1
-    for refused in (partial(Secret, no_str), partial(Secret, VALUE, name=no_name)):
+    for refused in (partial(Secret, no_value), partial(Secret, VALUE, name=no_name)):
         shown = raising(refused)
         assert "TypeError" in shown
         assert VALUE not in shown
