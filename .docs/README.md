@@ -105,8 +105,9 @@ the areas.
 - [`redact`](components/secrets.md#redact): credentials out of text, JSON
   and streams.
 - [`webhook`](components/webhooks.md#webhook),
+  [`openid`](components/webhooks.md#openid),
   [`signature`](components/webhooks.md#signature): deliveries verified,
-  messages signed.
+  ID tokens checked, messages signed.
 - [`token`](components/crypto.md#token),
   [`webauthn`](components/crypto.md#webauthn),
   [`sigstore`](components/crypto.md#sigstore),
