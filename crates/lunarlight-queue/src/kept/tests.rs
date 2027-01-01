@@ -789,6 +789,77 @@ fn a_verdict_is_not_written_where_another_consumer_wrote_the_message_first() {
 }
 
 #[test]
+fn one_set_aside_is_not_revived_where_another_wrote_it_first() {
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
+    let store = Overtaken {
+        kv: &kv,
+        part: HELD,
+        was: std::sync::atomic::AtomicBool::new(true),
+    };
+    let queue = KvQueue::new(store, clock, HELD_FOR).unwrap();
+    sent(&queue, &["a"]);
+    let claim = now(queue.claim(&mail())).unwrap().remove(0).claim();
+    let aside = Verdict::Aside(Aside::new(AsideKind::Refused, "no"));
+    assert_eq!(now(queue.settle(&mail(), &claim, &aside)), Ok(true));
+    let before = entries(&kv);
+    let overtaken = std::sync::atomic::Ordering::Relaxed;
+    queue.kv.was.store(false, overtaken);
+    assert_eq!(now(queue.revive(&mail(), &id("a"))), Ok(false));
+    assert_eq!(entries(&kv), before, "the other's entry is its own to make");
+}
+
+#[test]
+fn a_verdict_is_written_where_the_message_s_entry_is_gone_already() {
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
+    let queue = queue(&kv, &clock, 5);
+    sent(&queue, &["a"]);
+    let claim = now(queue.claim(&mail())).unwrap().remove(0).claim();
+    removed(&kv, &queue.entry(&mail(), &due("a", 60_000, 0, 1)));
+    let settled = now(queue.settle(&mail(), &claim, &Verdict::Done));
+    assert_eq!(settled, Ok(true));
+    assert_eq!(keys(&kv), ["mail/lunarlight-queue/done/a"]);
+}
+
+/// A store in which the messages are gone between the page that lists them and
+/// the read of each.
+struct Emptied<'a>(&'a FakeKv);
+
+impl Current for Emptied<'_> {}
+
+impl Kv for Emptied<'_> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        let held = self.0.get(key).await?;
+        Ok(held.filter(|_| !key.iter().any(|part| part == HELD)))
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.0.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<lunarlight_store::Pair>, StoreError> {
+        self.0.list(prefix).await
+    }
+}
+
+#[test]
+fn a_message_let_go_of_since_it_was_listed_is_passed_over() {
+    let (kv, clock) = (FakeKv::default(), StoppedClock::default());
+    let queue = KvQueue::new(Emptied(&kv), clock, HELD_FOR).unwrap();
+    sent(&queue, &["a", "b"]);
+    assert_eq!(claimed(&queue), Vec::<String>::new());
+    assert_eq!(entries(&kv), Vec::<String>::new(), "nothing is led to");
+}
+
+#[test]
 fn marks_are_let_go_of_where_the_place_cannot_be_written() {
     let (kv, clock) = aged();
     let queue = failing(&kv, &clock, Duration::ZERO, PLACE);

@@ -751,8 +751,9 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
     /// message.
     async fn sent(&self, queue: &QueueName, message: &Outgoing) -> Result<(), StoreError> {
         let now = self.now();
+        let due = later(now, millis(message.delay()));
         let row = Row {
-            state: State::Waiting(later(now, millis(message.delay()))),
+            state: State::Waiting(due),
             attempts: 0,
             claims: now,
             sent_at: now,
@@ -766,10 +767,14 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
             self.kv.delete_if(&key, at).await?;
             return Ok(());
         }
-        if let Some(entry) = Due::of(message.id(), &row) {
-            let key = self.entry(queue, &entry);
-            self.kv.set_if(&key, MARK.as_bytes().to_vec(), None).await?;
-        }
+        let entry = Due {
+            at: due,
+            sent_at: now,
+            id: message.id().clone(),
+            claims: now,
+        };
+        let key = self.entry(queue, &entry);
+        self.kv.set_if(&key, MARK.as_bytes().to_vec(), None).await?;
         Ok(())
     }
 }
