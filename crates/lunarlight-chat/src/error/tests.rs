@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::*;
 
-const KINDS: [Kind; 32] = [
+const KINDS: [Kind; 34] = [
     Kind::NoTitle,
     Kind::BadLink,
     Kind::BadUrl,
