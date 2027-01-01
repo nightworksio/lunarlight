@@ -168,7 +168,7 @@ the name, and none shows a file half written.
    - So is a file made new, in a directory somebody else may write: a name of
      theirs could pass for the hidden one. Whoever keeps files such a directory
      shares, as a claim of several users, reads them with
-     `Directory::refusing_hard_links(false)`.
+     `Directory::refusing_hard_links``(false)`.
 2. **The name taken first**, by an empty file or directory made only
    where nothing stands, and then the rename over that. It is for a
    directory, which has no hard links, and for a file system without
@@ -230,7 +230,7 @@ may be swapped between a look and the step after it.
 - **Windows' renames** replace: the standard library asks for that, and
   has no safe call that does not. So a file made new and a file moved
   take the hard link, which `CreateHardLinkW` makes on NTFS and refuses
-  where the name exists. FAT has none, and ReFS has none in its older
+  where the name exists. FAT has none, and `ReFS` has none in its older
   versions: there the name is taken first, as it is for every directory.
   A rename goes over an empty directory from Windows 10 1607 on, on a file system that knows
   such a rename, NTFS among them: anywhere else a directory is not
