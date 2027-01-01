@@ -241,7 +241,7 @@ namespace Lunarlight\ActivityPub {
         }
 
         /**
-         * `request` signed by RFC 9421 with `key`, whose id is `key_id`, made at the time `clock`
+         * `request` signed by RFC 9421 with `key`, whose id is `keyId`, made at the time `clock`
          * tells, or PHP's own clock: with the `Content-Digest` of its body where it has one, and with
          * its `Signature-Input` and its `Signature` under `LABEL`, over its method and its target
          * URI, and its digest and its `Content-Type` where it has a body, the signature held as a
@@ -250,13 +250,13 @@ namespace Lunarlight\ActivityPub {
          *
          * @throws ActivityPubError of `bad_id` where the request's URL names no host, of `algorithm`
          *                          where the key is of a kind no delivery is signed with, and of
-         *                          `signature` where `key_id` cannot be written in a field or the key
+         *                          `signature` where `keyId` cannot be written in a field or the key
          *                          cannot sign
          * @throws TypeError for a clock of another type
          */
         public static function signMessage(
             Request $request,
-            string $key_id,
+            string $keyId,
             #[SensitiveParameter]
             PrivateKey $key,
             Clock|ClockInterface|null $clock = null,
