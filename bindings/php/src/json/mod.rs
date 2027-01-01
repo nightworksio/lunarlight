@@ -21,6 +21,7 @@
 mod document;
 mod edit;
 mod error;
+mod itemised;
 mod options;
 mod pointer;
 mod rpc;
@@ -34,6 +35,7 @@ use crate::identity::Classes;
 pub(crate) use document::{Document, Json};
 pub(crate) use edit::{Edits, NewValue, Replacement, Session};
 pub(crate) use error::{JsonError, PointerError, PointerKind, Reason};
+pub(crate) use itemised::Itemised;
 pub(crate) use options::{Integers, Layout, Limits, LineEnd};
 pub(crate) use pointer::Pointer;
 pub(crate) use rpc::{
@@ -58,6 +60,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .identity_class::<Layout>()
         .identity_class::<Json>()
         .identity_class::<Document>()
+        .identity_class::<Itemised>()
         .identity_class::<Node>()
         .identity_class::<Key>()
         .identity_class::<JsonNumber>()

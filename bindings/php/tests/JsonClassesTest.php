@@ -9,6 +9,7 @@ use Error;
 use Lunarlight\Json\Document;
 use Lunarlight\Json\Edits;
 use Lunarlight\Json\Integers;
+use Lunarlight\Json\Itemised;
 use Lunarlight\Json\Json;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\JsonNumber;
@@ -699,11 +700,42 @@ final class JsonClassesTest extends TestCase
         }
     }
 
+    public function testAListIsReadItemByItem(): void
+    {
+        $read = Json::itemised('{"next":"s2","events":[{"id":1},{"id":},7]}', ['events']);
+
+        self::assertSame(2, $read->count());
+        self::assertSame('{"id":1}', $read->item(0)->text());
+        self::assertSame('{"next":"s2","events":[[0],[1],7]}', $read->outer()->text());
+        // Each call answers the same text, and what is planned on it is held to the limits it had.
+        self::assertCount(2, $read->outer()->root()->children());
+        try {
+            $read->item(1);
+            self::fail('an item that is no JSON was read');
+        } catch (JsonError $refused) {
+            self::assertSame([Reason::Unexpected, 6], [$refused->reason, $refused->at]);
+        }
+        foreach ([-1, 2] as $place) {
+            try {
+                $read->item($place);
+                self::fail("an item is at {$place}");
+            } catch (ValueError) {
+                self::assertSame(2, $read->count());
+            }
+        }
+        self::assertSame(0, Json::itemised('[]', [])->count());
+
+        $this->expectException(TypeError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        Json::itemised('[]', [1.5]);
+    }
+
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
     {
         $classes = [
             Json::class,
             Document::class,
+            Itemised::class,
             Node::class,
             Key::class,
             JsonObject::class,

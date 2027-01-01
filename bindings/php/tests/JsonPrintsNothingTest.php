@@ -48,6 +48,10 @@ final class JsonPrintsNothingTest extends TestCase
             Json\Layout::class => [static fn(): object => new Json\Layout(), self::SHOWN],
             Json\Json::class => [null, self::SHOWN],
             Json\Document::class => [static fn(): object => self::json(), self::SHOWN],
+            Json\Itemised::class => [
+                static fn(): object => Json\Json::itemised('[{"a":"' . self::SECRET . '"}]', []),
+                self::SHOWN,
+            ],
             Json\Node::class => [static fn(): object => self::json()->values()[1], self::SHOWN],
             Json\Key::class => [
                 static fn(): object => Printing::present(self::json()->values()[1]->key()),

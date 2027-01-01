@@ -333,6 +333,24 @@ namespace Lunarlight\Json {
         }
 
         /**
+         * `bytes` read item by item at the lists `way` leads to, the name of each member on the way or
+         * `null` for every one: one item that cannot be read costs no other. What lies beside the way
+         * reads as `0`, but for the members `beside` names.
+         *
+         * @param list<string|null> $way
+         * @param list<string>|null $beside
+         * @throws JsonError as {@see Json::parseUnique()}, for the text around its items
+         */
+        public static function itemised(
+            #[SensitiveParameter]
+            string $bytes,
+            array $way,
+            ?array $beside = null,
+            ?Limits $limits = null,
+        ): Itemised {
+        }
+
+        /**
          * What `text` says, as {@see Document::value()} gives it.
          *
          * @throws JsonError as {@see Json::parseUnique()}
@@ -367,6 +385,11 @@ namespace Lunarlight\Json {
         public readonly array $duplicates;
 
         private function __construct()
+        {
+        }
+
+        /** The text it was read from, which every span counts in. */
+        public function text(): string
         {
         }
 
@@ -617,6 +640,34 @@ namespace Lunarlight\Json {
          * @return list<array{string, mixed}>
          */
         public function members(): array
+        {
+        }
+    }
+
+    /** A text whose lists are read item by item, made by {@see Json::itemised()}. */
+    final class Itemised
+    {
+        private function __construct()
+        {
+        }
+
+        /** The outer part, in which the item at the place `n` is written `[n]`. */
+        public function outer(): Document
+        {
+        }
+
+        /** How many items there are. */
+        public function count(): int
+        {
+        }
+
+        /**
+         * The item at `place`, the first being 0, read as {@see Json::parseObject()} reads a text.
+         *
+         * @throws JsonError where that item cannot be read, each place counted in its own bytes
+         * @throws ValueError where `place` is below 0 or past the last
+         */
+        public function item(int $place): Document
         {
         }
     }

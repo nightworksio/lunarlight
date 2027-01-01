@@ -28,6 +28,9 @@ final class JsonNoTraceShowsTest extends TestCase
     {
         return [
             'a document that is no JSON' => [static fn(): mixed => Json\Json::parse('{"' . self::SECRET)],
+            'a list that does not end' => [
+                static fn(): mixed => Json\Json::itemised('[{"' . self::SECRET, []),
+            ],
             'a pointer that is no pointer' => [static fn(): mixed => Json\Pointer::parse(self::SECRET)],
             'a member added to no object' => [
                 static fn(): mixed => Json\Json::parse('[]')

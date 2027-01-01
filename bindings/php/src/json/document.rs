@@ -6,11 +6,12 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
+use lunarlight_json::Options;
 
 use super::edit::{index_of, new, path, steps};
 use super::options::{options, text};
 use super::tree::{Node, Tree, span};
-use super::{Edits, Integers, JsonError, Layout, Limits, NewValue, Pointer, value};
+use super::{Edits, Integers, Itemised, JsonError, Layout, Limits, NewValue, Pointer, value};
 use crate::failure;
 use crate::thrown::made_by_factories;
 
@@ -85,6 +86,27 @@ impl Json {
         Document::object(bytes.into(), limits, layout)
     }
 
+    /// `bytes` read item by item, within `limits` or the reader's own, at the
+    /// lists `way` leads to: a list of the name of each member on the way,
+    /// `null` for every one, and the text's own value where it is empty. So
+    /// one item that is nested too deep, or is no JSON inside, costs no
+    /// other. What lies beside the way reads as `0`, but for the members of
+    /// the text's own value that `beside` names.
+    ///
+    /// # Errors
+    ///
+    /// As `parseUnique()` for the text around its items, and a `TypeError`
+    /// where a step of `way` is neither a text nor `null`.
+    #[php(sensitive(bytes))]
+    pub fn itemised(
+        bytes: BinarySlice<u8>,
+        way: &ZendHashTable,
+        beside: Option<Vec<String>>,
+        limits: Option<&Limits>,
+    ) -> Result<Itemised, PhpException> {
+        Itemised::read(bytes.into(), way, &beside.unwrap_or_default(), limits)
+    }
+
     /// What `text` says, as `Document::value()` gives it.
     ///
     /// # Errors
@@ -136,6 +158,11 @@ impl Document {
             .iter()
             .map(|(earlier, later)| vec![key(*earlier), key(*later)])
             .collect()
+    }
+
+    /// The text it was read from, which every span counts in.
+    pub fn text(&self) -> String {
+        self.tree.text().to_owned()
     }
 
     /// Every value, in the order it starts in the text, the document's own
@@ -345,9 +372,21 @@ impl Document {
         let options = options(limits, layout);
         let read = lunarlight_json::parse_object(bytes, &options);
         let document = read.map_err(JsonError::thrown)?;
-        Ok(Self {
-            tree: Arc::new(Tree::of(document.text(), options, &document)),
-        })
+        Ok(Self::of(&document, options))
+    }
+
+    /// `document`, which the crate read with `options`, as PHP holds it.
+    pub(super) fn of(document: &lunarlight_json::Document<'_>, options: Options) -> Self {
+        Self {
+            tree: Arc::new(Tree::of(document.text(), options, document)),
+        }
+    }
+
+    /// The same document once more, which shares what was read.
+    pub(super) fn again(&self) -> Self {
+        Self {
+            tree: Arc::clone(&self.tree),
+        }
     }
 
     /// The tree the text was read into, which an envelope's values share.
