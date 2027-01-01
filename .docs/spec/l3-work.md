@@ -309,10 +309,17 @@ a platform's cron or a timer, and runs what it claims.
   every wake that has come by it asked for, and is handed the last of their
   instants. A claim of a schedule's run or a moment's deletes those wakes in
   its own transaction, so a job that is due both ways runs once.
-- **A fault.** A row the ledger does not write is refused as `row`, a
-  table that cannot be made as `layout`, and a read or write that fails
-  as `store`. A run whose claim failed is not run, and is due at the next
-  take.
+  Only the wakes due by the instant a caller names are read.
+- **Every instant written reads back.** The last part of a millisecond a
+  `Timestamp` holds is a wake's last whole one. A job whose row holds an
+  instant no `Timestamp` holds is met anew where it has a schedule, and never
+  ran where it has a moment, as now would never reach it.
+- **An unreadable row holds no other back.** A row that names no job, and a wake of no
+  instant, are passed over and counted. A job whose own row holds no instant
+  is refused as `row`, and it alone.
+- **A fault.** A table that cannot be made is refused as `layout`, and a read
+  or write that fails as `store`. A run whose claim failed is not run, and is
+  due at the next take.
 - `vectors/ledger/` holds which instant is due and what takes in turn come
   to, of a schedule, of a moment and of wakes.
 

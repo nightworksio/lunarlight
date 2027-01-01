@@ -36,6 +36,10 @@
 //! clock is ahead, is not due until now reaches it: a process whose clock
 //! is behind runs nothing another already ran.
 //!
+//! A row the ledger does not write holds no other job back: one that names
+//! no job is passed over and counted, and one that holds no instant is
+//! refused for the job it names alone.
+//!
 //! The ledger names no request, no application and no timer: a host reads
 //! it on its own trigger, a cron of its platform's or a timer it sleeps on,
 //! and runs what it claims.
@@ -172,26 +176,55 @@ impl Taken {
 
 /// The ledger as it was read: each job it knows and the instant its
 /// schedule was read up to.
+///
+/// A row whose instant is no whole number is that job's alone to be refused
+/// for, and one that names no job is passed over and counted: neither
+/// holds another job back.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Entries {
-    rows: Vec<(String, i64)>,
+    /// Each job and its instant, or none where the row holds no instant.
+    rows: Vec<(String, Option<i64>)>,
+    unreadable: usize,
 }
 
 impl Entries {
     /// The instant `job`'s schedule was read up to, in milliseconds since
-    /// the Unix epoch, or nothing where the ledger did not know it.
+    /// the Unix epoch, or nothing where the ledger did not know it or its row
+    /// held no instant.
     #[must_use]
     pub fn ran_to(&self, job: &str) -> Option<i64> {
-        let row = self.rows.iter().find(|(name, _)| name == job);
-        row.map(|&(_, ran_to)| ran_to)
+        self.known(job).ok().flatten()
+    }
+
+    /// The same, told apart.
+    ///
+    /// # Errors
+    ///
+    /// [`LedgerError::Row`] where the row of `job` holds no instant: a job
+    /// taken for one the ledger does not know would be met at each take and
+    /// never run.
+    fn known(&self, job: &str) -> Result<Option<i64>, LedgerError> {
+        match self.rows.iter().find(|(name, _)| name == job) {
+            Some((_, None)) => Err(LedgerError::Row),
+            Some(&(_, ran_to)) => Ok(ran_to),
+            None => Ok(None),
+        }
+    }
+
+    /// How many rows named no job, which the ledger does not write.
+    #[must_use]
+    pub const fn unreadable(&self) -> usize {
+        self.unreadable
     }
 }
 
-/// The wakes the ledger holds as it was read: each job and an instant it is
-/// woken for, the soonest first.
+/// The wakes the ledger holds that are due by an instant: each job and an
+/// instant it is woken for, the soonest first. A row the ledger does not write
+/// is passed over and counted, and holds back no other.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Wakes {
     rows: Vec<(String, Timestamp)>,
+    unreadable: usize,
 }
 
 impl Wakes {
@@ -206,6 +239,12 @@ impl Wakes {
     pub fn due(&self, job: &str, now: Timestamp) -> Option<Timestamp> {
         let of = |(name, at): &(&str, Timestamp)| *name == job && *at <= now;
         self.all().filter(of).map(|(_, at)| at).last()
+    }
+
+    /// How many rows were read that hold no job and instant.
+    #[must_use]
+    pub const fn unreadable(&self) -> usize {
+        self.unreadable
     }
 }
 
@@ -224,13 +263,16 @@ pub fn due(when: &When, ran_to: i64, now: Timestamp) -> Option<Timestamp> {
 /// before `now` and at least `again` ago, and left the moment where it was.
 ///
 /// An instant it ran at that is after `now`, written by a machine whose
-/// clock is ahead, leaves it not due until now reaches it.
+/// clock is ahead, leaves it not due until now reaches it. One that no
+/// [`Timestamp`] holds is no instant a job ran at, and now would never reach
+/// it, so the job counts as one that never ran.
 #[must_use]
 pub fn moment_due(moment: Timestamp, again: Duration, ran_to: Option<i64>, now: Timestamp) -> bool {
     if moment > now {
         return false;
     }
-    let (at, ran_to) = (now.as_millisecond(), ran_to.unwrap_or(NEVER));
+    let ran_to = ran_to.filter(|ran_to| holds(*ran_to)).unwrap_or(NEVER);
+    let at = now.as_millisecond();
     let Ok(since) = u64::try_from(at.saturating_sub(ran_to)) else {
         return false;
     };
@@ -302,8 +344,7 @@ impl<S: Sql> Ledger<S> {
     ///
     /// # Errors
     ///
-    /// [`LedgerError::Store`] where the table could not be read, and
-    /// [`LedgerError::Row`] where it holds a row the ledger does not write.
+    /// [`LedgerError::Store`] where the table could not be read.
     pub async fn read(&self) -> Result<Entries, LedgerError> {
         let read = Statement::query(
             "SELECT job, CAST(ran_to AS TEXT) FROM lunarlight_cron",
@@ -311,8 +352,14 @@ impl<S: Sql> Ledger<S> {
         );
         let answers = self.sql.transaction(vec![read]).await;
         let rows = Answer::first(answers.map_err(LedgerError::Store)?).rows;
-        let rows: Option<Vec<(String, i64)>> = rows.into_iter().map(row_of).collect();
-        rows.map(|rows| Entries { rows }).ok_or(LedgerError::Row)
+        let mut entries = Entries::default();
+        for row in rows {
+            match row_of(row) {
+                Some(row) => entries.rows.push(row),
+                None => entries.unreadable = entries.unreadable.saturating_add(1),
+            }
+        }
+        Ok(entries)
     }
 
     /// Takes `job`, which runs at the instants of `when`, at `now`, by
@@ -321,10 +368,16 @@ impl<S: Sql> Ledger<S> {
     /// its run by moving its instant on to `now`, which no other caller
     /// that read the same instant then can.
     ///
+    /// A job whose row holds an instant no [`Timestamp`] holds, as that of a
+    /// job of a moment that never ran does, is met too: its schedule is read
+    /// from no instant, so the row is moved on to now, and the job runs from
+    /// its next instant on.
+    ///
     /// # Errors
     ///
     /// [`LedgerError::Store`] where the table could not be written: the
-    /// job's run is not claimed, and is due again at the next take.
+    /// job's run is not claimed, and is due again at the next take. And
+    /// [`LedgerError::Row`] where the job's row holds no instant at all.
     pub async fn take(
         &self,
         entries: &Entries,
@@ -332,10 +385,16 @@ impl<S: Sql> Ledger<S> {
         when: &When,
         now: Timestamp,
     ) -> Result<Taken, LedgerError> {
-        let Some(ran_to) = entries.ran_to(job) else {
+        let Some(ran_to) = entries.known(job)? else {
             self.meet(&[job], now).await?;
             return Ok(Taken::Met);
         };
+        if !holds(ran_to) {
+            // No run begins, so the wakes that have come are left.
+            let moved = self.moving(job, ran_to, now.as_millisecond());
+            let met = self.first_changed(vec![moved]).await?;
+            return Ok(if met { Taken::Met } else { Taken::Elsewhere });
+        }
         let Some(instant) = due(when, ran_to, now) else {
             return Ok(Taken::NotDue);
         };
@@ -360,7 +419,8 @@ impl<S: Sql> Ledger<S> {
     /// # Errors
     ///
     /// [`LedgerError::Store`] where the table could not be written: the
-    /// job's run is not claimed, and is due again at the next take.
+    /// job's run is not claimed, and is due again at the next take. And
+    /// [`LedgerError::Row`] where the job's row holds no instant at all.
     pub async fn take_moment(
         &self,
         entries: &Entries,
@@ -369,7 +429,7 @@ impl<S: Sql> Ledger<S> {
         again: Duration,
         now: Timestamp,
     ) -> Result<Taken, LedgerError> {
-        let ran_to = entries.ran_to(job);
+        let ran_to = entries.known(job)?;
         if !moment_due(moment, again, ran_to, now) {
             return Ok(Taken::NotDue);
         }
@@ -387,7 +447,9 @@ impl<S: Sql> Ledger<S> {
 
     /// Holds that `job` is woken at `at`, in whole milliseconds, rounded up, so
     /// that no run is before it. A job woken twice for one instant is woken
-    /// once.
+    /// once. The last part of a millisecond a [`Timestamp`] holds has no whole
+    /// one after it, and is held as the last whole one there is, so that every
+    /// instant the ledger writes is one it reads back.
     ///
     /// An instant that has passed is due at once. What a caller wakes a job
     /// for is done, or written, before it is asked, as a run another process
@@ -409,22 +471,29 @@ impl<S: Sql> Ledger<S> {
         answers.map(drop).map_err(LedgerError::Store)
     }
 
-    /// Reads the wakes the ledger holds, which [`take_wake`](Self::take_wake)
-    /// then claims each run by.
+    /// Reads the wakes that are due by `by`, and none that is further off,
+    /// which [`take_wake`](Self::take_wake) then claims each run by. A caller
+    /// that reads them each minute asks for those of the minute to come.
     ///
     /// # Errors
     ///
-    /// [`LedgerError::Store`] where the table could not be read, and
-    /// [`LedgerError::Row`] where it holds a row the ledger does not write.
-    pub async fn wakes(&self) -> Result<Wakes, LedgerError> {
-        let text = "SELECT job, due FROM lunarlight_wakes ORDER BY due, job";
-        let answers = self
-            .sql
-            .transaction(vec![Statement::query(text, vec![])])
-            .await;
+    /// [`LedgerError::Store`] where the table could not be read.
+    pub async fn wakes(&self, by: Timestamp) -> Result<Wakes, LedgerError> {
+        let text = format!(
+            "SELECT job, CAST(due AS TEXT) FROM lunarlight_wakes WHERE due <= {} ORDER BY due, job",
+            self.sql.dialect().at(1)
+        );
+        let by = vec![by.as_millisecond().into()];
+        let answers = self.sql.transaction(vec![Statement::query(text, by)]).await;
         let rows = Answer::first(answers.map_err(LedgerError::Store)?).rows;
-        let rows: Option<Vec<(String, Timestamp)>> = rows.into_iter().map(wake_of).collect();
-        rows.map(|rows| Wakes { rows }).ok_or(LedgerError::Row)
+        let mut wakes = Wakes::default();
+        for row in rows {
+            match wake_of(row) {
+                Some(wake) => wakes.rows.push(wake),
+                None => wakes.unreadable = wakes.unreadable.saturating_add(1),
+            }
+        }
+        Ok(wakes)
     }
 
     /// Takes `job`, woken at `at`, at `now`: where that has come, claims the
@@ -456,9 +525,7 @@ impl<S: Sql> Ledger<S> {
             dialect.at(2)
         );
         let taken = Statement::change(text, vec![job.into(), now.as_millisecond().into()]);
-        let answers = self.sql.transaction(vec![taken]).await;
-        let claimed = Answer::first(answers.map_err(LedgerError::Store)?).changed > 0;
-        Ok(if claimed {
+        Ok(if self.first_changed(vec![taken]).await? {
             Taken::Run(at)
         } else {
             Taken::Elsewhere
@@ -472,13 +539,6 @@ impl<S: Sql> Ledger<S> {
     async fn claim(&self, job: &str, ran_to: i64, at: i64) -> Result<bool, LedgerError> {
         let dialect = self.sql.dialect();
         let text = format!(
-            "UPDATE lunarlight_cron SET ran_to = {} WHERE job = {} AND ran_to = {}",
-            dialect.at(1),
-            dialect.at(2),
-            dialect.at(3)
-        );
-        let moved = Statement::change(text, vec![at.into(), job.into(), ran_to.into()]);
-        let text = format!(
             "DELETE FROM lunarlight_wakes WHERE job = {} AND due <= {} AND EXISTS (SELECT 1 FROM lunarlight_cron WHERE job = {} AND ran_to = {})",
             dialect.at(1),
             dialect.at(2),
@@ -487,31 +547,66 @@ impl<S: Sql> Ledger<S> {
         );
         let of = || -> [Value; 2] { [job.into(), at.into()] };
         let served = Statement::change(text, of().into_iter().chain(of()).collect());
-        let answers = self.sql.transaction(vec![moved, served]).await;
+        self.first_changed(vec![self.moving(job, ran_to, at), served])
+            .await
+    }
+
+    /// What moves the instant of `job` from `ran_to` to `at`, and changes
+    /// nothing where another caller moved it first.
+    fn moving(&self, job: &str, ran_to: i64, at: i64) -> Statement {
+        let dialect = self.sql.dialect();
+        let text = format!(
+            "UPDATE lunarlight_cron SET ran_to = {} WHERE job = {} AND ran_to = {}",
+            dialect.at(1),
+            dialect.at(2),
+            dialect.at(3)
+        );
+        Statement::change(text, vec![at.into(), job.into(), ran_to.into()])
+    }
+
+    /// Runs `statements` in one transaction, and answers whether the first
+    /// changed a row.
+    async fn first_changed(&self, statements: Vec<Statement>) -> Result<bool, LedgerError> {
+        let answers = self.sql.transaction(statements).await;
         Ok(Answer::first(answers.map_err(LedgerError::Store)?).changed > 0)
     }
 }
 
 /// A row of the table: a job's name and the instant its schedule was read
-/// up to.
-fn row_of(row: Vec<Value>) -> Option<(String, i64)> {
+/// up to, or none where it holds no whole number; nothing where it names no
+/// job.
+///
+/// The instant is read as text, as a database writes it: SQLite keeps a
+/// fraction in a column of whole numbers, and a store refuses an answer that
+/// holds one whole, so one row no ledger wrote would hold back every job.
+fn row_of(row: Vec<Value>) -> Option<(String, Option<i64>)> {
     match <[Value; 2]>::try_from(row).ok()? {
-        [Value::Text(name), Value::Integer(ran_to)] => Some((name, ran_to)),
+        [Value::Text(name), Value::Text(at)] => Some((name, at.parse().ok())),
+        [Value::Text(name), _] => Some((name, None)),
         _ => None,
     }
 }
 
-/// A row of the wakes: a job's name and the instant it is woken for.
+/// A row of the wakes: a job's name and the instant it is woken for, and
+/// nothing where it holds no such two.
 fn wake_of(row: Vec<Value>) -> Option<(String, Timestamp)> {
     let (job, due) = row_of(row)?;
-    Some((job, Timestamp::from_millisecond(due).ok()?))
+    Some((job, Timestamp::from_millisecond(due?).ok()?))
 }
 
-/// The millisecond since the Unix epoch `at` is, rounded up.
+/// Whether a [`Timestamp`] holds the millisecond `at` since the Unix epoch.
+fn holds(at: i64) -> bool {
+    Timestamp::from_millisecond(at).is_ok()
+}
+
+/// The millisecond since the Unix epoch `at` is, rounded up, and the last a
+/// [`Timestamp`] holds where there is none after it: one that always reads
+/// back.
 fn rounded_up(at: Timestamp) -> i64 {
     let whole = at.as_millisecond();
+    let next = whole.saturating_add(1);
     match Timestamp::from_millisecond(whole) {
-        Ok(before) if before < at => whole.saturating_add(1),
+        Ok(before) if before < at && holds(next) => next,
         _ => whole,
     }
 }

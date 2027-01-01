@@ -38,6 +38,10 @@ An instant the table holds that is after now, written by a machine whose
 clock is ahead, is not due until now reaches it: a process whose clock
 is behind runs nothing another already ran.
 
+A row the ledger does not write holds no other job back: one that names
+no job is passed over and counted, and one that holds no instant is
+refused for the job it names alone.
+
 The ledger names no request, no application and no timer: a host reads
 it on its own trigger, a cron of its platform's or a timer it sleeps on,
 and runs what it claims.
