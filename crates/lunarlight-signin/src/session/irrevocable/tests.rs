@@ -179,6 +179,18 @@ fn a_replaced_key_signs_out_nobody_while_it_is_named_and_everybody_once_it_is_no
 }
 
 #[test]
+fn a_session_sealed_in_the_earlier_form_is_signed_in_to_again() {
+    // A whole session, sealed under the key of ones by Node's OpenSSL.
+    let earlier = "AAECAwQFBgcICQoLd3gASZjOBXDPUo3SuXPEuxRq0aib530hiIekt608JXJflXq_N5iphe6CR_1Sp4VkmiroXZxihUDnKA4cjHPdZZCZx78M5GX1n4y2KdBoehgc2Zfo";
+    let browser = headers(&[("cookie", &format!("__Host-session={earlier}"))]);
+    // As one that names no session kept: nobody is signed in by it.
+    assert_eq!(
+        loaded(&Ports::seeded(1), &sessions(), &browser),
+        Err(SignInRefusal::NoSession)
+    );
+}
+
+#[test]
 fn a_session_of_one_cookie_is_none_of_another() {
     let ports = Ports::seeded(1);
     let staff = sessions().cookie("__Host-staff").unwrap();

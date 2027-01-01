@@ -195,6 +195,11 @@ impl SecondFactor {
     /// holder next gives a code, and the old key is let go once nobody's is
     /// sealed under it.
     ///
+    /// A secret sealed in the earlier form, which
+    /// [`Sealer::open_earlier`] reads, is opened too, under each of these
+    /// keys, and is sealed anew with it: its owner is asked for nothing
+    /// more.
+    ///
     /// # Errors
     ///
     /// [`SignInRefusal::Setting`] where `key` is shorter than
@@ -771,7 +776,8 @@ impl SecondFactor {
     }
 
     /// Whether `code` holds for `factor`, whose step it then is, its secret
-    /// sealed under the key secrets are sealed under.
+    /// sealed under the key secrets are sealed under, in the form they are
+    /// sealed in.
     async fn takes<A, K, S, R, C>(
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
@@ -843,8 +849,22 @@ impl SecondFactor {
             .map_err(|_| SignInRefusal::Unrandom)
     }
 
-    /// The secret `kept` holds for `subject`, and whether it was sealed
-    /// under a key replaced since.
+    /// The secret `kept` holds for `subject`, and whether it is to be sealed
+    /// anew: it was sealed under a key replaced since, or in the earlier
+    /// form of the port.
+    ///
+    /// The earlier form is read here unasked, as a factor is kept for as
+    /// long as its account and its owner has no other way in by the app. It
+    /// is tried once the form of today opened under no key, so that it
+    /// stands in for none that holds.
+    ///
+    /// It gives whoever can write to the store nothing. A value opens in
+    /// either form only where its tag holds, under a key derived from one
+    /// of these for [`PURPOSE`] and over `subject`: so one that opens was
+    /// sealed by whoever holds the key, who could seal it in the other form
+    /// as well, and another account's or another purpose's opens in
+    /// neither. An older record of the same account put back is opened in
+    /// either form alike; it is the store that says which is the last.
     async fn opened<S>(
         &self,
         sealer: &S,
@@ -854,18 +874,32 @@ impl SecondFactor {
     where
         S: Sealer + ?Sized,
     {
+        let sealing = Sealing::new(PURPOSE, subject.as_bytes());
         let older = self.older.iter().map(|key| (key, true));
         for (key, older) in std::iter::once((&self.sealing, false)).chain(older) {
-            let sealing = Sealing::new(PURPOSE, subject.as_bytes());
             if let Ok(opened) = sealer.open(key, sealing, kept).await {
-                let secret = std::str::from_utf8(opened.expose()).ok();
-                let totp = secret.and_then(|secret| Totp::from_base32(secret).ok());
-                let totp = totp.ok_or(SignInRefusal::Setting { what: KEPT })?;
-                return Ok((totp, older));
+                return Ok((totp_of(&opened)?, older));
+            }
+        }
+        for key in std::iter::once(&self.sealing).chain(&self.older) {
+            if let Ok(opened) = sealer.open_earlier(key, sealing, kept).await {
+                return Ok((totp_of(&opened)?, true));
             }
         }
         Err(SignInRefusal::Setting { what: SEALING })
     }
+}
+
+/// The app's secret `opened` is, as base32.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Setting`] where it is none.
+fn totp_of(opened: &Secret<Vec<u8>>) -> Result<Totp, SignInRefusal> {
+    std::str::from_utf8(opened.expose())
+        .ok()
+        .and_then(|secret| Totp::from_base32(secret).ok())
+        .ok_or(SignInRefusal::Setting { what: KEPT })
 }
 
 impl fmt::Debug for SecondFactor {
