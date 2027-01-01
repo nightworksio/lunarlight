@@ -9,6 +9,7 @@
 
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_json::{Limits, New, Node, Options, parse_unique};
+use lunarlight_secret::SecretText;
 
 use crate::act::{segment, under};
 use crate::answer::{MOST_ANSWER_BYTES, object, signed};
