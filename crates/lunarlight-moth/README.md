@@ -309,8 +309,10 @@ The standard library writes a panic to the standard error before anything
 catches it, as it is. So each host sets a hook that writes it through the
 application's redactor in its place, with `App::note_panics`, or with
 `note_panics` before there is an application; one that sets its own is
-`App::keeping_panic_hook`. Where one process starts several applications, each panic passes
-through the rules of all of them, and its words are withheld where those differ.
+`App::keeping_panic_hook`.
+
+Where one process starts several applications, each panic passes through the
+rules of all of them, and its words are withheld where those differ.
 
 ## Logs
 
@@ -386,7 +388,10 @@ sees it:
   its `Idempotency-Key` answered as the first was and carried out once,
   each key its caller's own and kept through `lunarlight-store`'s `Once`:
   a missing key is `400`, one used for another request `422`, and one still
-  under way `409`.
+  under way `409`, or waited for. Whether refusals are given again, whether
+  the work goes on where its client hangs up, what tells a request from
+  another and what each caller's key is held to, `IdempotencyBounds`, are
+  the application's to say.
 - `App::rate_limits`: `RateLimits`, token buckets per subject kept
   in a store every instance shares, through `lunarlight-store`'s
   `Limiter`; a request past one is refused `429` with a
