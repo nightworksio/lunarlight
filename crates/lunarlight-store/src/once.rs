@@ -84,7 +84,7 @@ const TRIES: usize = 3;
 ///
 /// use lunarlight_port::poll_once;
 /// use lunarlight_store::{Begun, Done, Once, StoreError};
-/// use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom};
+/// use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 ///
 /// let prefix = vec!["once".to_owned()];
 /// let once = Once::new(FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1), prefix);

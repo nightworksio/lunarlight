@@ -286,7 +286,7 @@ impl Verdict {
 /// use std::time::Duration;
 ///
 /// use lunarlight_store::{Limit, Limiter, Rate};
-/// use lunarlight_testkit::{StoppedClock, FakeKv, answered};
+/// use lunarlight_testkit::{FakeKv, StoppedClock, answered};
 ///
 /// let (kv, clock) = (FakeKv::default(), StoppedClock::default());
 /// let limiter = Limiter::new(&kv, &clock, vec!["limits".to_owned()]);
@@ -311,7 +311,7 @@ impl Verdict {
 /// use std::time::Duration;
 ///
 /// use lunarlight_store::{Limit, Limiter, Window};
-/// use lunarlight_testkit::{StoppedClock, FakeKv, answered};
+/// use lunarlight_testkit::{FakeKv, StoppedClock, answered};
 ///
 /// let (kv, clock) = (FakeKv::default(), StoppedClock::default());
 /// let limiter = Limiter::new(&kv, &clock, vec!["limits".to_owned()]);
