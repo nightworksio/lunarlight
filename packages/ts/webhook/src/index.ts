@@ -56,6 +56,7 @@ export {
 } from './sign.ts';
 export type { Seen, Verified } from './verified.ts';
 export {
+    VERSION,
     botFrameworkEndorsement,
     once,
     release,
