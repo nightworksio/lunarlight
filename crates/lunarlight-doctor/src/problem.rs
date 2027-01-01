@@ -1,9 +1,16 @@
-//! A problem a project raised, reported as a finding.
+//! A problem a project raised, reported as a finding, and an object a report
+//! did not keep, explained.
 
 use lunarlight_problem::Problem;
+#[cfg(feature = "redact")]
+use lunarlight_problem::{Code, Explain};
 
 use crate::evidence::Evidence;
 use crate::finding::Finding;
+#[cfg(feature = "redact")]
+use crate::messages;
+#[cfg(feature = "redact")]
+use crate::report::ExtensionError;
 use crate::status::Status;
 
 impl Finding {
@@ -78,6 +85,26 @@ impl Finding {
             finding = finding.with(Evidence::shown("detail", detail));
         }
         finding
+    }
+}
+
+/// The object is the application's own to write otherwise. The detail is
+/// the error's own sentence, which says of a secret neither which nor where.
+#[cfg(feature = "redact")]
+impl Explain for ExtensionError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Leak(_) => (
+                messages::explained_leak_what(),
+                messages::explained_leak_todo(),
+            ),
+            Self::Json(_) => (
+                messages::explained_json_what(),
+                messages::explained_json_todo(),
+            ),
+        };
+        let means = messages::explained_unkept();
+        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
     }
 }
 
@@ -168,5 +195,38 @@ mod tests {
             finding.evidence().get(1),
             Some(&Evidence::shown("detail", leaky.detail().unwrap()))
         );
+    }
+
+    #[cfg(feature = "redact")]
+    #[test]
+    fn an_object_not_kept_says_what_to_change_in_it() {
+        let unread = crate::Report::new("doctor")
+            .set_extension("[]")
+            .unwrap_err();
+        for (error, what, todo) in [
+            (
+                ExtensionError::Leak(lunarlight_redact::Leak),
+                "The application's object holds a known secret.",
+                "Take the secret out of the object, and say that one is set in place of what it is.",
+            ),
+            (
+                ExtensionError::Json(unread),
+                "The application's object is not JSON a report keeps.",
+                "Hand over one JSON object with each key once, as the detail says where it is not.",
+            ),
+        ] {
+            let problem = error.explain(NOT_A_DURATION);
+            assert_eq!(problem.code(), NOT_A_DURATION);
+            assert_eq!(
+                [problem.what(), problem.means(), problem.todo()],
+                [
+                    what,
+                    "The object was not kept, and the report stays as it was.",
+                    todo,
+                ]
+            );
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error:?}");
+        }
     }
 }

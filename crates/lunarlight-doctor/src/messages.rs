@@ -4,6 +4,8 @@
 //! where the two differ.
 
 use lunarlight_said::{Message, Whole};
+#[cfg(all(feature = "problem", feature = "redact"))]
+use lunarlight_said::Sentence;
 
 /// The name is the report's, such as acme doctor; each number is of the checks that came out that way.
 pub(crate) fn counted(name: &str, failed: impl Into<Whole>, warned: impl Into<Whole>, ok: impl Into<Whole>, skipped: impl Into<Whole>) -> Message<'_> {
@@ -102,4 +104,34 @@ pub(crate) const fn field_evidence() -> Message<'static> {
 #[cfg(feature = "ci")]
 pub(crate) const fn root() -> Message<'static> {
     Message::plain("doctor.root", "The root of what the doctor looks at, which every file is written from.")
+}
+
+/// The object is JSON of the application's own, which a report holds beside its checks.
+#[cfg(all(feature = "problem", feature = "redact"))]
+pub(crate) const fn explained_unkept() -> Sentence<'static> {
+    Sentence::plain("doctor.explained.unkept", "The object was not kept, and the report stays as it was.")
+}
+
+/// The object is JSON of the application's own, which a report holds beside its checks. A known secret is one the application handed over to be looked for.
+#[cfg(all(feature = "problem", feature = "redact"))]
+pub(crate) const fn explained_leak_what() -> Sentence<'static> {
+    Sentence::plain("doctor.explained.leak.what", "The application's object holds a known secret.")
+}
+
+/// The object is JSON of the application's own, which a report holds beside its checks.
+#[cfg(all(feature = "problem", feature = "redact"))]
+pub(crate) const fn explained_leak_todo() -> Sentence<'static> {
+    Sentence::plain("doctor.explained.leak.todo", "Take the secret out of the object, and say that one is set in place of what it is.")
+}
+
+/// The object is JSON of the application's own, which a report holds beside its checks. JSON is the name of a format, and stays as it is.
+#[cfg(all(feature = "problem", feature = "redact"))]
+pub(crate) const fn explained_json_what() -> Sentence<'static> {
+    Sentence::plain("doctor.explained.json.what", "The application's object is not JSON a report keeps.")
+}
+
+/// The object is JSON of the application's own, which a report holds beside its checks. JSON is the name of a format, and a key the name of a value in it.
+#[cfg(all(feature = "problem", feature = "redact"))]
+pub(crate) const fn explained_json_todo() -> Sentence<'static> {
+    Sentence::plain("doctor.explained.json.todo", "Hand over one JSON object with each key once, as the detail says where it is not.")
 }
