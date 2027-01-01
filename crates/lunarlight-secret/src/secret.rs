@@ -1,6 +1,7 @@
 //! A secret's value, and how it is shown wherever a value would be.
 
 use std::fmt;
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -347,7 +348,7 @@ impl<T: Zeroize + AsRef<[u8]>> Secret<T> {
 pub fn same(held: &[u8], presented: &[u8]) -> bool {
     // Of an empty held value, the one place read holds no byte, which is
     // read as a zero.
-    let length = held.len().max(1);
+    let length = NonZeroUsize::new(held.len()).unwrap_or(NonZeroUsize::MIN);
     let equal = presented.iter().enumerate().fold(
         held.len().ct_eq(&presented.len()),
         |equal, (at, byte)| {
