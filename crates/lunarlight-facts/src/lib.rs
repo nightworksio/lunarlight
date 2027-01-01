@@ -74,6 +74,8 @@ mod bind;
 pub mod blade;
 mod comment;
 mod directive;
+#[cfg(any(feature = "php", feature = "rust", feature = "script"))]
+mod expression;
 mod facts;
 mod location;
 mod lookup;
