@@ -33,7 +33,7 @@ fn minutely() -> When {
 /// The rows of the table, by the job's name.
 async fn rows(sqlite: &Sqlite) -> Vec<(String, i64)> {
     let read = Statement::query(
-        "SELECT job, ran_to FROM lunarlight_cron ORDER BY job",
+        "SELECT job, CAST(ran_to AS TEXT) FROM lunarlight_cron ORDER BY job",
         vec![],
     );
     let answers = sqlite.transaction(vec![read]).await.unwrap();

@@ -412,7 +412,10 @@ impl<S: Sql> Ledger<S> {
     ///
     /// [`LedgerError::Store`] where the table could not be read.
     pub async fn read(&self) -> Result<Entries, LedgerError> {
-        let read = Statement::query("SELECT job, ran_to FROM lunarlight_cron", Vec::new());
+        let read = Statement::query(
+            "SELECT job, CAST(ran_to AS TEXT) FROM lunarlight_cron",
+            Vec::new(),
+        );
         let answers = self.sql.transaction(vec![read]).await;
         let rows = Answer::first(answers.map_err(LedgerError::Store)?).rows;
         let mut entries = Entries::default();
