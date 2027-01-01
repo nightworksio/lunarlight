@@ -14,6 +14,18 @@ import {
 
 const worded = Withholder.of('(set, not shown)') ?? Withholder.of();
 
+/** What a strict reading makes of `line`, as `vectors/secret/strict/` writes each answer. */
+export function strictly(line: string): unknown {
+    const strict = Withholder.of().strict();
+    return {
+        withheld: strict.withheld(line),
+        all: strict.withheldBy(line, () => true),
+        credentials: strict.withoutCredentials(line),
+        path: strict.pathWithoutCredentials(line),
+        worded: worded.strict().withheldText(line),
+    };
+}
+
 /** Every answer the vectors hold for `line`, in their order. */
 export function answered(line: string): unknown {
     return {

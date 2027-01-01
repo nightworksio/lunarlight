@@ -5,7 +5,7 @@ import { type Fields, fields, list, optional, text } from '../../tools/vectors.t
 import { Secret, SecretText, excerpt, isSecret, pathWithoutCredentials } from '../src/index.ts';
 import { boundRead, boundSent } from './bound.ts';
 import { expired, redactionOf } from './expired.ts';
-import { answered } from './lines.ts';
+import { answered, strictly } from './lines.ts';
 import { takenOut } from './taken.ts';
 import { templated } from './templated.ts';
 import { drawn, repeated, shownOf, wholeOf } from './whole.ts';
@@ -15,7 +15,8 @@ export { templated } from './templated.ts';
 
 /**
  * What this package answers for `input`: what a secret shows, an excerpt of
- * `vectors/secret/excerpt/`, every answer to each line of a vector of `vectors/secret/withheld/`, a
+ * `vectors/secret/excerpt/`, every answer to each line of a vector of `vectors/secret/withheld/`, what
+ * a strict reading makes of each of `vectors/secret/strict/`, a
  * text with the secrets of a vector of `vectors/secret/without-secrets/` taken out, a text as one
  * secret, what is shown of a URL, of a path alone and of a text as each, how much is of a long one,
  * the redaction of a name, whether a secret has expired, the hosts a secret is bound to, whether a
@@ -58,6 +59,9 @@ export function answer(input: Fields): unknown {
     if ('most' in input) {
         const { said, most } = fields(input, ['said', 'most']);
         return excerpt(text(said), Number(most));
+    }
+    if ('strict' in input) {
+        return list(fields(input, ['strict'])['strict']).map((line) => strictly(text(line)));
     }
     if ('lines' in input) {
         return list(fields(input, ['lines'])['lines']).map((line) => answered(text(line)));

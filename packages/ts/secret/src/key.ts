@@ -271,6 +271,19 @@ const SHORTEST = smallest(
     KEY_LENGTH,
 );
 
+/** A run of ASCII letters and digits as long as a key. */
+const LONG_RUN = new RegExp(`[A-Za-z0-9]{${String(KEY_LENGTH)},}`, 'g');
+
+/**
+ * `text` with `marker` in place of each run of ASCII letters and digits that is as long as a key and
+ * holds both: what a strict reading takes for one, whoever wrote it.
+ */
+export function withoutRuns(text: string, marker: string): string {
+    return text.replace(LONG_RUN, (run) =>
+        /\d/.test(run) && /[A-Za-z]/.test(run) ? marker : run,
+    );
+}
+
 /** Whether `text` is, whole, written as a commit's hash is. */
 export function isACommit(text: string): boolean {
     return text.length === COMMIT && /^[0-9a-f]*$/.test(text);
