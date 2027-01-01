@@ -35,14 +35,14 @@ final class UnitsPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
         return [
             Size::class => [null, self::SHOWN],
-            Places::class => [static fn(): object => Places::one(), self::SHOWN],
-            Written::class => [static fn(): object => Written::of(1_500_000_000, System::Decimal), self::SHOWN],
+            Places::class => [static fn(): object => Places::one()],
+            Written::class => [static fn(): object => Written::of(1_500_000_000, System::Decimal)],
             UnitsError::class => [
                 static fn(): object => Printing::thrown(static fn(): mixed => Size::read(self::SECRET)),
                 self::SHOWN,
@@ -58,8 +58,8 @@ final class UnitsPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 }

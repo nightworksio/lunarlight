@@ -15,6 +15,7 @@ use Lunarlight\Mail;
 use Lunarlight\Mail\Vendors;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Shown;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -51,7 +52,7 @@ final class MailPrintsNothingTest extends TestCase
      * Every class of mail the extension registers, as each other component's `made()` lists its
      * own.
      *
-     * @return array<class-string, non-empty-list<(Closure(): object)|string|null>>
+     * @return array<class-string, non-empty-list<(Closure(): object)|Shown|string|null>>
      */
     public static function made(): array
     {
@@ -65,9 +66,18 @@ final class MailPrintsNothingTest extends TestCase
                 ),
                 ...$held,
             ],
-            Mail\Address::class => [static fn(): object => Mail\Address::parse('ops@example.org'), ...$held],
-            Mail\Mailbox::class => [static fn(): object => Mail\Mailbox::parse('ops@example.org'), ...$held],
-            Mail\MessageId::class => [static fn(): object => new Mail\MessageId('1a2b3c', 'example.org'), ...$held],
+            Mail\Address::class => [
+                static fn(): object => Mail\Address::parse('ops@example.org'),
+                new Shown('example.org'),
+            ],
+            Mail\Mailbox::class => [
+                static fn(): object => Mail\Mailbox::parse('ops@example.org'),
+                new Shown('example.org'),
+            ],
+            Mail\MessageId::class => [
+                static fn(): object => new Mail\MessageId('1a2b3c', 'example.org'),
+                new Shown('1a2b3c'),
+            ],
             Mail\Mail::class => [null, ...$held],
             Mail\Recipients::class => [
                 static fn(): object => new Mail\Recipients([Mail\Mailbox::parse('ops@example.org')]),
@@ -109,7 +119,7 @@ final class MailPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, Shown|string ...$held): void
     {
         Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }

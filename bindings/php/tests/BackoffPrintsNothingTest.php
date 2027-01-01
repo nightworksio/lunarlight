@@ -41,16 +41,16 @@ final class BackoffPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
         return [
-            Backoff::class => [static fn(): object => Backoff::standard(), self::SHOWN],
-            Jitter::class => [static fn(): object => Jitter::tenth(), self::SHOWN],
+            Backoff::class => [static fn(): object => Backoff::standard()],
+            Jitter::class => [static fn(): object => Jitter::tenth()],
             Draw::class => [null, self::SHOWN],
             Target::class => [static fn(): object => Target::of(self::SECRET), self::SHOWN],
-            Trip::class => [static fn(): object => Trip::standard(), self::SHOWN],
+            Trip::class => [static fn(): object => Trip::standard()],
             Admission::class => [static fn(): object => Breaker::closed()->admit(Trip::standard()), self::SHOWN],
             Outcome::class => [static fn(): object => Outcome::failedAbout(self::SECRET), self::SHOWN],
             Breaker::class => [
@@ -61,7 +61,7 @@ final class BackoffPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn(): mixed => Breaker::fromArray([self::SECRET => 1])),
                 self::SHOWN,
             ],
-            Rate::class => [static fn(): object => new Rate(1000, 2), self::SHOWN],
+            Rate::class => [static fn(): object => new Rate(1000, 2)],
             Taken::class => [static fn(): object => Bucket::full()->take(new Rate(1000)), self::SHOWN],
             Turn::class => [static fn(): object => Bucket::full()->turn(new Rate(1000)), self::SHOWN],
             Bucket::class => [static fn(): object => Bucket::fromArray(['full_at_ms' => 1]), self::SHOWN],
@@ -76,8 +76,8 @@ final class BackoffPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 }

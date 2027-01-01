@@ -44,7 +44,7 @@ final class TomlPrintsNothingTest extends TestCase
                 self::SECRET,
                 'server',
             ],
-            Toml\Limits::class => [static fn(): object => new Toml\Limits(), self::SECRET],
+            Toml\Limits::class => [static fn(): object => new Toml\Limits()],
             Toml\Value::class => [
                 static fn(): object => Toml\Value::table([['token', Toml\Value::text(self::SECRET)]]),
                 self::SECRET,

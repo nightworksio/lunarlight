@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Lunarlight\Tests\Support\Shown;
 use PHPUnit\Framework\TestCase;
 use ReflectionExtension;
 
@@ -27,9 +28,10 @@ final class NothingPrintsTest extends TestCase
     /**
      * Every class the extension registers objects of, as the tests of the components make them: an
      * enum and an interface are left out. Each row is a table's: what makes an object of the class,
-     * or `null` for a class of static methods alone, then the texts it holds.
+     * or `null` for a class of static methods alone, then the texts it holds, a {@see Shown} for one
+     * it shows on purpose, and none for a class that takes no text.
      *
-     * @return array<string, non-empty-list<(Closure(): object)|string|null>>
+     * @return array<string, non-empty-list<(Closure(): object)|Shown|string|null>>
      */
     public static function everyClass(): array
     {
@@ -39,7 +41,7 @@ final class NothingPrintsTest extends TestCase
         foreach ($tests as $test) {
             $class = __NAMESPACE__ . '\\' . basename($test, '.php');
             self::assertTrue(method_exists($class, 'made'), $class);
-            /** @var array<string, non-empty-list<(Closure(): object)|string|null>> $made */
+            /** @var array<string, non-empty-list<(Closure(): object)|Shown|string|null>> $made */
             $made = $class::made();
             $all = [...$all, ...$made];
         }

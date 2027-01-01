@@ -33,7 +33,7 @@ final class CborPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
@@ -42,7 +42,7 @@ final class CborPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn(): mixed => Document::read(self::cbor() . "\x00")),
                 self::SHOWN,
             ],
-            Limits::class => [static fn(): object => new Limits(), self::SHOWN],
+            Limits::class => [static fn(): object => new Limits()],
             Document::class => [static fn(): object => Document::read(self::cbor()), self::SHOWN],
             Item::class => [static fn(): object => Document::read(self::cbor())->root(), self::SHOWN],
             Entries::class => [
@@ -60,9 +60,9 @@ final class CborPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     /** {@see self::SECRET} as a CBOR text: its head, a text of its length, and its bytes. */

@@ -15,6 +15,7 @@ use Lunarlight\Crawl\SitemapError;
 use Lunarlight\Crawl\Verdict;
 use Lunarlight\Crawl\WriteError;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Shown;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,7 +37,7 @@ final class CrawlPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string|Shown}>
      */
     public static function made(): array
     {
@@ -44,7 +45,7 @@ final class CrawlPrintsNothingTest extends TestCase
             // A robots.txt and a sitemap are a site's public files, and what is read of them is
             // shown as it is. What is made here holds a credential only where nothing is read of it,
             // a comment, and a refusal shows nothing of what it refused.
-            CrawlLimits::class => [static fn(): object => new CrawlLimits(), self::SHOWN],
+            CrawlLimits::class => [static fn(): object => new CrawlLimits()],
             Robots::class => [static fn(): object => self::robots(), self::SHOWN],
             Agent::class => [static fn(): object => self::robots()->agent('x'), self::SHOWN],
             Verdict::class => [static fn(): object => self::robots()->agent('x')->check('/a'), self::SHOWN],
@@ -52,7 +53,10 @@ final class CrawlPrintsNothingTest extends TestCase
                 static fn(): object => Printing::present(self::robots()->agent('x')->check('/a')->rule),
                 self::SHOWN,
             ],
-            Entry::class => [static fn(): object => new Entry('https://example.com/'), self::SHOWN],
+            Entry::class => [
+                static fn(): object => new Entry('https://example.com/'),
+                new Shown('https://example.com/'),
+            ],
             Sitemap::class => [
                 static fn(): object => Sitemap::read(
                     '<!-- ' . self::SECRET . ' --><urlset><url><loc>/a</loc></url></urlset>',
@@ -76,9 +80,9 @@ final class CrawlPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, Shown|string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     /** A robots.txt whose one rule disallows `/a`, with a credential in a comment, which is not read. */

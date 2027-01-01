@@ -37,7 +37,7 @@ final class JsonLdPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
@@ -45,7 +45,7 @@ final class JsonLdPrintsNothingTest extends TestCase
             // A page is public, and what is read of it is told by methods alone, so that a
             // dump shows where a block and a node are and not what they say. A refusal shows nothing
             // of what it refused; a script that is no JSON is refused with json's JsonError, below.
-            JsonLdLimits::class => [static fn(): object => new JsonLdLimits(), self::SHOWN],
+            JsonLdLimits::class => [static fn(): object => new JsonLdLimits()],
             JsonLdOptions::class => [static fn(): object => new JsonLdOptions(), self::SHOWN],
             Page::class => [static fn(): object => self::page(), self::SHOWN],
             Block::class => [static fn(): object => self::page()->blocks[0], self::SHOWN],
@@ -63,9 +63,9 @@ final class JsonLdPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     /**
