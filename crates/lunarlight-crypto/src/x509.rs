@@ -134,7 +134,7 @@ pub use made::{
     FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME, MadeError, Named, Purpose, SelfSigned,
 };
 pub use names::{AlternativeName, MOST_NAMES};
-pub use own::SelfSignedAuthority;
+pub use own::{Network, SelfSignedAuthority};
 pub use revocation::{MOST_LIST_BYTES, RevocationList};
 
 /// The most bytes a certificate is read from: room for one that carries

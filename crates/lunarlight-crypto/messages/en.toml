@@ -342,6 +342,10 @@ message = "a certificate is made out to at least one name or address"
 note = "A certificate says whose a key is, and is signed by its issuer. DNS is where the names of hosts are looked up."
 message = "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens"
 
+[made.network]
+note = "A certificate says whose a key is, and is signed by its issuer. An address is the number a host is reached by."
+message = "a network is an address and as many of its first bits as are the same, the rest of them zero"
+
 [made.common_name]
 note = "A certificate says whose a key is, and is signed by its issuer. The common name is a name within it."
 message = "a common name is of one to {$most :integer useGrouping=never} characters, none of them a control character"
@@ -814,6 +818,14 @@ message = "A name is not a host's name in DNS."
 [explained.made.name_todo]
 note = "A certificate says whose a key is, and is signed by its issuer."
 message = "Give each name as the host is looked up, such as example.org or *.example.org, without a trailing dot, in letters, digits and hyphens; give an address as an address."
+
+[explained.made.network_what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "A network an authority may vouch for cannot be written."
+
+[explained.made.network_todo]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "Give the first address of the network and at most 32 bits of IPv4 or 128 of IPv6, such as 192.168.1.0 and 24."
 
 [explained.made.common_name_what]
 note = "A certificate says whose a key is, and is signed by its issuer. The common name is a name within it."

@@ -78,6 +78,9 @@ pub enum MadeError {
     NoName,
     /// A name is not one a certificate is made out to in DNS.
     Name,
+    /// A network is of more bits than its address has, or its address has a
+    /// bit set past them.
+    Network,
     /// The common name is empty, longer than [`MOST_COMMON_NAME`]
     /// characters, or holds a control character.
     CommonName,
@@ -113,6 +116,7 @@ impl MadeError {
         match self {
             Self::NoName => "no_name",
             Self::Name => "name",
+            Self::Network => "network",
             Self::CommonName => "common_name",
             Self::Dates => "dates",
             Self::Algorithm => "algorithm",
@@ -131,6 +135,7 @@ impl MadeError {
         match self {
             Self::NoName => messages::made_no_name(),
             Self::Name => messages::made_name(),
+            Self::Network => messages::made_network(),
             Self::CommonName => messages::made_common_name(MOST_COMMON_NAME),
             Self::Dates => messages::made_dates(),
             Self::Algorithm => messages::made_algorithm(),
@@ -449,19 +454,7 @@ impl SelfSigned {
             extension(BASIC_CONSTRAINTS, true, NO_AUTHORITY),
             extension(KEY_USAGE, true, usage),
         ];
-        let purposes: Vec<Vec<u8>> = [(self.server, SERVER_AUTH), (self.client, CLIENT_AUTH)]
-            .into_iter()
-            .filter(|(named, _)| *named)
-            .map(|(_, purpose)| oid(purpose))
-            .collect();
-        if !purposes.is_empty() {
-            let purposes: Vec<&[u8]> = purposes.iter().map(Vec::as_slice).collect();
-            written.push(extension(
-                EXTENDED_KEY_USAGE,
-                false,
-                &der::write(Tag::SEQUENCE, &purposes),
-            ));
-        }
+        written.extend(key_purposes(self.server, self.client));
         written.push(extension(
             SUBJECT_ALT_NAME,
             self.common().is_none(),
@@ -665,6 +658,25 @@ fn identifier(algorithm: Algorithm) -> Option<Vec<u8>> {
     };
     let parameters: &[u8] = if null { &der::NULL_ELEMENT } else { &[] };
     Some(der::write(Tag::SEQUENCE, &[&oid(named), parameters]))
+}
+
+/// The extended key usage that names a server's purpose where `server` is
+/// true and a client's where `client` is, and nothing where neither is.
+pub(super) fn key_purposes(server: bool, client: bool) -> Option<Vec<u8>> {
+    let purposes: Vec<Vec<u8>> = [(server, SERVER_AUTH), (client, CLIENT_AUTH)]
+        .into_iter()
+        .filter(|(named, _)| *named)
+        .map(|(_, purpose)| oid(purpose))
+        .collect();
+    let purposes: Vec<&[u8]> = purposes.iter().map(Vec::as_slice).collect();
+    let named = !purposes.is_empty();
+    named.then(|| {
+        extension(
+            EXTENDED_KEY_USAGE,
+            false,
+            &der::write(Tag::SEQUENCE, &purposes),
+        )
+    })
 }
 
 /// The extension that identifies the key whose `SubjectPublicKeyInfo` is

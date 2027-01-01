@@ -7,8 +7,8 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use lunarlight_crypto::der::{self, Reader, Tag};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::x509::{
-    AlternativeName, Authority, Certificate, ChainError, Check, MadeError, Name, Named, Purpose,
-    Reading, RevocationList, SelfSigned, SelfSignedAuthority, X509Error,
+    AlternativeName, Authority, Certificate, ChainError, Check, MadeError, Name, Named, Network,
+    Purpose, Reading, RevocationList, SelfSigned, SelfSignedAuthority, X509Error,
 };
 use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey, PublicKey, encode_base64};
 use lunarlight_crypto_rustcrypto::{Bundling, OldAlgorithm, RustCrypto, Unbundling};
@@ -208,16 +208,7 @@ fn asked(input: &Value) -> Result<SelfSigned, MadeError> {
         asked = asked.holding(from.as_i64().unwrap(), to)?;
     }
     if let Some(purposes) = input.get("purposes") {
-        let purposes: Vec<Purpose> = purposes
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|purpose| match text(purpose) {
-                "server" => Purpose::Server,
-                "client" => Purpose::Client,
-                other => panic!("{other} is no purpose"),
-            })
-            .collect();
+        let purposes: Vec<Purpose> = purposes.as_array().unwrap().iter().map(purpose).collect();
         asked = asked.for_purposes(&purposes);
     }
     if let Some(named) = input.get("algorithm") {
@@ -263,8 +254,12 @@ pub(super) fn authority(input: &Value, expected: &Value) -> Result<Value, &'stat
 /// the order the head of the runner names its refusals.
 fn authority_asked(input: &Value) -> Result<SelfSignedAuthority, MadeError> {
     let name = text(&input["common_name"]);
+    let networks: Vec<Network> = input.get("networks").map_or_else(
+        || Ok(Vec::new()),
+        |networks| networks.as_array().unwrap().iter().map(network).collect(),
+    )?;
     let mut asked = match input["permitted"].as_array() {
-        Some(names) => SelfSignedAuthority::permitting(name, names.iter().map(text))?,
+        Some(names) => SelfSignedAuthority::permitting(name, names.iter().map(text), &networks)?,
         None => SelfSignedAuthority::of_any_name(name)?,
     };
     if let Some(longest) = input.get("path_length") {
@@ -274,10 +269,32 @@ fn authority_asked(input: &Value) -> Result<SelfSignedAuthority, MadeError> {
         let to = input["not_after"].as_i64().unwrap();
         asked = asked.holding(from.as_i64().unwrap(), to)?;
     }
+    if let Some(named) = input.get("purposes") {
+        let named: Vec<Purpose> = named.as_array().unwrap().iter().map(purpose).collect();
+        asked = asked.for_purposes(&named);
+    }
     if let Some(named) = input.get("algorithm") {
         asked = asked.signed_under(algorithm(named));
     }
     Ok(asked)
+}
+
+/// The purpose a case names.
+fn purpose(named: &Value) -> Purpose {
+    match text(named) {
+        "server" => Purpose::Server,
+        "client" => Purpose::Client,
+        other => panic!("{other} is no purpose"),
+    }
+}
+
+/// The network a case names, its address by its text, and its first bits.
+fn network(written: &Value) -> Result<Network, MadeError> {
+    let address = text(&written["address"]).parse().unwrap();
+    Network::new(
+        address,
+        written["bits"].as_u64().unwrap().try_into().unwrap(),
+    )
 }
 
 /// What `x509/issue/` answers, as [`make`] does of a certificate its own

@@ -247,7 +247,7 @@ fn an_authority_shows_nothing_of_its_key() {
 
 #[test]
 fn an_authority_of_one_s_own_says_what_it_may_vouch_for() {
-    let asked = SelfSignedAuthority::permitting("Home CA", ["home.example", "lan"]).unwrap();
+    let asked = SelfSignedAuthority::permitting("Home CA", ["home.example", "lan"], &[]).unwrap();
     let made = owned(&asked.holding(1_735_689_600, 2_000_000_000).unwrap()).unwrap();
     assert_eq!(made.issuer(), made.subject());
     let attributes = made.subject().attributes();
@@ -278,7 +278,10 @@ fn an_authority_of_one_s_own_says_what_it_may_vouch_for() {
     let permitted = [subtree(b"home.example"), subtree(b"lan")].concat();
     assert_eq!(
         made.extension(NAME_CONSTRAINTS).unwrap().value(),
-        sequence(&[&tlv(0xa0, &permitted)])
+        sequence(&[
+            &tlv(0xa0, &permitted),
+            &tlv(0xa1, &[every(4), every(16)].concat())
+        ])
     );
 }
 
@@ -286,7 +289,7 @@ fn an_authority_of_one_s_own_says_what_it_may_vouch_for() {
 fn an_authority_of_one_s_own_vouches_within_its_names_and_its_path_alone() {
     let (key, signer) = (private(), Signs::new());
     let certified = super::key(9);
-    let asked_of = SelfSignedAuthority::permitting("Home CA", ["home.example"]).unwrap();
+    let asked_of = SelfSignedAuthority::permitting("Home CA", ["home.example"], &[]).unwrap();
     let narrow = owned(&asked_of).unwrap();
     // The same name and key with no constraint, which issues what the narrow
     // one refuses to: what whoever took the key would.
@@ -324,11 +327,183 @@ fn an_authority_of_one_s_own_vouches_within_its_names_and_its_path_alone() {
             "{outside}"
         );
     }
-    // A name in DNS is all it permits a part of: an address is another kind.
-    let address = SelfSigned::new([Named::Address([192, 0, 2, 1].into())]).unwrap();
-    let issuing = Issuing::new(&narrow, &key).unwrap();
-    let addressed = ready(issuing.issue(&signer, &address, &certified)).unwrap();
-    assert_eq!(chained(&addressed), Ok(()));
+}
+
+/// The subtree of every address of `length` bytes.
+fn every(length: usize) -> Vec<u8> {
+    sequence(&[&tlv(0x87, &vec![0; length * 2])])
+}
+
+/// The network `bits` of the address `address` writes.
+fn network(address: &str, bits: u8) -> Result<Network, MadeError> {
+    Network::new(address.parse().unwrap(), bits)
+}
+
+#[test]
+fn an_authority_of_one_s_own_vouches_for_no_kind_it_was_not_given() {
+    let (key, signer) = (private(), Signs::new());
+    let certified = super::key(9);
+    let wide = owned(&SelfSignedAuthority::of_any_name("Home CA").unwrap()).unwrap();
+    let hosts: &[&str] = &["home.example"];
+    let four = network("192.168.1.0", 24).unwrap();
+    let six = network("fd00::", 8).unwrap();
+    let alone = Network::of("203.0.113.7".parse().unwrap());
+    // What each is given, and whether it vouches for a host, an address of
+    // each network, one of neither, and the one address.
+    for (hosts, networks, vouched) in [
+        (hosts, vec![], [true, false, false, false, false, false]),
+        (
+            &[][..],
+            vec![four],
+            [false, true, false, false, false, false],
+        ),
+        (
+            &[][..],
+            vec![six],
+            [false, false, true, false, false, false],
+        ),
+        (
+            &[][..],
+            vec![alone],
+            [false, false, false, false, false, true],
+        ),
+        (
+            hosts,
+            vec![four, six],
+            [true, true, true, false, false, false],
+        ),
+    ] {
+        let asked =
+            SelfSignedAuthority::permitting("Home CA", hosts.iter().copied(), &networks).unwrap();
+        let narrow = [owned(&asked).unwrap()];
+        let names = [
+            Named::dns("nas.home.example").unwrap(),
+            Named::Address("192.168.1.9".parse().unwrap()),
+            Named::Address("fd12::1".parse().unwrap()),
+            Named::Address("192.168.2.9".parse().unwrap()),
+            Named::Address("2001:db8::1".parse().unwrap()),
+            Named::Address("203.0.113.7".parse().unwrap()),
+        ];
+        for (name, vouched) in names.into_iter().zip(vouched) {
+            let said = format!("{asked:?} {name:?}");
+            let made_out = SelfSigned::new([name])
+                .unwrap()
+                .with_common_name("x")
+                .unwrap();
+            let issuing = Issuing::new(&wide, &key).unwrap();
+            let forged = ready(issuing.issue(&signer, &made_out, &certified)).unwrap();
+            let chained = ready(Check::new(&narrow, moment()).verify(&Fake, &[forged]));
+            let expected = if vouched {
+                Ok(())
+            } else {
+                Err(ChainError::OutsideConstraints)
+            };
+            assert_eq!(chained, expected, "{said}");
+        }
+    }
+}
+
+#[test]
+fn what_an_authority_permits_and_excludes_is_written_as_rfc_5280_has_it() {
+    let constraints = |hosts: &[&str], networks: &[Network]| {
+        let asked = SelfSignedAuthority::permitting("CA", hosts.iter().copied(), networks).unwrap();
+        let made = owned(&asked).unwrap();
+        made.extension(NAME_CONSTRAINTS).unwrap().value().to_vec()
+    };
+    let four = network("192.168.0.0", 16).unwrap();
+    let six = network("2001:db8::", 33).unwrap();
+    let base = |written: &[u8]| sequence(&[&tlv(0x87, written)]);
+    let written_four = base(&[192, 168, 0, 0, 255, 255, 0, 0]);
+    let mut octets = [0; 32];
+    octets[..4].copy_from_slice(&[0x20, 0x01, 0x0d, 0xb8]);
+    octets[16..21].copy_from_slice(&[255, 255, 255, 255, 0x80]);
+    let written_six = base(&octets);
+    let no_host = sequence(&[&tlv(0x82, b"")]);
+    let lists = |permitted: &[Vec<u8>], excluded: &[Vec<u8>]| {
+        sequence(&[
+            &tlv(0xa0, &permitted.concat()),
+            &tlv(0xa1, &excluded.concat()),
+        ])
+    };
+    assert_eq!(
+        constraints(&[], &[four]),
+        lists(&[written_four.clone()], &[no_host.clone(), every(16)])
+    );
+    assert_eq!(
+        constraints(&[], &[six]),
+        lists(&[written_six.clone()], &[no_host.clone(), every(4)])
+    );
+    assert_eq!(
+        constraints(&[], &[six, four]),
+        lists(&[written_six.clone(), written_four.clone()], &[no_host])
+    );
+    // Nothing is excluded where each kind is given some.
+    let host = sequence(&[&tlv(0x82, b"lan")]);
+    assert_eq!(
+        constraints(&["lan"], &[four, six]),
+        sequence(&[&tlv(0xa0, &[host, written_four, written_six].concat())])
+    );
+}
+
+#[test]
+fn a_network_is_an_address_and_its_first_bits() {
+    for (address, bits) in [
+        ("0.0.0.0", 0),
+        ("128.0.0.0", 1),
+        ("192.0.2.1", 32),
+        ("::", 0),
+        ("fd00::", 8),
+        ("::1", 128),
+    ] {
+        assert!(network(address, bits).is_ok(), "{address}/{bits}");
+    }
+    for (address, bits) in [
+        ("192.0.2.1", 31),
+        ("192.168.1.0", 23),
+        ("192.0.2.0", 33),
+        ("192.0.2.0", 40),
+        ("::1", 127),
+        ("::", 129),
+        ("::", 255),
+        ("1.0.0.0", 0),
+    ] {
+        let refused = network(address, bits);
+        assert_eq!(refused, Err(MadeError::Network), "{address}/{bits}");
+    }
+    for address in ["192.0.2.1", "2001:db8::1"] {
+        let address: std::net::IpAddr = address.parse().unwrap();
+        let bits = if address.is_ipv4() { 32 } else { 128 };
+        assert_eq!(Network::new(address, bits), Ok(Network::of(address)));
+    }
+}
+
+#[test]
+fn an_authority_names_a_purpose_only_where_it_is_asked_to() {
+    let asked = || SelfSignedAuthority::of_any_name("CA").unwrap();
+    for (purposes, written) in [
+        (&[][..], None),
+        (&[Purpose::Server][..], Some(vec!["1.3.6.1.5.5.7.3.1"])),
+        (&[Purpose::Client][..], Some(vec!["1.3.6.1.5.5.7.3.2"])),
+        (
+            &[Purpose::Client, Purpose::Server][..],
+            Some(vec!["1.3.6.1.5.5.7.3.1", "1.3.6.1.5.5.7.3.2"]),
+        ),
+    ] {
+        let made = owned(&asked().for_purposes(purposes)).unwrap();
+        let held = made.purposes().map(<[String]>::to_vec);
+        let expected: Option<Vec<String>> =
+            written.map(|named| named.into_iter().map(str::to_owned).collect());
+        assert_eq!(held, expected);
+    }
+    // The kit's own check reads none of them: a server's certificate is
+    // taken below an authority for clients alone.
+    let clients = [owned(&asked().for_purposes(&[Purpose::Client])).unwrap()];
+    let key = private();
+    let server = SelfSigned::new([Named::dns("a.example").unwrap()]).unwrap();
+    let issuing = Issuing::new(&clients[0], &key).unwrap();
+    let issued = ready(issuing.issue(&Signs::new(), &server, &super::key(9))).unwrap();
+    let chained = ready(Check::new(&clients, moment()).verify(&Fake, &[issued]));
+    assert_eq!(chained, Ok(()));
 }
 
 #[test]
@@ -353,7 +528,7 @@ fn an_authority_of_one_s_own_allows_the_path_it_is_given() {
 #[test]
 fn an_authority_that_could_not_be_what_it_says_is_not_made() {
     let permitting = |names: &[&str]| {
-        SelfSignedAuthority::permitting("CA", names.iter().copied()).map(|asked| owned(&asked))
+        SelfSignedAuthority::permitting("CA", names.iter().copied(), &[]).map(|asked| owned(&asked))
     };
     assert_eq!(permitting(&[]), Err(MadeError::UnreadableConstraints));
     for name in [
@@ -376,6 +551,17 @@ fn an_authority_that_could_not_be_what_it_says_is_not_made() {
         permitting(&["a"; MOST_NAMES + 1]),
         Err(MadeError::UnreadableConstraints)
     );
+    // Hosts and networks are counted together.
+    let many = [Network::of([192, 0, 2, 1].into()); MOST_NAMES + 1];
+    let counted = |hosts: &[&str], networks: &[Network]| {
+        SelfSignedAuthority::permitting("CA", hosts.iter().copied(), networks).map(drop)
+    };
+    assert_eq!(counted(&[], &many[..MOST_NAMES]), Ok(()));
+    assert_eq!(counted(&["a"], &many[2..]), Ok(()));
+    let past = Err(MadeError::UnreadableConstraints);
+    assert_eq!(counted(&["a"], &many[1..]), past);
+    assert_eq!(counted(&[], &many), past);
+    assert_eq!(counted(&["a"], &many), past);
     let long = "a".repeat(MOST_COMMON_NAME + 1);
     for name in ["", "a\nb", long.as_str()] {
         assert_eq!(
@@ -383,7 +569,7 @@ fn an_authority_that_could_not_be_what_it_says_is_not_made() {
             Err(MadeError::CommonName)
         );
         assert_eq!(
-            SelfSignedAuthority::permitting(name, ["home.example"]),
+            SelfSignedAuthority::permitting(name, ["home.example"], &[]),
             Err(MadeError::CommonName)
         );
     }
