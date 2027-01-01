@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "call/discord/commands-with-no-token",
+  "input": {
+    "call": "commands",
+    "target": {
+      "vendor": "discord",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "unplaced": true
+    },
+    "application": "1566100000000000010",
+    "commands": [
+      {
+        "name": "status",
+        "description": "What is running",
+        "options": [
+          {
+            "takes": "boolean",
+            "name": "share",
+            "description": "Shown to everyone"
+          },
+          {
+            "takes": "text",
+            "name": "project",
+            "description": "Which project",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "no_token"
+  }
+}

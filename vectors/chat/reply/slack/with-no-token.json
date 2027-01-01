@@ -1,0 +1,99 @@
+{
+  "component": "chat",
+  "case": "reply/slack/with-no-token",
+  "input": {
+    "inbox": {
+      "vendor": "slack"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "X-Slack-Request-Timestamp",
+        "1800000000"
+      ],
+      [
+        "X-Slack-Signature",
+        "v0=d73a8a4fa3b06c6fa905dcc2b539c0e6cb7a3594657245c88e050ed1b7850aee"
+      ]
+    ],
+    "body": "payload=%7B%22type%22%3A%22block_actions%22%2C%22user%22%3A%7B%22id%22%3A%22U0123ABCD%22%2C%22username%22%3A%22grace%22%7D%2C%22team%22%3A%7B%22id%22%3A%22T12345678%22%7D%2C%22channel%22%3A%7B%22id%22%3A%22C0123456789%22%7D%2C%22container%22%3A%7B%22type%22%3A%22message%22%2C%22message_ts%22%3A%221512085950.000216%22%2C%22channel_id%22%3A%22C0123456789%22%7D%2C%22response_url%22%3A%22https%3A%2F%2Fhooks.slack.com%2Factions%2FT12345678%2F1234567890%2FAbCdEf%22%2C%22actions%22%3A%5B%7B%22type%22%3A%22button%22%2C%22action_id%22%3A%22merge%22%2C%22block_id%22%3A%22b1%22%2C%22value%22%3A%22lunar%2Fwidget%2312%22%2C%22action_ts%22%3A%221512085960.000300%22%7D%2C%7B%22type%22%3A%22static_select%22%2C%22action_id%22%3A%22snooze%22%2C%22block_id%22%3A%22b1%22%2C%22selected_option%22%3A%7B%22text%22%3A%7B%22type%22%3A%22plain_text%22%2C%22text%22%3A%22A+week%22%7D%2C%22value%22%3A%22week%22%7D%2C%22action_ts%22%3A%221512085960.000300%22%7D%5D%7D",
+    "keys": [
+      "an invented signing secret"
+    ],
+    "target": {
+      "vendor": "slack",
+      "unplaced": true
+    },
+    "parts": [
+      {
+        "text": "*Merged* <https://example.org/12|#12> &amp; released"
+      },
+      {
+        "text": "Undo it?"
+      }
+    ],
+    "buttons": [
+      {
+        "label": "Undo",
+        "id": "undo",
+        "style": "danger",
+        "plain": "12"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "method": "POST",
+        "url": "https://hooks.slack.com/actions/T12345678/1234567890/AbCdEf",
+        "headers": [
+          "Content-Type: application/json; charset=utf-8"
+        ],
+        "body": {
+          "response_type": "ephemeral",
+          "replace_original": false,
+          "text": "*Merged* <https://example.org/12|#12> &amp; released"
+        },
+        "repeatable": false
+      },
+      {
+        "method": "POST",
+        "url": "https://hooks.slack.com/actions/T12345678/1234567890/AbCdEf",
+        "headers": [
+          "Content-Type: application/json; charset=utf-8"
+        ],
+        "body": {
+          "response_type": "ephemeral",
+          "replace_original": false,
+          "text": "Undo it?",
+          "blocks": [
+            {
+              "type": "section",
+              "text": {
+                "type": "mrkdwn",
+                "text": "Undo it?",
+                "verbatim": true
+              }
+            },
+            {
+              "type": "actions",
+              "elements": [
+                {
+                  "type": "button",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "Undo"
+                  },
+                  "action_id": "undo",
+                  "value": "12",
+                  "style": "danger"
+                }
+              ]
+            }
+          ]
+        },
+        "repeatable": false
+      }
+    ]
+  }
+}

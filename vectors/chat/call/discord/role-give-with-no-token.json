@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "call/discord/role-give-with-no-token",
+  "input": {
+    "call": "role",
+    "target": {
+      "vendor": "discord",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "unplaced": true
+    },
+    "act": "give",
+    "guild": "1566100000000000001",
+    "user": "1566100000000000002",
+    "role": "1566100000000000003"
+  },
+  "expect": {
+    "error": "no_token"
+  }
+}

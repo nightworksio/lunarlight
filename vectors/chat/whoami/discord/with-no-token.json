@@ -1,0 +1,14 @@
+{
+  "component": "chat",
+  "case": "whoami/discord/with-no-token",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "unplaced": true
+    }
+  },
+  "expect": {
+    "error": "no_token"
+  }
+}
