@@ -13,7 +13,7 @@ fn a_task_is_handed_over_in_no_file() {
     let person = task::For::Person(r"ACME\ann");
     let text = task::task(&daemon, &owner(), person).unwrap();
     assert_eq!(machine.commands.given(), [text.replace('\u{e9}', "&#233;")]);
-    let asked = machine.commands.asked();
+    let asked = machine.commands.take_asked();
     assert_eq!(asked.len(), 3);
     assert_eq!(asked[0], r"schtasks /Query /TN \acme /XML /HRESULT");
     assert!(
@@ -44,7 +44,7 @@ fn a_task_of_the_machine_s_signs_in_as_a_service_and_a_refusal_is_said() {
         refused.to_string(),
         "`powershell` refused with 1: Access is denied."
     );
-    let asked = machine.commands.asked();
+    let asked = machine.commands.take_asked();
     assert_eq!(asked.len(), 2, "one that was not taken is not run");
     assert!(asked[1].contains("$null, 5)"), "{}", asked[1]);
 }
@@ -58,7 +58,7 @@ fn a_task_that_is_there_is_started_where_it_does_not_run() {
         machine.does(calls - 2);
         let same = machine.ran(machine.tasks().install(&on_windows()));
         assert_eq!(same, Ok(Installed::Same));
-        assert_eq!(machine.commands.asked().len(), calls, "{last}");
+        assert_eq!(machine.commands.take_asked().len(), calls, "{last}");
     }
     assert_eq!(machine.files.paths(), Vec::<String>::new());
 }
@@ -74,7 +74,7 @@ fn a_task_that_differs_is_stopped_and_replaced() {
     let changed = on_windows().restart(Restart::Never);
     let replaced = machine.ran(machine.tasks().install(&changed));
     assert_eq!(replaced, Ok(Installed::Replaced));
-    let asked = machine.commands.asked();
+    let asked = machine.commands.take_asked();
     assert_eq!(asked[1], r"schtasks /End /TN \acme /HRESULT");
     assert_eq!(
         asked[2],
@@ -121,7 +121,7 @@ fn a_task_is_stopped_and_taken_away() {
     machine.commands.answer(0, row(1));
     machine.does(1);
     assert_eq!(machine.ran(tasks.remove(&name())), Ok(true));
-    let last = machine.commands.asked().pop();
+    let last = machine.commands.take_asked().pop();
     assert_eq!(last.unwrap(), r"schtasks /Delete /TN \acme /F /HRESULT");
 
     // One that cannot be stopped, or does not stop, is not removed.

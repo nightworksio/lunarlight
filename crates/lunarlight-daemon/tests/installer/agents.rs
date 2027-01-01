@@ -11,7 +11,7 @@ fn an_agent_is_written_and_handed_to_launchd() {
     assert_eq!(installed, Ok(Installed::New));
     assert_eq!(machine.text("acme.plist"), list());
     assert_eq!(
-        machine.commands.asked(),
+        machine.commands.take_asked(),
         [
             "launchctl print gui/501/acme".to_owned(),
             "launchctl enable gui/501/acme".to_owned(),
@@ -28,7 +28,7 @@ fn an_agent_that_is_there_is_left_and_one_that_differs_is_stopped_first() {
     machine.commands.answer(0, job(&place, "running"));
     let same = machine.ran(machine.agents().install(&daemon()));
     assert_eq!(same, Ok(Installed::Same));
-    assert_eq!(machine.commands.asked().len(), 1);
+    assert_eq!(machine.commands.take_asked().len(), 1);
 
     for state in ["running", "running"] {
         machine.commands.answer(0, job(&place, state));
@@ -41,7 +41,7 @@ fn an_agent_that_is_there_is_left_and_one_that_differs_is_stopped_first() {
     let replaced = machine.ran(machine.agents().install(&changed));
     assert_eq!(replaced, Ok(Installed::Replaced));
     assert_eq!(
-        machine.commands.asked()[2..6],
+        machine.commands.take_asked()[2..6],
         [
             "launchctl bootout gui/501/acme",
             "launchctl print gui/501/acme",
@@ -63,7 +63,7 @@ fn an_agent_that_is_there_and_does_not_run_is_started() {
         machine.commands.answer(status, "");
         let same = machine.ran(machine.agents().install(&daemon()));
         assert_eq!(same, Ok(Installed::Same));
-        let last = machine.commands.asked().pop();
+        let last = machine.commands.take_asked().pop();
         assert_eq!(last.unwrap(), "launchctl kickstart gui/501/acme");
     }
     machine.commands.answer(0, job(&place, "not running"));
@@ -172,7 +172,7 @@ fn the_machine_s_own_job_is_a_daemon_of_the_system_s() {
     let daemon = daemon().account("_acme");
     assert_eq!(machine.ran(daemons.install(&daemon)), Ok(Installed::New));
     assert_eq!(
-        machine.commands.asked()[2],
+        machine.commands.take_asked()[2],
         "launchctl bootstrap system /Library/LaunchDaemons/acme.plist"
     );
     let text = machine.text("acme.plist");

@@ -149,7 +149,7 @@ mod installer {
         let at = Below::new("acme.service").unwrap();
         assert_eq!(machine.files.kept(&at), Some(Kept::SHARED));
         assert_eq!(
-            machine.commands.asked(),
+            machine.commands.take_asked(),
             [
                 SHOW,
                 "systemctl --user daemon-reload",
@@ -167,7 +167,7 @@ mod installer {
         machine.does(3);
         let same = machine.ran(machine.units().install(&daemon()));
         assert_eq!(same, Ok(Installed::Same));
-        let last = machine.commands.asked().pop();
+        let last = machine.commands.take_asked().pop();
         assert_eq!(last.unwrap(), "systemctl --user start acme.service");
         let at = Below::new("acme.service").unwrap();
         assert_eq!(machine.files.writes(&at), 0);
@@ -178,7 +178,7 @@ mod installer {
         let replaced = machine.ran(machine.units().install(&changed));
         assert_eq!(replaced, Ok(Installed::Replaced));
         assert_eq!(
-            machine.commands.asked(),
+            machine.commands.take_asked(),
             [
                 SHOW,
                 "systemctl --user stop acme.service",
@@ -209,13 +209,13 @@ mod installer {
         let half = machine.ran(machine.units().install(&changed));
         assert_eq!(half.unwrap_err().kind(), "refused");
         // The file says the new one, and the old one is stopped already.
-        let asked = machine.commands.asked();
+        let asked = machine.commands.take_asked();
         assert_eq!(asked[3], "systemctl --user stop acme.service");
         machine.commands.answer(0, NO_UNIT);
         machine.does(3);
         let again = machine.ran(machine.units().install(&changed));
         assert_eq!(again, Ok(Installed::Same));
-        let last = machine.commands.asked().pop();
+        let last = machine.commands.take_asked().pop();
         assert_eq!(last.unwrap(), "systemctl --user start acme.service");
     }
 
@@ -227,7 +227,7 @@ mod installer {
         let units = machine.installer(Manager::Systemd(Scope::Machine), "/etc/systemd/system");
         let daemon = daemon().account("acme");
         assert_eq!(machine.ran(units.install(&daemon)), Ok(Installed::New));
-        assert_eq!(machine.commands.asked()[1], "systemctl daemon-reload");
+        assert_eq!(machine.commands.take_asked()[1], "systemctl daemon-reload");
         let text = machine.text("acme.service");
         assert!(text.contains("\nUser=acme\n"), "{text}");
         assert!(text.contains("\nWantedBy=multi-user.target\n"), "{text}");
@@ -285,7 +285,7 @@ mod installer {
             assert_eq!(known.whose, Whose::Foreign);
         }
         assert_eq!(
-            machine.commands.asked().len(),
+            machine.commands.take_asked().len(),
             4,
             "nothing but `show` was run"
         );
@@ -335,7 +335,7 @@ mod installer {
         machine.commands.answer(0, NO_UNIT);
         let known = machine.ran(units.known(&name())).unwrap();
         assert_eq!(known.whose, Whose::Changed);
-        assert_eq!(machine.commands.asked(), [SHOW]);
+        assert_eq!(machine.commands.take_asked(), [SHOW]);
 
         machine.commands.answer(0, NO_UNIT);
         machine.does(3);
@@ -355,7 +355,7 @@ mod installer {
         assert_eq!(machine.ran(units.remove(&name())), Ok(true));
         assert_eq!(machine.files.paths(), Vec::<String>::new());
         assert_eq!(
-            machine.commands.asked(),
+            machine.commands.take_asked(),
             [
                 "systemctl --user disable --now acme.service",
                 "systemctl --user daemon-reload",
@@ -419,7 +419,7 @@ mod installer {
         let refused = machine.ran(machine.units().install(&long));
         let length = DaemonError::Definition(Error::Unwritable { what: "length" });
         assert_eq!(refused, Err(length));
-        assert_eq!(machine.commands.asked(), Vec::<String>::new());
+        assert_eq!(machine.commands.take_asked(), Vec::<String>::new());
     }
 
     /// What `systemctl show` is asked of the timer beside the unit.
@@ -451,7 +451,7 @@ mod installer {
         assert_eq!(machine.text("acme.service"), once());
         assert_eq!(machine.text("acme.timer"), timer());
         assert_eq!(
-            machine.commands.asked(),
+            machine.commands.take_asked(),
             [
                 SHOW,
                 &show_timer(),
@@ -467,7 +467,7 @@ mod installer {
         let same = machine.ran(machine.units().install(&every_minute()));
         assert_eq!(same, Ok(Installed::Same));
         assert_eq!(
-            machine.commands.asked()[3],
+            machine.commands.take_asked()[3],
             "systemctl --user start acme.timer"
         );
 
@@ -479,13 +479,13 @@ mod installer {
         assert_eq!(known.whose, Whose::Ours);
         let state = (known.state.running, known.state.starts);
         assert_eq!(state, (Some(false), Some(true)));
-        assert_eq!(machine.commands.asked(), [SHOW, &show_timer()]);
+        assert_eq!(machine.commands.take_asked(), [SHOW, &show_timer()]);
 
         machine.does(3);
         assert_eq!(machine.ran(machine.units().remove(&name())), Ok(true));
         assert_eq!(machine.files.paths(), Vec::<String>::new());
         assert_eq!(
-            machine.commands.asked(),
+            machine.commands.take_asked(),
             [
                 "systemctl --user disable --now acme.timer",
                 "systemctl --user disable --now acme.service",
@@ -505,7 +505,7 @@ mod installer {
         assert_eq!(turned, Ok(Installed::Replaced));
         assert_eq!(machine.text("acme.service"), once());
         assert_eq!(
-            machine.commands.asked()[2..],
+            machine.commands.take_asked()[2..],
             [
                 "systemctl --user stop acme.service",
                 "systemctl --user disable acme.service",
@@ -521,7 +521,7 @@ mod installer {
         assert_eq!(back, Ok(Installed::Replaced));
         assert_eq!(machine.files.paths(), ["acme.service"]);
         assert_eq!(
-            machine.commands.asked()[1..],
+            machine.commands.take_asked()[1..],
             [
                 "systemctl --user disable --now acme.timer",
                 "systemctl --user daemon-reload",
@@ -545,7 +545,7 @@ mod installer {
         assert_eq!(machine.files.writes(&at), 0);
         assert!(machine.text("acme.timer").contains("UnitActiveSec=3600\n"));
         assert_eq!(
-            machine.commands.asked()[1],
+            machine.commands.take_asked()[1],
             "systemctl --user disable --now acme.timer"
         );
     }
@@ -631,7 +631,7 @@ mod installer {
         assert_eq!(replaced, Ok(Installed::Replaced));
         assert_eq!(machine.text("acme.service"), unit());
         assert_eq!(
-            machine.commands.asked()[2..4],
+            machine.commands.take_asked()[2..4],
             [
                 "systemctl --user stop acme.service",
                 "systemctl --user disable acme.service",
@@ -726,7 +726,7 @@ mod installer {
         machine.commands.answer(0, text);
         let same = machine.ran(machine.tasks().install(&daemon));
         assert_eq!(same, Ok(Installed::Same));
-        assert_eq!(machine.commands.asked().len(), 2);
+        assert_eq!(machine.commands.take_asked().len(), 2);
     }
 
     #[test]
