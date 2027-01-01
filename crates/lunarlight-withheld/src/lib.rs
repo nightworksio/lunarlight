@@ -273,7 +273,7 @@ impl<'a> Withholder<'a> {
         // A name with nothing after it opens a block rather than setting a value: there
         // is nothing to withhold, and blanking it would corrupt the shape. Nor is there
         // anything left to do where an earlier pass already withheld the value.
-        if names::trimmed(value).is_empty() || self.already_withheld(value) {
+        if self.already_withheld(value) {
             return line.to_owned();
         }
         let named = names::trimmed(name);
@@ -594,16 +594,48 @@ impl<'a> Withholder<'a> {
         Cow::Owned(shown)
     }
 
-    /// Whether what stands after a separator is the marker itself, left by an earlier
-    /// pass over the same text.
+    /// Whether `value` holds nothing left to withhold: it is the marker, left by an
+    /// earlier pass over the same text, or nothing at all.
     ///
     /// Text arrives here more than once: a service's words are laundered where they are
     /// read and again where the report carrying them is serialised, and the marker is
-    /// not a value. Read as one, a marker of several words is withheld in half, and
-    /// `api_key: (set, not shown)` comes back as `api_key: (set, not shown) not shown)`
-    /// on every pass after the first. So the front of the marker is the marker.
+    /// not a value.
+    ///
+    /// It is the whole marker and never a front of it. A project words its own, and a
+    /// front of one made of letters is a password somebody has: under a marker of
+    /// `hidden`, `password: hid` holds one. A marker an excerpt cut short is written
+    /// whole again.
     fn already_withheld(&self, value: &str) -> bool {
-        self.marker.starts_with(names::trimmed(value))
+        let value = names::trimmed(value);
+        value.is_empty() || value == names::trimmed(self.marker)
+    }
+
+    /// The words of `line`, where the marker is part of one word, white space and all.
+    ///
+    /// Read word by word, a marker of several words is withheld in half, and
+    /// `api_key: (set, not shown)` comes back as `api_key: (set, not shown) not shown)`
+    /// on every pass after the first.
+    fn words<'l>(&self, line: &'l str) -> Vec<&'l str> {
+        let marker = names::trimmed(self.marker);
+        let mut words = Vec::new();
+        let (mut start, mut at) = (0_usize, 0_usize);
+        while let Some(rest) = line.get(at..)
+            && let Some(character) = rest.chars().next()
+        {
+            if rest.starts_with(marker) {
+                at = at.saturating_add(marker.len());
+                continue;
+            }
+            let end = at;
+            at = at.saturating_add(character.len_utf8());
+            if is_white_space(character) {
+                words.extend(line.get(start..end));
+                start = at;
+            }
+        }
+        words.extend(line.get(start..));
+        words.retain(|word| !word.is_empty());
+        words
     }
 
     /// A line of prose, with any credential embedded in it withheld.
@@ -651,7 +683,7 @@ impl<'a> Withholder<'a> {
     fn withheld_within(&self, line: &str) -> String {
         let mut safe: Vec<String> = Vec::new();
         let mut redact_next = false;
-        for token in names::words(line) {
+        for token in self.words(line) {
             if redact_next {
                 redact_next = false;
                 safe.push(self.marked(token));
@@ -724,8 +756,7 @@ impl<'a> Withholder<'a> {
             .filter_map(|at| token.split_at_checked(at))
             .find(|(name, _)| is_secret(name))?;
         let (separator, value) = rest.split_at_checked(1)?;
-        (!value.is_empty() && !self.already_withheld(value))
-            .then(|| format!("{name}{separator}{}", self.marker))
+        (!self.already_withheld(value)).then(|| format!("{name}{separator}{}", self.marker))
     }
 
     /// A word of pairs, `a=1&token=<token>`, with the value of every pair whose name is
