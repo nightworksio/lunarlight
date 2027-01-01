@@ -731,7 +731,7 @@ async fn a_job_woken_as_its_own_instant_is_due_runs_once_for_that() {
     assert_eq!(sweeping.context().runs(), [("sweep".to_owned(), due(60))]);
     tick(&sqlite, &clock, &posting, Polling::new()).await;
     assert_eq!(posting.context().runs(), [("post".to_owned(), due(45))]);
-    assert!(held(&sqlite).await.is_empty());
+    assert_eq!(held(&sqlite).await.len(), 0);
 }
 
 #[tokio::test]
@@ -767,7 +767,7 @@ async fn a_job_that_wakes_another_at_a_tick_has_it_run_at_a_later_one() {
     let said = "the job `nobody` was to be woken, and the application has none";
     assert_eq!(ticked.said(), Err(said.to_owned()));
     assert_eq!(ticked.lines(), [(true, said.to_owned())]);
-    assert!(app.context().runs().is_empty());
+    assert_eq!(app.context().runs().len(), 0);
     clock.set(at(62));
     tick(&sqlite, &clock, &app, Polling::new()).await;
     assert_eq!(app.context().runs(), [("tidy".to_owned(), due(61))]);
@@ -801,7 +801,7 @@ async fn a_wake_that_cannot_be_kept_or_taken_is_said() {
         ticked.broke.as_slice(),
         [Broke::Ledger(LedgerError::Store(_))]
     ));
-    assert!(app.context().runs().is_empty());
+    assert_eq!(app.context().runs().len(), 0);
     assert_eq!(held(&sqlite).await, [("post".to_owned(), 40)]);
 }
 
