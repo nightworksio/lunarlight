@@ -115,8 +115,9 @@ class Workflow(unittest.TestCase):
         for held in ("secrets.", "environment:", "id-token", "write"):
             self.assertNotIn(held, verify)
         self.assertIn("needs: [ref, built, ", publish)
-        runs = re.findall(r"(?m)^        run: (.+)$", publish)
-        self.assertEqual(runs, [".github/scripts/publishes.sh crates", ".github/scripts/crates.py publish"])
+        runs = re.findall(r"(?m)^      (?:- |  )run: (.+)$", publish)
+        self.assertEqual(runs, [".github/scripts/approved.py crates crates-publish",
+                                ".github/scripts/publishes.sh crates", ".github/scripts/crates.py publish"])
         self.assertNotIn("uses: ./", publish)
 
     def jobs(self) -> dict[str, str]:
@@ -149,14 +150,16 @@ class Workflow(unittest.TestCase):
         for name in ("lasting", "go-publish", "maven-publish", *self.LEGS):
             self.assertIn("    if: ${{ !cancelled() && !failure() && ", self.jobs()[name])
 
-    def test_crates_io_is_gone_on_with_in_the_same_environment_while_a_job_left_some(self):
+    def test_crates_io_is_gone_on_with_by_itself_while_a_job_left_some(self):
         jobs = self.jobs()
         for before, name in zip(self.LEGS, self.LEGS[1:], strict=False):
             with self.subTest(job=name):
                 self.assertIn(f"needs.{before}.outputs.left == 'yes'", jobs[name])
-                for line in (f"needs: [ref, {before}]", "environment: crates", "steps: *crates-steps",
-                             "outputs: *crates-outputs", "permissions: *crates-permissions"):
+                for line in (f"needs: [ref, {before}]", "environment: crates-more", "steps: *crates-steps",
+                             "outputs: *crates-outputs"):
                     self.assertIn(f"    {line}\n", jobs[name])
+                self.assertRegex(jobs[name], r"(?m)^    permissions: (\*crates-more-permissions$|"
+                                             r"&crates-more-permissions\n      contents: read\n      actions: read$)")
         # Five crates at once and one each ten minutes, in the time the jobs
         # have, with a job's worth to spare for a runner that is waited for.
         minutes = int(re.search(r'DEADLINE: "(\d+)"', jobs[self.LEGS[0]]).group(1))
@@ -165,6 +168,30 @@ class Workflow(unittest.TestCase):
         members = len(list((ROOT / "crates").glob("*/Cargo.toml")))
         self.assertLess((members - 5) * 10, len(self.LEGS) * minutes)
         self.assertIn("LEFT: ${{ needs.crates-sixth.outputs.left }}", jobs["lasting"])
+
+    def test_the_environment_that_asks_nobody_is_held_to_the_first_job_s_approval(self):
+        jobs = self.jobs()
+        self.assertEqual({name for name, body in jobs.items() if "environment: crates-more\n" in body},
+                         set(self.LEGS[1:]))
+        first = jobs[self.LEGS[0]]
+        self.assertIn("    environment: crates\n", first)
+        steps = first[first.index("    steps: &crates-steps\n"):]
+        self.assertLess(steps.index("run: .github/scripts/approved.py crates crates-publish\n"),
+                        steps.index("secrets."))
+        # It is a step that always runs, and its failure ends the job.
+        step = re.search(r"(?ms)^      - run: \.github/scripts/approved\.py.*?(?=^      - )", steps).group(0)
+        self.assertNotIn("if:", step)
+        self.assertNotIn("continue-on-error", first)
+
+    def test_a_release_goes_on_for_maven_alone(self):
+        # Asked for alone, every other registry is passed over, which stops
+        # neither the job before it nor it.
+        jobs = self.jobs()
+        for name in ("npm-publish", "packagist-publish", "swift-publish", "pypi", "crates-publish", "go-publish"):
+            self.assertIn("contains(format(' {0} ', inputs.registries), ' ", jobs[name])
+        for name, body in jobs.items():
+            if name != "maven-publish":
+                self.assertNotIn("maven-publish", re.search(r"(?m)^    needs: .+$|\Z", body).group(0))
 
     def test_nothing_a_release_holds_is_ever_replaced(self):
         for path in [ROOT / ".github/workflows/release.yml", *SCRIPTS.glob("*.sh")]:

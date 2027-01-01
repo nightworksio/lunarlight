@@ -274,11 +274,10 @@ jobs:
         with:
           subject-path: ${{ steps.built.outputs.sbom }}
 
-  # The crates crates.io would take, in the order they are published, with
-  # the dev-dependencies a crate is published without (crates.py plan), and
-  # each packed with its licences and built from its package (crates.py
-  # verify). Building runs the code of every dependency, so this job holds
-  # no secret, is in no environment and may ask for no OIDC token.
+  # The crates crates.io would take, in the order they are published (crates.py
+  # plan), each packed with its licences and built from its package (crates.py
+  # verify). Building runs the code of every dependency, so this job holds no
+  # secret, is in no environment and may ask for no OIDC token.
   crates-verify:
     if: ${{ !startsWith(inputs.tag, 'check-v') }}
     needs: ref
@@ -308,27 +307,27 @@ jobs:
     steps:
       - run: echo "Everything ${TAG} holds is built."
 
-  # crates.io, each crate once, in that order, each packed with its licences
-  # and uploaded as crates-verify built it, with nothing built here, where
-  # the token is (crates.py publish). A crate crates.io holds is published by
-  # trusted publishing; a crate it does not hold yet needs
-  # CARGO_REGISTRY_TOKEN, a secret of the environment crates that is set for a
-  # release that brings one.
+  # crates.io, each crate once, in that order, each packed with its licences and
+  # uploaded as crates-verify built it (crates.py publish): by trusted
+  # publishing, or by CARGO_REGISTRY_TOKEN where a release brings a new crate.
+  # It waits for the registries that answer in minutes and take a version back.
   #
   # crates.io creates five new crates at once and one more each ten minutes, so
   # the first release's 181 take 29 hours and 20 minutes, and a job may run for
   # six. Each job stops before its limit and the one after it goes on: six of
-  # 330 minutes hold 33 hours. Each waits for the owner's approval. They wait
-  # for the registries that answer in minutes and take a version back.
+  # 330 minutes hold 33 hours. The owner approves the first, in the environment
+  # crates. The others run in crates-more, which asks nobody, and approved.py
+  # holds each to that approval of this very run before it is given a secret.
   crates-publish:
     if: ${{ !cancelled() && !failure() && needs.built.result == 'success' && inputs.tag && contains(format(' {0} ', inputs.registries), ' crates ') && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, built, npm-publish, packagist-publish, swift-publish]
     runs-on: ubuntu-latest
     timeout-minutes: 355
     environment: crates
-    permissions: &crates-permissions
+    permissions:
       contents: read
       id-token: write
+      actions: read
     outputs: &crates-outputs
       left: ${{ steps.publish.outputs.left }}
     steps: &crates-steps
@@ -336,6 +335,9 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
           persist-credentials: false
+      - run: .github/scripts/approved.py crates crates-publish
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: gate
         run: .github/scripts/publishes.sh crates
       - id: publish
@@ -350,8 +352,10 @@ jobs:
     needs: [ref, crates-publish]
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    environment: crates
-    permissions: *crates-permissions
+    environment: crates-more
+    permissions: &crates-more-permissions
+      contents: read
+      actions: read
     outputs: *crates-outputs
     steps: *crates-steps
 
@@ -360,8 +364,8 @@ jobs:
     needs: [ref, crates-second]
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    environment: crates
-    permissions: *crates-permissions
+    environment: crates-more
+    permissions: *crates-more-permissions
     outputs: *crates-outputs
     steps: *crates-steps
 
@@ -370,8 +374,8 @@ jobs:
     needs: [ref, crates-third]
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    environment: crates
-    permissions: *crates-permissions
+    environment: crates-more
+    permissions: *crates-more-permissions
     outputs: *crates-outputs
     steps: *crates-steps
 
@@ -380,8 +384,8 @@ jobs:
     needs: [ref, crates-fourth]
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    environment: crates
-    permissions: *crates-permissions
+    environment: crates-more
+    permissions: *crates-more-permissions
     outputs: *crates-outputs
     steps: *crates-steps
 
@@ -390,14 +394,13 @@ jobs:
     needs: [ref, crates-fifth]
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    environment: crates
-    permissions: *crates-permissions
+    environment: crates-more
+    permissions: *crates-more-permissions
     outputs: *crates-outputs
     steps: *crates-steps
 
   # Go's proxy and Maven Central keep a version for good, so they are last:
-  # where any registry before them was asked and has not taken the release
-  # whole, this fails or is passed over, and neither is started.
+  # where a registry asked before them has not taken the release, neither is.
   lasting:
     if: ${{ !cancelled() && !failure() && needs.built.result == 'success' && inputs.tag && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, built, npm-publish, packagist-publish, swift-publish, pypi, crates-publish, crates-second, crates-third, crates-fourth, crates-fifth, crates-sixth]
@@ -450,11 +453,9 @@ jobs:
           if-no-files-found: error
 
   # npm, each package staged once, with the provenance of this run (npm.py
-  # publish): it is there once the owner approves it with a second factor, on
-  # npmjs.com. A package npm holds is staged by trusted publishing; one it
-  # does not hold yet needs NPM_TOKEN, a token that may only stage, a secret
-  # of the environment npm that is set for a release that brings one. Nothing
-  # is staged before 0.1.0.
+  # publish), and there once the owner approves it on npmjs.com. A package npm
+  # holds is staged by trusted publishing; one it does not hold yet needs
+  # NPM_TOKEN, a token that may only stage, set for a release that brings one.
   npm-publish:
     if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' npm ') && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, built, npm-package]
@@ -910,9 +911,8 @@ jobs:
           if-no-files-found: error
 
   # Maven Central, through its Portal, which takes them signed, in one bundle,
-  # and publishes them together or not at all. The environment maven holds the
-  # signing key and the Portal's token, each given to the one step that uses
-  # it. A version there is never replaced. Nothing is published before 0.1.0.
+  # and publishes them together or not at all, each secret given to the one
+  # step that uses it. Last, and nothing waits for it.
   maven-publish:
     if: ${{ !cancelled() && !failure() && needs.lasting.result == 'success' && inputs.tag && contains(format(' {0} ', inputs.registries), ' maven ') && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, lasting, maven-package]
