@@ -44,9 +44,10 @@
 //! - [`Walk`], how the files below a directory are listed, of that
 //!   directory alone or however deep, within bounds on its depth, on the
 //!   files it names in all and on those of one page, passing over the
-//!   directories of the names it is given, as `node_modules`. A page is a
-//!   [`Walked`]: each file a [`Found`], in the order of the bytes of its
-//!   path, and the [`Cursor`] the next page is asked for with.
+//!   directories of the names it is given, as `node_modules`, and those
+//!   a [`PassingRule`] passes over, as every one that starts with a
+//!   dot. A page is a [`Walked`]: each file a [`Found`], in the order of
+//!   the bytes of its path, and the [`Cursor`] the next page is asked for with.
 //! - [`Listing`] and [`Descent`], what an implementation fills a page
 //!   through, so that each reads a cursor, orders the files and holds the
 //!   bounds as every other does.
@@ -89,9 +90,10 @@
 //!
 //! It ends in a sum of that text, of the directory listed, of what the
 //! implementation names its root by: a bucket, a directory of the host, a
-//! repository and a branch, and of the names the walk passes over. None of
-//! them is written in it, so a cursor is taken only at the root and the
-//! directory it was made for, by a walk that passes over the same names.
+//! repository and a branch, and of the names the walk passes over, its
+//! rule's among them. None of them is written in it, so a cursor is taken
+//! only at the root and the directory it was made for, by a walk that
+//! passes over the same names.
 //!
 //! The sum tells a cursor that was cut, retyped or carried elsewhere; it is
 //! no seal. A cursor somebody wrote by its form names a place in a listing
@@ -244,7 +246,9 @@ pub use parts::{DynPartedObjects, PartedObjects, Unfinished};
 pub use port::{DynFiles, Files};
 pub use ranged::{DynRangedObjects, RangedObjects};
 pub use staged::{DynStaged, DynStagedFiles, Staged, StagedFiles};
-pub use walk::{Asked, Cursor, Descent, Found, Listing, MOST_CURSOR_BYTES, Walk, Walked};
+pub use walk::{
+    Asked, Cursor, Descent, Found, Listing, MOST_CURSOR_BYTES, PassingRule, Walk, Walked,
+};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

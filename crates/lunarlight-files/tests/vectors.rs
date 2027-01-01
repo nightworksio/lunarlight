@@ -13,7 +13,7 @@
 //!   down; or `{ "ok": null }` for the directory itself.
 //!
 //! - `walk/…`: `input` is `{ "adapter", "root", "directory", "deep",
-//!   "depth", "most", "page", "pass_over", "after", "pin", "entries" }`:
+//!   "depth", "most", "page", "pass_over", "rule", "after", "pin", "entries" }`:
 //!   one page of the listing of `directory`, `.` for the root, by the
 //!   kind of implementation `adapter` names, `std`, `objects`, `forge` or
 //!   `memory`, whose root is told by the text `root`, empty where it is
@@ -22,6 +22,8 @@
 //!   whether it goes below the directories it meets; `depth`, `most` and
 //!   `page` are its bounds, each as `Walk` has it where it is left out;
 //!   `pass_over` is the names of the directories it does not go into,
+//!   none where it is left out; `rule` is the name of a rule for them,
+//!   `dotted`, which passes over each whose name starts with a dot, and
 //!   none where it is left out; `after` is the cursor it goes on after,
 //!   empty or left out at the start; and `entries` is every file and
 //!   directory below the directory, each `{ "path", "kind" }` with its path from the root and
@@ -38,7 +40,8 @@
 //!   of the cursor before its last `.`, a NUL, the root, a NUL, and the
 //!   directory, which is empty for the root; then, for each name the walk
 //!   passes over, in the order of their bytes and each once, a NUL and
-//!   the name.
+//!   the name; and last, where it has a rule, a NUL, a `/` and the rule's
+//!   name.
 //!
 //! - `grant/make/…`: `input` is `{ "key_hex", "route", "now", "seconds",
 //!   "path", "upload" }`: a grant to read the file at `path`, or to write
@@ -79,7 +82,8 @@ mod grants;
 #[cfg(test)]
 mod runner {
     use lunarlight_files::{
-        Below, Cursor, Entry, EntryKind, Listing, Names, Place, Reading, Separators, Walk,
+        Below, Cursor, Entry, EntryKind, Listing, Names, PassingRule, Place, Reading, Separators,
+        Walk,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -117,6 +121,7 @@ mod runner {
         most: Option<usize>,
         page: Option<usize>,
         pass_over: Option<Vec<String>>,
+        rule: Option<String>,
         after: Option<String>,
         pin: Option<String>,
         entries: Vec<Named>,
@@ -165,7 +170,11 @@ mod runner {
             .flatten()
             .map(String::as_str)
             .collect();
-        let walk = walk.passing_over(&passed);
+        let mut walk = walk.passing_over(&passed);
+        if let Some(rule) = &input.rule {
+            assert_eq!(rule, PassingRule::DOTTED.name(), "{case} names no rule");
+            walk = walk.passing_over_by(PassingRule::DOTTED);
+        }
         let after = Cursor::new(input.after.clone().unwrap_or_default());
         let entries = input
             .entries

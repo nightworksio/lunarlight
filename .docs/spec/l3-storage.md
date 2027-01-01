@@ -730,6 +730,10 @@ under one prefix, at the instant the host's clock reads.
   `node_modules`, `vendor` and `.git`: one of those names below the
   directory walked is passed over with all it holds, and no bound is
   held to it. The walk borrows the names, so it stays `Copy`.
+- `Walk::passing_over_by` takes a `PassingRule` beside the names, for what no
+  list of them says, as `PassingRule::DOTTED`, every directory that starts
+  with a dot. A rule is known by its name: a cursor is bound to it, as to the
+  names.
 - A cursor is text an implementation made: its kind, how deep the walk
   goes, how many files the pages before named, the path of the last,
   what the implementation pinned the walk to, and a sum.

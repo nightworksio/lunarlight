@@ -246,7 +246,8 @@ lunarlight_port::port! {
         /// directory is the way to its files and is not named, and a name
         /// that no [`Below`] writes is left out, as no call reaches it. A
         /// directory whose name the walk
-        /// [passes over](crate::Walk::passing_over) is not gone into
+        /// [passes over](crate::Walk::passing_over), or its
+        /// [rule](crate::Walk::passing_over_by) does, is not gone into
         /// either, and none of its files is named.
         ///
         /// The pages are read one call at a time, and what is written

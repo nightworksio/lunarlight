@@ -426,6 +426,103 @@ fn a_cursor_is_taken_only_by_a_walk_that_passes_over_the_same_names() {
     assert_ne!(plain.next(), Some(&next));
 }
 
+#[test]
+fn a_rule_passes_over_directories_beside_the_names() {
+    let entries = || {
+        vec![
+            directory(".git"),
+            file(".git/HEAD"),
+            file(".env"),
+            directory("node_modules"),
+            file("node_modules/x"),
+            directory("src"),
+            directory("src/.cache"),
+            directory("src/.cache/deep"),
+            file("src/.cache/deep/y"),
+            file("src/.hidden"),
+            file("src/app"),
+        ]
+    };
+    let walk = Walk::deep().within_depth(3);
+    let dotted = walk.passing_over_by(PassingRule::DOTTED);
+    let named = dotted.passing_over(&["vendor"]);
+    assert_eq!(named.passing_over_none(), walk);
+    assert_eq!(walk.passed_over_by(), None);
+    assert_eq!(dotted.passed_over_by(), Some(PassingRule::DOTTED));
+    assert_eq!((dotted.depth(), dotted.passed_over().len()), (3, 0));
+    // A file that starts with a dot is named as any other.
+    let named = fresh(dotted).cut(entries()).unwrap();
+    assert_eq!(
+        paths(&named),
+        [".env", "node_modules/x", "src/.hidden", "src/app"]
+    );
+    for both in [
+        dotted.passing_over(PASSED),
+        walk.passing_over(PASSED)
+            .passing_over_by(PassingRule::DOTTED),
+    ] {
+        let named = fresh(both).cut(entries()).unwrap();
+        assert_eq!(paths(&named), [".env", "src/.hidden", "src/app"]);
+    }
+    assert_eq!(
+        fresh(walk).cut(entries()),
+        Err(FilesError::too_deep(&below("src/.cache/deep"), 3))
+    );
+    // The directory listed is gone into whatever its name.
+    let listed = below("src/.cache");
+    let inside = Listing::resumed("std", ROOT, Place::Below(&listed), dotted, &Cursor::start());
+    let inside = inside.unwrap().cut(entries()).unwrap();
+    assert_eq!(paths(&inside), ["src/.cache/deep/y"]);
+}
+
+#[test]
+fn a_rule_is_known_by_its_name() {
+    let long = PassingRule::new("long", &|name| name.len() > 3);
+    assert_eq!(long.name(), "long");
+    assert!(long.passes_over("long") && !long.passes_over("lon"));
+    assert!(PassingRule::DOTTED.passes_over(".a") && !PassingRule::DOTTED.passes_over("a."));
+    assert_eq!(long, PassingRule::new("long", &|_| false));
+    assert_ne!(long, PassingRule::new("short", &|name| name.len() > 3));
+    assert_eq!(format!("{long:?}"), "PassingRule(\"long\")");
+    let hashed = |rule: PassingRule<'_>| {
+        let mut state = std::hash::DefaultHasher::new();
+        rule.hash(&mut state);
+        state.finish()
+    };
+    assert_eq!(hashed(long), hashed(PassingRule::new("long", &|_| false)));
+    assert_ne!(hashed(long), hashed(PassingRule::DOTTED));
+}
+
+#[test]
+fn a_cursor_is_taken_only_by_a_walk_with_the_same_rule() {
+    let walk = Walk::deep().by(1).passing_over(PASSED);
+    let entries = || vec![file("a"), file("b")];
+    let ruled = walk.passing_over_by(PassingRule::DOTTED);
+    let first = fresh(ruled).cut(entries()).unwrap();
+    let next = first.next().unwrap().clone();
+    let taken = |walk: Walk<'_>| {
+        Listing::resumed("std", ROOT, Place::Root, walk, &next)
+            .map(|listing| listing.after().map(str::to_owned))
+            .map_err(|refused| refused.reason())
+    };
+    assert_eq!(taken(ruled), Ok(Some("a".to_owned())));
+    let other = PassingRule::new("other", &|name| name.starts_with('.'));
+    // A directory named as the rule is no rule.
+    let named = &["node_modules", ".git", "dotted"];
+    for refused in [
+        walk,
+        walk.passing_over_by(other),
+        walk.passing_over(named),
+        ruled.passing_over(&[]),
+    ] {
+        assert_eq!(
+            taken(refused),
+            Err(FilesErrorKind::BadCursor),
+            "{refused:?}"
+        );
+    }
+}
+
 /// A cursor a listing of `state` by `std` reads, deep within two levels.
 fn read(text: &str) -> Result<Option<String>, FilesErrorKind> {
     let state = below("state");
