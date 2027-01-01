@@ -31,8 +31,9 @@ it may be made to and nothing else.
 
 A secret bound to hosts goes nowhere else: a handshake that carries one, or
 a dial that `Writes` one, is refused as `misdirected` where it leads to any
-other host, before a name is looked up. The refusal names the secret and the
-host, and never the value.
+other host, before a name is looked up. The refusal unwraps to a
+`*secret.Misdirected`, which names the secret and the host, and never the
+value.
 
 `InternalRanges` is the ranges a policy refuses as internal, for a
 firewall's rules or a list you show.

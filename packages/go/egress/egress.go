@@ -79,16 +79,16 @@ type refusal = native.Refusal
 
 // RefusedError is a connection the policy does not let be made, by its
 // kind. One of kind `misdirected` would take a secret bound to other hosts
-// there: the detail of the [*lunarlight.Error] it unwraps to is the `reason`,
-// which is a [secret.MisdirectedKind], the name of the `secret` and the
-// `host`, and never the value.
+// there, and unwraps to the [*secret.Misdirected] that says which secret and
+// which host, and never the value.
 type RefusedError struct {
 	refusal
 	cause error
 }
 
-// Unwrap is the engine's failure the error is read from, and what the
-// resolver said where a name could not be looked up.
+// Unwrap is the engine's failure the error is read from, and its cause: the
+// secret that would go where it may not, or what the resolver said where a
+// name could not be looked up.
 func (e *RefusedError) Unwrap() []error {
 	if e.cause == nil {
 		return []error{e.refusal.Unwrap()}
@@ -96,11 +96,16 @@ func (e *RefusedError) Unwrap() []error {
 	return []error{e.refusal.Unwrap(), e.cause}
 }
 
-// refused is a refusal of the policy's as a [*RefusedError].
+// refused is a refusal of the policy's as a [*RefusedError], for cause where
+// the host's resolver gave one. A secret is refused before a name is looked
+// up, so a refusal has one cause at most.
 func refused(err, cause error) error {
 	said, own := native.Own(err)
 	if !own {
 		return err
+	}
+	if misdirected, is := secret.MisdirectedIn(said); is {
+		cause = misdirected
 	}
 	return &RefusedError{refusal: native.Refused(said), cause: cause}
 }

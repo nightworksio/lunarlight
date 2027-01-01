@@ -10,6 +10,29 @@ import (
 	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
+func TestOnlyARefusalOfWhereASecretGoesIsAMisdirectedOne(t *testing.T) {
+	for _, err := range []error{errors.New("misdirected"), lunarlight.NewError(NotAHost, "misdirected", nil)} {
+		if found, is := MisdirectedIn(err); is || found != nil {
+			t.Errorf("%v is answered as %v", err, found)
+		}
+	}
+	for _, one := range []struct {
+		detail map[string]any
+		want   Misdirected
+	}{
+		{
+			map[string]any{"reason": "unlisted", "secret": "API_KEY", "host": "a.example"},
+			Misdirected{reason: Unlisted, secret: "API_KEY", named: true, host: "a.example", hosted: true},
+		},
+		{map[string]any{"reason": "hostless", "secret": nil, "host": nil}, Misdirected{reason: Hostless}},
+	} {
+		err := fmt.Errorf("not sent: %w", lunarlight.NewError("misdirected", "said", one.detail))
+		if found, is := MisdirectedIn(err); !is || *found != one.want {
+			t.Errorf("the refusal of %v is answered as %v", one.detail, found)
+		}
+	}
+}
+
 func TestOnlyARefusalOfAnEntryIsABoundError(t *testing.T) {
 	gone := errors.New("the engine is gone")
 	if unlisted(gone) != gone {

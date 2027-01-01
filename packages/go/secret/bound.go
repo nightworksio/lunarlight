@@ -281,6 +281,26 @@ func (m *Misdirected) Error() string {
 	return said
 }
 
+// refusedAsMisdirected is the kind the engine refuses a connection by that
+// would take a secret it is lent where the secret is not bound to.
+const refusedAsMisdirected = "misdirected"
+
+// MisdirectedIn is the refusal of the engine's in err's chain to take a
+// secret it was lent where the secret may not go, as [Secret.Misdirected]
+// says of one, and false where err is none. What the egress and the trace
+// package refuse so holds it in its chain, where errors.As finds it.
+func MisdirectedIn(err error) (*Misdirected, bool) {
+	var said *lunarlight.Error
+	if !errors.As(err, &said) || said.Kind() != refusedAsMisdirected {
+		return nil, false
+	}
+	detail := said.Detail()
+	reason, _ := detail["reason"].(string)
+	name, named := detail["secret"].(string)
+	host, hosted := detail["host"].(string)
+	return &Misdirected{reason: MisdirectedKind(reason), secret: name, named: named, host: host, hosted: hosted}, true
+}
+
 // misdirected is why the secret named name, where named says it has a name,
 // and bound to bound may not be sent to host, or nil where it may: the one
 // judgement every check of a bound secret makes. The host is read first, so

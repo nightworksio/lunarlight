@@ -10,6 +10,7 @@ import (
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
+	"github.com/nightworksio/lunarlight-go/secret"
 )
 
 // component is the name the engine carries this package's engine by.
@@ -245,6 +246,21 @@ type TraceStateError struct {
 	refusal
 }
 
+// MisdirectedError is an [Endpoint] that is not made, as its address or a
+// header of it is a secret bound to other hosts than the collector's. Its
+// kind is `misdirected`.
+type MisdirectedError struct {
+	refusal
+	misdirected *secret.Misdirected
+}
+
+// Unwrap is the engine's failure the error is read from, and the
+// [*secret.Misdirected] that says which secret and which host, and never the
+// value.
+func (e *MisdirectedError) Unwrap() []error {
+	return []error{e.refusal.Unwrap(), e.misdirected}
+}
+
 // ExportError is records the collector did not take, which are counted as
 // failed and not sent again, by its kind: unanswered, refused or failed.
 // Its message never names the collector's address.
@@ -278,6 +294,9 @@ func raised(err error) error {
 		return &TraceparentError{refusal: native.Refused(said)}
 	case "member", "key", "value", "repeated", "too_many":
 		return &TraceStateError{refusal: native.Refused(said)}
+	}
+	if misdirected, is := secret.MisdirectedIn(said); is {
+		return &MisdirectedError{refusal: native.Refused(said), misdirected: misdirected}
 	}
 	detail := said.Detail()
 	records, counted := whole(detail["records"])
