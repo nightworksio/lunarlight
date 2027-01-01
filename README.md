@@ -96,7 +96,7 @@ language is differs:
 
 | Language | Components | How far |
 |---|---|---|
-| Rust | 124 | complete: the engines themselves |
+| Rust | 121 | complete: the engines themselves |
 | PHP | 46 | complete: every component planned for PHP, in one extension |
 | TypeScript | 65 | complete: every component planned for TypeScript, a package each |
 | Python | 19 | early |
