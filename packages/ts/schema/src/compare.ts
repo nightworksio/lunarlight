@@ -27,6 +27,7 @@
 // with an option more or fewer is retyped, breaking both: nothing names its options, so an option
 // added can change which one a value it held is read as.
 
+import { itemAt } from '@nightworksio/lunarlight-shared';
 import { quoted } from '@nightworksio/lunarlight-json';
 
 import {
@@ -42,7 +43,6 @@ import {
     type Type,
     type Variant,
 } from './model.ts';
-import { held } from './found.ts';
 import { Decimal } from './number.ts';
 
 /**
@@ -184,7 +184,7 @@ class Comparer {
         ) {
             // Both have as many options, so each has its other.
             for (const [place, one] of before.options.entries()) {
-                this.type(`${at}|${place}`, one, held(after.options, place));
+                this.type(`${at}|${place}`, one, itemAt(after.options, place));
             }
         } else if (before.kind === 'alias' && after.kind === 'alias') {
             this.type(at, before.type, after.type);
@@ -354,7 +354,7 @@ class Comparer {
         ) {
             // Both have as many items, so each has its other.
             for (const [place, one] of before.items.entries()) {
-                this.type(`${at}[${place}]`, one, held(after.items, place));
+                this.type(`${at}[${place}]`, one, itemAt(after.items, place));
             }
         } else if (before.kind === 'inline' && after.kind === 'inline') {
             this.shape(at, before.shape, after.shape);
@@ -530,9 +530,10 @@ function reach(model: Model, marked: Type): Reached | undefined {
  */
 function ownKeys(reached: Reached): string[] {
     if (reached.kind === 'enum') {
-        return isStrings(reached)
-            ? reached.values.flatMap((value) => (value.kind === 'string' ? [value.text] : []))
-            : [];
+        const words = reached.values.flatMap((value) =>
+            value.kind === 'string' ? [value.text] : [],
+        );
+        return words.length === reached.values.length ? words : [];
     }
     const [field, ...others] = reached.fields;
     const one = field?.required === true && others.length === 0 && reached.rest.kind !== 'typed';

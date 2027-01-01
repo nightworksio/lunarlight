@@ -7,6 +7,7 @@
 // where a schema that uses a keyword not taken is refused, wherever it is, whether a reference
 // reaches it or not: a schema is taken whole or not at all.
 
+import { itemAt } from '@nightworksio/lunarlight-shared';
 import { percentDecodeText, resolve } from '@nightworksio/lunarlight-http';
 import { type Document, type Node, Pointer, pointed } from '@nightworksio/lunarlight-json';
 
@@ -40,20 +41,6 @@ export interface Place {
     readonly node: Node;
     readonly pointer: Pointer;
     readonly base: string;
-}
-
-/**
- * The item of `list` at `index`, an index this package handed out for it: a schema's id, or a
- * document's place among those handed over.
- *
- * @throws {RangeError} where `list` holds none there, which is a fault of this package
- */
-export function held<T>(list: readonly T[], index: number): T {
-    const item = list[index];
-    if (item === undefined) {
-        throw new RangeError(`there is no item ${String(index)} of ${String(list.length)}`);
-    }
-    return item;
 }
 
 /**
@@ -123,7 +110,7 @@ export class Index {
 
     /** The name of the document `document`. */
     name(document: number): string {
-        return held(this.texts, document).name;
+        return itemAt(this.texts, document).name;
     }
 
     /** An error of `kind` at `pointer` in the document `document`, `past` the limit it passed. */
@@ -328,8 +315,8 @@ export class Index {
         } catch {
             return 'unresolved';
         }
-        const place = held(this.places, resource);
-        const text = held(this.texts, place.document);
+        const place = itemAt(this.places, resource);
+        const text = itemAt(this.texts, place.document);
         const whole = pointer
             .tokens()
             .reduce((joined, token) => joined.child(token), place.pointer);

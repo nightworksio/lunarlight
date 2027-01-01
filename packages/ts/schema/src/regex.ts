@@ -11,8 +11,9 @@
 // A character is a Unicode code point, as with ECMA-262's `u` flag, and `\d`, `\w` and `\b` are
 // ASCII's, `\s` ECMA-262's white space and line ends, and `.` any character but a line end.
 
+import { itemAt } from '@nightworksio/lunarlight-shared';
+
 import type { Assertion, Class } from './class.ts';
-import { held } from './found.ts';
 import { parse, type Read } from './pattern.ts';
 
 /**
@@ -102,7 +103,7 @@ export class Regex {
         for (const instruction of this.#program) {
             const ranges =
                 instruction.kind === 'class'
-                    ? held(this.#classes, instruction.class).ranges.length
+                    ? itemAt(this.#classes, instruction.class).ranges.length
                     : 1;
             cost += Math.max(ranges, 1);
         }
@@ -161,7 +162,7 @@ export class Regex {
                 continue;
             }
             seen[now] = 1;
-            const instruction = held(this.#program, now);
+            const instruction = itemAt(this.#program, now);
             switch (instruction.kind) {
                 case 'class':
                     list.push(now);

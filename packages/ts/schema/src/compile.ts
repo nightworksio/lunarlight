@@ -3,11 +3,11 @@
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { type Document, JsonError, type Node, Pointer, parse } from '@nightworksio/lunarlight-json';
-import { append } from '@nightworksio/lunarlight-shared';
+import { append, itemAt } from '@nightworksio/lunarlight-shared';
 
 import { checked, checkedEvery, type Every, type Failure } from './check.ts';
 import { type Kind, type Past, SchemaError } from './error.ts';
-import { held, Index, type Place, type Text, textOf, uriOf } from './found.ts';
+import { Index, type Place, type Text, textOf, uriOf } from './found.ts';
 import { TYPES, taken } from './keyword.ts';
 import { Limits } from './limits.ts';
 import type { Model, Preset } from './model.ts';
@@ -255,7 +255,7 @@ export class Schema {
             places: index.places.map((place) => [place.document, place.pointer] as const),
             documents: index.texts.map((text) => text.name),
             roots: [...index.roots],
-            entry: held(index.roots, first),
+            entry: itemAt(index.roots, first),
             limits,
             formats: undefined,
         });
@@ -344,8 +344,8 @@ export class Schema {
      * @throws {RangeError} where it holds no schema `id`
      */
     place(id: number): readonly [string, Pointer] {
-        const [document, at] = held(this.places, id);
-        return [held(this.documents, document), at];
+        const [document, at] = itemAt(this.places, id);
+        return [itemAt(this.documents, document), at];
     }
 
     /** @internal The keywords of the schema `id`, where it is an object. */

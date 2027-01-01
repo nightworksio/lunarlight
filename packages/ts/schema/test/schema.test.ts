@@ -24,7 +24,7 @@ import {
     WORK,
     says,
 } from '../src/index.ts';
-import { held, Index, resolved, uriOf } from '../src/found.ts';
+import { Index, resolved, uriOf } from '../src/found.ts';
 import { holds, taken } from '../src/keyword.ts';
 import { same } from '../src/model.ts';
 import { refusal } from './refusal.ts';
@@ -283,13 +283,11 @@ test('a keyword of the wrong shape is refused as invalid, at the keyword', () =>
 });
 
 test('an index this package handed out names an item, and any other is its fault', () => {
-    expect(held(['a'], 0)).toBe('a');
-    expect(() => held(['a'], 1)).toThrow(RangeError);
     expect(() => Schema.read('{}').place(1)).toThrow(RangeError);
     expect(resolved('https://a.example/b/c', '../d#e')).toBe('https://a.example/d#e');
     expect(() => resolved('no/scheme', 'a')).toThrow(RangeError);
     const document = parse('{"minimum": 1}');
-    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits());
+    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits(), undefined);
     const root = document.root();
     expect(index.placedAt(0, root)).toBe(0);
     expect(() => index.placedAt(0, root.children[0] ?? root)).toThrow(RangeError);
@@ -496,12 +494,11 @@ test('a length is counted once as the value is read', () => {
 });
 
 test('what this package hands itself is refused as its own fault, in words that say so', () => {
-    expect(() => held(['a'], 1)).toThrow(new RangeError('there is no item 1 of 1'));
     expect(() => resolved('no/scheme', 'a')).toThrow(
         new RangeError('"no/scheme" is no URI a reference resolves against'),
     );
     const document = parse('{"minimum": 1}');
-    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits());
+    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits(), undefined);
     const [member] = document.root().children;
     expect(() => index.placedAt(0, member ?? document.root())).toThrow(
         new RangeError('no schema was placed at byte 12'),
@@ -600,4 +597,39 @@ test('a change inside a variant, a typed rest, a tuple or a nullable type is fou
     expect(changes(alias('{"type": "number"}'), alias(string))).toEqual([['S', 'retyped']]);
     expect(changes(alias(string), alias('{"type": "number"}'))).toEqual([['S', 'retyped']]);
     expect(changes(alias('{"enum": ["a"]}'), alias(integer))).toEqual([['S', 'retyped']]);
+});
+
+test('the options of an untagged union are told apart by keys that are theirs alone', () => {
+    const added = (options: string, more: string): unknown[] =>
+        compare(
+            Schema.read(`{"anyOf": [${options}]}`).model(),
+            Schema.read(`{"anyOf": [${options}, ${more}]}`).model(),
+        ).map(({ what }) => what);
+    const keyed = (name: string): string =>
+        `{"type": "object", "properties": {"${name}": {"type": "string"}}, "required": ["${name}"], "additionalProperties": false}`;
+    const both = `${keyed('a')}, ${keyed('d')}`;
+    expect(added(both, keyed('b'))).toEqual(['added']);
+    // A closed set of numbers, and an object of two members, are told from nothing.
+    expect(added(both, '{"enum": [1, 2]}')).not.toEqual(['added']);
+    const two =
+        '{"type": "object", "properties": {"b": {"type": "string"}, "c": {"type": "string"}}, "required": ["b", "c"], "additionalProperties": false}';
+    expect(added(both, two)).not.toEqual(['added']);
+});
+
+test('a refusal of the json package that says no part of itself is said whole', () => {
+    const refused = SchemaError.json(
+        {
+            kind: 'syntax',
+            at: 3,
+            line: 2,
+            message: 'line 2: it is wrong',
+            said: { id: 'acme.wrong', given: [] },
+        } as unknown as Parameters<typeof SchemaError.json>[0],
+        undefined,
+        new Limits(),
+    );
+    expect([refused.line, refused.offset]).toEqual([2, 3]);
+    expect(refused.message).toContain('it is wrong');
+    // Made with no line, it is on the first.
+    expect(new SchemaError('invalid', { offset: 3 }).line).toBe(1);
 });
