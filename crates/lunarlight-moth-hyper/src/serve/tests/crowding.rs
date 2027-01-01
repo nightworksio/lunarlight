@@ -4,7 +4,7 @@ use lunarlight_http::proxy::Forwarding;
 use lunarlight_moth::{AnswerStream, EventStream, TrustedProxies};
 
 use super::*;
-use crate::PerClient;
+use crate::{Full, PerClient};
 
 /// A listener that hands over what a test gave it with the address of each
 /// client, in order, and then waits for ever.
@@ -177,4 +177,106 @@ async fn a_client_that_breaks_the_proxy_s_header_is_counted_all_the_same() {
     };
     let ((), said) = asked(behind(), listener, one_each(), asking).await;
     assert_eq!(told(&said), 1, "{said:?}");
+}
+
+/// The terms of a process that serves one connection at a time and closes what
+/// does not fit, with `loopback` places kept for its own machine.
+fn closing(loopback: u32) -> Terms {
+    let mut terms = one_each();
+    terms.connections.most = NonZeroU32::MIN;
+    terms.connections.full = Full::Closes { loopback };
+    terms
+}
+
+/// What a client that greets over `stream` is answered.
+async fn greeted(mut stream: DuplexStream) -> String {
+    // One that is closed already takes nothing.
+    stream.write_all(HELLO).await.ok();
+    answer(stream).await
+}
+
+/// How many connections `said` tells were closed in its first such line.
+fn full(said: &[String]) -> usize {
+    let closed = "warning every place is taken (1): connections closed since this was last said: 1";
+    said.iter().filter(|line| *line == closed).count()
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_does_not_fit_is_closed_at_once_where_the_process_says_so() {
+    let ([mut one, more], listener) = arriving(["192.0.2.7", "192.0.2.8"]);
+    let app = behind().get("/slow", std::future::pending::<&'static str>);
+    let asking = async {
+        one.write_all(SLOW).await.unwrap();
+        let began = tokio::time::Instant::now();
+        assert_eq!(answer(more).await, "", "it is answered nothing");
+        assert_eq!(began.elapsed(), Duration::ZERO, "and does not wait");
+    };
+    let ((), said) = asked(app.unwrap(), listener, closing(0), asking).await;
+    assert_eq!((full(&said), told(&said)), (1, 0), "{said:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn this_machine_is_answered_while_others_hold_every_place() {
+    let here = ["127.0.0.1", "::1", "::ffff:127.0.0.1"];
+    let clients = ["192.0.2.7", "192.0.2.8", here[0], here[1], here[2], here[0]];
+    let ([mut one, more, first, second, third, last], listener) = arriving(clients);
+    let app = behind().get("/slow", std::future::pending::<&'static str>);
+    let asking = async {
+        one.write_all(SLOW).await.unwrap();
+        assert_eq!(answer(more).await, "");
+        // Each has one address, and no more than one place by it.
+        for own in [first, second, third] {
+            let answered = greeted(own).await;
+            assert!(answered.ends_with("\r\n\r\nhello"), "{answered}");
+        }
+        assert_eq!(greeted(last).await, "", "as many as are kept, and no more");
+    };
+    let ((), said) = asked(app.unwrap(), listener, closing(3), asking).await;
+    assert_eq!((full(&said), told(&said)), (1, 0), "{said:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn this_machine_opens_a_websocket_while_others_hold_each_there_may_be() {
+    let clients = ["192.0.2.7", "192.0.2.8", "127.0.0.1"];
+    let ([mut one, mut more, mut own], listener) = arriving(clients);
+    let mut terms = closing(1);
+    terms.connections.most = NonZeroU32::new(2).unwrap();
+    terms.connections.held = 1;
+    let asking = async {
+        for (client, status) in [(&mut one, "101"), (&mut more, "503"), (&mut own, "101")] {
+            client.write_all(HANDSHAKE).await.unwrap();
+            let opened = head(client).await;
+            let status = format!("HTTP/1.1 {status} ");
+            assert!(opened.starts_with(&status), "{opened}");
+        }
+    };
+    asked(socketed(), listener, terms, asking).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_trusted_proxy_on_this_machine_has_none_of_the_places_kept_for_it() {
+    let ([mut one, proxied], listener) = arriving(["192.0.2.7", "127.0.0.1"]);
+    let ranges = ["127.0.0.0/8".parse().unwrap()];
+    let app = behind()
+        .trusting(TrustedProxies::new(Forwarding::Forwarded, ranges).unwrap())
+        .get("/slow", std::future::pending::<&'static str>);
+    let asking = async {
+        one.write_all(SLOW).await.unwrap();
+        assert_eq!(greeted(proxied).await, "");
+    };
+    let ((), said) = asked(app.unwrap(), listener, closing(1), asking).await;
+    assert_eq!(full(&said), 1, "{said:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_header_that_names_this_machine_has_none_of_the_places_kept_for_it() {
+    let ([mut one, mut more], listener) = arriving(["192.0.2.7", "192.0.2.8"]);
+    let app = behind().get("/slow", std::future::pending::<&'static str>);
+    let asking = async {
+        one.write_all(SLOW).await.unwrap();
+        more.write_all(&greeting("127.0.0.1")).await.ok();
+        assert_eq!(answer(more).await, "");
+    };
+    let ((), said) = asked(app.unwrap(), listener, closing(1), asking).await;
+    assert_eq!(full(&said), 1, "{said:?}");
 }

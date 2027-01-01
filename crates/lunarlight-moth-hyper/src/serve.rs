@@ -25,7 +25,7 @@ use crate::doors::Through;
 use crate::doors::{Door, Doors, Listener};
 use crate::error::HostError;
 use crate::notes::{Notes, Seldom};
-use crate::places::Places;
+use crate::places::Room;
 use crate::task::{isolated, stopped};
 #[cfg(feature = "tls")]
 use crate::tls::renewing;
@@ -104,7 +104,7 @@ pub async fn listening<C: Send + Sync + 'static, K: Hold>(
 /// other, asks each connection and `background` to stop, and gives them the
 /// grace of `terms` to finish before they are cut. It serves as many at a time
 /// as `terms` say, whichever door they came by, and [`ASIDE`] of those to an
-/// application aside, and accepts the next once one of them ends.
+/// application aside, and what becomes of the next is what they say too.
 ///
 /// A connection that is asked to stop answers the requests under way and
 /// no other: an idle one closes at once, one in HTTP/1.1 closes after its
@@ -159,7 +159,8 @@ pub(crate) async fn serve<C, K, L>(
     let (own, aside) = Doors::parted(doors);
     let mut accepting = JoinSet::new();
     for (doors, most) in [(own, terms.connections.most.get()), (aside, ASIDE)] {
-        accepting.spawn(accepted(Arc::clone(&serving), doors, Places::new(most)));
+        let room = Room::new(most, terms.connections.full);
+        accepting.spawn(accepted(Arc::clone(&serving), doors, room));
     }
     stop.await;
     background.stopping.send_replace(true);
@@ -237,13 +238,13 @@ async fn unfinished<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>, notes: &
     }
 }
 
-/// Accepts the connections of `doors`, each served by `serving` in one of
-/// `places`, until the process stops: those still under way then, which are cut
+/// Accepts the connections of `doors`, each served by `serving` in a place of
+/// `room`, until the process stops: those still under way then, which are cut
 /// as they are dropped.
 async fn accepted<C, K, L>(
     serving: Arc<Serving<C, K>>,
     mut doors: Doors<L>,
-    places: Places,
+    room: Room,
 ) -> JoinSet<()>
 where
     C: Send + Sync + 'static,
@@ -255,19 +256,20 @@ where
     let unaccepted = Seldom::default();
     let mut connections = JoinSet::new();
     loop {
-        // A place is taken before a connection is accepted, so one there is
-        // no place for waits where it costs the process nothing.
-        let taken = first(stop.as_mut(), places.next(notes)).await;
-        let Raced::Other(Some(place)) = taken else {
+        let ahead = first(stop.as_mut(), room.ahead(notes)).await;
+        let Raced::Other(ahead) = ahead else {
             break;
         };
         let accepted = first(stop.as_mut(), doors.accept()).await;
         match accepted {
             Raced::One(()) => break,
-            // One whose client holds as many as it may is closed as it is
-            // dropped here, with nothing read of it.
+            // One there is no place for, or whose client holds as many as it
+            // may, is closed as it is dropped here, with nothing read of it.
             Raced::Other(Ok((stream, client, through))) => {
-                if let Ok(seat) = serving.arrived(client, &through) {
+                let place = ahead.or_else(|| room.now(serving.is_here(client), notes));
+                if let Some(place) = place
+                    && let Ok(seat) = serving.arrived(client, &through)
+                {
                     let place = (place, seat);
                     let serving = Arc::clone(&serving);
                     connections.spawn(serving.carry(stream, client, through, place));
