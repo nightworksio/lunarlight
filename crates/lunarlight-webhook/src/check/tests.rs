@@ -166,10 +166,10 @@ fn a_delivery_names_the_body_it_was_checked_with_and_the_key_that_held() {
     .into_iter()
     .collect();
     let headers = Headers::received([("authorization", "Bearer hs-token")]);
-    let verifier = RustCrypto::verifying();
+    let crypto = RustCrypto::verifying();
     let checked = |keys: &Keys| {
         let scheme = &vendors::MATRIX_APPSERVICE;
-        answered(verify(&verifier, scheme, &headers, b"{}", keys, &at()))
+        answered(verify(&crypto, scheme, &headers, b"{}", keys, &at()))
             .unwrap()
             .unwrap()
     };
