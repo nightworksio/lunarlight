@@ -402,6 +402,10 @@ The other engines that speak to a service are in
   (`read:user`), and `identity_scopes(forge)` answers a forge's. Where a
   sign-in asks for them is `oauth`'s `vendors::forge`. The token is a secret
   the caller binds to the forge's hosts.
+- `Api::login` asks GitHub's `/user`, and its GraphQL API's `viewer` once
+  where that refuses the token with `403`, as it does an app installation's:
+  a job's `GITHUB_TOKEN` is `github-actions[bot]`. Refused by both, it is
+  the first refusal.
 - `Api::account` reads an account by its login and `Api::account_by_id` by
   its number, as a `Login`. GitLab by a login and Forgejo by a number
   answer a search, so the account found is the one asked for among those

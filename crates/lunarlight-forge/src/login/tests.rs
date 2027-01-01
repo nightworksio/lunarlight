@@ -73,7 +73,8 @@ fn what_is_no_login_is_refused() {
         "a".repeat(MOST_DISPLAY_NAME.saturating_add(1))
     );
     for (api, answer, refused) in [
-        (Api::github(), (403, "{}"), Kind::Forbidden),
+        (Api::codeberg(), (403, "{}"), Kind::Forbidden),
+        (job(), (403, "{}"), Kind::Forbidden),
         (Api::github(), (200, long.as_str()), Kind::TooLong),
         (Api::github(), (200, named.as_str()), Kind::TooLong),
         (
@@ -185,4 +186,69 @@ fn an_account_found_by_a_search_is_the_one_asked_for() {
     );
     let (_, refused) = asked(Api::gitlab().account("eve").unwrap(), &[(200, &long)]);
     assert_eq!(refused.unwrap_err().reason(), Kind::TooLong);
+}
+
+/// What GitHub answers a job's `GITHUB_TOKEN`, by REST and by GraphQL.
+const INTEGRATION: &str = r#"{"message":"Resource not accessible by integration"}"#;
+const VIEWED: &str = r#"{"data":{"viewer":{"login":"github-actions[bot]","databaseId":41898282,"__typename":"User"}}}"#;
+
+#[test]
+fn an_installation_s_token_is_asked_of_github_s_graphql_api_once() {
+    let server = Api::at(Forge::GitHub, "https://ghe.example/api/v3").unwrap();
+    for (api, graphql) in [
+        (Api::github(), "https://api.github.com/graphql"),
+        (server, "https://ghe.example/api/graphql"),
+    ] {
+        let (sent, found) = asked(api.login(), &[(403, INTEGRATION), (200, VIEWED)]);
+        assert_eq!(
+            sent,
+            [
+                format!("GET {}/user", api.base()),
+                format!("POST {graphql}")
+            ]
+        );
+        let found = found.unwrap();
+        assert_eq!(read(&found), (41_898_282, "github-actions[bot]", None));
+    }
+}
+
+#[test]
+fn a_token_both_apis_refuse_is_told_the_first_refusal() {
+    let declined = r#"{"data":null,"errors":[{"type":"FORBIDDEN","message":"no"}]}"#;
+    for second in [(200, declined), (403, "{}"), (200, r#"{"data":null}"#)] {
+        let (sent, found) = asked(Api::github().login(), &[(403, INTEGRATION), second]);
+        assert_eq!(sent.len(), 2);
+        let refused = found.unwrap_err();
+        assert_eq!(refused.reason(), Kind::Forbidden, "{second:?}");
+        assert_eq!(refused.status(), Some(403), "{second:?}");
+        assert!(
+            refused.to_string().contains("not accessible"),
+            "{second:?}: {refused}"
+        );
+    }
+    let limited = r#"{"data":null,"errors":[{"type":"RATE_LIMITED","message":"slow"}]}"#;
+    let long = format!(
+        r#"{{"data":{{"viewer":{{"login":"{}","databaseId":1}}}}}}"#,
+        "a".repeat(MOST_LOGIN.saturating_add(1))
+    );
+    for (second, kind) in [
+        ((200, limited), Kind::RateLimited),
+        ((500, "{}"), Kind::Answered),
+        ((200, long.as_str()), Kind::TooLong),
+        (
+            (
+                200,
+                r#"{"data":{"viewer":{"login":"a","databaseId":null}}}"#,
+            ),
+            Kind::Malformed,
+        ),
+    ] {
+        let (_, found) = asked(Api::github().login(), &[(403, INTEGRATION), second]);
+        assert_eq!(found.unwrap_err().reason(), kind, "{second:?}");
+    }
+    // A limit is no refusal of the token, and nothing more is asked.
+    let limit = r#"{"message":"You have exceeded a secondary rate limit"}"#;
+    let (sent, found) = asked(Api::github().login(), &[(403, limit)]);
+    assert_eq!(sent.len(), 1);
+    assert_eq!(found.unwrap_err().reason(), Kind::RateLimited);
 }
