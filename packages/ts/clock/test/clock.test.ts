@@ -37,9 +37,15 @@ test('it is moved forwards and back by milliseconds', () => {
 test('a stopped clock tells no time a Date cannot hold', () => {
     expect(() => new StoppedClock(new Date(Number.NaN))).toThrow(RangeError);
     const clock = new StoppedClock(new Date(0));
-    expect(() => clock.set(new Date('not a date'))).toThrow(RangeError);
-    expect(() => clock.advance(Number.NaN)).toThrow(RangeError);
-    expect(() => clock.advance(8.64e15 + 1)).toThrow(RangeError);
+    expect(() => {
+        clock.set(new Date('not a date'));
+    }).toThrow(RangeError);
+    expect(() => {
+        clock.advance(Number.NaN);
+    }).toThrow(RangeError);
+    expect(() => {
+        clock.advance(8.64e15 + 1);
+    }).toThrow(RangeError);
     expect(clock.now().getTime()).toBe(0);
     clock.advance(8.64e15);
     expect(clock.now().getTime()).toBe(8.64e15);
