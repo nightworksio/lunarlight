@@ -45,7 +45,7 @@ public final class Redactor implements AutoCloseable {
                         frame ->
                                 frame.call("lunarlight_redactor_new")
                                         .text(written)
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .made(FREE));
     }
 

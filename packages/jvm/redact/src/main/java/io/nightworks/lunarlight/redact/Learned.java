@@ -85,7 +85,7 @@ public final class Learned implements AutoCloseable {
         run(
                 frame -> {
                     int[] handles = lent.handles(frame);
-                    call(frame, "lunarlight_learned_sent").text(written).pointers(handles).done();
+                    call(frame, "lunarlight_learned_sent").text(written).numbers(handles).done();
                     return null;
                 });
     }
@@ -203,7 +203,7 @@ public final class Learned implements AutoCloseable {
                     frame.call("lunarlight_learned_new")
                             .json(rules.written(lent))
                             .number(shortest)
-                            .pointers(lent.handles(frame))
+                            .numbers(lent.handles(frame))
                             .made(FREE);
             if (told != null) {
                 Frame.Call timed = frame.call("lunarlight_learned_told");

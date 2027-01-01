@@ -49,7 +49,7 @@ public final class Recorder implements Client, AutoCloseable {
                                 frame ->
                                         frame.call("lunarlight_recorder_new")
                                                 .json(written)
-                                                .pointers(lent.handles(frame))
+                                                .numbers(lent.handles(frame))
                                                 .handle(told.in(frame))
                                                 .made("lunarlight_recorder_free")));
     }
@@ -88,7 +88,7 @@ public final class Recorder implements Client, AutoCloseable {
         return frame.call("lunarlight_recorder_send")
                 .handle(kept.in(frame))
                 .json(written)
-                .pointers(lent.handles(frame));
+                .numbers(lent.handles(frame));
     }
 
     /** What the client answers, as the engine reads it, with the time it was answered told. */

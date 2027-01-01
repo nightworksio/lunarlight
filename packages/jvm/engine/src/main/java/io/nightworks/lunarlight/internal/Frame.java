@@ -164,16 +164,7 @@ public final class Frame {
             return pointer(handle.pointer());
         }
 
-        /**
-         * Lends handles as one list. The C ABI of WebAssembly passes a struct of two fields as the
-         * address of a copy of it, which is what is lent.
-         */
-        public Call pointers(int[] pointers) {
-            int list = pointers.length == 0 ? 0 : words(pointers);
-            return pointer(words(list, pointers.length));
-        }
-
-        /** Lends numbers of 32 bits, as a pointer and a count. */
+        /** Lends numbers of 32 bits, a handle's pointer among them, as a pointer and a count. */
         public Call numbers(int[] numbers) {
             return pointer(numbers.length == 0 ? 0 : words(numbers)).pointer(numbers.length);
         }
@@ -366,7 +357,7 @@ public final class Frame {
         }
 
         /** The words of {@code numbers}, lent where a number of four bytes may start. */
-        private int words(int... numbers) {
+        private int words(int[] numbers) {
             // The engine hands a buffer out at any byte, so the first that four divides is taken.
             int start = aligned(lent(new byte[room(numbers.length)]));
             for (int place = 0; place < numbers.length; place++) {

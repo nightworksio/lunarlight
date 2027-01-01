@@ -58,7 +58,7 @@ public final class BotFramework {
                                 frame,
                                 frame.call("lunarlight_webhook_check_bot_framework")
                                         .text(written)
-                                        .pointers(lent.handles(frame))));
+                                        .numbers(lent.handles(frame))));
     }
 
     /**

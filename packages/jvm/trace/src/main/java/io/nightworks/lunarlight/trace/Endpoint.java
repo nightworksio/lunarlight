@@ -50,7 +50,7 @@ public final class Endpoint implements AutoCloseable {
                         frame ->
                                 frame.call("lunarlight_trace_endpoint_new")
                                         .text(written)
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .made("lunarlight_trace_endpoint_free"));
         host =
                 PackageEngine.ENGINE.run(

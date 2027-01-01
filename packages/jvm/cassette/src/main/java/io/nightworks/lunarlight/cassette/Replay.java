@@ -53,7 +53,7 @@ public final class Replay implements Client, AutoCloseable {
                                             frame.call("lunarlight_replay_send")
                                                     .handle(kept.in(frame))
                                                     .json(written)
-                                                    .pointers(lent.handles(frame))
+                                                    .numbers(lent.handles(frame))
                                                     .read())));
         } catch (LunarlightException refused) {
             throw Recorder.unanswered(refused);
