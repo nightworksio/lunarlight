@@ -19,6 +19,7 @@ import {
 import { type Graphed, Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import type { Owner } from './owner.ts';
+import { type Properties, propertiesOf } from './properties.ts';
 import {
     atAny,
     flag,
@@ -79,6 +80,7 @@ interface OwnedFields {
     readonly fork: boolean;
     readonly defaultBranch: string | undefined;
     readonly topics: readonly string[];
+    readonly properties: Properties | undefined;
     readonly template: boolean;
     readonly language: string | undefined;
     readonly created: Moment | undefined;
@@ -159,6 +161,16 @@ export class OwnedRepository {
     /** Its topics, in the order the forge lists them. */
     topics(): readonly string[] {
         return this.#of.topics;
+    }
+
+    /**
+     * The custom properties GitHub sets on it, each with its values, by name: one GitHub leaves unset
+     * is left out. They are nothing where the listing does not say them, as GitHub's REST API alone
+     * does, in `Owner.repositoriesByRest`: a caller that needs them of every repository of an
+     * organization lists its custom properties.
+     */
+    properties(): Properties | undefined {
+        return this.#of.properties;
     }
 
     /**
@@ -310,6 +322,7 @@ function made(read: Written): OwnedRepository {
         fork: read.fork,
         defaultBranch: read.defaultBranch,
         topics: read.topics,
+        properties: undefined,
         template: read.template,
         language: read.language,
         created: atAny(read.created),
@@ -369,6 +382,7 @@ function restRepository(node: Node): OwnedRepository {
         fork: flag(found, 'fork'),
         defaultBranch: given(maybeText(found, 'default_branch')),
         topics: maybeTexts(found, 'topics'),
+        properties: propertiesOf(found),
         template: maybeFlag(found, 'is_template') ?? maybeFlag(found, 'template') ?? false,
         language: given(maybeText(found, 'language')),
         created: maybeText(found, 'created_at'),
@@ -398,6 +412,7 @@ function restProject(node: Node): OwnedRepository {
         fork: maybe(found, 'forked_from_project') !== undefined,
         defaultBranch: given(maybeText(found, 'default_branch')),
         topics: maybeTexts(found, 'topics'),
+        properties: undefined,
         template: false,
         language: undefined,
         created: maybeText(found, 'created_at'),
