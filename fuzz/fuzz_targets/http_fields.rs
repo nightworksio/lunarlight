@@ -486,14 +486,20 @@ fn path_template(text: &str, choice: u8) {
     let names: Vec<&str> = template.parameters().collect();
     for (at, name) in names.iter().enumerate() {
         assert_eq!(names.iter().position(|other| other == name), Some(at));
-        assert!(written.contains(&format!("{{{name}}}")));
+        let rest = if template.rest() == Some(*name) {
+            "+"
+        } else {
+            ""
+        };
+        assert!(written.contains(&format!("{{{rest}{name}}}")));
     }
 
     if let Some(values) = template.matches(path) {
         let matched: Vec<&str> = values.iter().map(|(name, _)| *name).collect();
         assert_eq!(matched, names);
-        for (_, value) in values {
-            assert!(!value.is_empty() && !value.contains('/'));
+        for (name, value) in values {
+            let parted = value.contains('/');
+            assert!(!value.is_empty() && (!parted || template.rest() == Some(name)));
             assert!(path.contains(value));
         }
     }
@@ -511,8 +517,11 @@ fn path_template(text: &str, choice: u8) {
     match template.fill(given.iter().copied()) {
         Ok(filled) => {
             assert!(filled.starts_with('/') && !filled.contains(['?', '#']));
-            for (_, value) in &given {
-                assert!(filled.contains(&encode_segment(value)));
+            for (name, value) in &given {
+                // The rest of a path keeps the `/`s between its segments.
+                let rest = template.rest() == Some(*name);
+                let mut pieces = value.split(|character| rest && character == '/');
+                assert!(pieces.all(|piece| filled.contains(&encode_segment(piece))));
             }
             let read = template
                 .matches(&filled)

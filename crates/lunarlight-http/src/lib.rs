@@ -103,6 +103,7 @@
 //! - [`PathTemplate`], a path such as `/notes/{id}`: checked, matched
 //!   against a path with its parameters named, and filled with values that
 //!   [`encode_segment`] writes as text, below a base it cannot climb out of.
+//!   One that ends in `{+path}` takes the rest of a path.
 //! - [`percent`]-encoding read strictly, for a value that has to mean one
 //!   thing, beside `lunarlight-encoding`'s encoder, the set of bytes it
 //!   keeps and its lenient decoder, which a caller names from that crate.
