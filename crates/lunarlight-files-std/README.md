@@ -9,9 +9,9 @@ its own path included; every step below it is opened through the handle
 of the one above it and never through a link, so a link put on the way,
 even between one step and the next, is refused rather than followed.
 
-A call the system says would wait, was cut short or took too long
-(`EAGAIN`, `EINTR`, `ETIMEDOUT`) is `FilesErrorKind::Unavailable`, and
-asking again later may pass; every other is refused in its words.
+A call the system says would wait, was cut short or took too long (`EAGAIN`,
+`EINTR`, `ETIMEDOUT`) is `FilesErrorKind::Unavailable`, and asking again
+later may pass; every other is refused in its words.
 
 - A read opens the file without following a link at its name and without
   waiting on a pipe put there, takes it only where it is a plain file,
