@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { answer } from './answer.ts';
+import { answer, places } from './answer.ts';
 import { cases } from './cases.ts';
 
 test('every vector of a file, its string writer and a refusal’s place is answered', async () => {
@@ -11,7 +11,7 @@ test('every vector of a file, its string writer and a refusal’s place is answe
     for (const kind of kinds) {
         expect(all.some(({ input }) => input['kind'] === kind)).toBe(true);
     }
-    expect(await failures(all, answer)).toEqual([]);
+    expect(await failures(all, answer, places)).toEqual([]);
 });
 
 test('an input this runner does not know is refused', () => {
