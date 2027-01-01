@@ -554,7 +554,7 @@ fn an_authority_that_could_not_be_what_it_says_is_not_made() {
     let most = permitting(&["a"; MOST_NAMES]).unwrap().unwrap();
     assert!(most.name_constraints().unwrap().is_some());
     assert_eq!(
-        permitting(&["a"; MOST_NAMES + 1]),
+        permitting(&vec!["a"; MOST_NAMES + 1]),
         Err(MadeError::UnreadableConstraints)
     );
     // Hosts and networks are counted together.
