@@ -506,7 +506,7 @@ impl Artifact {
 /// where it is one; and [`ResultsKind::Address`] where the address it names
 /// is refused, for what [`ResultsError::fault`] says.
 pub fn read_lookup(response: &Response) -> Result<Option<Hit>, ResultsError> {
-    let answer = answered(response)?;
+    let answer = object(response)?;
     if !said_ok(&answer)? {
         return Ok(None);
     }
@@ -527,7 +527,7 @@ pub fn read_reserved(response: &Response) -> Result<Reservation, ResultsError> {
     if response.status == lunarlight_http::status::CONFLICT {
         return Ok(Reservation::Taken);
     }
-    let answer = answered(response)?;
+    let answer = object(response)?;
     if said_ok(&answer)? {
         return Signed::read(&answer, "signed_upload_url").map(Reservation::Upload);
     }
@@ -557,7 +557,7 @@ pub fn read_finalized(response: &Response) -> Result<Done, ResultsError> {
 /// [`ResultsKind::NotKept`] where it is not `ok`, and as [`read_lookup`]
 /// refuses an answer.
 pub fn read_created(response: &Response) -> Result<Signed, ResultsError> {
-    let answer = answered(response)?;
+    let answer = object(response)?;
     if !said_ok(&answer)? {
         return Err(ResultsError::new(ResultsKind::NotKept));
     }
@@ -595,7 +595,7 @@ pub fn read_deleted(response: &Response) -> Result<Done, ResultsError> {
 /// no listing, as the listing of a run with none holds an empty one, and
 /// neither is one of an artifact without its id or its name.
 pub fn read_listed(response: &Response) -> Result<Vec<Artifact>, ResultsError> {
-    let answer = answered(response)?;
+    let answer = object(response)?;
     let unanswered = || ResultsError::at(ResultsKind::Unanswered, "artifacts");
     field(&answer, "artifacts")
         .and_then(Value::as_array)
@@ -623,11 +623,11 @@ pub fn read_listed(response: &Response) -> Result<Vec<Artifact>, ResultsError> {
 ///
 /// As [`read_lookup`] refuses an answer.
 pub fn read_address(response: &Response) -> Result<Signed, ResultsError> {
-    Signed::read(&answered(response)?, "signed_url")
+    Signed::read(&object(response)?, "signed_url")
 }
 
 /// The object an answer of the service is.
-fn answered(response: &Response) -> Result<Map<String, Value>, ResultsError> {
+fn object(response: &Response) -> Result<Map<String, Value>, ResultsError> {
     let body = response
         .json_body(MediaReading::Lenient)
         .map_err(ResultsError::of_call)?;
@@ -646,7 +646,7 @@ fn answered(response: &Response) -> Result<Map<String, Value>, ResultsError> {
 /// What a method did where it says it is `ok`, with the id it answers under
 /// `name`.
 fn done(response: &Response, name: &str) -> Result<Done, ResultsError> {
-    let answer = answered(response)?;
+    let answer = object(response)?;
     if !said_ok(&answer)? {
         return Err(ResultsError::new(ResultsKind::NotKept));
     }
