@@ -9,7 +9,8 @@
 //! read one way here and another way elsewhere, because two readers of one
 //! text that disagree fire a job on different days. So is a step after a
 //! single number, such as `5/15`: Vixie cron refuses it, and the crons that
-//! read it read it as the one number or as up to the field's end.
+//! read it read it as the one number or as up to the field's end. A step of
+//! a whole hour or day, `*/60` or `*/24`, names the first value alone.
 
 use std::str::FromStr;
 
@@ -300,7 +301,7 @@ fn part_values(part: &str, field: Field) -> Result<u64, Error> {
     let (range, step) = match part.split_once('/') {
         Some((range, step)) => {
             let step = number(step, field)?;
-            if step == 0 || step > u32::from(high) {
+            if step == 0 || step > u32::from(field.most_step()) {
                 return Err(Error::Step { field });
             }
             (range, Some(step))

@@ -52,7 +52,9 @@ What is here:
   `@daily`, `@midnight`, `@weekly`, `@monthly`, `@yearly` and
   `@annually`), read within `MOST_BYTES`. Each field takes numbers,
   `*`, ranges `a-b`, steps `/n` after `*` or a range, and lists joined
-  by `,`; Sunday is both `0` and `7`. Where both the day of the month and
+  by `,`; Sunday is both `0` and `7`. A step of a whole hour or day,
+  `*/60` or `*/24`, names the first value alone, and a longer one is
+  refused. Where both the day of the month and
   the day of the week are narrowed, either is enough, and a field that
   starts with `*` is not narrowed, as Vixie cron reads it. Names of
   months and days, `L`, `W`, `#` and `?`, a step after a single number,
