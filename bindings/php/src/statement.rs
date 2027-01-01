@@ -161,7 +161,7 @@ impl Reader {
             Some(format) => format.read()?.read(bytes, &options.read),
             None => lunarlight_statement::read(bytes, &options.read).map(|(_, read)| read),
         };
-        let read = read.map_err(Unreadable::thrown)?;
+        let read = read.map_err(|error| Unreadable::thrown(&error))?;
         Ok(read
             .into_iter()
             .map(|statement| Statement { statement })
@@ -283,11 +283,11 @@ impl Unreadable {
 impl Unreadable {
     /// The `Unreadable` of a file the crate could not read, in its words and
     /// by the id of its message.
-    fn thrown(error: lunarlight_statement::Error) -> PhpException {
+    fn thrown(error: &lunarlight_statement::Error) -> PhpException {
         let fields = Self {
             error: error.clone(),
         };
-        Made::of(fields, &error).thrown()
+        Made::of(fields, error).thrown()
     }
 }
 
