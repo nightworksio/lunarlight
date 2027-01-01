@@ -141,7 +141,7 @@ pub(super) fn manifest(named: &[Named<'_>], layers: &[&str], across: &[&str]) ->
         one.parts
             .iter()
             .filter(|name| !one.opt_in.contains(name))
-            .map(move |name| part(one, *name))
+            .map(move |name| part(one, name))
     }));
     let mut text = format!("{MANIFEST}\n\n[features]\n");
     text.push_str(&listed("default", &default));
