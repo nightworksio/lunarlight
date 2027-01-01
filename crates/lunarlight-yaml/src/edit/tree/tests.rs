@@ -66,3 +66,15 @@ fn a_tag_is_one_and_is_taken() {
     assert_eq!(sound(&tagged("t"), false, &taken), Err(Kind::Tag));
     assert_eq!(sound(&tagged("!t"), false, &Options::new()), Err(Kind::Tag));
 }
+
+#[test]
+fn a_value_is_as_deep_as_the_collections_one_within_another() {
+    let scalar = || Tree::from(Scalar::Null);
+    assert_eq!(scalar().depth(), 0);
+    assert_eq!(Tree::Sequence(Vec::new()).depth(), 1);
+    assert_eq!(Tree::Mapping(Vec::new()).depth(), 1);
+    let inner = Tree::Sequence(vec![scalar(), Tree::Mapping(vec![("a", scalar())])]);
+    assert_eq!(inner.depth(), 2);
+    let outer = Tree::Mapping(vec![("a", inner), ("b", scalar())]);
+    assert_eq!(outer.depth(), 3);
+}

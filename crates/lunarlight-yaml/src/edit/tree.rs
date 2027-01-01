@@ -42,6 +42,25 @@ pub enum Tree<'v> {
 }
 
 impl Tree<'_> {
+    /// How deep a value is built by a host that builds one a level at a time,
+    /// each over a copy of those within it: more than a file kept by hand
+    /// nests, and few enough that building one costs little and does not use
+    /// up the stack. An edit holds what it writes to its own
+    /// [`Limits`](crate::Limits) as well.
+    pub const MOST_DEPTH: usize = 256;
+
+    /// How many sequences and mappings it nests: none for a scalar, and one
+    /// for a collection that holds no other.
+    #[must_use]
+    pub fn depth(&self) -> usize {
+        let within = match self {
+            Self::Scalar(_) => return 0,
+            Self::Sequence(items) => items.iter().map(Self::depth).max(),
+            Self::Mapping(entries) => entries.iter().map(|(_, value)| value.depth()).max(),
+        };
+        within.unwrap_or_default().saturating_add(1)
+    }
+
     /// The kind's name: that of its [`Scalar`], `sequence` or `mapping`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
