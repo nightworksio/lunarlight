@@ -89,7 +89,7 @@
             2,
             6
           ],
-          "code": "syntax"
+          "kind": "syntax"
         },
         {
           "at": [
@@ -98,7 +98,8 @@
             3,
             1
           ],
-          "code": "expected"
+          "kind": "syntax",
+          "parser": "expected"
         }
       ],
       "strings": [

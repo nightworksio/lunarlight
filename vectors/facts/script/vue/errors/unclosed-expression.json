@@ -27,7 +27,7 @@
             1,
             19
           ],
-          "code": "syntax"
+          "kind": "syntax"
         },
         {
           "at": [
@@ -36,7 +36,7 @@
             1,
             11
           ],
-          "code": "syntax"
+          "kind": "syntax"
         }
       ],
       "strings": [
