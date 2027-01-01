@@ -14,7 +14,8 @@ reads its answer, where a message already as asked is done;
 
 `whoami/<vendor>/…` asks who a target posts as, and `history/<vendor>/…`
 asks for a page of the channel's history and reads the account's own
-messages on it, each with the marker a post carried.
+messages on it, each with the marker a post carried. Gotify's is asked for
+with a client's token, its target's `client`, and its posts with `token`.
 
 `interaction/<vendor>/…` checks a command or a press a chat sends in as
 `lunarlight-webhook` checks a delivery, reads it and writes the body it is

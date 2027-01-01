@@ -1,0 +1,14 @@
+{
+  "component": "chat",
+  "case": "history/gotify/without-a-client-token",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
