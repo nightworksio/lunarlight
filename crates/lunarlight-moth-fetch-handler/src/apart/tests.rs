@@ -74,10 +74,10 @@ impl Turns for Given {
     fn crossing(&self) -> (Crosses, Local) {
         let flag = Flag::default();
         self.crossings.borrow_mut().push_back(flag.clone());
-        let crossed = Arc::clone(&self.crossed);
+        let times = Arc::clone(&self.crossed);
         let crosses = move || {
-            let mut crossed = crossed.lock().unwrap();
-            *crossed = crossed.saturating_add(1);
+            let mut times = times.lock().unwrap();
+            *times = times.saturating_add(1);
         };
         (Arc::new(crosses), flag.wait())
     }
@@ -170,12 +170,12 @@ fn work_that_wakes_itself_as_it_is_polled_goes_on_by_the_next_crossing() {
 #[test]
 fn a_request_that_is_cut_gives_its_turn_back_to_the_next_in_line() {
     let live = Rc::new(Live::new());
-    let line = Rc::new(lunarlight_lock::Line::new(NonZeroUsize::MIN));
+    let queue = Rc::new(lunarlight_lock::Line::new(NonZeroUsize::MIN));
     let ends = [(); 3].map(|()| Flag::default());
     let given = [(); 3].map(|()| Given::default());
     let [first, second, third] = [0, 1, 2].map(|at: usize| {
         let name = u32::try_from(at).unwrap();
-        of(&given[at], &live, 2, held(&line, &ends[at], name))
+        of(&given[at], &live, 2, held(&queue, &ends[at], name))
     });
     let mut first = pin!(first);
     let mut second = pin!(second);
@@ -183,11 +183,11 @@ fn a_request_that_is_cut_gives_its_turn_back_to_the_next_in_line() {
     for apart in [first.as_mut(), second.as_mut(), third.as_mut()] {
         assert_eq!(poll_with(apart, Waker::noop()), Poll::Pending);
     }
-    assert_eq!((line.holders(), line.waiting()), (1, 2));
+    assert_eq!((queue.holders(), queue.waiting()), (1, 2));
     // The first is polled no more. The others beat, and it is let go of once it
     // missed more rounds than it may.
     for beat in 0..3 {
-        assert_eq!(line.waiting(), 2, "after {beat} beats");
+        assert_eq!(queue.waiting(), 2, "after {beat} beats");
         given[1].beats();
         given[2].beats();
         assert_eq!(poll_with(second.as_mut(), Waker::noop()), Poll::Pending);
@@ -201,7 +201,7 @@ fn a_request_that_is_cut_gives_its_turn_back_to_the_next_in_line() {
     given[2].crosses();
     ends[2].set();
     assert_eq!(poll_with(third, Waker::noop()), Poll::Ready(2));
-    assert_eq!((line.holders(), line.waiting()), (0, 0));
+    assert_eq!((queue.holders(), queue.waiting()), (0, 0));
     // Were the first polled after all, it has nothing to go on with.
     assert_eq!(poll_with(first, Waker::noop()), Poll::Pending);
 }
@@ -244,8 +244,8 @@ fn work_begun_by_other_work_may_miss_as_many_beats_as_that_may() {
     let live = Rc::new(Live::new());
     assert_eq!(live.misses(), Misses::EVENT);
     let (within, seen) = (Rc::clone(&live), Rc::new(Cell::new(Misses::EVENT)));
-    let sees = Rc::clone(&seen);
-    let work = async move { sees.set(within.misses()) };
+    let told = Rc::clone(&seen);
+    let work = async move { told.set(within.misses()) };
     let apart = Apart::new(Given::default(), Rc::clone(&live), Misses::OBJECT, work);
     assert_eq!(poll_with(pin!(apart), Waker::noop()), Poll::Ready(()));
     assert_eq!(seen.get(), Misses::OBJECT);
