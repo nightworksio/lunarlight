@@ -235,12 +235,11 @@ fn unread(keywords: &Keywords) -> Vec<usize> {
         unread.extend(places.chain(fields).chain(rest));
         return unread;
     }
-    let (object, array) = match keywords.types {
-        Some(types) => (types & 4 != 0, types & 8 != 0),
-        None => {
-            let object = !fields.is_empty() || rest.is_some();
-            (object, !object)
-        }
+    let (object, array) = if let Some(types) = keywords.types {
+        (types & 4 != 0, types & 8 != 0)
+    } else {
+        let object = !fields.is_empty() || rest.is_some();
+        (object, !object)
     };
     if !object {
         unread.extend(fields.into_iter().chain(rest));
