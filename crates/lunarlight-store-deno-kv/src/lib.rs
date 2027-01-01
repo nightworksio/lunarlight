@@ -9,8 +9,9 @@
 //! the keys' parts, each compared byte by byte.
 //!
 //! A batch of up to 100 writes is one atomic operation, a check and a set or a
-//! delete for each. Deno says only that a check failed, so each key is read
-//! after to name the one that moved.
+//! delete for each, and the check alone for a key that was only read. Deno says
+//! only that a check failed, so each key is read after to name the one that
+//! moved.
 
 #![forbid(unsafe_code)]
 
