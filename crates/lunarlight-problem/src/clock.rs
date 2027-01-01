@@ -5,6 +5,7 @@
 //! principle 5).
 
 use lunarlight_clock::NoTimeout;
+use lunarlight_said::Lasting;
 
 use crate::code::Code;
 use crate::messages;
