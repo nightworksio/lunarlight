@@ -106,13 +106,14 @@ private network, and otherwise left out. `expect.ok` is the base URL:
 with the DNS suffix of the region's partition. The kinds are `bad_name`
 and `bad_url`.
 
-A given URL is read as the `http` vectors read a base, byte by byte and
-kept as written: it is `bad_url` where it is not `https://` or `http://`
-in lower case followed by a host, holds a byte that is not printable
-ASCII, or has a login, even an empty one, a port that is not digits or is
-past 65535, a query or a fragment. Plain HTTP reaches `localhost`,
-`127.0.0.1` or `[::1]` alone, in any case, and any host where the URL is
-`private`. The host is not read further.
+A given URL is read as the `http` vectors read a base, byte by byte and kept as
+written: it is `bad_url` where it is not `https://` or `http://` in lower case
+followed by a host, holds a byte that is not printable ASCII, or has a login,
+even an empty one, a port that is not digits or is past 65535, a query or a
+fragment.
+
+Plain HTTP reaches `localhost`, `127.0.0.1` or `[::1]` alone, in any case, and
+any host where the URL is `private`. The host is not read further.
 
 ## `configured`: the endpoint the variables name
 
@@ -189,12 +190,16 @@ holds no such result, or one of the four missing, empty, holding a `&` or a
 
 `role_arn`, `session_name` and `token`; and `region` and `given`, where STS
 is reached at a given URL, read as `endpoint` reads them, its prefix `sts`.
-`expect.ok` holds `method`, `POST`; `url`, the endpoint's root; `headers`,
-`Content-Type: application/x-www-form-urlencoded; charset=utf-8`; `body`,
-`Action=AssumeRoleWithWebIdentity`, `RoleArn`, `RoleSessionName`,
-`Version=2011-06-15` and `WebIdentityToken`, joined by `&`, each value with
-every byte that is not unreserved written as `%` and two capital hexadecimal
-digits; `sealed` and `repeatable`, `true`; and `most`, 65536.
+
+`expect.ok` holds:
+
+- `method`, `POST`, and `url`, the endpoint's root;
+- `headers`, `Content-Type: application/x-www-form-urlencoded; charset=utf-8`;
+- `body`, `Action=AssumeRoleWithWebIdentity`, `RoleArn`, `RoleSessionName`,
+  `Version=2011-06-15` and `WebIdentityToken`, joined by `&`, each value with
+  every byte that is not unreserved written as `%` and two capital hexadecimal
+  digits;
+- `sealed` and `repeatable`, `true`, and `most`, 65536.
 
 The request is not signed. The kinds are those of `endpoint`.
 
