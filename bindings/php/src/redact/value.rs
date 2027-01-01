@@ -201,10 +201,10 @@ impl<'a> Walk<'a> {
         let Value::String(written) = value else {
             // No rule over text writes the marker for a number, a boolean
             // or nothing.
-            return Ok(true);
+            return true;
         };
         if *answered != text(self.engine, written).0 {
-            return Ok(true);
+            return true;
         }
         // The text is the marker with or without a key, so the key is asked
         // about a value it removes whatever it holds.
