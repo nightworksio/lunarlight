@@ -7,8 +7,7 @@ use lunarlight_forge::{
     Author, Change, Entry as Listed, EntryKind as Git, Error as ForgeError, Flow, Forge, Kind,
     Listed as Found, Repository, Revision,
 };
-use lunarlight_http::Http;
-use lunarlight_http::run;
+use lunarlight_http::{Http, run};
 
 use crate::blobs::Blobs;
 use crate::remembered::Remembered;
