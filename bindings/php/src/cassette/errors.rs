@@ -241,6 +241,7 @@ impl Strayed {
             request: request.clone(),
         });
         let fields = Self {
+            kind: strayed.kind(),
             unmatched: strayed.unmatched().to_vec(),
             unused: unused.collect(),
             #[cfg(feature = "problem")]
