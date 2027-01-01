@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "call/discord/guild-in-no-place-unsupported",
+  "input": {
+    "call": "guild",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "unplaced": true
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "chat",
+  "case": "post/teams/in-no-place-unsupported",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "unplaced": true
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "Ready for review.",
+      "mentions": [
+        {
+          "user": "8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e6f",
+          "name": "Ann Lee"
+        },
+        {
+          "user": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

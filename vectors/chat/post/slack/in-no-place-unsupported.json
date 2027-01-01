@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/slack/in-no-place-unsupported",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "base": "http://localhost:9000/api",
+      "agent": "Example/1.0",
+      "unplaced": true
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/discord/in-no-place-unsupported",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "unplaced": true
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2",
+      "link": "https://example.org/r/2"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
