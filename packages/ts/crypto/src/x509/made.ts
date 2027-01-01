@@ -60,9 +60,9 @@ const IDENTIFIER_BYTES = 20;
 
 /** The contents of the object identifiers written here. */
 const COMMON_NAME = Uint8Array.of(0x55, 0x04, 0x03);
-export const BASIC_CONSTRAINTS = Uint8Array.of(0x55, 0x1d, 0x13);
-export const NAME_CONSTRAINTS = Uint8Array.of(0x55, 0x1d, 0x1e);
-export const KEY_USAGE = Uint8Array.of(0x55, 0x1d, 0x0f);
+export const BASIC_CONSTRAINTS: Bytes = Uint8Array.of(0x55, 0x1d, 0x13);
+export const NAME_CONSTRAINTS: Bytes = Uint8Array.of(0x55, 0x1d, 0x1e);
+export const KEY_USAGE: Bytes = Uint8Array.of(0x55, 0x1d, 0x0f);
 const EXTENDED_KEY_USAGE = Uint8Array.of(0x55, 0x1d, 0x25);
 const SUBJECT_ALT_NAME = Uint8Array.of(0x55, 0x1d, 0x11);
 const SUBJECT_KEY_IDENTIFIER = Uint8Array.of(0x55, 0x1d, 0x0e);
