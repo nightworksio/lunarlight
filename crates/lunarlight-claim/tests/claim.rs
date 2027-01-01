@@ -556,6 +556,29 @@ mod claim {
     }
 
     #[test]
+    fn a_maker_that_lost_says_where_its_own_file_could_not_be_taken_away() {
+        let refused_as = |reason| FilesError::new(reason, &at(2), "an I/O error");
+        let seized = |error: FilesError| {
+            let machine = Machine::default();
+            machine.stands(1, b"");
+            after_reads(&machine.files, 1, 0, |files| {
+                let whole = written("held", 0, "one");
+                files.hold_file(&at(1), &whole, Kept::OWNER).unwrap();
+            });
+            // What it asks after it read its own is that this be taken away.
+            after_reads(&machine.files, 2, 0, |files| files.fail_next(error));
+            machine.ran(machine.claim().seize_unread("two", Fence::FIRST))
+        };
+        let full = refused_as(FilesErrorKind::Refused);
+        let Err(said) = seized(full.clone()) else {
+            panic!("it is not said that the file is left");
+        };
+        assert_eq!(said, ClaimError::Files(full));
+        // One that a power cut may bring back is of a holder that is gone.
+        lost(&seized(refused_as(FilesErrorKind::Unflushed)));
+    }
+
+    #[test]
     fn what_is_left_of_a_claim_s_file_holds_it_until_a_person_says_otherwise() {
         let whole = written("held", 3, "one");
         let cuts = (0..whole.len()).map(|end| whole[..end].to_vec());
