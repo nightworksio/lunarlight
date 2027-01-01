@@ -174,7 +174,7 @@ fn a_field_of_self_refers_to_the_struct_by_its_name() {
 fn a_place_stands_in_no_text_a_member_writes() {
     // A name the field gives that holds the character a place is: it is
     // escaped, so the one place in the schema is the type's.
-    let source = r#"struct Note { #[schema(name = "a\u{0}b")] owner: Owner }"#;
+    let source = r#"struct Note { #[serde(rename = "a\u{0}b")] owner: Owner }"#;
     let written = flat(&derive(tokens(source)).expect("the struct is derived"));
     assert!(written.contains(r#""{\"type\":\"object\",\"properties\":{\"a\\u0000b\":{\"$ref\":",<Owneras::lunarlight_moth_contract::Typed>::NAME,"}},"#), "{written}");
 }
