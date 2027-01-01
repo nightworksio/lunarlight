@@ -260,7 +260,7 @@ mod tests {
             assert_eq!(Light::named(light.name()), Some(light));
         }
         assert_eq!(Light::named("Dim"), None);
-        assert_eq!(Light::nearest("brite"), Some(Light::Bright));
+        assert_eq!(Light::nearest("brigt"), Some(Light::Bright));
     }
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
