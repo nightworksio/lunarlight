@@ -23,9 +23,8 @@ export class Heights {
         Array.from({ length: LEVELS }).forEach(() => {
             const half = { length: Math.ceil(below.length / 2) };
             // The last of an odd number of them is a pair by itself.
-            below = Array.from(half, (_, at) =>
-                below.slice(at * 2, at * 2 + 2).reduce((sum, height) => sum + height, 0),
-            );
+            const pairs = below;
+            below = Array.from(half, (_, at) => Number(pairs[at * 2]) + (pairs[at * 2 + 1] ?? 0));
             levels.push(below);
         });
         this.#levels = levels;

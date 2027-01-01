@@ -4,6 +4,7 @@ import { type Attributes, id } from './attribute.ts';
 import { PartsError, placesOf } from './error.ts';
 import { Heights, LEVELS } from './heights.ts';
 import { type Edge, type Pressed, type Step, held as pressedOf, stepOf, towards } from './step.ts';
+import { type Walk, joined, within } from './walks.ts';
 import type { Direction } from './writing.ts';
 
 /** The most rows of a list: 1,048,576. */
@@ -177,10 +178,12 @@ function heirOf(
     at: number,
     places: ReadonlyMap<string, number>,
 ): Heir | undefined {
-    const inOrder = [...keys.slice(at), ...keys.slice(0, at).reverse()];
-    const heir = inOrder.find((key) => places.has(key));
-    const to = heir === undefined ? undefined : places.get(heir);
-    return to === undefined ? undefined : { at: to, itself: heir === keys[at] };
+    const after = keys.findIndex((key, from) => from >= at && places.has(key));
+    // With none from `at` on, the last there is is the nearest before it.
+    const from = after < 0 ? keys.findLastIndex((key) => places.has(key)) : after;
+    const key = keys[from];
+    const to = key === undefined ? undefined : places.get(key);
+    return to === undefined ? undefined : { at: to, itself: from === at };
 }
 
 /**
@@ -190,7 +193,12 @@ function heirOf(
  * be filtered, put in another order, added and taken away, and what was active stays so.
  *
  * Asking which rows to draw, taking a step and measuring a row cost the same in a list of a hundred
- * thousand as in one of ten. Only the constructor and {@link change} pass over all the rows.
+ * thousand as in one of ten, a walk with Shift over all of them too. Only the constructor,
+ * {@link change} and {@link chosen} pass over all the rows, and {@link toggle} over those that were
+ * walked with Shift since it last did.
+ *
+ * A key that is chosen is held until it is let go of, whether its row is in the list or not, and
+ * {@link choose} lets go of every other.
  */
 export class List {
     readonly #id: string;
@@ -203,8 +211,13 @@ export class List {
     #places: ReadonlyMap<string, number>;
     #heights: Heights;
     #active: number | undefined;
-    /** The rows that are chosen, beside those the person is walking over. */
+    /** The rows that are chosen, beside those that were walked over. */
     readonly #chosen = new Set<string>();
+    /**
+     * The rows that were walked over with Shift and stay chosen, beside those the person is walking
+     * over, by their places, which hold until the rows change.
+     */
+    #walks: readonly Walk[] = [];
     /**
      * The place of the row that choosing began at and of the one come to, while Shift walks on: the
      * rows from the one to the other are chosen too.
@@ -268,6 +281,7 @@ export class List {
     /** Chooses the row `key` and no other, or none. A filter may have taken it out for now. */
     choose(key: string | undefined): void {
         this.#walk = undefined;
+        this.#walks = [];
         this.#chosen.clear();
         if (key !== undefined) {
             this.#chosen.add(key);
@@ -280,7 +294,7 @@ export class List {
      */
     toggle(key: string): void {
         const chosen = this.isChosen(key);
-        this.#settle();
+        this.#keep();
         if (!this.#several) {
             this.#chosen.clear();
         }
@@ -293,9 +307,13 @@ export class List {
 
     /** Whether the row `key` is chosen, be it in the list or filtered out. */
     isChosen(key: string): boolean {
+        return this.#among(this.#walked(), key);
+    }
+
+    /** Whether the row `key` is chosen, where `walks` is what was walked over. */
+    #among(walks: readonly Walk[], key: string): boolean {
         const at = this.place(key) ?? -1;
-        const [from, end] = this.#walked();
-        return this.#chosen.has(key) || (at >= from && at < end);
+        return this.#chosen.has(key) || walks.some((walk) => within(walk, at));
     }
 
     /**
@@ -304,23 +322,40 @@ export class List {
      * there.
      */
     chosen(): readonly string[] {
-        return this.#keys.filter((key) => this.isChosen(key));
+        const walks = this.#walked();
+        return this.#keys.filter((key) => this.#among(walks, key));
     }
 
-    /** The place of the first row that Shift walked over, and the one just past the last. */
-    #walked(): readonly [number, number] {
+    /** The rows that were walked over with Shift, those the person is walking over among them. */
+    #walked(): readonly Walk[] {
         if (this.#walk === undefined) {
-            return [0, 0];
+            return this.#walks;
         }
         const { began, to } = this.#walk;
-        return [Math.min(began, to), Math.max(began, to) + 1];
+        const walk = { from: Math.min(began, to), end: Math.max(began, to) + 1 };
+        return joined(this.#walks, walk);
     }
 
-    /** Keeps the rows that Shift walked over chosen, whatever is active from here on. */
+    /**
+     * Keeps the rows that Shift walked over chosen, whatever is active from here on. They are held
+     * by their places, so that it takes as long whatever was walked over.
+     */
     #settle(): void {
-        for (const key of this.#keys.slice(...this.#walked())) {
-            this.#chosen.add(key);
+        this.#walks = this.#walked();
+        this.#walk = undefined;
+    }
+
+    /**
+     * Keeps the rows that Shift walked over chosen by their keys, which hold where the places do
+     * not: as the rows change, and as one of them is let go of.
+     */
+    #keep(): void {
+        for (const { from, end } of this.#walked()) {
+            for (const key of this.#keys.slice(from, end)) {
+                this.#chosen.add(key);
+            }
         }
+        this.#walks = [];
         this.#walk = undefined;
     }
 
@@ -527,7 +562,7 @@ export class List {
                 return at === undefined ? this.#guess : this.#heights.of(at);
             }),
         );
-        this.#settle();
+        this.#keep();
         const seen = this.#heights.at(top);
         const stays = heirOf(this.#keys, seen, places);
         const into = stays?.itself === true ? top - this.#heights.before(seen) : 0;
