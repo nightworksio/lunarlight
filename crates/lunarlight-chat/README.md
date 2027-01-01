@@ -137,6 +137,11 @@ them:
   Apprise API notifies, and either is logged in
   to by name and password. What an ntfy topic holds
   is read back whole.
+- A server of the caller's own, ntfy's, Gotify's, an Apprise API or what
+  takes JSON, may be reached over plain `http` on another machine where
+  the caller says so (`Target::ntfy_allowing_http` and its like, which
+  say what that shows to whom). A Gotify notice is Markdown, or
+  plain text.
 - A Gotify server's notices are read back page by page, of every
   application (`Account::of_server`) or of one, with a client's token
   beside the application's that posts (`Target::reading_with`).

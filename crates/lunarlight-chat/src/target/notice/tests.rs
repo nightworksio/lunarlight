@@ -133,3 +133,85 @@ fn a_plain_webhook_is_a_url_held_as_a_webhook_s_is() {
     let refused = Target::json_webhook(secret("http://h.example/x"));
     assert_eq!(refused.unwrap_err().reason(), Kind::BadUrl);
 }
+
+/// Each target that may be reached over plain `http` anywhere, at `at`, as
+/// it is made by default and as the caller allows it.
+fn each_way(at: &str) -> [[Result<Target, Error>; 2]; 5] {
+    let key = || secret("alerts");
+    [
+        [
+            Target::ntfy(at, key(), None),
+            Target::ntfy_allowing_http(at, key(), None),
+        ],
+        [
+            Target::gotify(at, key()),
+            Target::gotify_allowing_http(at, key()),
+        ],
+        [
+            Target::apprise(at, key()),
+            Target::apprise_allowing_http(at, key()),
+        ],
+        [
+            Target::apprise_at(secret(at)),
+            Target::apprise_at_allowing_http(secret(at)),
+        ],
+        [
+            Target::json_webhook(secret(at)),
+            Target::json_webhook_allowing_http(secret(at)),
+        ],
+    ]
+}
+
+#[test]
+fn plain_http_goes_to_another_machine_only_where_the_caller_allows_it() {
+    for [held, allowed] in each_way("http://alerts.lan:2586") {
+        assert_eq!(held.unwrap_err().reason(), Kind::BadUrl);
+        let request = sent(&allowed.unwrap());
+        assert!(
+            request
+                .url
+                .expose()
+                .as_str()
+                .starts_with("http://alerts.lan:2586")
+        );
+    }
+    for at in ["http://localhost:2586", "https://alerts.example"] {
+        for [held, allowed] in each_way(at) {
+            assert!(held.is_ok() && allowed.is_ok(), "{at}");
+        }
+    }
+    // The scheme alone is looser.
+    for at in [
+        "http://ann:pw@alerts.lan",
+        "http://alerts.lan/#a",
+        "ftp://alerts.lan",
+        "alerts.lan",
+        "http://alerts lan",
+    ] {
+        for [_, allowed] in each_way(at) {
+            assert_eq!(allowed.unwrap_err().reason(), Kind::BadUrl, "{at}");
+        }
+    }
+}
+
+#[test]
+fn a_target_moved_or_addressed_is_reached_as_the_caller_allowed_it() {
+    let plain = "http://alerts.lan";
+    let key = || secret("alerts");
+    for target in [
+        Target::ntfy_allowing_http(plain, key(), None).unwrap(),
+        Target::gotify_allowing_http(plain, key()).unwrap(),
+        Target::apprise_allowing_http(plain, key()).unwrap(),
+    ] {
+        assert!(target.at("http://other.lan").is_ok());
+    }
+    for target in [ntfy(), apprise(), slack()] {
+        let refused = target.at("http://other.lan").unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadUrl);
+    }
+    let hook = Target::json_webhook_allowing_http(secret("http://alerts.lan/in")).unwrap();
+    assert!(hook.addressed(secret("http://other.lan/in")).is_ok());
+    let hook = Target::json_webhook(secret("https://alerts.example/in")).unwrap();
+    let refused = hook.addressed(secret("http://other.lan/in")).unwrap_err();
+    assert_eq!(refused.reason(), Kind::BadUrl);
+}

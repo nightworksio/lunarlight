@@ -413,6 +413,39 @@ fn a_gotify_notice_is_markdown_that_opens_its_link() {
 }
 
 #[test]
+fn a_gotify_notice_in_plain_text_has_no_marks_and_says_so() {
+    let target = Target::gotify("https://g.example", secret("t")).unwrap();
+    assert!(!target.is_plain_text());
+    let target = target.plain_text().unwrap();
+    assert!(target.is_plain_text());
+    let post = Post::new("Up", "**It** is [up](https://e.org/a_b).")
+        .unwrap()
+        .link("https://e.org/r_1")
+        .unwrap();
+    let written = bodies(&target, &post, &Ids::default());
+    assert_eq!(
+        written,
+        [json!({
+            "title": "Up",
+            "message": "It is up (https://e.org/a_b).\n\nhttps://e.org/r_1",
+            "extras": {
+                "client::display": { "contentType": "text/plain" },
+                "client::notification": { "click": { "url": "https://e.org/r_1" } },
+            },
+        })]
+    );
+    // A profile is held to what the notice is written in.
+    let plain = Vendor::Ntfy.profile().bullet("* ");
+    assert!(target.cut_with(&post, &plain).is_ok());
+    let refused = target.cut_with(&post, &Vendor::Gotify.profile());
+    assert_eq!(refused.unwrap_err().reason(), crate::Kind::BadProfile);
+    let refused = Target::ntfy("https://n.example", secret("t"), None)
+        .unwrap()
+        .plain_text();
+    assert_eq!(refused.unwrap_err().reason(), crate::Kind::Unsupported);
+}
+
+#[test]
 fn a_notice_of_no_text_says_its_title() {
     let post = Post::new("Up *again*", "").unwrap();
     for target in [

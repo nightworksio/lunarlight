@@ -40,6 +40,8 @@ const KEY_DIGITS: usize = 32;
 const NONCE: usize = crate::vendor::MOST_DISCORD_NONCE_CHARS;
 /// The content type Gotify shows a notice's message as Markdown by.
 const MARKDOWN: &str = "text/markdown";
+/// The content type of one that is plain text.
+const PLAIN: &str = "text/plain";
 /// What a message's text is parted from the title and the link by, where
 /// they share one text.
 pub(crate) const BREAK: &str = "\n\n";
@@ -839,8 +841,8 @@ fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
     New::Object(members).compact()
 }
 
-/// A Gotify notice: its title for the first, its message in Markdown, its
-/// priority, and the extras that say it is Markdown and, for the first,
+/// A Gotify notice: its title for the first, its message, its priority, and
+/// the extras that say whether it is Markdown or plain text and, for the first,
 /// the link it opens and the marker it carries, with its route where it
 /// has one (<https://gotify.net/docs/msgextras>). The server gives each
 /// extra back with the notice, as it was sent.
@@ -855,9 +857,14 @@ fn gotify(target: &Target, head: &Head, message: &str, first: bool) -> String {
     if let Some(priority) = priority {
         members.push(("priority", New::from(priority)));
     }
+    let shown = if target.is_plain_text() {
+        PLAIN
+    } else {
+        MARKDOWN
+    };
     let mut extras = vec![(
         "client::display",
-        New::Object(vec![("contentType", New::String(MARKDOWN))]),
+        New::Object(vec![("contentType", New::String(shown))]),
     )];
     if let (true, Some((url, _))) = (first, &head.link) {
         extras.push((

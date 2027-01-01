@@ -199,7 +199,8 @@ impl Vendor {
     /// - Gotify's Markdown, which its web page and its Android app show
     ///   (<https://gotify.net/docs/msgextras>, `client::display`):
     ///   punctuation behind backslashes, a link's target after its text,
-    ///   headings of up to three `#`, code fenced with its language. An
+    ///   headings of up to three `#`, code fenced with its language. One in
+    ///   [plain text](crate::Target::plain_text) is written as ntfy's. An
     ///   Apprise API is sent the same, which it writes as each service
     ///   shows it, or passes on to one that reads Markdown; at
     ///   [an address](crate::Target::apprise_at) it is sent a text as it

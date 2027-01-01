@@ -285,7 +285,7 @@ impl Target {
     /// shows; and [`Kind::Unsupported`] for a target in
     /// [no place](Self::is_placed), which posts nowhere.
     pub fn cut(&self, post: &Post) -> Result<Thread, Error> {
-        self.cut_with(post, &self.vendor.profile())
+        self.cut_with(post, &self.own_profile())
     }
 
     /// `post` cut as [`cut`](Self::cut) cuts it, written in the vendor's
@@ -508,7 +508,7 @@ impl Target {
     ///
     /// [`Kind::BadProfile`] where it is not held to the vendor's profile.
     fn held_profile<'p>(&self, profile: &Profile<'p>) -> Result<Profile<'p>, Error> {
-        let own = self.vendor.profile();
+        let own = self.own_profile();
         profile
             .held_to(&own)
             .map_err(|_| Error::of(Kind::BadProfile, self.vendor))?;

@@ -16,6 +16,9 @@
 //!   and then given its `webhook` where the case names one;
 //! - `unplaced`: whether a Slack, Discord, Matrix or Teams bot is made in no
 //!   place, and names none;
+//! - `allowing_http`: whether an ntfy, Gotify, Apprise or webhook target may
+//!   be reached over plain `http` on any host;
+//! - `plain_text`: whether a Gotify server's notices are plain text;
 //! - `sealed`: whether a webhook's requests show nothing of its URL;
 //! - `forum`: whether a Discord target posts into a forum, each post a
 //!   thread of its own;
@@ -98,6 +101,8 @@ pub(crate) struct Aimed {
     marking_links: Option<bool>,
     gathering_sections: Option<bool>,
     unplaced: Option<bool>,
+    allowing_http: Option<bool>,
+    plain_text: Option<bool>,
     threaded: Option<bool>,
 }
 
@@ -297,6 +302,9 @@ fn place(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
             other => panic!("{other:?} has no bot in no place"),
         };
     }
+    if aimed.allowing_http == Some(true) {
+        return over_http(vendor, aimed);
+    }
     let target = match (vendor, aimed.webhook.take()) {
         (Vendor::Slack, Some(url)) if aimed.unaddressed == Some(true) => {
             Target::slack_webhook_unaddressed().addressed(secret(Some(url)))?
@@ -360,6 +368,24 @@ fn place(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
     Ok(target)
 }
 
+/// The target of `vendor` that `aimed` names, reached over plain `http`
+/// wherever it is.
+fn over_http(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
+    let base = aimed.base.as_deref().unwrap_or_default();
+    match (vendor, aimed.webhook.take()) {
+        (Vendor::Ntfy, None) => Target::ntfy_allowing_http(
+            base,
+            secret(aimed.place.take()),
+            aimed.token.take().map(Secret::new),
+        ),
+        (Vendor::Gotify, None) => Target::gotify_allowing_http(base, secret(aimed.token.take())),
+        (Vendor::Apprise, None) => Target::apprise_allowing_http(base, secret(aimed.place.take())),
+        (Vendor::Apprise, Some(url)) => Target::apprise_at_allowing_http(secret(Some(url))),
+        (Vendor::Webhook, Some(url)) => Target::json_webhook_allowing_http(secret(Some(url))),
+        (other, _) => panic!("{other:?} is reached over https alone"),
+    }
+}
+
 /// The target `aimed` names.
 pub(crate) fn target(mut aimed: Aimed) -> Result<Target, Error> {
     let vendor = vendor(&aimed.vendor);
@@ -395,6 +421,9 @@ pub(crate) fn target(mut aimed: Aimed) -> Result<Target, Error> {
     }
     if aimed.single {
         target = target.single();
+    }
+    if aimed.plain_text == Some(true) {
+        target = target.plain_text()?;
     }
     if aimed.sealed == Some(true) {
         target = target.sealed()?;
