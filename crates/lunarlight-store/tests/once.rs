@@ -11,8 +11,8 @@ mod once {
 
     use jiff::Timestamp;
     use lunarlight_store::{
-        Begun, Claim, Done, FailedKind, Kv, Once, PageSize, Pair, Stamped, StoreError, Swept,
-        Versionstamp,
+        Begun, Claim, Done, FailedKind, Kv, Once, OnceBounds, PageSize, Pair, Stamped, StoreError,
+        Swept, Versionstamp,
     };
     use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
@@ -162,6 +162,28 @@ mod once {
             assert!(!done(once.settle(first.clone(), said)).unwrap());
         }
         assert!(done(once.settle(second, Done::Unkept)).unwrap());
+    }
+
+    #[test]
+    fn a_caller_s_own_bounds_hold_the_key_it_begins() {
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
+        let once = once(&kv, &clock);
+        let bounds = OnceBounds::default()
+            .keeping(3 * MINUTE)
+            .working(2 * MINUTE)
+            .most(4);
+        let own = || done(once.begin_within("account-7", "b", PAY, bounds)).unwrap();
+        let claim = claimed(own());
+        clock.advance(MINUTE);
+        assert_eq!(own(), Begun::Busy { wait: MINUTE });
+        // Whoever asks with no bounds of its own is told the same.
+        let asked = done(once.begin("account-7", "b", PAY)).unwrap();
+        assert_eq!(asked, Begun::Busy { wait: MINUTE });
+        let long = Done::Answered(b"12345".to_vec());
+        assert!(done(once.settle(claim, long)).unwrap());
+        assert_eq!(own(), Begun::Unkept, "past four bytes");
+        clock.advance(2 * MINUTE);
+        claimed(own());
     }
 
     #[test]
