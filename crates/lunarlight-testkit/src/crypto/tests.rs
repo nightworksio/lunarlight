@@ -4,13 +4,13 @@ use super::*;
 use crate::testing::finished;
 
 /// The Ed25519 key of RFC 8037 as PKCS#8.
-const ED: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64");
+const ED: &str = include_str!("../../fixtures/rfc8037-a-pkcs8.b64");
 /// The EC key of RFC 7515 A.3, on P-256, as PKCS#8.
-const EC: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a3-pkcs8.b64");
+const EC: &str = include_str!("../../fixtures/rfc7515-a3-pkcs8.b64");
 /// The RSA key of RFC 7515 A.2 as PKCS#8.
-const RSA: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a2-pkcs8.b64");
+const RSA: &str = include_str!("../../fixtures/rfc7515-a2-pkcs8.b64");
 /// The public half the Ed25519 key has outside a test.
-const ED_PUBLIC: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc8037-a-spki.pem");
+const ED_PUBLIC: &str = include_str!("../../fixtures/rfc8037-a-spki.pem");
 
 const MESSAGE: &[u8] = b"what is signed";
 

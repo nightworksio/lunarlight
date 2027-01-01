@@ -139,6 +139,10 @@ def linked(crate: Crate, package: dict, crates: dict) -> None:
     """What a crate depends on and is tested with, of the crates published."""
     for dependency in package["dependencies"]:
         name = dependency["name"]
+        # A dev-dependency by its path alone, with no version, is one cargo
+        # drops from what it publishes.
+        if dependency["kind"] == "dev" and dependency.get("path") and dependency.get("req") == "*":
+            continue
         if name in crates and name != crate.name:
             (crate.tested_with if dependency["kind"] == "dev" else crate.needs).add(name)
 

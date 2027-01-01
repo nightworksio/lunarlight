@@ -7,11 +7,6 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-# Never published: every crate takes it as a dev-dependency alone, by its
-# path, which cargo drops from what it publishes, and its conformance suites
-# read fixtures of crypto's from outside its directory, which a package
-# cannot hold.
-publish = false
 keywords = ["testing", "fake", "mock", "conformance", "fixtures"]
 categories = ["development-tools::testing"]
 

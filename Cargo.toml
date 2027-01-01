@@ -201,7 +201,9 @@ lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite", version = "
 lunarlight-store-sqlite-dialect = { path = "crates/lunarlight-store-sqlite-dialect", version = "0.0.0" }
 lunarlight-tar = { path = "crates/lunarlight-tar", version = "0.0.0" }
 # With the fakes of stores alone. A component that tests with another fake adds
-# its feature.
+# its feature. It has no version, so cargo drops it from what each crate is
+# published with: testkit itself depends on the crates it tests, and could not
+# be there before them.
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
 lunarlight-textmark = { path = "crates/lunarlight-textmark", version = "0.0.0" }
 lunarlight-token = { path = "crates/lunarlight-token", version = "0.0.0" }
