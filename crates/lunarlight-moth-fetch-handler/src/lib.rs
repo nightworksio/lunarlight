@@ -91,7 +91,9 @@
 //!
 //! `Given` is what is handed in with each event: `waitUntil(promise)`,
 //! which the work after an answer goes to, `wake(job, at)`, which a job an
-//! answer woke goes to, and `client`, who sent the request.
+//! answer woke goes to, and `client`, who sent the request. `Given::lasting`
+//! is what a request is handed over with, so that work that goes on without
+//! its client is waited for from before it begins.
 //!
 //! # Its lines
 //!
