@@ -4,7 +4,8 @@ import { days } from '@nightworksio/lunarlight-calendar';
 import { expect, test } from 'vitest';
 
 import { Calendar } from '../src/index.ts';
-import { Budget, DAY } from '../src/walk.ts';
+import { DAY } from '../src/value.ts';
+import { Budget } from '../src/walk.ts';
 import { Database, Heap, STEP, UTC, Zones, database, offsetOf } from '../src/zone.ts';
 
 /** The seconds from 1970 of the moment `text` writes in UTC. */
