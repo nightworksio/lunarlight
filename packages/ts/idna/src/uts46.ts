@@ -52,7 +52,7 @@ export interface Options {
     readonly useStd3AsciiRules: boolean;
     /**
      * Whether the four characters IDNA2003 and IDNA2008 read apart, `ß`, final sigma and the two
-     * joiners, are mapped as IDNA2003 mapped them.
+     * joiners, are mapped as IDNA2003 mapped them, and the capital `ẞ` as `ß` is.
      */
     readonly transitionalProcessing: boolean;
     /** Whether the name in ASCII is held to DNS's lengths: labels of 1 to 63 bytes, names to 253. */
@@ -124,7 +124,9 @@ function processed(domain: string, options: Options): number[][] {
     const tables = Tables.get();
     const mapped: number[] = [];
     for (const character of domain) {
-        const code = Number(character.codePointAt(0));
+        // The mapping writes the capital `ẞ` as `ß`, which transitional processing writes as `ss`.
+        const sharp = options.transitionalProcessing && character === '\u1e9e';
+        const code = sharp ? 0xdf : Number(character.codePointAt(0));
         const status = tables.status(code);
         const target =
             status.kind === 'mapped' ||
