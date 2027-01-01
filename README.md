@@ -65,7 +65,7 @@ where, what never was, and what a 0.x version promises.
 | A page in a browser | `shortcuts` · `parts` · `dom` · `leptos` | [page](.docs/components/page.md) |
 | Services | `oauth` · `aws` · `llm` · `mail` · `chat` · `slack` · `gateway` · `mcp` · `mcp-tokio` · `forge` · `forges` · `registry` · `oci` · `translate` · `vendors` | [services](.docs/components/services.md) |
 | State | `store` · `cache` · `audit` · `sql` · `files` · `claim`, with a backend per database | [storage](.docs/components/storage.md) |
-| Work in the background | `queue` · `ledger` · `workflow` · `mailer` · `signin` · `signin-mailer` · `webhook-sender` · `daemon` · `stop-tokio` | [work](.docs/components/work.md) |
+| Work in the background | `queue` · `ledger` · `workflow` · `mailer` · `signin` · `signin-mailer` · `webhook-sender` · `daemon` · `stop-tokio` · `apart` | [work](.docs/components/work.md) |
 | Code | `facts` · `directive` · `codeowners` · `ci` · `version` · `check` | [code](.docs/components/code.md) |
 | Errors and traces | `problem` · `doctor` · `trace` · `trace-grpc` · `log` · `exposition` · `promql` | [observing](.docs/components/observing.md) |
 | Testing | `testkit` · `cassette` | [testing](.docs/components/testing.md) |

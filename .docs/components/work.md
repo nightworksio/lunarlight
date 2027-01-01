@@ -20,6 +20,7 @@ bytes, and starts no task of its own.
 | [`webhook-sender`](#webhook-sender) | the webhooks you send, each subscriber's by itself | yes | | |
 | [`daemon`](#daemon) | a program kept running by systemd, launchd or Task Scheduler | yes | | |
 | [`stop-tokio`](#stop-tokio) | done once the process is told to stop | yes | | |
+| [`apart`](#apart) | a future run by its own request in an isolate of Workers | yes | | |
 
 [Moth](../moth/README.md) joins each to an application, and each works
 without it.
@@ -308,4 +309,16 @@ may read it. See the [crate README](../../crates/lunarlight-daemon/README.md),
 answers a future that is done once either comes. Wait for it beside your work
 on tokio, and then let that work finish. See the
 [crate README](../../crates/lunarlight-stop-tokio/README.md) and
+[the spec](../spec/l3.md).
+
+## `apart`
+
+In Cloudflare Workers, a request that waits for another is cancelled as code
+that hangs, and one that is cut never lets go of what it held. Where your
+Worker shares a `Lock`, an `AtOnce`, a `Cache` or a `ProviderKeys` between its
+requests, hand `apart` the whole work of each event, and `apart_in_object` that
+of each call of a Durable Object.
+
+Moth's hosts do so themselves. See the
+[crate README](../../crates/lunarlight-apart/README.md) and
 [the spec](../spec/l3.md).

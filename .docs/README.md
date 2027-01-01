@@ -197,6 +197,8 @@ the areas.
   Context Protocol server.
 - [`stop-tokio`](components/work.md#stop-tokio): done once the process is
   told to stop.
+- [`apart`](components/work.md#apart): a future run by its own request in an
+  isolate of Cloudflare Workers.
 
 **Proof**, layer 4:
 

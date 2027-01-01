@@ -6,6 +6,7 @@
 use std::net::IpAddr;
 
 use js_sys::Function;
+use lunarlight_apart::apart;
 use lunarlight_moth::{Lasting, Wake};
 use lunarlight_port::Boxed;
 use lunarlight_store_js::member;
@@ -15,7 +16,6 @@ use wasm_bindgen_futures::{future_to_promise, spawn_local};
 
 use crate::incoming::address;
 use crate::time::millis;
-use crate::turns::apart;
 
 /// What JavaScript hands in with an event, an object of these members, each
 /// of which it may leave out:

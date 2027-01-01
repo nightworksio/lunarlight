@@ -28,7 +28,7 @@ lunarlight/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/ -mcp-tokio/ -browser/
     lunarlight-slack/ -socket/ -schema/ -llm/ -llm-workers/ -llm-spin/ -token/ -webpush/ -ical/ -idna/ -encoding/
     lunarlight-unicode/ -lock/ -said/ -textmark/ -cloudevents/ -cache/ -re2/ -exposition/
-    lunarlight-webauthn/ -session/ -registry/ -native/ -open/ -prompt/ -stop-tokio/ -egress-tokio/
+    lunarlight-webauthn/ -session/ -registry/ -native/ -open/ -prompt/ -stop-tokio/ -apart/ -egress-tokio/
     lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/ -merge/
     lunarlight-directive/ -prose/ -queue/ -sql/ -workflow/ -mailer/ -signin/ -signin-mailer/
     lunarlight-settings/ -webhook-sender/ -spa/ -client/ -shortcuts/ -parts/ -dom/ -leptos/

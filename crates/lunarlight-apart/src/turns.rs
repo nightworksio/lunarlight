@@ -1,6 +1,6 @@
 //! The turns of a request in an isolate of Cloudflare Workers, which
 //! [`apart`] runs each piece of work by. This file compiles only for
-//! wasm32-unknown-unknown, and is proved by the hosts over this crate, whose
+//! wasm32-unknown-unknown, and is proved by the hosts of Moth over Fetch, whose
 //! tests ask several requests at once inside workerd.
 
 use std::future::Future;
@@ -8,10 +8,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use js_sys::{Function, Promise};
+use js_sys::{Function, Promise, Reflect};
 use lunarlight_clock::Timer as _;
 use lunarlight_egress_fetch::FetchTimer;
-use lunarlight_store_js::member;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::JsFuture;
@@ -61,7 +60,8 @@ impl Turns for Request {
 /// Whether this is an isolate of Cloudflare Workers, by what it alone has: a
 /// process has one turn for everything, and cuts nothing.
 fn among_requests() -> bool {
-    !member(&js_sys::global(), "WebSocketPair").is_undefined()
+    let pair = Reflect::get(&js_sys::global(), &JsValue::from("WebSocketPair"));
+    pair.is_ok_and(|pair| !pair.is_undefined())
 }
 
 /// `future`, run by the request this is called in and by no other, and dropped

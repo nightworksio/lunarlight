@@ -152,7 +152,8 @@ HTTP fixtures, and `doctor` reports.
      crate names it only where its row says so (2.2).
    - A *host crate* reaches its host for itself and carries out no
      component's port: `native`, what the native adapters share,
-     `stop-tokio`, the signals a process stops by, and `open`, which starts
+     `stop-tokio`, the signals a process stops by, `apart`, a future run by its
+     own request in an isolate of Workers, and `open`, which starts
      the person's browser. It is no component: no rule of this principle
      holds it, no core crate names it, and the umbrella carries none.
    - A *core crate* is every other component, and each of Moth's core and
@@ -324,7 +325,7 @@ L3 edges     .0 egress · pace · store · files · open · stop-tokio · prompt
                 files-s3 · files-r2 · files-forge · workflow
                 claim · daemon
                 mailer · signin · tuf · queue · sql · ledger
-             .2 egress-reqwest · egress-tokio · trace-grpc · store-js
+             .2 egress-reqwest · egress-tokio · trace-grpc · store-js · apart
                 store-postgres · store-spin · store-sqlite · signin-mailer
                 claim-std · daemon-std · webhook-sender
              .3 store-d1 · store-deno-kv · store-durable-object
@@ -424,6 +425,9 @@ What stands above another in its own layer, and why:
 - **L3, on a process's own signals and streams.** `stop-tokio` waits for
   the signals a process stops by. `mcp-tokio` serves `mcp`'s session on a
   program's standard input and output, and stops by it.
+- **L3, in an isolate of Workers.** `apart` runs a future by its own request,
+  by a timer of `egress-fetch`'s, where several wait for one another on
+  `lock`, `pace`, `cache` or `oauth`'s keys. It names none of them.
 - **L3, over a database's crate.** `store-postgres-dialect` and
   `store-sqlite-dialect` hold what the backends over one database share.
   `store-postgres` and `store-spin` use the first; `store-sqlite`,
@@ -504,7 +508,7 @@ counts it.
 
 The `lunarlight` crate stands above the five layers (ADR-0011). It names
 every component of the root workspace but `testkit`, which only tests take,
-and none of the host crates `native`, `stop-tokio`, `open` and `prompt`,
+and none of the host crates `native`, `stop-tokio`, `apart`, `open` and `prompt`,
 which are no component. It re-exports each under its short name behind a
 feature of that name, and names nothing else. Its features:
 
@@ -590,7 +594,7 @@ Each layer's components are described in a file of their own:
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [the one that keeps
   files](.docs/spec/l3-files.md), [those that carry an application's
-  work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `stop-tokio`, `mcp-tokio`, `open`, `prompt`, `pace`, `store`, `cache`,
+  work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `stop-tokio`, `apart`, `mcp-tokio`, `open`, `prompt`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `audit`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `claim-std`,
   `daemon`, `daemon-std`, `queue`,
