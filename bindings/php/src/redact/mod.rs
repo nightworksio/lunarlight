@@ -16,6 +16,7 @@ mod alike;
 mod checked;
 mod checksum;
 mod gate;
+mod given;
 mod learned;
 mod redactor;
 mod reference;

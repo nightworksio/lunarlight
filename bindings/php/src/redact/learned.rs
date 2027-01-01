@@ -25,7 +25,7 @@ use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_redact::LearnedBuilder;
 
-use super::rules::not_text;
+use super::given::not_text;
 use super::{Gate, Redactor, Rules, invalid};
 use crate::failure;
 use crate::number::{self, held};

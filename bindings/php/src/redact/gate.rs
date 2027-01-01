@@ -13,7 +13,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_secret::Secret;
 
-use super::rules::not_text;
+use super::given::not_text;
 use super::{Checked, Leak, Redactor, invalid};
 use crate::secret::Handed;
 
