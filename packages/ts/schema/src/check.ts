@@ -16,12 +16,11 @@
 // as a pointer only once a place is off, the bytes written spent as work. So a value that is deep or
 // wide and meets its schema costs no pointer.
 
-import { utf8 } from '@nightworksio/lunarlight-shared';
+import { utf8, itemAt } from '@nightworksio/lunarlight-shared';
 import { type JsonError, Pointer, parse } from '@nightworksio/lunarlight-json';
 
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';
-import { held } from './found.ts';
 import type { Limits } from './limits.ts';
 import type { Decimal } from './number.ts';
 import type { Regex } from './regex.ts';
@@ -506,7 +505,7 @@ class Run {
         for (const [schema, key] of namesApplied(keywords, members)) {
             const found = this.apply(schema, key, deeper);
             if (found !== undefined) {
-                this.#note({ within: place, step: held(members, at).key }, found);
+                this.#note({ within: place, step: itemAt(members, at).key }, found);
             }
             at += 1;
         }
@@ -716,7 +715,7 @@ class Run {
     #repeats(items: readonly Held[]): boolean {
         for (const [at, one] of items.entries()) {
             for (let later = at + 1; later < items.length; later += 1) {
-                if (this.#equal(one, held(items, later))) {
+                if (this.#equal(one, itemAt(items, later))) {
                     return true;
                 }
             }

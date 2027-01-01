@@ -1,10 +1,9 @@
 // A schema read into its types, as the Rust crate reads them.
 
-import { append, byBytes } from '@nightworksio/lunarlight-shared';
+import { append, byBytes, itemAt } from '@nightworksio/lunarlight-shared';
 
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';
-import { held } from './found.ts';
 import { TYPES } from './keyword.ts';
 import {
     type Constant,
@@ -149,7 +148,7 @@ export function modelOf(schema: Schema): Model {
         const document = schema.roots.indexOf(id);
         const keywords = schema.keywords(id);
         if (document >= 0) {
-            const stem = stemOf(held(schema.documents, document));
+            const stem = stemOf(itemAt(schema.documents, document));
             const typed = keywords?.present.some((key) => !ONLY_DEFINITIONS.has(key)) === true;
             if (typed && stem !== '') {
                 name(id, stem);
@@ -811,7 +810,7 @@ class Reader {
     /** Whether the tag of a variant of `tagging` is marked a secret, or took the place of one. */
     #hidesTag({ tag, variants }: Tagging): boolean {
         return variants.some(([branch]) => {
-            const [, schema, hidden] = held(
+            const [, schema, hidden] = itemAt(
                 branch.properties,
                 branch.properties.findIndex(([name]) => name === tag),
             );

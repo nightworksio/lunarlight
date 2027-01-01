@@ -183,6 +183,6 @@ export class SchemaError extends KindedError<Kind> {
         if (error.kind === 'too_deep') {
             return new SchemaError('too_deep', place, { what: 'depth', limit: limits.mostDepth() });
         }
-        return new SchemaError(error.kind as Kind, place, undefined, faultOf(error));
+        return new SchemaError(error.kind, place, undefined, faultOf(error));
     }
 }
