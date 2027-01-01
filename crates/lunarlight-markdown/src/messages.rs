@@ -57,6 +57,19 @@ pub(crate) const fn kind_unwritable() -> Message<'static> {
     Message::plain("markdown.kind.unwritable", "the value cannot be written so that it reads back as itself")
 }
 
+/// Markdown is a way to write a formatted text in plain characters.
+pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
+    let limit: Whole = limit.into();
+    let english = format!("the text has more lines than {limit}");
+    Message::new("markdown.kind.too_many_lines", english)
+        .public("limit", limit)
+}
+
+/// A mark is a character that formats the text around it, such as a bracket, an asterisk or a backtick.
+pub(crate) const fn kind_too_many_marks() -> Message<'static> {
+    Message::plain("markdown.kind.too_many_marks", "a paragraph or a table has too many marks for its length")
+}
+
 /// A long message is cut into parts, and a link is a piece that is never cut.
 pub(crate) fn kind_too_narrow(limit: impl Into<Whole>) -> Message<'static> {
     let limit: Whole = limit.into();

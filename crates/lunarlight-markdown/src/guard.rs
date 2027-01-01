@@ -11,12 +11,14 @@
 //! text refused. Where it aborts, on wasm and in a build with `panic = "abort"`,
 //! the guards are all that stands.
 
+mod crowd;
 mod heading;
 mod open;
 mod table;
 
 use std::ops::Range;
 
+pub(crate) use crowd::crowded;
 use lunarlight_lines::Ends;
 use markdown::mdast::Node;
 use markdown::message::Message;
@@ -58,18 +60,25 @@ pub(crate) fn stops(text: &str, parser: &dyn Fn() -> ParseOptions) -> Result<(),
 pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
     let depth = options.limits.most_depth();
     for line in lunarlight_lines::split(text, Ends::All) {
-        let mut rest = text.as_bytes().get(line.content).unwrap_or_default();
-        let mut count = 0_usize;
-        while let Some((length, mark)) = opener(rest, options.gfm) {
-            count = count.saturating_add(usize::from(mark != Mark::Space));
-            rest = rest.get(length..).unwrap_or_default();
-        }
-        if count > depth {
+        let content = text.get(line.content).unwrap_or_default();
+        if opened(content, options.gfm) > depth {
             let start = line.whole.start;
             return Err(Error::new(Kind::TooDeep { limit: depth }, text, start));
         }
     }
     Ok(())
+}
+
+/// How many containers a line of `content` may open at its start, footnote
+/// definitions among them where `notes` says the parser reads them.
+fn opened(content: &str, notes: bool) -> usize {
+    let mut rest = content.as_bytes();
+    let mut count = 0_usize;
+    while let Some((length, mark)) = opener(rest, notes) {
+        count = count.saturating_add(usize::from(mark != Mark::Space));
+        rest = rest.get(length..).unwrap_or_default();
+    }
+    count
 }
 
 /// Refuses an MDX document whose JSX the parser would stop the process on.
@@ -220,6 +229,7 @@ pub(crate) fn without_text(mut parser: ParseOptions) -> ParseOptions {
     let constructs = &mut parser.constructs;
     for read in [
         &mut constructs.attention,
+        &mut constructs.autolink,
         &mut constructs.character_escape,
         &mut constructs.character_reference,
         &mut constructs.code_text,
@@ -228,6 +238,7 @@ pub(crate) fn without_text(mut parser: ParseOptions) -> ParseOptions {
         &mut constructs.gfm_strikethrough,
         &mut constructs.hard_break_escape,
         &mut constructs.hard_break_trailing,
+        &mut constructs.html_text,
         &mut constructs.label_end,
         &mut constructs.label_start_image,
         &mut constructs.label_start_link,

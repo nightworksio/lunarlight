@@ -72,6 +72,8 @@ impl Document {
 /// [`Kind::TooLarge`] for a text longer than the limits allow, before
 /// anything else is read. [`Kind::TooDeep`] for a line that opens more
 /// containers than the depth, or a tree deeper than it.
+/// [`Kind::TooManyLines`] and [`Kind::TooManyMarks`] for a text of a size
+/// that is allowed with more lines or marks than the parser reads in time.
 /// [`Kind::OpenBlock`], [`Kind::LooseUnderline`], [`Kind::UnendedTable`],
 /// [`Kind::UnclearTitle`], [`Kind::UnclearLink`] and [`Kind::Crossing`] as
 /// above, and [`Kind::Syntax`] for MDX the parser refuses, and, where a
@@ -112,6 +114,7 @@ pub(crate) fn parse_as(
         None => Cow::Borrowed(text),
     };
     guard::markers(&read, options)?;
+    guard::crowded(&read, parser, options)?;
     // No text handed on from here holds a title the parser stops on.
     let titles = Titles::find(&read, parser, options)?;
     let cut = titles.cut();

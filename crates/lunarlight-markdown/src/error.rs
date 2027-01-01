@@ -107,6 +107,22 @@ pub enum Kind {
         /// The deepest the caller allows.
         limit: usize,
     },
+    /// The document has more lines than the parser reads in time: by
+    /// default 12,288, and more where the caller allows more bytes than by
+    /// default. A line that opens more than one list item or block quote
+    /// counts once for each.
+    TooManyLines {
+        /// The most lines that are read.
+        limit: usize,
+    },
+    /// A paragraph or a table of the document, or all of them together, has
+    /// more marks for its length than the parser reads in time: brackets
+    /// that open, asterisks, underscores, tildes, backticks, `<`s, line
+    /// ends, and the `|`s of a table. By default a paragraph of 64 KiB may
+    /// have 1,024, and a table 8,192 `|`s, and more where the caller allows
+    /// more bytes than by default. An MDX document with more than 2,048
+    /// tags open at once is refused as this too.
+    TooManyMarks,
     /// A piece of a text that is never cut is longer than one part of it
     /// may be: a grapheme, a link, or a code block's fences with one
     /// grapheme between them. Cutting it would split a character or a
@@ -140,6 +156,8 @@ impl Kind {
             Self::Unwritable => "unwritable",
             Self::TooLarge { .. } => "too_large",
             Self::TooDeep { .. } => "too_deep",
+            Self::TooManyLines { .. } => "too_many_lines",
+            Self::TooManyMarks => "too_many_marks",
             Self::TooNarrow { .. } => "too_narrow",
         }
     }
@@ -165,6 +183,8 @@ impl Kind {
             Self::Unwritable => messages::kind_unwritable(),
             Self::TooLarge { limit } => lunarlight_said::refused::text_too_long(limit).into(),
             Self::TooDeep { limit } => lunarlight_said::refused::too_deep(limit).into(),
+            Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
+            Self::TooManyMarks => messages::kind_too_many_marks(),
             Self::TooNarrow { limit: Some(limit) } => messages::kind_too_narrow(limit),
             Self::TooNarrow { limit: None } => messages::kind_too_narrow_unfit(),
         }

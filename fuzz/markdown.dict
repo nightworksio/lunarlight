@@ -120,3 +120,8 @@
 "[^![a](b)](c)"
 "[^![a](b)]["
 "![^![a](b)](c)"
+# Many of what its time grows with the square of.
+"[[[[[[[[[[[[[[[["
+"\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a"
+"_a_ _a_ _a_ _a_ "
+"<!--<!--<!--<!--"
