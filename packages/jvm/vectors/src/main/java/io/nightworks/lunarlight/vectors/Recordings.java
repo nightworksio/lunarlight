@@ -74,7 +74,11 @@ final class Recordings {
                 String after = Vectors.textOrNone(shape.get("after"));
                 shapes.add(
                         after == null
-                                ? Shape.of(name, Json.text(shape.get("pattern")), null, null)
+                                ? Shape.of(
+                                        name,
+                                        Json.text(shape.get("pattern")),
+                                        Collections.emptyList(),
+                                        null)
                                 : Shape.segmentAfter(name, after));
             }
             scrub = scrub.shapes(shapes);

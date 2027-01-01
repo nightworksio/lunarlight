@@ -120,4 +120,40 @@ class WithholderTest {
                     LONGEST, () -> assertEquals(run, withholder.withheld(run)), "a glued run");
         }
     }
+
+    @Test
+    void aStrictReadingWithholdsWhatOnlyMayBeACredential() {
+        Withholder plain = Withholder.STANDARD;
+        Withholder strict = plain.strict();
+        assertEquals(
+                List.of(false, true, true),
+                List.of(plain.isStrict(), strict.isStrict(), strict.strict().isStrict()));
+        assertEquals("/rsskey/x", plain.pathWithoutCredentials("/rsskey/x"));
+        assertEquals("/rsskey/" + Secret.REDACTED, strict.pathWithoutCredentials("/rsskey/x"));
+    }
+
+    @Test
+    void whatTheRulesWithholdAStrictReadingWithholdsToo() {
+        List<String> parts =
+                List.of(
+                        "monkey", "deploy-token", "token", "x", "commit", "", "auth",
+                        "4f3c2b1a4f3c2b1a4f3c", "0123456789".repeat(4));
+        Withholder strict = Withholder.STANDARD.strict();
+        int size = parts.size();
+        for (int at = 0; at < size * size * size * size; at++) {
+            StringBuilder path = new StringBuilder();
+            for (int rest = at, count = 0; count < 4; rest /= size, count++) {
+                path.append('/').append(parts.get(rest % size));
+            }
+            String whole = path.toString();
+            String[] shown = Withholder.STANDARD.pathWithoutCredentials(whole).split("/", -1);
+            String[] more = strict.pathWithoutCredentials(whole).split("/", -1);
+            assertEquals(shown.length, more.length, whole);
+            for (int place = 0; place < more.length; place++) {
+                if (!more[place].equals(Secret.REDACTED)) {
+                    assertEquals(shown[place], more[place], whole);
+                }
+            }
+        }
+    }
 }

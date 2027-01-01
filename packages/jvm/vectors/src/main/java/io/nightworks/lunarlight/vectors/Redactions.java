@@ -124,10 +124,17 @@ final class Redactions {
             return Shape.segmentAfter(name, Json.text(given.get("after")));
         }
         String checksum = Vectors.textOrNone(given.get("checksum"));
+        Object proof = given.get("proof");
+        List<String> proofs =
+                proof instanceof List
+                        ? Json.texts(proof)
+                        : proof == null
+                                ? Collections.emptyList()
+                                : Collections.singletonList(Json.text(proof));
         return Shape.of(
                 name,
                 Json.text(given.get("pattern")),
-                Vectors.textOrNone(given.get("proof")),
+                proofs,
                 checksum == null ? null : Checksum.valueOf(checksum.toUpperCase(Locale.ROOT)));
     }
 
@@ -168,8 +175,15 @@ final class Redactions {
         }
         if (given.get("known") != null) {
             for (Object known : Json.list(given.get("known"))) {
-                rules = rules.known(secret(known));
+                Object text = Json.object(known).get("replacement");
+                rules =
+                        text == null
+                                ? rules.known(secret(known))
+                                : rules.knownAs(Json.text(text), secret(known));
             }
+        }
+        if (given.get("shortest_known") != null) {
+            rules = rules.shortestKnown(Json.count(given.get("shortest_known")));
         }
         if (given.get("references") != null) {
             rules = rules.references(keys(given.get("references")));
@@ -324,6 +338,9 @@ final class Redactions {
 
     private static Object redacted(Case one, Redactor redactor) {
         Map<String, @Nullable Object> given = one.input;
+        if (given.containsKey("left_out")) {
+            return redactor.leftOut();
+        }
         if (given.containsKey("value")) {
             return value(redactor, Json.write(given.get("value")));
         }
@@ -398,13 +415,15 @@ final class Redactions {
         same(Collections.emptyMap(), again.report());
         same(shown, shown("text", redactor.texts(Collections.singletonList(text)).get(0)));
         byte[] whole = text.getBytes(StandardCharsets.UTF_8);
+        // A stream removes a line past its bound, and a text has none.
+        int longest = Math.max(whole.length, Redactor.LONGEST_LINE);
         int step = whole.length / CUTS + 1;
         for (int at = 0; at <= whole.length; at += step) {
             same(
                     Vectors.sorted(shown),
                     Vectors.sorted(
                             streamed(
-                                    redactor.stream(),
+                                    redactor.stream(longest),
                                     Arrays.asList(
                                             Arrays.copyOf(whole, at),
                                             Arrays.copyOfRange(whole, at, whole.length)))));

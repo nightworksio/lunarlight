@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Withholder {
     /** The rules, showing {@link Secret#REDACTED} in place of a value. */
-    public static final Withholder STANDARD = new Withholder(Secret.REDACTED);
+    public static final Withholder STANDARD = new Withholder(Secret.REDACTED, false);
 
     /**
      * The shortest run that reads as a key where it is a segment of a path: longer than any word
@@ -34,9 +34,11 @@ public final class Withholder {
     private static final String ENCODED_SLASH = "%2F";
 
     private final String marker;
+    private final boolean strict;
 
-    private Withholder(String marker) {
+    private Withholder(String marker, boolean strict) {
         this.marker = marker;
+        this.strict = strict;
     }
 
     /**
@@ -51,7 +53,68 @@ public final class Withholder {
             throw new LunarlightException(
                     LunarlightException.REQUEST, "a marker is something that is seen");
         }
-        return new Withholder(marker);
+        return new Withholder(marker, false);
+    }
+
+    /**
+     * The same rules, withholding what only may be a credential as well, for a surface where one
+     * shown costs more than a name lost. A segment of a path that holds a credential's word
+     * anywhere names the next one, {@code /rsskey/<key>}, and so {@code /keyboard/layout} too. Every
+     * run of {@link #KEY_LENGTH} ASCII letters and digits or more that holds both is withheld
+     * wherever it stands, in a path with its whole segment.
+     *
+     * <p>Whatever the rules withhold without this, they withhold with it.
+     */
+    public Withholder strict() {
+        return new Withholder(marker, true);
+    }
+
+    /** Whether what only may be a credential is withheld too, as {@link #strict} says. */
+    public boolean isStrict() {
+        return strict;
+    }
+
+    /** What the rules left of a text, without the runs that only may be a key. */
+    private String withoutRuns(String shown) {
+        if (!strict) {
+            return shown;
+        }
+        StringBuilder safe = new StringBuilder();
+        int start = 0;
+        for (int at = shown.indexOf(marker); at >= 0; at = shown.indexOf(marker, start)) {
+            safe.append(withoutRuns(shown.substring(start, at), marker)).append(marker);
+            start = at + marker.length();
+        }
+        return safe.append(withoutRuns(shown.substring(start), marker)).toString();
+    }
+
+    /** {@code text} with each run of letters and digits that holds both as {@code marker}. */
+    private static String withoutRuns(String text, String marker) {
+        StringBuilder shown = new StringBuilder();
+        int start = 0;
+        for (int at = 0; at <= text.length(); at++) {
+            if (at < text.length() && isLetterOrDigit(text.charAt(at))) {
+                continue;
+            }
+            String run = text.substring(start, at);
+            boolean digits = run.chars().anyMatch(one -> one <= '9');
+            boolean letters = run.chars().anyMatch(one -> one > '9');
+            shown.append(run.length() >= KEY_LENGTH && digits && letters ? marker : run);
+            if (at < text.length()) {
+                shown.append(text.charAt(at));
+            }
+            start = at + 1;
+        }
+        return shown.toString();
+    }
+
+    private static boolean isLetterOrDigit(char one) {
+        return '0' <= one && one <= '9' || 'A' <= one && one <= 'Z' || 'a' <= one && one <= 'z';
+    }
+
+    /** Whether {@code standing} holds a run that a strict reading takes for a key. */
+    private boolean holdsARun(String standing) {
+        return strict && !withoutRuns(standing, "").equals(standing);
     }
 
     /** One line as it is safe to show. */
@@ -133,6 +196,11 @@ public final class Withholder {
     public String withheld(String line, Predicate<String> vouchedFor) {
         Given.here(line, "line");
         Given.here(vouchedFor, "vouchedFor");
+        return withoutRuns(withheldLine(line, vouchedFor));
+    }
+
+    /** As {@link #withheld(String, Predicate)}, but for the runs a strict reading withholds. */
+    private String withheldLine(String line, Predicate<String> vouchedFor) {
         // No list vouches for a JWT, which is known by its shape.
         String safe = withoutTokens(line);
         int at = Characters.indexOr(safe, one -> one == ':' || one == '=');
@@ -243,7 +311,7 @@ public final class Withholder {
     public String withoutCredentials(String address) {
         Given.here(address, "address");
         String shown = withinPath(addressed(address), this::withoutGiven);
-        return withoutFragment(withoutQuery(shown));
+        return withoutRuns(withoutFragment(withoutQuery(shown)));
     }
 
     /**
@@ -269,7 +337,7 @@ public final class Withholder {
         int at = Login.withoutScheme(path);
         String login = at < 0 ? "" : marker;
         String shown = withoutGiven(withoutKeys(withoutLogins(at < 0 ? path : path.substring(at))));
-        return login + withoutParameters(withoutQuery(shown));
+        return withoutRuns(login + withoutParameters(withoutQuery(shown)));
     }
 
     private static boolean hasScheme(String url) {
@@ -287,7 +355,7 @@ public final class Withholder {
     private String withoutParameters(String value) {
         int at = value.indexOf('#');
         String standing = at < 0 ? "" : Escaped.read(value.substring(at + 1));
-        return standing.contains("=") || Drawn.isKey(standing, false)
+        return standing.contains("=") || Drawn.isKey(standing, false) || holdsARun(standing)
                 ? value.substring(0, at + 1) + marker
                 : value;
     }
@@ -371,6 +439,11 @@ public final class Withholder {
             if (announced.credential && !SettingNames.isAKeyName(name)) {
                 announced = new Announced();
                 shown = withheldPiece(name);
+            } else if (announced.suspect && !SettingNames.isAKeyName(name)) {
+                // It goes whole, and what it says of the next is what it says to every reading.
+                withoutPieces(name, announced);
+                announced.suspect = false;
+                shown = withheldPiece(name);
             } else {
                 shown = withoutPieces(name, announced);
             }
@@ -418,18 +491,22 @@ public final class Withholder {
 
     /**
      * Whether a part of a path is a credential, by itself or by what is {@code announced} in front
-     * of it, which is then what it says of the next.
+     * of it, which is then what it says of the next. Where only a strict reading withholds it, it
+     * says what it does without that reading.
      */
-    private static boolean isKeyed(String standing, Announced announced) {
-        boolean keyed =
-                announced.credential && !SettingNames.isAKeyName(standing)
+    private boolean isKeyed(String standing, Announced announced) {
+        boolean named = !SettingNames.isAKeyName(standing);
+        boolean sure =
+                announced.credential && named
                         || Drawn.isKey(
                                 announced.owned ? beforeACommit(standing) : standing,
                                 announced.commit)
                         || Jwt.in(standing, 0) != null;
-        announced.credential = !keyed && SettingNames.namesAKey(standing);
-        announced.commit = !keyed && SettingNames.namesACommit(standing);
-        announced.owned = !keyed;
+        boolean keyed = sure || announced.suspect && named || holdsARun(standing);
+        announced.credential = !sure && SettingNames.namesAKey(standing);
+        announced.suspect = strict && !keyed && SettingNames.holdsACredentialWord(standing);
+        announced.commit = !sure && SettingNames.namesACommit(standing);
+        announced.owned = !sure;
         return keyed;
     }
 
@@ -460,6 +537,12 @@ public final class Withholder {
     private static final class Announced {
         /** That it is a credential. */
         private boolean credential;
+
+        /**
+         * That a strict reading takes it for one, which is kept apart: what the rules withhold
+         * without that reading, they withhold with it.
+         */
+        private boolean suspect;
 
         /** That forty hexadecimal digits in it are a commit's hash. */
         private boolean commit;
