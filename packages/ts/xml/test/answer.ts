@@ -94,20 +94,20 @@ function tree(html: string): string[] {
 
 /** What the package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
-    switch (input.kind) {
+    switch (input['kind']) {
         case 'html/escape': {
             const read = fields(input, ['kind', 'text', 'quotes', 'controls']);
-            return new HtmlEscape(controls(read.controls), quotes(read.quotes)).escape(
-                text(read.text),
+            return new HtmlEscape(controls(read['controls']), quotes(read['quotes'])).escape(
+                text(read['text']),
             );
         }
         case 'html/text': {
             const read = fields(input, ['kind', 'text', 'controls']);
-            return new HtmlEscape(controls(read.controls)).text(text(read.text));
+            return new HtmlEscape(controls(read['controls'])).text(text(read['text']));
         }
         case 'html/tree':
-            return tree(text(fields(input, ['kind', 'text']).text));
+            return tree(text(fields(input, ['kind', 'text'])['text']));
         default:
-            throw new Error(`no kind of case ${String(input.kind)}`);
+            throw new Error(`no kind of case ${String(input['kind'])}`);
     }
 }
