@@ -316,6 +316,33 @@ class EngineTest {
     }
 
     @Test
+    void anInputAsLongAsTheRoomThatIsLeftIsTaken() {
+        assertEquals(256, HLS.engine.within(4096).ceilingMiB());
+        Engine engine = HLS.engine.within(started() + 1);
+        engine.component("hls", VERSION)
+                .run(
+                        frame -> {
+                            String whole = "A".repeat(Math.toIntExact(engine.room()));
+                            Object read = frame.call("lunarlight_hls_value").text(whole).read();
+                            assertEquals(whole, Json.object(read).get("enumerated"));
+                            return null;
+                        });
+    }
+
+    @Test
+    void anInstanceGrownToTheCeilingAndNoFurtherIsKept() {
+        Component small = HLS.engine.within(started() + 1).component("hls", VERSION);
+        Memory held =
+                small.run(
+                        frame -> {
+                            Memory memory = frame.memory();
+                            assertTrue(memory.grow(1) >= 0);
+                            return memory;
+                        });
+        assertSame(held, small.run(Frame::memory));
+    }
+
+    @Test
     void anInstanceGrownPastTheCeilingEndsWhereNothingMadeInItIsReached() {
         Component small = HLS.engine.within(started() + 1).component("hls", VERSION);
         Memory grown = small.run(frame -> grown(frame.memory()));
@@ -466,21 +493,36 @@ class EngineTest {
         assertFalse(held(LENT));
     }
 
+    private static LunarlightException refused() {
+        return assertThrows(
+                LunarlightException.class,
+                () ->
+                        HLS.run(
+                                frame ->
+                                        frame.call("lunarlight_hls_read")
+                                                .bytes(LENT)
+                                                .text("{}")
+                                                .pointers(new int[0])
+                                                .read()));
+    }
+
     @Test
     void whatARefusedCallLendsIsWipedToo() {
-        LunarlightException refused =
-                assertThrows(
-                        LunarlightException.class,
-                        () ->
-                                HLS.run(
-                                        frame ->
-                                                frame.call("lunarlight_hls_read")
-                                                        .bytes(LENT)
-                                                        .text("{}")
-                                                        .pointers(new int[0])
-                                                        .read()));
-        assertEquals("not_a_playlist", refused.kind());
+        assertEquals("not_a_playlist", refused().kind());
         assertFalse(held(LENT));
+    }
+
+    @Test
+    void whatARefusalSaysIsFreed() {
+        for (int warm = 0; warm < 64; warm++) {
+            refused();
+        }
+        int pages = pages();
+        for (int call = 0; call < 4096; call++) {
+            refused();
+        }
+        // What as many say would have taken pages, had it stayed.
+        assertEquals(pages, pages());
     }
 
     @Test
