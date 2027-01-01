@@ -275,7 +275,7 @@ impl Open {
     fn close(&mut self, code: u16) {
         if !self.closed {
             self.closed = true;
-            self.inbox.borrow_mut().over();
+            self.inbox.borrow_mut().over(code);
             shut(&self.socket, code);
         }
     }

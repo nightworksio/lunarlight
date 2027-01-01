@@ -38,8 +38,9 @@ enum End {
     /// It broke off, for this reason, which is received next.
     Broke(String),
     /// Its end was received, or it was closed here: every receive answers
-    /// that it is closed.
-    Over,
+    /// that it is closed, with the code it closed with, or none where it
+    /// broke off.
+    Over(Option<u16>),
 }
 
 /// A message that waits to be received, in a buffer that is wiped where
@@ -153,12 +154,16 @@ impl Inbox {
         }
     }
 
-    /// The socket was closed here: what waits is wiped, and every receive
-    /// answers that it is closed.
-    pub(crate) fn over(&mut self) {
+    /// The socket was closed here with `code`: what waits is wiped, and every
+    /// receive answers that it is closed, with the code it closed with first.
+    pub(crate) fn over(&mut self, code: u16) {
         self.waiting.clear();
         self.held = 0;
-        self.end = End::Over;
+        self.end = End::Over(match self.end {
+            End::Open => Some(code),
+            End::Closed(first) | End::Over(first) => first,
+            End::Broke(_) => None,
+        });
         self.wake();
     }
 
@@ -169,15 +174,21 @@ impl Inbox {
             self.held = self.held.saturating_sub(message.length());
             return Poll::Ready(Ok(message.received()));
         }
-        match std::mem::replace(&mut self.end, End::Over) {
+        match &mut self.end {
             End::Open => {
-                self.end = End::Open;
                 self.waker = Some(context.waker().clone());
                 Poll::Pending
             }
-            End::Closed(code) => Poll::Ready(Ok(Received::Closed(code))),
-            End::Broke(why) => Poll::Ready(Err(why)),
-            End::Over => Poll::Ready(Ok(Received::Closed(None))),
+            End::Broke(why) => {
+                let why = std::mem::take(why);
+                self.end = End::Over(None);
+                Poll::Ready(Err(why))
+            }
+            End::Closed(code) | End::Over(code) => {
+                let code = *code;
+                self.end = End::Over(code);
+                Poll::Ready(Ok(Received::Closed(code)))
+            }
         }
     }
 
@@ -240,7 +251,7 @@ mod tests {
         broken.broke("gone".to_owned());
         let mut over = Inbox::new(64);
         waits(&mut over);
-        over.over();
+        over.over(1000);
         let mut long = Inbox::new(1);
         waits(&mut long);
         long.too_big();
@@ -248,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn a_close_is_received_after_what_came_before_it_and_then_closed_with_none() {
+    fn a_close_is_received_after_what_came_before_it_and_at_every_receive_after() {
         let mut inbox = Inbox::new(64);
         inbox.text(owned("last"));
         assert_eq!(inbox.closed(4000), Answer::Close(Some(4000)));
@@ -263,8 +274,12 @@ mod tests {
             next(&mut inbox),
             Poll::Ready(Ok(Received::Closed(Some(4000))))
         );
-        assert_eq!(next(&mut inbox), Poll::Ready(Ok(Received::Closed(None))));
-        assert_eq!(next(&mut inbox), Poll::Ready(Ok(Received::Closed(None))));
+        inbox.over(1000);
+        assert_eq!(
+            next(&mut inbox),
+            Poll::Ready(Ok(Received::Closed(Some(4000)))),
+            "the code it closed with first"
+        );
     }
 
     #[test]
@@ -323,7 +338,14 @@ mod tests {
             next(&mut inbox),
             Poll::Ready(Ok(Received::Closed(Some(1009))))
         );
-        assert_eq!(next(&mut inbox), Poll::Ready(Ok(Received::Closed(None))));
+        let mut unread = Inbox::new(1);
+        unread.too_big();
+        unread.over(1000);
+        assert_eq!(
+            next(&mut unread),
+            Poll::Ready(Ok(Received::Closed(Some(1009)))),
+            "closed here before its end was received"
+        );
     }
 
     #[test]
@@ -348,11 +370,18 @@ mod tests {
     fn a_socket_closed_here_drops_what_waits_and_answers_closed() {
         let mut inbox = Inbox::new(64);
         inbox.text(owned("unread"));
-        inbox.over();
+        inbox.over(4001);
         assert_eq!(inbox.held, 0);
         assert!(inbox.waiting.is_empty());
         assert_eq!(inbox.closed(1000), Answer::Unanswered);
-        assert_eq!(next(&mut inbox), Poll::Ready(Ok(Received::Closed(None))));
+        assert_eq!(
+            next(&mut inbox),
+            Poll::Ready(Ok(Received::Closed(Some(4001))))
+        );
+        let mut broken = Inbox::new(64);
+        broken.broke("gone".to_owned());
+        broken.over(1000);
+        assert_eq!(next(&mut broken), Poll::Ready(Ok(Received::Closed(None))));
     }
 
     #[test]
