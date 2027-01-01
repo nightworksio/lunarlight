@@ -4,7 +4,8 @@
 //! Each interaction read names, past what the head of `vectors.rs` says,
 //! `workspace`, `enterprise`, `parent`, `roles`, `member` and
 //! `interaction`, and a command `replies_to`, `thread` and `at`, the time
-//! in RFC 3339, each `null` where the service names none.
+//! in RFC 3339, each `null` where the service names none. One that Teams
+//! sends names `activity`, its activity's own id, as well.
 //!
 //! A `reply/` case may name `buttons`, as a `post` names them, which the
 //! answer carries, and `parts` in place of `markdown`, each `{ "text",
@@ -23,7 +24,7 @@
 //!
 //! A member typing into a Discord option that completes is read as `{
 //! "kind": "completing", "name", "focused", "typed", "place", "user",
-//! "reply" }`.
+//! "reply", "workspace", "parent", "roles" }`.
 //!
 //! The calls answered here:
 //!
@@ -265,6 +266,20 @@ fn received(delivered: &Delivered) -> Result<(Inbox, Vec<Interaction>), Json> {
 
 /// An interaction as a vector expects it.
 fn shown(read: &Interaction) -> Json {
+    let activity = match read {
+        Interaction::Command(command) => command.activity(),
+        Interaction::Press(press) => press.activity(),
+        _ => None,
+    };
+    let mut shown = said(read);
+    if let Some(activity) = activity {
+        shown["activity"] = json!(activity);
+    }
+    shown
+}
+
+/// What `read` says, but for its activity.
+fn said(read: &Interaction) -> Json {
     match read {
         Interaction::Ping => json!({ "kind": "ping" }),
         Interaction::Other => json!({ "kind": "other" }),
@@ -311,6 +326,9 @@ fn shown(read: &Interaction) -> Json {
             "place": typed.place(),
             "user": typed.user(),
             "reply": typed.reply().vendor().name(),
+            "workspace": typed.workspace(),
+            "parent": typed.parent(),
+            "roles": typed.roles(),
         }),
         other => panic!("{other:?} is no interaction a vector shows"),
     }

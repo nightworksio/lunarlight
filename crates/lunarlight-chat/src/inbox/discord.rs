@@ -108,6 +108,7 @@ pub(super) fn read(application: &str, body: &[u8]) -> Option<Interaction> {
             place,
             user,
             reply,
+            context,
         }));
     }
     Some(Interaction::Command(Command {
@@ -156,11 +157,10 @@ fn context(root: &Node<'_>) -> Option<Context> {
     };
     Some(Context {
         workspace,
-        enterprise: None,
         parent,
         roles,
-        member: None,
         interaction: Some(interaction),
+        ..Context::default()
     })
 }
 

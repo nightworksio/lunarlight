@@ -115,14 +115,15 @@ pub enum Vouched<'a> {
 /// Where an answer goes: a Slack command's response URL, a Discord
 /// interaction's own webhook, the Matrix message that gave the command, or
 /// the Teams activity. The URL and the token in it are credentials, and
-/// its `Debug` shows neither.
-#[derive(Debug, Clone)]
+/// its `Debug` shows neither. Two are equal where an answer to each goes to
+/// one place.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
     pub(crate) to: To,
 }
 
 /// Where an answer goes, by service.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum To {
     /// A Slack response URL, open for thirty minutes and five answers.
     Slack {
@@ -201,6 +202,8 @@ pub(crate) struct Context {
     pub(crate) member: Option<String>,
     /// Discord's id of the interaction.
     pub(crate) interaction: Option<String>,
+    /// Teams' id of the activity.
+    pub(crate) activity: Option<String>,
 }
 
 /// A command a member gave.
@@ -315,6 +318,16 @@ impl Command {
     #[must_use]
     pub fn interaction(&self) -> Option<&str> {
         self.context.interaction.as_deref()
+    }
+
+    /// Teams' own id of the activity, on a press too, whose reply goes to
+    /// the message its card is on. The Bot Connector sends an activity
+    /// again under the id it had, so a caller that keeps the ids it has
+    /// read tells one sent again from a new one. It tells no replay: the
+    /// token vouches for no body, so whoever has one writes any id.
+    #[must_use]
+    pub fn activity(&self) -> Option<&str> {
+        self.context.activity.as_deref()
     }
 
     /// The Matrix message the command replies to, where it truly replies
@@ -435,6 +448,16 @@ impl Press {
     #[must_use]
     pub fn interaction(&self) -> Option<&str> {
         self.context.interaction.as_deref()
+    }
+
+    /// Teams' own id of the activity, on a press too, whose reply goes to
+    /// the message its card is on. The Bot Connector sends an activity
+    /// again under the id it had, so a caller that keeps the ids it has
+    /// read tells one sent again from a new one. It tells no replay: the
+    /// token vouches for no body, so whoever has one writes any id.
+    #[must_use]
+    pub fn activity(&self) -> Option<&str> {
+        self.context.activity.as_deref()
     }
 }
 
