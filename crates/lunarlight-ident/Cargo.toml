@@ -21,6 +21,8 @@ problem = ["dep:lunarlight-problem"]
 lunarlight-bytes.workspace = true
 # The days of a month, which a birth date in a personal number is held to.
 lunarlight-calendar.workspace = true
+# A closed set of values, each written as one name and found by it.
+lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
