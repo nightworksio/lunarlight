@@ -19,8 +19,8 @@ pub const LOOK: Duration = Duration::from_millis(50);
 /// minute of them.
 pub const LOOKS: u32 = 600;
 
-/// The most of a browser's output read at a look for where it listens.
-pub const MOST_LOG_BYTES: usize = 64 * 1024;
+/// The most of a browser's output, 64 KiB, read at a look for where it listens.
+pub const MOST_LOG_BYTES: usize = 65_536;
 
 /// Why no browser was started.
 #[derive(Debug)]
