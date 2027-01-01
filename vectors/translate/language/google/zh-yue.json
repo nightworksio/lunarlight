@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/google/zh-yue",
+  "input": {
+    "service": "google",
+    "tag": "zh-yue"
+  },
+  "expect": {
+    "ok": {
+      "to": "yue",
+      "from": "yue"
+    }
+  }
+}

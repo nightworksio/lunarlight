@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/azure/cmn-Hant",
+  "input": {
+    "service": "azure",
+    "tag": "cmn-Hant"
+  },
+  "expect": {
+    "ok": {
+      "to": "zh-Hant",
+      "from": "zh-Hant"
+    }
+  }
+}

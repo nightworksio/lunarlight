@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/deepl/zh-yue",
+  "input": {
+    "service": "deepl",
+    "tag": "zh-yue"
+  },
+  "expect": {
+    "ok": {
+      "to": "YUE",
+      "from": "YUE"
+    }
+  }
+}
