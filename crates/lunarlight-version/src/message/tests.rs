@@ -48,7 +48,7 @@ fn a_single_update_is_its_sentence_and_its_block() {
     let update = &bumps.updates[0];
     assert_eq!(update.dependency_type.as_deref(), Some("direct:production"));
     assert_eq!(
-        update.update_type.as_deref(),
+        update.step_type.as_deref(),
         Some("version-update:semver-patch")
     );
     assert_eq!(update.group, None);
@@ -80,7 +80,7 @@ fn a_message_with_no_block_holds_its_text_alone() {
             .iter()
             .all(|update| update.evidence == Evidence::Text)
     );
-    assert_eq!(bumps.updates[0].update_type, None);
+    assert_eq!(bumps.updates[0].step_type, None);
 }
 
 #[test]
@@ -108,7 +108,7 @@ fn the_text_stands_where_the_block_says_another_version() {
         [("serde", Some("1.0.1"), "1.0.2", "text_over_metadata")]
     );
     assert_eq!(
-        bumps.updates[0].update_type.as_deref(),
+        bumps.updates[0].step_type.as_deref(),
         Some("version-update:semver-patch")
     );
 }
@@ -398,7 +398,7 @@ fn the_block_is_read_within_its_lines() {
     );
     let bumps = read(&message);
     assert_eq!(packages(&bumps), [("a", None, "-", "metadata")]);
-    assert_eq!(bumps.updates[0].update_type, None);
+    assert_eq!(bumps.updates[0].step_type, None);
     assert!(bumps.complete());
     let message =
         "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n  dependency-name: a\n";
@@ -492,7 +492,7 @@ fn an_entry_with_no_version_is_kept_with_none() {
             "{version:?}"
         );
         assert_eq!(
-            bumps.updates[1].update_type.as_deref(),
+            bumps.updates[1].step_type.as_deref(),
             Some("version-update:semver-major")
         );
         assert!(bumps.complete());

@@ -138,7 +138,7 @@ impl Evidence {
 pub struct Update {
     pub(crate) bump: Bump,
     pub(crate) dependency_type: Option<String>,
-    pub(crate) update_type: Option<String>,
+    pub(crate) step_type: Option<String>,
     pub(crate) group: Option<String>,
     pub(crate) evidence: Evidence,
 }
@@ -172,7 +172,7 @@ impl Update {
     /// the block writes it; [`Update::semver_step`] reads it.
     #[must_use]
     pub fn update_type(&self) -> Option<&str> {
-        self.update_type.as_deref()
+        self.step_type.as_deref()
     }
 
     /// The block's `dependency-group`.
@@ -198,7 +198,7 @@ impl Update {
     /// the move from them, and a caller that trusts neither alone asks both.
     #[must_use]
     pub fn semver_step(&self) -> Option<Step> {
-        let written = self.update_type.as_deref()?;
+        let written = self.step_type.as_deref()?;
         SEMVER_STEPS
             .into_iter()
             .find_map(|(name, step)| (name == written).then_some(step))
@@ -457,7 +457,7 @@ impl Bumps {
                     to: entry.version.and_then(|to| version(&to, false)),
                 },
                 dependency_type: entry.dependency_type,
-                update_type: entry.update_type,
+                step_type: entry.update_type,
                 group: entry.group,
                 evidence: Evidence::Metadata,
             };
@@ -473,7 +473,7 @@ impl Bumps {
                     to: None,
                 },
                 dependency_type: None,
-                update_type: None,
+                step_type: None,
                 group: None,
                 evidence: Evidence::Text,
             };
@@ -593,7 +593,7 @@ fn merged(bump: Bump, entries: &mut [Entry]) -> Update {
         return Update {
             bump,
             dependency_type: None,
-            update_type: None,
+            step_type: None,
             group: None,
             evidence: Evidence::Text,
         };
@@ -602,7 +602,7 @@ fn merged(bump: Bump, entries: &mut [Entry]) -> Update {
     Update {
         bump,
         dependency_type: entry.dependency_type.take(),
-        update_type: entry.update_type.take(),
+        step_type: entry.update_type.take(),
         group: entry.group.take(),
         evidence,
     }
