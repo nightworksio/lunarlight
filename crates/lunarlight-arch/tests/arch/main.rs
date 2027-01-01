@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod binary;
 #[cfg(test)]
+mod carried;
+#[cfg(test)]
 mod glue;
 #[cfg(test)]
 mod held;
