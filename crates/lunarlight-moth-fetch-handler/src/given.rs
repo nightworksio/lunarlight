@@ -6,16 +6,17 @@
 use std::net::IpAddr;
 
 use js_sys::Function;
-use lunarlight_moth::Wake;
+use lunarlight_moth::{Lasting, Wake};
 use lunarlight_port::Boxed;
 use lunarlight_store_js::member;
+use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{future_to_promise, spawn_local};
 
 use crate::incoming::address;
 use crate::time::millis;
 
-/// What JavaScript hands in with an event, an object of three members, each
+/// What JavaScript hands in with an event, an object of these members, each
 /// of which it may leave out:
 ///
 /// - `waitUntil(promise)`: what keeps the runtime going until the promise
@@ -27,6 +28,9 @@ use crate::time::millis;
 ///   within `waitUntil`.
 /// - `client`: the address that sent the request, as Node's socket and
 ///   Deno's `remoteAddr` name it.
+/// - `unwaited()`: what is told of each piece of work that is to go on where
+///   its client is gone and that nothing waits for, as the JavaScript in front
+///   knows whether its runtime then cuts it.
 ///
 /// It has no `Debug`: what is handed in says who sent a request, and
 /// nothing prints it.
@@ -70,6 +74,23 @@ impl Given {
         // refuses to wait for it lets it run unwaited for, and one that stops
         // before it is done cuts it with no word.
         let _handed = wait_until.call1(&self.given, &promise);
+    }
+
+    /// What a request is handed over with, so that the work of one that goes on
+    /// without its client is handed to `waitUntil` from before it begins: a
+    /// Worker cuts a request whose client hung up, unless something of it is
+    /// waited for. `unwaited` is told of it first, where it was handed in.
+    #[must_use]
+    pub fn lasting(&self) -> Lasting {
+        // The runtime has one thread, which it is never sent from.
+        let given = SendWrapper::new(self.clone());
+        Lasting::new(move |work| {
+            if let Some(unwaited) = given.function("unwaited") {
+                // What it throws is its own, and keeps no work from being done.
+                let _told = unwaited.call0(&given.given);
+            }
+            given.wait_until(work);
+        })
     }
 
     /// Hands `wake` to `wake`, where one was handed in: `false` where none
