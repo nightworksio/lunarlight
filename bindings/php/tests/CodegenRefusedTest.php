@@ -44,7 +44,8 @@ final class CodegenRefusedTest extends TestCase
             'documents that are not JSON' => [
                 static fn(): array => $generator->files(['pet.json' => '{']),
                 ValueError::class,
-                'the documents are not a schema: the text is not JSON within the limits, in "pet.json" at byte 1',
+                'the documents are not a schema: the text ends before the value does,'
+                    . ' in "pet.json" on line 1 at byte 1',
             ],
             'no document' => [
                 static fn(): array => $generator->files([]),
