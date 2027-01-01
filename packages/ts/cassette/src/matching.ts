@@ -15,6 +15,27 @@ const NONE: readonly never[] = [];
 export type SameBody = (recorded: Body, sent: Uint8Array) => boolean;
 
 /**
+ * A request that was sent, whose body is read as JSON at most once, however many exchanges it is
+ * compared with.
+ *
+ * @internal
+ */
+export class Compared {
+    readonly request: Sent;
+    #json: { readonly read: ReturnType<typeof parsed> } | undefined;
+
+    constructor(request: Sent) {
+        this.request = request;
+    }
+
+    /** What `text`, which its body is, says as JSON. */
+    json(text: string): ReturnType<typeof parsed> {
+        this.#json ??= { read: parsed(text) };
+        return this.#json.read;
+    }
+}
+
+/**
  * When a request is the one that was recorded.
  *
  * The rules are the test's and not the file's: which difference matters depends on what is tested.
@@ -84,11 +105,19 @@ export class Matching {
 
     /** Whether `request` is the one `recorded` was. */
     matches(recorded: Asked, request: Sent): boolean {
+        return this.same(recorded, new Compared(request));
+    }
+
+    /** @internal The same of a request that is compared with one exchange after another. */
+    same(recorded: Asked, sent: Compared): boolean {
+        const { request } = sent;
         return (
             recorded.method === request.method &&
             this.#sameUrl(recorded.url, address(request.url)) &&
             this.#headers.every((name) => sameHeader(name, recorded, request)) &&
-            (this.#body ?? sameBody)(recorded.body, request.body)
+            (this.#body === undefined
+                ? sameBody(recorded.body, sent)
+                : this.#body(recorded.body, request.body))
         );
     }
 
@@ -205,20 +234,24 @@ function sameHeader(name: string, recorded: Asked, request: Sent): boolean {
 }
 
 /** Whether `sent` is the `recorded` body, which any is where that was left out. */
-function sameBody(recorded: Body, sent: Uint8Array): boolean {
+function sameBody(recorded: Body, sent: Compared): boolean {
     const bytes = bytesOf(recorded);
     if (bytes === undefined) {
         return true;
     }
-    const [held, asked] = [textOf(bytes), textOf(sent)];
+    const [held, asked] = [textOf(bytes), textOf(sent.request.body)];
     if (held === undefined || asked === undefined) {
-        return same(bytes, sent);
+        return same(bytes, sent.request.body);
     }
     if (covers(held, asked)) {
         return true;
     }
-    const [one, other] = [parsed(held), parsed(asked)];
-    return one !== undefined && other !== undefined && says(one.value, other.value);
+    const other = sent.json(asked);
+    if (other === undefined) {
+        return false;
+    }
+    const one = parsed(held);
+    return one !== undefined && says(one.value, other.value);
 }
 
 /** Whether `asked` says what `recorded` does. A marker that is a whole string also stands for what is no string. */
