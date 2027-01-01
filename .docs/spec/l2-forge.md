@@ -395,6 +395,10 @@ The other engines that speak to a service are in
   ordered owner repositories and custom properties, webhooks and
   integrations, and CI secrets; every hook URL, hook secret and secret
   value is a `Secret`, sent in a sealed body.
+- A hook listed to be made again elsewhere says what its listing cannot: the
+  parts of its URL GitLab masks, by name alone, as GitLab never says their
+  values; and on Forgejo its kind and a Matrix hook's homeserver and room.
+  The token Forgejo lists beside one is not read.
 - `Api::identity` answers whose account a user's token is, for a sign-in
   that handed back a token and named no subject, as GitHub's OAuth does:
   the account's number, which is the subject and outlives a rename, its

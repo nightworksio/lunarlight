@@ -27,7 +27,10 @@
         "workflow_run",
         "pull_request"
       ],
-      "active": true
+      "active": true,
+      "masked": [],
+      "kind": null,
+      "matrix": null
     }
   }
 }

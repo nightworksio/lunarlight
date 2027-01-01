@@ -89,6 +89,69 @@ fn a_hook_is_read_with_where_it_delivers_held_as_a_secret() {
 }
 
 #[test]
+fn a_gitlab_hook_names_the_parts_of_its_url_it_masks() {
+    let body = br#"[
+        {"id": 1, "url": "https://x.example/{a}/{b}", "url_variables": [{"key": "a"}, {"key": "b"}]},
+        {"id": 2, "url": "https://x.example/hook", "url_variables": []},
+        {"id": 3, "url": "https://x.example/hook"}]"#;
+    let (read, _) = hooks(Forge::GitLab, body).unwrap();
+    assert_eq!(read[0].masked(), ["a", "b"]);
+    assert_eq!(read[1].masked(), Vec::<String>::new());
+    assert_eq!(read[2].masked(), Vec::<String>::new());
+    assert_eq!((read[0].kind(), read[0].matrix()), (None, None));
+    let unnamed = br#"[{"id": 1, "url_variables": [{"value": "x"}]}]"#;
+    let error = hooks(Forge::GitLab, unnamed).unwrap_err();
+    assert_eq!(error.reason(), Kind::Malformed);
+}
+
+#[test]
+fn a_forgejo_hook_says_its_kind_its_address_and_its_matrix_room() {
+    let one = |forge, body: &str| hooks(forge, format!("[{body}]").as_bytes());
+    let read = |forge, body: &str| one(forge, body).unwrap().0.remove(0);
+    let matrix = read(
+        Forge::Forgejo,
+        r#"{"id": 5, "type": "matrix", "url": "https://m.example/_matrix/x",
+            "authorization_header": "Bearer fake", "metadata": {"message_type": 1,
+            "homeserver_url": "https://m.example", "room_id": "!a:m.example"}}"#,
+    );
+    assert_eq!(matrix.kind(), Some("matrix"));
+    let url = matrix.url().map(|url| url.expose().as_str());
+    assert_eq!(url, Some("https://m.example/_matrix/x"));
+    let room = matrix.matrix().unwrap();
+    assert_eq!(room.homeserver(), "https://m.example");
+    assert_eq!(room.room(), "!a:m.example");
+    assert!(!format!("{matrix:?}").contains("Bearer"));
+    for metadata in [
+        "null",
+        r#"{"homeserver_url": "https://m.example", "room_id": ""}"#,
+        r#"{"homeserver_url": "", "room_id": "!a:m.example"}"#,
+    ] {
+        let body = format!(r#"{{"id": 5, "type": "matrix", "metadata": {metadata}}}"#);
+        assert_eq!(read(Forge::Forgejo, &body).matrix(), None, "{metadata}");
+    }
+    let refused = one(
+        Forge::Forgejo,
+        r#"{"id": 5, "type": "matrix", "metadata": 1}"#,
+    );
+    assert_eq!(refused.unwrap_err().reason(), Kind::Malformed);
+    // Another kind's metadata is its own, whatever it is.
+    let slack = read(
+        Forge::Forgejo,
+        r#"{"id": 6, "type": "slack", "metadata": 1, "url": "https://b.example",
+            "config": {"url": "https://a.example"}}"#,
+    );
+    assert_eq!((slack.kind(), slack.matrix()), (Some("slack"), None));
+    let url = slack.url().map(|url| url.expose().as_str());
+    assert_eq!(url, Some("https://a.example"));
+    // GitHub's `url` is the hook's own in its API, and no address.
+    let hub = read(
+        Forge::GitHub,
+        r#"{"id": 1, "type": "Repository", "url": "https://api.github.com/x", "config": {}}"#,
+    );
+    assert_eq!((hub.url(), hub.kind()), (None, None));
+}
+
+#[test]
 fn an_integration_is_read_by_its_slug() {
     let body = r#"[{"id": 9, "title": "Slack notifications", "slug": "slack", "active": true,
         "push_events": true, "pipeline_events": false},
