@@ -294,7 +294,8 @@ fn the_jobs_a_firing_s_jobs_wake_are_added_whether_another_fails() {
         milliseconds: at(10),
     };
     let mut wakes = Vec::new();
-    let fired = fire(&app, firing, &Crons::default(), MINUTE, &mut wakes);
+    let crons = Crons::default();
+    let fired = fire(&app, firing, &crons, MINUTE, &mut wakes);
     let unfired = answered(fired).unwrap();
     assert_eq!(unfired, Err(Unfired::Failed(vec!["report".to_owned()])));
     assert_eq!(wakes, [soon]);
