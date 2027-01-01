@@ -7,8 +7,8 @@ import { FIRST_RETRY, Retry, stillFailing } from '../src/index.ts';
 test('only something tried again is called persistent', () => {
     expect(stillFailing(0), 'nobody tried at all').toBeUndefined();
     expect(stillFailing(1), 'nobody tried twice').toBeUndefined();
-    expect(stillFailing(2)).toBe('still failing after 2 attempts');
-    expect(stillFailing(4_294_967_295)).toBe('still failing after 4294967295 attempts');
+    expect(stillFailing(2)?.english).toBe('still failing after 2 attempts');
+    expect(stillFailing(4_294_967_295)?.english).toBe('still failing after 4294967295 attempts');
 });
 
 test('a retry waits twice as long each time until its attempts are spent', () => {
@@ -50,15 +50,15 @@ test('a retry waits twice as long each time until its attempts are spent', () =>
 
 test('only a failure that survived its retries is said to persist', () => {
     const retry = new Retry();
-    expect([1, 2, 3, 4].map((attempts) => retry.said(attempts))).toEqual([
+    expect([1, 2, 3, 4].map((attempts) => retry.stillFailing(attempts)?.english)).toEqual([
         undefined,
         undefined,
         'still failing after 3 attempts',
         'still failing after 4 attempts',
     ]);
     expect(
-        [1, 2].map((attempts) => new Retry(1).said(attempts)),
+        [1, 2].map((attempts) => new Retry(1).stillFailing(attempts)?.english),
         'one attempt is never persistence',
     ).toEqual([undefined, 'still failing after 2 attempts']);
-    expect(new Retry(5).said(4)).toBeUndefined();
+    expect(new Retry(5).stillFailing(4)).toBeUndefined();
 });

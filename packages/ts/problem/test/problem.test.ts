@@ -155,7 +155,10 @@ test('the same problem is said once, with how many times it came', () => {
         ['Order 7 shipped this morning.', 3],
         ['Order 8 shipped.', 1],
     ]);
-    expect(said.map((one) => one.said())).toEqual(['this happened 3 times', undefined]);
+    expect(said.map((one) => one.timesSaid()?.english)).toEqual([
+        'this happened 3 times',
+        undefined,
+    ]);
     expect(said[0]?.problem.detail).toBeUndefined();
     expect(folded([])).toEqual([]);
 });
