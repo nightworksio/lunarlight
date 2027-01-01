@@ -28,7 +28,7 @@ from lunarlight_native import whole
 from . import _names as names
 from ._jwt import jwt_in
 from ._secret import REDACTED, Secret, _Redacted
-from ._unicode import WHITE, trimmed, words
+from ._unicode import WHITE, trimmed, words_around
 
 _SHORT: Final = 3
 """The most characters of a piece that says nothing of what it stands in:
@@ -707,7 +707,7 @@ class Withholder:
         name, separator, value = line[:at], line[at], line[at + 1 :]
         # A name with nothing after it opens a block, and a value an earlier
         # pass withheld has nothing left to take.
-        if not trimmed(value) or self._already_withheld(value):
+        if self._already_withheld(value):
             return line
         named = trimmed(name)
         if names.hides_the_line(named):
@@ -860,9 +860,13 @@ class Withholder:
         return f"{'/'.join(segments)}{path[ends:]}"
 
     def _already_withheld(self, value: str) -> bool:
-        """Whether what stands after a separator is the front of the marker,
-        left by an earlier pass."""
-        return self._marker.startswith(trimmed(value))
+        """Whether ``value`` holds nothing left to withhold: it is the marker,
+        left by an earlier pass, or nothing at all.
+
+        It is the whole marker and never a front of it: a project words its
+        own, and under a marker of ``hidden``, ``password: hid`` holds a
+        password. A marker an excerpt cut short is written whole again."""
+        return trimmed(value) in ("", trimmed(self._marker))
 
     def _withheld_within(self, line: str) -> str:
         """A line of prose, with any credential in it withheld. A line that
@@ -875,7 +879,7 @@ class Withholder:
         """
         safe: list[str] = []
         redact_next = False
-        for token in words(line):
+        for token in words_around(line, trimmed(self._marker)):
             if redact_next:
                 redact_next = False
                 safe.append(token if self._already_withheld(token) else self._marker)
@@ -910,7 +914,7 @@ class Withholder:
         for at in sorted(token.index(sign) for sign in ":=" if sign in token):
             if names.is_secret(token[:at]):
                 value = token[at + 1 :]
-                if value and not self._already_withheld(value):
+                if not self._already_withheld(value):
                     return f"{token[: at + 1]}{self._marker}"
                 return None
         return None
