@@ -186,7 +186,7 @@ class LeftTest {
     void aQuestionItsHostDoesNotAnswerIsFreed() {
         IllegalStateException broken = new IllegalStateException("broken");
         String label = "a".repeat(60) + ".";
-        Dial dial = Dial.of(label + label + label + "example", 443).tls();
+        Dial dial = Dial.of(label + label + label + "out-there", 443).tls();
         try (Egress egress = new Egress(Policy.STANDARD)) {
             int pages = 0;
             for (int time = 0; time < 4096 + 64; time++) {
