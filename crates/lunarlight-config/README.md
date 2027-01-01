@@ -45,6 +45,8 @@ session, which mean what they mean there:
 - `set` a value the file has, `put` one with what is missing on the way
   added, `insert` a key the file or its table lacks, `remove` and
   `rename`;
+- in an environment file, `remove_last` the setting of a key that is
+  read, where it is set more than once, which brings back the one it hid;
 - `insert_at` an index among a TOML table's or a PHP array's members;
 - and in TOML, `push` an item onto an array or an array of tables,
   `[[…]]`, `clear` a table so that it is filled again in its place,

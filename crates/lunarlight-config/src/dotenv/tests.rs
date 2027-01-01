@@ -269,6 +269,23 @@ fn removing_a_duplicated_key_drops_every_line_so_nothing_it_hid_comes_back() {
 }
 
 #[test]
+fn removing_the_last_of_a_key_brings_back_the_value_it_hid() {
+    let mut file = read("A=first\nB=1\n# over\nA=\"sec\nond\" # two lines\nC=2\n");
+    file.remove_last("A").unwrap();
+    assert_eq!(file.text(), "A=first\nB=1\n# over\nC=2\n");
+    assert_eq!(get(&file, "A"), Some("first"));
+    file.remove_last("A").unwrap();
+    assert_eq!(file.text(), "B=1\n# over\nC=2\n");
+    let refused = file.remove_last("A").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("no_path", None));
+    assert_eq!(file.remove_last("A B").unwrap_err().kind(), "key");
+    assert_eq!(file.text(), "B=1\n# over\nC=2\n");
+    let mut file = read("A=1\nA=2");
+    file.remove_last("A").unwrap();
+    assert_eq!(file.text(), "A=1");
+}
+
+#[test]
 fn removing_the_last_line_with_no_line_end_takes_the_one_before() {
     let mut file = read("A=1\nB=2");
     file.remove("B").unwrap();

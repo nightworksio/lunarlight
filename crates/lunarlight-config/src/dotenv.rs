@@ -290,7 +290,30 @@ impl Dotenv {
     pub fn remove(&mut self, key: &str) -> Result<(), Error> {
         self.found(key)?;
         let lines = self.entries.iter().filter(|entry| entry.key == key);
-        let taken = lines.map(|entry| entry.start..entry.end);
+        let taken: Vec<_> = lines.map(|entry| entry.start..entry.end).collect();
+        self.taken(taken)
+    }
+
+    /// Takes out the last setting of `key` alone, the one Compose reads and
+    /// [`set`](Self::set) writes, and keeps every one before it: where the
+    /// file sets `key` more than once, the value it hid comes back.
+    ///
+    /// It is what undoes one line added below another of the same key, as a
+    /// file whose lines are an operator's, each set over by the next, asks.
+    /// [`remove`](Self::remove) leaves `key` unset.
+    ///
+    /// # Errors
+    ///
+    /// As [`remove`](Self::remove).
+    pub fn remove_last(&mut self, key: &str) -> Result<(), Error> {
+        let found = self.found(key)?;
+        let taken = found.start..found.end;
+        self.taken([taken])
+    }
+
+    /// Takes out the lines `taken`, each from where its first starts to where
+    /// the line after its last does.
+    fn taken(&mut self, taken: impl IntoIterator<Item = Range<usize>>) -> Result<(), Error> {
         let text =
             without(&self.text, Ends::Newline, taken).map_err(|_| Error::asked(Kind::NoPath))?;
         // They are whole lines of the file, in its order, which are never

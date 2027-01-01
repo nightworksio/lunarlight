@@ -12,8 +12,8 @@
 //!   "key", "value", "refers", "inherits" }`, `inherits` for a key alone,
 //!   whose value is empty.
 //! - `dotenv/set/…`, `dotenv/put/…` and `dotenv/insert/…`: `{ "text",
-//!   "key", "value" }`; `dotenv/remove/…`: `{ "text", "key" }`; and
-//!   `dotenv/rename/…`: `{ "text", "key", "to" }`. Each answers the text
+//!   "key", "value" }`; `dotenv/remove/…` and `dotenv/remove_last/…`:
+//!   `{ "text", "key" }`; and `dotenv/rename/…`: `{ "text", "key", "to" }`. Each answers the text
 //!   the file is once it is edited, by `set` only where the file sets the
 //!   key, by `put` with it added where it does not, and by `insert` only
 //!   where it does not.
@@ -374,6 +374,7 @@ mod runner {
             "put" => file.put(&key, &value())?,
             "insert" => file.insert(&key, &value())?,
             "remove" => file.remove(&key)?,
+            "remove_last" => file.remove_last(&key)?,
             "rename" => file.rename(&key, &Input::given(input.to.as_ref(), "to"))?,
             other => panic!("no kind of .env case {other}"),
         }
