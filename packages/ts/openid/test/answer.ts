@@ -14,7 +14,7 @@ import {
 import { type IdToken, type IdTokenScreen, checkIdToken, screenIdToken } from '../src/index.ts';
 
 /** What a vector states of a token, beside when it is checked: the input of a vector of `check/`. */
-export const STATED = [
+export const STATED: readonly string[] = [
     'token',
     'jwks',
     'issuers',
