@@ -70,7 +70,8 @@ final class GatewayClassesTest extends TestCase
             self::named(new ReflectionClass(Discord\Session::class)->getConstants(), $discord),
         );
         self::assertCount(\count($discord), new ReflectionClass(Discord\Session::class)->getConstants());
-        $slack = ['API', 'DOMAIN', 'MOST_ANSWER_BYTES', 'CLOSE', 'HELLO_WITHIN', 'RENEW_BEFORE'];
+        $slack = ['API', 'DOMAIN', 'MOST_ANSWER_BYTES', 'CLOSE', 'HELLO_WITHIN', 'RENEW_BEFORE',
+            'LONGEST_LIFETIME'];
         self::assertSame(
             self::named($crate['slack'], $slack),
             self::named(new ReflectionClass(Slack\Session::class)->getConstants(), $slack),
@@ -524,6 +525,11 @@ final class GatewayClassesTest extends TestCase
                 static fn(): mixed => new Slack\Settings()->renewBefore(-1),
                 ValueError::class,
                 'the margin before a connection ends is a count from 0, not -1',
+            ],
+            'a longest lifetime below zero' => [
+                static fn(): mixed => new Slack\Settings()->lastsAtMost(-1),
+                ValueError::class,
+                'the longest a connection is held is a count from 0, not -1',
             ],
             'a limit below zero' => [
                 static fn(): mixed => new Limits()->bytes(-1),

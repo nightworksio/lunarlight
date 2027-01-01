@@ -85,12 +85,23 @@ namespace Lunarlight\Gateway\Slack {
         }
 
         /**
-         * The same, asking for the connection that is to take over `milliseconds` before Slack said
-         * the one held ends, and never sooner than halfway through its lifetime.
+         * The same, asking for the connection that is to take over `milliseconds` before the one
+         * held ends, and never sooner than halfway through its lifetime.
          *
          * @throws ValueError where `milliseconds` is below 0
          */
         public function renewBefore(int $milliseconds): Settings
+        {
+        }
+
+        /**
+         * The same, holding a connection for `milliseconds` at most, however much longer Slack said it
+         * lasts, and for that long where Slack did not say: the next is asked for as before an end
+         * Slack named. Less than ten minutes is those ten.
+         *
+         * @throws ValueError where `milliseconds` is below 0
+         */
+        public function lastsAtMost(int $milliseconds): Settings
         {
         }
 
@@ -248,6 +259,12 @@ namespace Lunarlight\Gateway\Slack {
          * otherwise, in milliseconds.
          */
         public const int RENEW_BEFORE = 300000;
+
+        /**
+         * How long a session holds a connection at most unless its settings say otherwise, in
+         * milliseconds: where Slack did not say how long it lasts, or said longer.
+         */
+        public const int LONGEST_LIFETIME = 3600000;
 
         /**
          * A session of the app whose app-level token is `token`, under `settings`, its waits spread by
