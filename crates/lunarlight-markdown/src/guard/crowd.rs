@@ -12,7 +12,9 @@
 //!   underscore, tilde, backtick, `<` and line end, the parser may start
 //!   something, read on to the end of the paragraph to find that it never
 //!   ends, and look through all it found before. So the time of a
-//!   paragraph grows with its marks times its length. The cells of every
+//!   paragraph grows with its marks times its length. Where an address
+//!   written bare may end, the parser reads on from each mark of a run of
+//!   them to its end, so a run counts with its square. The cells of every
 //!   table are looked through together, so their time grows with the square
 //!   of all the cells of a document.
 //!
@@ -43,7 +45,13 @@ const CELLS: usize = 24;
 
 /// How much there is to read in text for each byte of the size allowed, in
 /// marks times bytes.
-const WORK: usize = 256;
+const WORK: usize = 128;
+
+/// What the parser takes for no part of an address at its end, but for a
+/// character reference.
+const TRAILING: [char; 13] = [
+    '!', '"', '\'', ')', '*', ',', '.', ':', ';', '?', ']', '_', '~',
+];
 
 /// The most tags of an MDX document open at once.
 const TAGS: usize = 2048;
@@ -79,12 +87,15 @@ pub(crate) fn crowded(
         return Ok(());
     }
     // To a parser that reads no table and none of MDX's blocks, each is a
-    // paragraph.
+    // paragraph. It reads no underline and no definition either, as a row of
+    // a table may be written as one, and would end the paragraph there.
     let plain = || {
         let mut parser = without_text(parser());
         let constructs = &mut parser.constructs;
         for read in [
+            &mut constructs.definition,
             &mut constructs.gfm_table,
+            &mut constructs.heading_setext,
             &mut constructs.mdx_esm,
             &mut constructs.mdx_expression_flow,
             &mut constructs.mdx_jsx_flow,
@@ -174,6 +185,45 @@ fn runs(text: &str) -> Vec<Range<usize>> {
     found
 }
 
+/// How much there is to read where an address written bare may end in
+/// `text`: the square of each run of the marks that are no part of one at
+/// its end.
+///
+/// At each of them the parser reads on to the end of the run, to see whether
+/// the address goes on after it. A character reference is one of them.
+fn trailing(text: &str) -> usize {
+    let mut rest = text;
+    let mut work = 0_usize;
+    while let Some(start) = rest.find(TRAILING) {
+        rest = rest.get(start..).unwrap_or_default();
+        let whole = rest.len();
+        loop {
+            let marks = rest.trim_start_matches(TRAILING);
+            let reference = marks.strip_prefix('&').and_then(|name| {
+                name.trim_start_matches(|letter: char| letter.is_ascii_alphabetic())
+                    .strip_prefix(';')
+            });
+            rest = reference.unwrap_or(marks);
+            if reference.is_none() {
+                break;
+            }
+        }
+        let run = whole.saturating_sub(rest.len());
+        work = work.saturating_add(run.saturating_mul(run));
+    }
+    work
+}
+
+/// Whether a line of `content` may be the one under the head of a table,
+/// which makes it one: nothing but `-`, `:`, `|` and blanks after what it is
+/// quoted by, with a `-` and, as the parser asks, a `:` or a `|`. A table of
+/// one column may have no `|` at all.
+fn delimits(content: &str) -> bool {
+    let row = content.trim_start_matches([' ', '\t', '>']);
+    let only = row.bytes().all(|byte| b"-:| \t".contains(&byte));
+    only && row.contains('-') && row.contains([':', '|'])
+}
+
 /// What is left to read in the text of a document.
 #[derive(Clone)]
 struct Work<'t> {
@@ -188,17 +238,26 @@ impl Work<'_> {
     /// Takes what the parser does at each mark of `part` off what is left.
     fn read(&mut self, part: &Range<usize>) -> Result<(), Error> {
         let marks = self.count(part, b"[*_~`<\n\r");
-        self.left = self.without(part, self.left, marks.saturating_mul(part.len()))?;
+        let work = marks.saturating_mul(part.len());
+        let written = self.text.get(part.clone()).unwrap_or_default();
+        self.left = self.without(part, self.left, work.saturating_add(trailing(written)))?;
         Ok(())
     }
 
-    /// Takes each cell and each tag of `part` off what is left, where it is
-    /// a table or a block of tags. A row has a cell more than the `|`s
-    /// between them, so its line end counts as one.
+    /// Takes each cell and each tag of `part` off what is left, where it may
+    /// be a table or is a block of tags. A row has a cell more than the `|`s
+    /// between them, so each line counts as one.
     fn cells(&mut self, part: &Range<usize>) -> Result<(), Error> {
-        let row = self.count(part, b"|") > 0;
-        let cells = self.count(part, if row { b"|<\n\r" } else { b"<" });
-        self.cells = self.without(part, self.cells, cells)?;
+        let written = self.text.get(part.clone()).unwrap_or_default();
+        let lines = || lunarlight_lines::split(written, Ends::All);
+        let content = |line: lunarlight_lines::Line| written.get(line.content).unwrap_or_default();
+        let cells = if lines().any(|line| delimits(content(line))) {
+            self.count(part, b"|").saturating_add(lines().count())
+        } else {
+            0
+        };
+        let tags = self.count(part, b"<");
+        self.cells = self.without(part, self.cells, cells.saturating_add(tags))?;
         Ok(())
     }
 

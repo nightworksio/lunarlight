@@ -224,7 +224,7 @@ fn a_tree_deeper_than_the_limit_is_refused() {
 #[test]
 fn a_tree_as_deep_as_the_text_is_long_is_refused_without_overflowing_the_stack() {
     let text = format!("{}a{}", "*".repeat(5_000), "*".repeat(5_000));
-    let options = Options::new().limits(Limits::default().bytes(1 << 20).depth(128));
+    let options = Options::new().limits(Limits::default().bytes(1 << 21).depth(128));
     // A thread with a small stack, where a recursive walk or drop would
     // overflow it.
     let refused = std::thread::Builder::new()
