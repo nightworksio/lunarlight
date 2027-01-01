@@ -492,6 +492,22 @@ test('a type weighs each type, field, variant and constant, and each character',
     expect(weight(inline({ kind: 'alias', type: { kind: 'boolean' } }))).toBe(2);
 });
 
+test('an option marked a secret keeps the key it is told apart by', () => {
+    const option = (key: string, mark: object = {}): object => ({
+        properties: { [key]: {} },
+        required: [key],
+        ...mark,
+    });
+    const union = (...oneOf: object[]): Model =>
+        Schema.readAll('', [['', JSON.stringify({ oneOf })]], new Limits(), 'x-secret').model();
+    const mark = { 'x-secret': true };
+    const changes = compare(
+        union(option('a'), option('b')),
+        union(option('c', mark), option('b'), option('a', mark)),
+    );
+    expect(changes.map(({ at, what }) => [at, what])).toEqual([['#|c', 'added']]);
+});
+
 test('who may see a value is no change of what it is, and what it is changes as any does', () => {
     const marked = (schema: unknown): Model =>
         Schema.readAll('', [['', JSON.stringify(schema)]], new Limits(), 'x-secret').model();

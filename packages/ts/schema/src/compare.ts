@@ -465,7 +465,7 @@ interface Keys {
 function keysOf(model: Model, options: readonly Choice[]): Keys | undefined {
     const keys: Keys = { members: new Map(), words: new Map() };
     for (const option of options) {
-        const type = option.kind === 'struct' ? undefined : option;
+        const type = option.kind === 'struct' ? undefined : plain(option);
         const reached = option.kind === 'struct' ? option : reach(model, option);
         const own = reached === undefined ? [] : ownKeys(reached);
         if (own.length === 0) {
@@ -505,7 +505,9 @@ type Reached = (Shape & { readonly kind: 'struct' }) | (Type & { readonly kind: 
  * What `type` is, itself or by the name of a type of `model`, where that is an object or a closed
  * set. A model holds no alias that names itself through aliases alone, so every chain of them ends.
  */
-function reach(model: Model, type: Type): Reached | undefined {
+function reach(model: Model, marked: Type): Reached | undefined {
+    // A secret is what it marks, as it is compared.
+    const type = plain(marked);
     if (type.kind === 'enum') {
         return type;
     }
