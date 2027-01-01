@@ -147,7 +147,7 @@ class AnswerTest {
                     "[1,]",
                     "tru",
                     "nul",
-                    "folse",
+                    "fruit",
                     "1-",
                     "--1",
                     "a",

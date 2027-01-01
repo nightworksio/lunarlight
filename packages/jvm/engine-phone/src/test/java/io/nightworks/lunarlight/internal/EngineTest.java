@@ -402,6 +402,56 @@ class EngineTest {
     }
 
     @Test
+    void anOperationWhoseEngineBrokeOffIsAnsweredNothingMore() {
+        LunarlightException after =
+                assertThrows(
+                        LunarlightException.class,
+                        () ->
+                                HLS.run(
+                                        frame -> {
+                                            brokenOff();
+                                            return frame.call("lunarlight_hls_value")
+                                                    .text("YES")
+                                                    .read();
+                                        }));
+        assertEquals(LunarlightException.FAULT, after.kind());
+        // One the process has no room for then has no engine left to end.
+        LunarlightException full =
+                assertThrows(
+                        LunarlightException.class,
+                        () ->
+                                HLS.run(
+                                        frame -> {
+                                            brokenOff();
+                                            throw new OutOfMemoryError("no room");
+                                        }));
+        assertTrue(full.getMessage().contains("no room"), full.getMessage());
+        assertEquals("YES", Json.object(value("YES")).get("enumerated"));
+    }
+
+    /** Breaks the engine off within an operation, which goes on. */
+    private static void brokenOff() {
+        assertThrows(LunarlightException.class, EngineTest::pastTheEnd);
+    }
+
+    @Test
+    void aTextThatIsEmptyIsLentAndIsNotNone() {
+        HLS.run(
+                frame -> {
+                    for (String name : new String[] {null, "", "a name"}) {
+                        int pointer =
+                                frame.owned(
+                                        frame.call("lunarlight_secret_new")
+                                                .bytes(LENT)
+                                                .optional(name),
+                                        "lunarlight_secret_free");
+                        assertTrue(pointer != 0);
+                    }
+                    return null;
+                });
+    }
+
+    @Test
     void whatACallLendsIsWipedWhenItEnds() {
         HLS.run(
                 frame -> {
