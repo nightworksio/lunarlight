@@ -23,7 +23,7 @@
 //! few weeks, so [`Refused::UnknownKey`] is the sign to fetch them again, and
 //! not more than once in a while: anyone can name a key that does not exist.
 //!
-//! The keys are a [`JwkSet`] of `crypto`, which passes over a key it cannot
+//! The keys are a [`JwkSet`](lunarlight_crypto::JwkSet) of `crypto`, which passes over a key it cannot
 //! read, as RFC 7517 allows, so an issuer that publishes one of a new kind
 //! still has its others found; a token that names such a key is refused as
 //! [`Refused::UnusableKey`]. A token is read, its algorithm checked and its
@@ -77,9 +77,7 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
-use lunarlight_crypto::jws::{Compact, JwsError};
-use lunarlight_crypto::{JwkSet, Verifier};
-use serde_json::Value;
+use lunarlight_crypto::jws::JwsError;
 
 pub use refused::{Refused, Timing};
 pub use rules::{ALGORITHMS, IdToken, LEEWAY, Rules, Screened};
@@ -94,7 +92,6 @@ mod refused;
 mod rules;
 #[cfg(test)]
 mod tables;
-mod unique;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts a
@@ -116,9 +113,6 @@ pub const MOST_TOKEN_BYTES: usize = 16 * 1024;
 
 /// What the id of a token starts with.
 const ID: &str = "openid";
-/// The most seconds a claim may say either way of 1970: 2^53 - 1, the most
-/// that every language reads exactly.
-const EXACT: u64 = (1 << 53) - 1;
 
 /// The refusal of a token `crypto::jws` refused, its form named `what`:
 /// each of its refusals is one of its own here. A refusal `crypto` adds
@@ -137,66 +131,4 @@ fn refused(error: JwsError, what: &str) -> Refused {
         // `JwsError::Malformed`, and any refusal `crypto` adds.
         _ => malformed(),
     }
-}
-
-/// Whether one of `keys` signed `token` under `algorithm`, as `verifier`
-/// checks it: the key the token names, which fits the algorithm, and is one
-/// worth checking with, an RSA key from [`FEWEST_RSA_BITS`] up, and from
-/// `fewest` up where the caller asks for more.
-///
-/// Leading zero bytes add no bits, and the key is measured without them: a
-/// short key padded with zeros is still short. A key below the floor every
-/// implementation keeps cannot be used at all; one between it and the
-/// caller's is a key the caller does not take for this, and is unfit.
-/// Whether an Ed25519 key's bytes are a point worth checking with is the
-/// signature check's to say, which refuses one that fits more than one
-/// message. A signature that is no signature names the token's place,
-/// `what`.
-async fn signed(
-    verifier: &impl Verifier,
-    token: &Compact<'_>,
-    keys: &JwkSet,
-    (algorithm, fewest): (lunarlight_crypto::Algorithm, usize),
-    what: &str,
-) -> Result<(), Refused> {
-    let key = token
-        .key(keys, algorithm)
-        .map_err(|error| refused(error, what))?;
-    let public = key.public();
-    if !public.is_some_and(|key| key.takes_from(FEWEST_RSA_BITS)) {
-        return Err(Refused::UnusableKey);
-    }
-    if !public.is_some_and(|key| key.takes_from(fewest)) {
-        return Err(Refused::UnfitKey);
-    }
-    token
-        .verify(verifier, algorithm, key)
-        .await
-        .map_err(|error| refused(error, what))
-}
-
-/// The time `claim` says, as [`instant`] reads it: `missing` where it is
-/// not there, and [`Timing::NotWhole`] where it is and is no time.
-fn time(claim: Option<&Value>, missing: Timing) -> Result<i64, Timing> {
-    instant(claim.ok_or(missing)?).ok_or(Timing::NotWhole)
-}
-
-/// The whole number of seconds from 1970 `value` says, as [`whole`] reads
-/// it: none before 1970, which is no time a token is issued at.
-fn instant(value: &Value) -> Option<i64> {
-    whole(value).filter(|seconds| *seconds >= 0)
-}
-
-/// The whole number `value` is, judged by its value and not by how it is
-/// written: `1.0` and `1e9` are whole, and `-0` is zero. Within [`EXACT`] a
-/// number is read as the same one in every language.
-fn whole(value: &Value) -> Option<i64> {
-    value
-        .as_f64()?
-        // A whole number is written without a fraction, and those digits read
-        // as an integer; a fraction does not, and neither does one past i64.
-        .to_string()
-        .parse::<i64>()
-        .ok()
-        .filter(|seconds| seconds.unsigned_abs() <= EXACT)
 }
