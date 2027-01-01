@@ -41,6 +41,8 @@ lunarlight-lock.workspace = true
 # A closed set read by its name, as every component reads one.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # Every answer, and every body sent, is JSON. A number in what a forge said
 # is read to its last bit, as every other language reads JSON.

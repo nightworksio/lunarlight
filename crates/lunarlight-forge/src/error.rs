@@ -1,11 +1,13 @@
 //! Why a request could not be written or a forge's answer was refused.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
 use lunarlight_http::{Credential, ServiceAnswer, UnansweredKind};
+use lunarlight_said::{Message, joined};
 use lunarlight_secret::withheld::Quoted;
+
+use crate::messages;
 
 /// What went wrong.
 ///
@@ -149,44 +151,38 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::BadUrl => {
-                "the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own"
-            }
-            Self::BadToken => Credential::REFUSED,
-            Self::BadRepository => {
-                "the repository's path is not the names its forge takes, joined by `/`"
-            }
-            Self::BadName => {
-                "the tag, branch, commit, marker or number names nothing a forge is asked for"
-            }
-            Self::BadPath => "the path is not names joined by `/`, none of them empty",
-            Self::Empty => {
-                "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty"
-            }
-            Self::TooMany => "the change names more files than one commit takes, or one twice, or the batch asks more than one query takes",
-            Self::Unsupported => "the forge's API cannot do what was asked",
-            Self::Malformed => "the forge's answer is not the JSON it should be",
-            Self::TooLong => "the forge's answer is longer than is read",
-            Self::BadLink => "the listing's links are not written as RFC 8288 says",
-            Self::Elsewhere => "the listing's next page is outside the API it was asked of",
-            Self::Unauthorized => "the forge asks for a token that was not given or was refused",
-            Self::Forbidden => "the token may not do what was asked",
-            Self::RateLimited => "the forge's rate limit was reached",
-            Self::NotAFile => "what is at the path is not a file",
-            Self::Conflict => "the branch holds other than the write expected",
-            Self::Missing => "what the write or the listing names is not there",
-            Self::NotAnEvent => "the delivery's headers name no forge's event",
-            Self::NoToken => "the forge answered with no token that can be used",
-            Self::Unsigned => "the app's JWT could not be signed",
-            Self::Declined => "the forge declined to do what was asked",
-            Self::Answered => "the forge answered with a status that is no answer to what was asked",
-            Self::Unanswered(_) => "nothing answered",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::BadUrl => messages::reason_bad_url(),
+            Self::BadToken => Credential::refused(),
+            Self::BadRepository => messages::reason_bad_repository(),
+            Self::BadName => messages::reason_bad_name(),
+            Self::BadPath => messages::reason_bad_path(),
+            Self::Empty => messages::reason_empty(),
+            Self::TooMany => messages::reason_too_many(),
+            Self::Unsupported => messages::reason_unsupported(),
+            Self::Malformed => messages::reason_malformed(),
+            Self::TooLong => messages::reason_too_long(),
+            Self::BadLink => messages::reason_bad_link(),
+            Self::Elsewhere => messages::reason_elsewhere(),
+            Self::Unauthorized => messages::reason_unauthorized(),
+            Self::Forbidden => messages::reason_forbidden(),
+            Self::RateLimited => messages::reason_rate_limited(),
+            Self::NotAFile => messages::reason_not_a_file(),
+            Self::Conflict => messages::reason_conflict(),
+            Self::Missing => messages::reason_missing(),
+            Self::NotAnEvent => messages::reason_not_an_event(),
+            Self::NoToken => messages::reason_no_token(),
+            Self::Unsigned => messages::reason_unsigned(),
+            Self::Declined => messages::reason_declined(),
+            Self::Answered => messages::reason_answered(),
+            Self::Unanswered(_) => messages::reason_unanswered(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why something was refused, with what the forge said where it said
 /// anything that is part of the reason.
@@ -334,36 +330,42 @@ impl Error {
     }
 }
 
-/// The reason, then the most bytes that were read, the status, the member
-/// that did not read, the origin, the wait and what the forge said, where
-/// there are any. A file's path is not shown: it may hold anything its
-/// writer put there.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    /// The reason, then the most bytes that were read, the status, the member
+    /// that did not read, the origin, the wait and what the forge said, where
+    /// there are any. A file's path is not shown: it may hold anything its
+    /// writer put there.
+    ///
+    /// [`said`](Self::said) is the forge's own words; what this says in no
+    /// language is the trait's, `Says::said(&error)`.
+    fn message(&self) -> Message<'static> {
         if let Some(error) = &self.crypto {
-            return write!(f, "{}: {error}", self.kind);
+            // A key's own name may be in what the signer says of it.
+            return joined::because_withheld(&self.kind, &**error).into_owned();
         }
-        self.answered.fmt_after(&self.kind, f)?;
+        let mut told = self.answered.around(&self.kind);
         if self.answered.unanswered_by().is_some() {
-            return Ok(());
+            return told;
         }
         // An answer that did not read keeps no status, so the member it
         // did not read for follows the reason.
         if let Some(detail) = self.detail {
-            write!(f, ": `{detail}` did not read")?;
+            told = messages::part_detail(&told, detail).into_owned();
         }
         if let Some(origin) = &self.origin {
-            write!(f, " at {origin}")?;
+            told = messages::part_origin(&told, origin).into_owned();
         }
         if let Some(wait) = self.answered.retry_after() {
-            write!(f, "; it resets in {}s", wait.as_secs())?;
+            told = messages::part_reset(&told, wait.as_secs()).into_owned();
         }
         if let Some(said) = self.answered.said() {
-            write!(f, ": {said}")?;
+            told = messages::part_said(&told, said.as_str()).into_owned();
         }
-        Ok(())
+        told
     }
 }
+
+lunarlight_said::says!(Error);
 
 lunarlight_http::answers!(Error.answered:
     status,
@@ -390,6 +392,7 @@ impl std::error::Error for Error {}
 mod tests {
     use super::*;
     use lunarlight_http::{HttpError, TooLong};
+    use lunarlight_said::Says;
     use lunarlight_secret::SecretText;
 
     #[test]
@@ -425,6 +428,13 @@ mod tests {
             let error = Error::new(kind);
             assert_eq!(error.kind(), name);
             assert_eq!(error.reason(), kind);
+            let id = kind.said().id().to_owned();
+            if kind == Kind::BadToken {
+                assert_eq!(id, Credential::refused().said().id());
+            } else {
+                assert_eq!(id, format!("forge.reason.{name}"));
+            }
+            assert_eq!(Says::said(&error), kind.said());
             assert!(
                 sentences.insert(kind.to_string()),
                 "{name} says what another says"
@@ -547,5 +557,35 @@ mod tests {
         assert_eq!(error.unanswered_by(), Some(&http));
         assert_eq!(error.to_string(), format!("nothing answered: {http}"));
         assert_eq!(Error::new(Kind::Empty).unanswered_by(), None);
+    }
+
+    #[test]
+    fn what_an_error_says_holds_the_forge_s_words_and_a_key_s_name_apart() {
+        let limited = Error::answered(Kind::RateLimited, 403, Some(Quoted::new("slow down")))
+            .waiting(Some(Duration::from_secs(60)));
+        assert_eq!(
+            Says::said(&limited).json(),
+            concat!(
+                r#"{"id":"forge.part.said","arguments":{"what":{"id":"forge.part.reset","#,
+                r#""arguments":{"what":{"id":"http.answer.status","arguments":{"#,
+                r#""fault":{"id":"forge.reason.rate_limited","arguments":{}},"status":403}},"#,
+                r#""seconds":60}},"said":null}}"#
+            )
+        );
+        let id = |error: &Error| Says::said(error).id().to_owned();
+        assert_eq!(id(&Error::malformed(Some("id"))), "forge.part.detail");
+        let led = Error::at(Kind::Elsewhere, Some("https://other.example".to_owned()));
+        assert_eq!(id(&led), "forge.part.origin");
+        let refused = CryptoError::Refused {
+            name: Some("APP_KEY".into()),
+        };
+        let unsigned = Error::unsigned(refused.clone());
+        assert_eq!(
+            unsigned.to_string(),
+            format!("the app's JWT could not be signed: {refused}")
+        );
+        let said = Says::said(&unsigned).json();
+        assert!(said.contains("forge.reason.unsigned"), "{said}");
+        assert!(!said.contains("APP_KEY"), "{said}");
     }
 }
