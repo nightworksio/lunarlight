@@ -428,7 +428,7 @@ test('a token holds from when it is issued until it expires, give or take the le
         expect(answer, JSON.stringify(changes)).toBe(expected);
     }
     // A clock that is no time reads the earliest instant, before which every token is valid.
-    expect(await timing(signed(), { clock: new StoppedClock(new Date(Number.NaN)) })).toBe(
+    expect(await timing(signed(), { clock: { now: () => new Date(Number.NaN) } })).toBe(
         'not_yet',
     );
 });
@@ -460,7 +460,7 @@ test('a clock outside the years there are reads as the earliest of them', async 
     const since = signed({ iat: 0, nbf: undefined, exp: 2 ** 40 });
     expect(await kind(since, { clock: new StoppedClock(new Date(0)) })).toBe('ok');
     for (const at of [first, first - 1, far * 1000, Number.NaN, -8.64e15]) {
-        expect(await timing(since, { clock: new StoppedClock(new Date(at)) }), String(at)).toBe(
+        expect(await timing(since, { clock: { now: () => new Date(at) } }), String(at)).toBe(
             'issued_ahead',
         );
     }
