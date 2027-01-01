@@ -38,6 +38,7 @@ const SETTINGS = [
     'backoff',
     'hello_ms',
     'renew_before_ms',
+    'lasts_at_most_ms',
     'limits',
     'intents',
     'os',
@@ -305,6 +306,9 @@ function slackSession(
     }
     if (settings['renew_before_ms'] !== undefined) {
         chosen = chosen.renewBefore(number(settings['renew_before_ms']));
+    }
+    if (settings['lasts_at_most_ms'] !== undefined) {
+        chosen = chosen.lastsAtMost(number(settings['lasts_at_most_ms']));
     }
     if (settings['api'] !== undefined) {
         chosen = chosen.api(text(settings['api']));
