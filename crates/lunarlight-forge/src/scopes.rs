@@ -14,6 +14,7 @@
 //! and nothing of any other token's. Forgejo lists a token's scopes to its
 //! account's password alone, so it tells none here.
 
+use lunarlight_http::authorization::is_scope;
 use lunarlight_http::{Flow, Headers, Method, Request, Response, Step, status};
 
 use crate::answer::{checked, refused};
@@ -101,14 +102,6 @@ impl TokenScopes {
         self.told()
             .is_some_and(|scopes| scopes.iter().all(|scope| taken.contains(&scope.as_str())))
     }
-}
-
-/// Whether `text` is a scope as OAuth writes one.
-fn is_scope(text: &str) -> bool {
-    !text.is_empty()
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_graphic() && !matches!(byte, b'"' | b'\\'))
 }
 
 /// The flow that reads the scopes of its token: one request.
