@@ -424,7 +424,7 @@ For a turn between the tasks of one process, take
 [`lock`](time.md#lock); between processes that share a database, the lease
 of [`store`](#store). See the
 [crate README](../../crates/lunarlight-claim/README.md),
-[the spec](../spec/l3-storage.md) and
+[the spec](../spec/l3-work.md) and
 [`vectors/claim`](../../vectors/claim).
 
 ## The backends

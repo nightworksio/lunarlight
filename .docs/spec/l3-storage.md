@@ -253,27 +253,28 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
 
   `settle` says what became of a claim's work, a `Done`: `Answered`,
   `Unkept`, `Unsettled`, `Undone`, which frees the key, or `Broke`, which frees
-  it once whoever waits was told. A claim that
-  is dropped, by a crash or a cancelled request, leaves its key held until
-  its end, a day unless `keeping` says otherwise, so work is never done
-  twice while its key is kept. `OnceBounds::freeing` has one this process dropped
+  it once whoever waits was told.
+
+  A claim that is dropped, by a crash or a cancelled request, leaves its key
+  held until its end, a day unless `keeping` says otherwise, so work is never
+  done twice while its key is kept. `OnceBounds::freeing` has one this process dropped
   free its key, as `Broke` does. `working`, a minute, only says how long
   whoever asks again is told to wait.
 
   Work that runs keeps its key past its end: for its process while the claim is
   held, and for every other where `renew` is called each `renewed_within`.
   `begin_after` asks for one that waited for the work `Busy` named, and is told
-  `Broke` where that broke off, whoever took it up since. `OnceBounds::attempts`
-  bounds the keys of one caller: those that ended make room, then those answered
+  `Broke` where that broke off, whoever took it up since.
+
+  `OnceBounds::attempts` bounds the keys of one caller: those that ended make room, then those answered
   longest ago, and never one that is under way, not known, or another caller's;
   where there is none, `Full`.
 
   One value is kept at the prefix, the SHA-256 of the caller, and that of the
-  caller and the key,
-  each framed with its length: the attempt, sixteen bytes drawn; the SHA-256
-  of the request's parts; when it began; the end; the attempt that broke off before
-  it; and the state with the answer, of at most
-  `most` bytes, 60,000.
+  caller and the key. It holds, each framed with its length: the attempt,
+  sixteen bytes drawn; the SHA-256 of the request's parts; when it began; the
+  end; the attempt that broke off before it; and the state with the answer, of
+  at most `most` bytes, 60,000.
 
   It is written through the conditional write alone,
   so of the callers that ask at once one is `First`, and an attempt whose
@@ -961,59 +962,3 @@ under one prefix, at the instant the host's clock reads.
   put there, as `ReadOnlyCommitFiles` is.
 - What each refusal says is a message of the crate's catalog. The path and
   the platform's words are private in it.
-
-## L3 `lunarlight-claim` (+ `lunarlight-claim-std`) (Rust only)
-
-- A lock between processes, kept in files through `files`' port. `lock` is
-  the one inside a process, and `store`'s `Lease` the one between processes
-  that share a store.
-- **One file for each holder.** A claim has a directory of its own, and each
-  time it is taken a file named by a number one higher is made, only where
-  nothing stands. Of the holders that try at once one has it, and no file is
-  written by two of them, so nothing asks a file system for a write that
-  compares first. A name that is no number is not looked at.
-- **What the file says.** `Record` is text of six lines: `lunarlight-claim
-  1`, `state`, `beat`, `lifetime-ms`, `presence` and `holder`. It is read
-  within 1024 bytes, to the byte as it is written. Any other file at a
-  number is refused `foreign`, and neither written nor removed.
-- **Who is gone.** The host is asked first, through `Presence`: a holder
-  that lives keeps its claim however silent it is, and one that is gone
-  loses it at once. Where the host cannot say, `Watch` judges by silence: a
-  claim a waiter saw unchanged for the whole lifetime written in it is over.
-- **No clock.** A waiter counts the time it slept and nothing else, so a
-  clock set back or forward changes nothing. A waiter whose machine slept
-  reads the claim again before it judges, and finds it renewed.
-- **Two that overlap.** A holder writes and then looks; whoever takes over
-  makes its file and then looks. At least one sees the other. A new holder
-  that finds the old one renewed takes its file away and answers `Lost`. A
-  holder that finds itself overtaken as it renews leaves its file as `free`,
-  so the numbers go on where both give way.
-- **Waiting.** `take` looks once and waits for nothing, so it never judges
-  by silence. `wait` looks every quarter of the lifetime, a second at most
-  unless the caller says otherwise, within its bound. Who waited longest
-  does not go first.
-- **Keeping it.** `renew` counts the beat up and answers whether the claim
-  is held still. `during` does so before a piece of work and three times in a
-  lifetime beside it, drops the work where the claim is lost, and stops
-  after two renewals in a row that fail. The timer counts a lifetime from
-  each renewal, and the work ends with it as `late` where none is heard, a
-  write that never answers and one that holds the thread among them.
-- **Letting go.** `release` takes the `Held` only the holder has, and leaves
-  its file as `free`, which keeps the number. A `Held` that is dropped is
-  gone without a word.
-- **The fence.** `Held::fence` is the file's number. A holder whose machine
-  slept past its lifetime writes before it looks, and only what it writes to
-  can refuse it: `Fence::follows` is that rule.
-- `claim-std`'s `Marks` ties a presence to a lock on a file of its own, which
-  the system lets go of as the process ends. A process id is never asked
-  after, since the system hands it out again. A mark holds the machine's
-  name, and one of another machine, one that is not there and one on a file
-  system whose locks hold nobody off are unknown.
-- On a network disk the claim is as good as the step that makes a file only
-  where none is. `files-std` refuses where the file system has none, as NFS
-  under Linux, so the claim is refused there and never held twice.
-- What each refusal says is a message of the crate's catalog. A file's path
-  and a host's words are private in it.
-- Vectors under `vectors/claim/`, fuzz target `claim_read`. `testkit`'s
-  `FakePresence` stands in for a host. `claim-std` runs processes against
-  each other on Linux and on Windows, and kills one that holds the claim.
