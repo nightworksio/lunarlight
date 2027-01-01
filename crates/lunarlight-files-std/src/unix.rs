@@ -418,7 +418,7 @@ impl Stage {
         let named = (calls.fsync)(&self.here);
         self.way
             .and(named)
-            .map_err(|error| unflushed(path, error.into()))
+            .map_err(|error| unflushed(path, &error.into()))
     }
 
     /// Takes the hidden file away, which was for `path`.
@@ -501,7 +501,7 @@ fn removed(
         Err(Errno::NOENT) => return Ok(false),
         Err(error) => return Err(refused(path, error)),
     }
-    (calls.fsync)(&here).map_err(|error| unflushed(path, error.into()))?;
+    (calls.fsync)(&here).map_err(|error| unflushed(path, &error.into()))?;
     Ok(true)
 }
 

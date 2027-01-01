@@ -81,7 +81,7 @@ pub(super) fn created_new(
         return Ok(false);
     }
     way.and((calls.fsync)(&here))
-        .map_err(|error| unflushed(path, error.into()))?;
+        .map_err(|error| unflushed(path, &error.into()))?;
     Ok(true)
 }
 
@@ -168,7 +168,7 @@ pub(super) fn made_directory(
     // it here that would take them there.
     way.and(named)
         .and((calls.fsync)(&made))
-        .map_err(|error| unflushed(path, error.into()))?;
+        .map_err(|error| unflushed(path, &error.into()))?;
     Ok(true)
 }
 
@@ -271,7 +271,7 @@ pub(super) fn renamed(
     }
     way.and((calls.fsync)(&target))
         .and((calls.fsync)(&source))
-        .map_err(|error| unflushed(from, error.into()))?;
+        .map_err(|error| unflushed(from, &error.into()))?;
     Ok(true)
 }
 

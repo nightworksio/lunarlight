@@ -1173,7 +1173,7 @@ fn each_directory_made_on_the_way_is_flushed_in_its_own_and_one_that_was_there_i
     assert!(make("d/e"));
     assert_eq!(flushes.take(), ["", "d", "d/e"].map(number));
     assert!(!make("d/e"));
-    assert!(flushes.take().is_empty());
+    assert_eq!(flushes.take().len(), 0);
 }
 
 #[test]

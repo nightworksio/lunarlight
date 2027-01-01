@@ -228,7 +228,7 @@
 //! - **Windows' renames** replace: the standard library asks for that, and
 //!   has no safe call that does not. So a file made new and a file moved
 //!   take the hard link, which `CreateHardLinkW` makes on NTFS and refuses
-//!   where the name exists. FAT has none, and ReFS has none in its older
+//!   where the name exists. FAT has none, and `ReFS` has none in its older
 //!   versions: there the name is taken first, as it is for every directory.
 //!   A rename goes over an empty directory from Windows 10 1607 on, on a file system that knows
 //!   such a rename, NTFS among them: anywhere else a directory is not
@@ -670,7 +670,7 @@ fn unready(path: &Below, error: std::io::Error) -> FilesError {
 /// The refusal of a directory that was not flushed, the system saying
 /// `error`, once what is at `path` was put in its place or moved.
 #[cfg(unix)]
-fn unflushed(path: &Below, error: std::io::Error) -> FilesError {
+fn unflushed(path: &Below, error: &std::io::Error) -> FilesError {
     failed(
         FilesErrorKind::Unflushed,
         path,

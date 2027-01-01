@@ -261,13 +261,12 @@ impl Aside {
             way.push(segment.clone());
         }
         for segment in left {
-            way.push(match str::from_utf8(segment) {
-                Ok(text) => text.to_owned(),
-                Err(_) => {
-                    let named = (path.clone(), segment.to_vec());
-                    let made = || self.directory.staging("no-text");
-                    self.names.entry(named).or_insert_with(made).clone()
-                }
+            way.push(if let Ok(text) = str::from_utf8(segment) {
+                text.to_owned()
+            } else {
+                let named = (path.clone(), segment.to_vec());
+                let made = || self.directory.staging("no-text");
+                self.names.entry(named).or_insert_with(made).clone()
             });
             path = joined(&path, segment);
         }
