@@ -107,8 +107,8 @@ impl Scheduled {
         &self,
         name: &str,
         turns: &impl Turns,
-        clock: &FakeClock,
-        timer: &FakeTimer,
+        clock: &StoppedClock,
+        timer: &StoppedTimer,
         stop: impl Future<Output = ()>,
         notes: &Notes,
     ) {
@@ -580,8 +580,8 @@ impl Turns for Scripted {
 
 #[tokio::test]
 async fn a_run_another_process_takes_or_none_can_be_told_of_is_not_run_here() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let job = scheduled("tick", "* * * * *", &clock, stop, 1, DONE);
     let (notes, kept) = redacted();
@@ -614,7 +614,7 @@ async fn a_run_another_process_takes_or_none_can_be_told_of_is_not_run_here() {
 
 #[tokio::test]
 async fn a_process_that_slept_asks_whether_it_runs_by_the_clock_it_woke_to() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
     let (stop, told) = watch::channel(false);
     let job = scheduled("tick", "* * * * *", &clock, stop, 1, DONE);
     let (notes, _) = redacted();
@@ -641,8 +641,8 @@ async fn a_process_that_slept_asks_whether_it_runs_by_the_clock_it_woke_to() {
 
 #[tokio::test]
 async fn a_moment_another_process_runs_is_looked_at_again_a_minute_later() {
-    let clock = FakeClock::at(at("2026-01-01T00:00:30Z"));
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::at(at("2026-01-01T00:00:30Z"));
+    let timer = StoppedTimer::new(&clock);
     let (stop, told) = watch::channel(false);
     let runs: Runs = Arc::new(Mutex::new(Vec::new()));
     let (fired_at, seen) = (Arc::clone(&runs), clock.clone());
