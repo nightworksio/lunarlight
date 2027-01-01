@@ -837,6 +837,13 @@ under one prefix, at the instant the host's clock reads.
   and then each is moved: a directory that is not there whole, in one step,
   and one that is there gone into. A step refused after that moves back what
   was moved, but for a file the caller had written over.
+- That directory and the one above it are held open from when it is made, and
+  it stays its maker's alone. What is looked at, whose a directory is, what is
+  given and what has its mode changed, is used by the same handle on Unix, as
+  another may write the directory. The crate's README says what no call does
+  by a handle, and what Windows leaves open.
+- What is made goes to the owner of the deepest directory of the place that
+  was there, where `Kept::inheriting_owner` asks.
 - A sweep takes the hidden directory away once the newest in it is old. A
   name of its form is refused anywhere on a path that is written to.
 - Files and directories are made as `Kept::SHARED` says unless the caller
