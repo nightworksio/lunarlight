@@ -122,8 +122,9 @@ public struct Cassette: Sendable, CustomStringConvertible {
         return Cassette(
             try scrubbing {
                 try engine.made(handle, freedBy: lunarlight_cassette_free) { frame in
-                    lunarlight_cassette_scrubbed(
-                        frame.lend(handle), given, given.count, try frame.lend(credentials), &frame.handle,
+                    let listed = try frame.lend(credentials)
+                    return lunarlight_cassette_scrubbed(
+                        frame.lend(handle), given, given.count, listed.start, listed.count, &frame.handle,
                         &frame.failure)
                 }
             })

@@ -221,8 +221,9 @@ public struct Egress: Sendable {
         let given = JSON.object(members).bytes
         let credentials = dial.writes.credentials
         return try engine.step(handle) { frame in
-            lunarlight_egress_dialing(
-                frame.lend(handle), given, given.count, try frame.lend(credentials), &frame.buffer,
+            let listed = try frame.lend(credentials)
+            return lunarlight_egress_dialing(
+                frame.lend(handle), given, given.count, listed.start, listed.count, &frame.buffer,
                 &frame.task, &frame.failure)
         }
     }
@@ -245,8 +246,9 @@ public struct Egress: Sendable {
         let credentials = secrets.credentials
         let read = try await judged(resolve) {
             try engine.step(handle) { frame in
-                lunarlight_egress_opening(
-                    frame.lend(handle), given, given.count, try frame.lend(credentials), &frame.buffer,
+                let listed = try frame.lend(credentials)
+                return lunarlight_egress_opening(
+                    frame.lend(handle), given, given.count, listed.start, listed.count, &frame.buffer,
                     &frame.task, &frame.failure)
             }
         }

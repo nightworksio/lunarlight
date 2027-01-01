@@ -133,8 +133,9 @@ public struct IDTokenRules: Sendable, Redacting {
         let credentials = secrets.credentials
         let read = try refusing {
             try engine.json { frame in
-                lunarlight_openid_screen(
-                    given, given.count, try frame.lend(credentials), &frame.buffer, &frame.failure)
+                let listed = try frame.lend(credentials)
+                return lunarlight_openid_screen(
+                    given, given.count, listed.start, listed.count, &frame.buffer, &frame.failure)
             }
         }
         return try Screened(read: read)
@@ -152,8 +153,9 @@ public struct IDTokenRules: Sendable, Redacting {
         let credentials = secrets.credentials
         let made = try refusing {
             try engine.made(freedBy: lunarlight_id_token_free) { frame in
-                lunarlight_openid_check(
-                    given, given.count, try frame.lend(credentials), &frame.handle, &frame.failure)
+                let listed = try frame.lend(credentials)
+                return lunarlight_openid_check(
+                    given, given.count, listed.start, listed.count, &frame.handle, &frame.failure)
             }
         }
         return try IDToken(made: made)

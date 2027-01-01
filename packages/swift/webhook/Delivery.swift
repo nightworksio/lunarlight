@@ -76,8 +76,9 @@ public struct Delivery: Sendable, Redacting {
         let credentials = secrets.credentials
         return try refusing {
             try Verified { frame in
-                lunarlight_webhook_verify(
-                    given, given.count, body, body.count, try frame.lend(credentials), &frame.handle,
+                let listed = try frame.lend(credentials)
+                return lunarlight_webhook_verify(
+                    given, given.count, body, body.count, listed.start, listed.count, &frame.handle,
                     &frame.failure)
             }
         }
@@ -276,8 +277,9 @@ extension Delivery {
         let read: JSON
         do {
             read = try engine.json { frame in
-                lunarlight_webhook_sign(
-                    given, given.count, body, body.count, try frame.lend(credentials), &frame.buffer,
+                let listed = try frame.lend(credentials)
+                return lunarlight_webhook_sign(
+                    given, given.count, body, body.count, listed.start, listed.count, &frame.buffer,
                     &frame.failure)
             }
         } catch let said as EngineError where !said.isEveryones {

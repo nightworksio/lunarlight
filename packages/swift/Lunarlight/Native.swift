@@ -133,9 +133,10 @@ package final class Credential: Redacting {
     package var description: String { "Credential" }
 }
 
-/// A text that may be left out, lent as a pointer that is null where it is.
-package struct Lent {
-    package let start: UnsafePointer<UInt8>?
+/// A text or a list, lent as a pointer and a count: the pointer is null
+/// where a text is left out, and where a list is empty.
+package struct Lent<Element> {
+    package let start: UnsafePointer<Element>?
     package let count: Int
 }
 
@@ -210,7 +211,7 @@ package final class Frame {
 
     /// `bytes`, where there are any to lend: one that is empty is a text all
     /// the same, and its pointer is not null.
-    package func lend(optional bytes: [UInt8]?) -> Lent {
+    package func lend(optional bytes: [UInt8]?) -> Lent<UInt8> {
         guard let bytes else { return Lent(start: nil, count: 0) }
         let start = UnsafeMutablePointer<UInt8>.allocate(capacity: bytes.count + 1)
         start.initialize(repeating: 0, count: bytes.count + 1)
@@ -220,7 +221,7 @@ package final class Frame {
     }
 
     /// The same, of a text.
-    package func lend(optional text: String?) -> Lent { lend(optional: text.map { Array($0.utf8) }) }
+    package func lend(optional text: String?) -> Lent<UInt8> { lend(optional: text.map { Array($0.utf8) }) }
 
     /// `credential` as a handle of the library's, freed when the operation
     /// ends.
@@ -253,15 +254,15 @@ package final class Frame {
     }
 
     /// `credentials` as the list a request names each by its place in.
-    package func lend(_ credentials: [Credential]) throws -> LunarlightSecrets {
-        guard !credentials.isEmpty else { return LunarlightSecrets() }
+    package func lend(_ credentials: [Credential]) throws -> Lent<OpaquePointer?> {
+        guard !credentials.isEmpty else { return Lent(start: nil, count: 0) }
         let list = UnsafeMutablePointer<OpaquePointer?>.allocate(capacity: credentials.count)
         list.initialize(repeating: nil, count: credentials.count)
         lists.append(list)
         for (place, credential) in credentials.enumerated() {
             list[place] = try lend(credential)
         }
-        return LunarlightSecrets(ptr: list, len: credentials.count)
+        return Lent(start: list, count: credentials.count)
     }
 
     // MARK: What a call came to

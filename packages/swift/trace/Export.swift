@@ -60,8 +60,9 @@ public struct Endpoint: Sendable, Redacting {
         let made: Handle
         do {
             made = try engine.made(freedBy: lunarlight_trace_endpoint_free) { frame in
-                lunarlight_trace_endpoint_new(
-                    given, given.count, try frame.lend(credentials), &frame.handle, &frame.failure)
+                let listed = try frame.lend(credentials)
+                return lunarlight_trace_endpoint_new(
+                    given, given.count, listed.start, listed.count, &frame.handle, &frame.failure)
             }
         } catch let said as EngineError {
             throw try Misdirected(said) ?? said

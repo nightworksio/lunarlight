@@ -50,8 +50,9 @@ public struct Redactor: Sendable, CustomStringConvertible {
         let credentials = secrets.credentials
         self.handle = try refusing {
             try engine.made(freedBy: lunarlight_redactor_free) { frame in
-                lunarlight_redactor_new(
-                    given, given.count, try frame.lend(credentials), &frame.handle, &frame.failure)
+                let listed = try frame.lend(credentials)
+                return lunarlight_redactor_new(
+                    given, given.count, listed.start, listed.count, &frame.handle, &frame.failure)
             }
         }
     }

@@ -90,8 +90,9 @@ public struct Replay: Sendable, CustomStringConvertible {
         let credentials = secrets.credentials
         let read = try sending {
             try engine.json(handle) { frame in
-                lunarlight_replay_send(
-                    frame.lend(handle), given, given.count, try frame.lend(credentials), &frame.buffer,
+                let listed = try frame.lend(credentials)
+                return lunarlight_replay_send(
+                    frame.lend(handle), given, given.count, listed.start, listed.count, &frame.buffer,
                     &frame.failure)
             }
         }

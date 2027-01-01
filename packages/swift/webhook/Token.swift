@@ -57,8 +57,9 @@ public struct PushedToken: Sendable, Hashable {
         let credentials = secrets.credentials
         return try refusing {
             try Verified { frame in
-                lunarlight_webhook_verify_token(
-                    given, given.count, try frame.lend(credentials), &frame.handle, &frame.failure)
+                let listed = try frame.lend(credentials)
+                return lunarlight_webhook_verify_token(
+                    given, given.count, listed.start, listed.count, &frame.handle, &frame.failure)
             }
         }
     }
@@ -106,8 +107,9 @@ public struct Bot: Sendable, Hashable {
         let credentials = secrets.credentials
         let made = try refusing {
             try engine.made(freedBy: lunarlight_id_token_free) { frame in
-                lunarlight_webhook_check_bot_framework(
-                    given, given.count, try frame.lend(credentials), &frame.handle, &frame.failure)
+                let listed = try frame.lend(credentials)
+                return lunarlight_webhook_check_bot_framework(
+                    given, given.count, listed.start, listed.count, &frame.handle, &frame.failure)
             }
         }
         return try IDToken(made: made)

@@ -57,8 +57,9 @@ public struct Learned: Sendable, CustomStringConvertible {
         }
         var made = try refusing {
             try engine.made(freedBy: lunarlight_learned_free) { frame in
-                lunarlight_learned_new(
-                    given, given.count, options.shortest, try frame.lend(credentials), &frame.handle,
+                let listed = try frame.lend(credentials)
+                return lunarlight_learned_new(
+                    given, given.count, options.shortest, listed.start, listed.count, &frame.handle,
                     &frame.failure)
             }
         }
@@ -136,9 +137,10 @@ public struct Learned: Sendable, CustomStringConvertible {
         let given = text.pieces(into: &secrets).bytes
         let credentials = secrets.credentials
         try run { frame in
+            let listed = try frame.lend(credentials)
             try frame.done(
                 lunarlight_learned_sent(
-                    frame.lend(handle), given, given.count, try frame.lend(credentials), &frame.failure))
+                    frame.lend(handle), given, given.count, listed.start, listed.count, &frame.failure))
         }
     }
 

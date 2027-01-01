@@ -167,8 +167,9 @@ public struct Playlist: Sendable, Redacting {
         let credentials = secrets.credentials
         let read = try refusing {
             try engine.json { frame in
-                lunarlight_hls_read(
-                    bytes, bytes.count, given, given.count, try frame.lend(credentials), &frame.buffer,
+                let listed = try frame.lend(credentials)
+                return lunarlight_hls_read(
+                    bytes, bytes.count, given, given.count, listed.start, listed.count, &frame.buffer,
                     &frame.failure)
             }
         }
@@ -202,8 +203,9 @@ public struct Playlist: Sendable, Redacting {
         let credentials = lent.credentials
         return try refusing {
             try engine.text { frame in
-                lunarlight_hls_rewrite(
-                    bytes, bytes.count, options, options.count, given, given.count, try frame.lend(credentials),
+                let listed = try frame.lend(credentials)
+                return lunarlight_hls_rewrite(
+                    bytes, bytes.count, options, options.count, given, given.count, listed.start, listed.count,
                     &frame.buffer, &frame.failure)
             }
         }
