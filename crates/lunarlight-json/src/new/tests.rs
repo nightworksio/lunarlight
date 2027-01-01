@@ -104,6 +104,9 @@ fn numbers_are_equal_where_they_are_written_alike() {
     let hashed = RandomState::new();
     assert_eq!(hashed.hash_one(text), hashed.hash_one(whole));
     assert_eq!(hashed.hash_one(count), hashed.hash_one(whole));
+    let others = (8_u64..16).map(|other| hashed.hash_one(Number::from(other)));
+    let others = others.collect::<std::collections::BTreeSet<_>>();
+    assert!(others.len() > 1, "no two of them have one hash");
     assert_eq!(New::number("7").unwrap(), New::from(7_u8));
     assert_eq!(Number::read("1.50").written(), "1.50");
     // How long it is, and not what it says.
