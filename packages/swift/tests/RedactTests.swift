@@ -331,7 +331,7 @@ final class RedactTests: XCTestCase {
         // may, for as long as it may.
         let held = try Secret("a b", named: "PIN").only(to: "api.example.com")
             .expiring(at: Date(timeIntervalSince1970: 1_800_000_000))
-        let spelled = try [held.spelled("url")] + held.spellings(inEitherCase: true)
+        let spelled = try [held.spelled("base64")] + held.spellings(inEitherCase: true)
         for spelling in spelled {
             XCTAssertEqual(spelling.name, "PIN")
             XCTAssertEqual(spelling.bound, held.bound)
