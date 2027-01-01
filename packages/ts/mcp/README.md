@@ -85,6 +85,12 @@ Sampling, elicitation, roots, tasks, completion and authorization are not
 here. This package is TypeScript alone: a session is a few comparisons for
 each message, and the wasm module does not carry it.
 
+## What is the crate's alone
+
+- `typed`, which reads a tool's arguments into Rust's types, writes what it
+  gives from them and lists both by their schemas. A tool here is listed by
+  the schema it is given as text, and is called with its arguments as text.
+
 ## Lunarlight
 
 One of [Lunarlight](../../../README.md)'s independent components: take it
