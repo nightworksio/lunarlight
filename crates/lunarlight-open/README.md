@@ -32,6 +32,8 @@ What is here:
   not see. A machine with no display has none either, and one with no
   opener is told apart from one whose opener failed. Whoever asked prints
   the address in its place.
+- With the `problem` feature, which is off by default, each of the two
+  errors explains itself as a `lunarlight_problem::Problem`.
 
 ## What it waits for
 

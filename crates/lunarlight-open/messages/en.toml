@@ -33,3 +33,53 @@ message = "No browser was opened, as this machine has none that is known"
 [browser.failed]
 note = "It is said to whoever runs a command. The one that was asked is a browser."
 message = "No browser was opened, as the one that was asked did not"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.page.what]
+note = "The page is one of a program on this machine, shown in a browser. Its address is that of the page."
+message = "The address is no page of this machine's own."
+
+[explained.page.means]
+note = "The page is one of a program on this machine, shown in a browser."
+message = "No browser was asked to open it."
+
+[explained.page.unreadable]
+note = "The page is one of a program on this machine, shown in a browser. The address is an example, and stays as it is."
+message = "Write it as a URL, such as http://127.0.0.1:8080/."
+
+[explained.page.scheme]
+note = "The page is one of a program on this machine, shown in a browser. http and https are what an address begins with, and stay as they are."
+message = "Serve the page over http or https."
+
+[explained.page.login]
+note = "The page is one of a program on this machine, shown in a browser. A login is a name with or without a password, written in the address."
+message = "Leave the login out of the address."
+
+[explained.page.elsewhere]
+note = "The page is one of a program on this machine, shown in a browser. localhost is this machine's own name, and stays as it is."
+message = "Name a page at localhost or at a loopback address."
+
+[explained.browser.what]
+note = "It is said to whoever runs a command that shows a page in a browser."
+message = "No browser was opened."
+
+[explained.browser.means]
+note = "It is said to whoever runs a command that shows a page in a browser."
+message = "The page is not shown, and is at its address still."
+
+[explained.browser.remote]
+note = "It is said to whoever runs a command that shows a page in a browser. The port is the number in the page's address."
+message = "Forward the page's port to the machine you sit at, and open the address there."
+
+[explained.browser.no_display]
+note = "It is said to whoever runs a command that shows a page in a browser."
+message = "Open the address in a browser that can reach this machine."
+
+[explained.browser.no_opener]
+note = "It is said to whoever runs a command that shows a page in a browser."
+message = "Open the address in a browser yourself, or install one that opens pages for other programs."
+
+[explained.browser.failed]
+note = "It is said to whoever runs a command that shows a page in a browser."
+message = "Open the address in a browser yourself."
