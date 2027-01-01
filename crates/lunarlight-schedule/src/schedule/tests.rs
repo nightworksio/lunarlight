@@ -127,3 +127,13 @@ fn a_schedule_shows_what_it_was_made_of() {
     assert_eq!(made.cron(), &Cron::parse("0 0 * * *").unwrap());
     assert_eq!(made.zone(), &TimeZone::UTC);
 }
+
+#[test]
+fn the_first_minute_there_is_is_passed_over_where_it_begins_before_any_instant() {
+    // The first instant is within a minute that begins before it.
+    assert_ne!(Timestamp::MIN.as_second().rem_euclid(60), 0);
+    let first = schedule("* * * * *", "UTC").next_after(Timestamp::MIN);
+    let second = Timestamp::MIN.as_second();
+    let next = second - second.rem_euclid(60) + 60;
+    assert_eq!(first.map(Timestamp::as_second), Some(next));
+}
