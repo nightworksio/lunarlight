@@ -256,7 +256,7 @@ What is here:
 A Moth application runs a job by either with `App::schedule`:
 [scheduled jobs](../moth/routing.md#scheduled-jobs). See the
 [crate README](../../crates/lunarlight-schedule/README.md),
-[the spec](../spec/l1-formats.md) and [`vectors/schedule`](../../vectors/schedule).
+[the spec](../spec/l1.md) and [`vectors/schedule`](../../vectors/schedule).
 
 ## `ical`
 

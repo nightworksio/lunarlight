@@ -332,7 +332,7 @@ assert_eq!(lines.line(3).map(|line| line.content), Some(22..27));
 ```
 
 See the [crate README](../../crates/lunarlight-lines/README.md) and
-[the spec](../spec/l0.md).
+[the spec](../spec/l0-text.md).
 
 ## `merge`
 
