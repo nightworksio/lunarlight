@@ -96,7 +96,7 @@ A recipient one provider refused is offered to no other.
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_mailer::{Api, Apis, Mail, Mailbox, Mailer};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered};
+use lunarlight_testkit::{StoppedClock, FakeRandom, ScriptedHttp, answered};
 
 const POSTMARK: &str = "https://api.postmarkapp.com/email";
 let json = Headers::received([("Content-Type", "application/json")]);
@@ -142,7 +142,7 @@ timer.
 ```rust
 use lunarlight_mailer::{Auth, Mailbox, Mailer, Opening, Smtp};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeRandom, ScriptedDialer, StoppedClock, StoppedTimer};
+use lunarlight_testkit::{StoppedClock, FakeRandom, StoppedTimer, ScriptedDialer};
 
 let password = Secret::named("SMTP_PASSWORD", "app-password".to_owned());
 let server = Smtp::new("smtp.notes.example", Opening::StartTls, "app.notes.example")?
