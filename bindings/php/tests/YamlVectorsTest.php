@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Tests\Support\VectorsTestCase;
