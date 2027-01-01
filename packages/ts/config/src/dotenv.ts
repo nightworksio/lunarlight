@@ -48,6 +48,9 @@ interface Entry {
  * with `export ` before it or not, and a key of letters and digits of any script, `_`, `.`, `-`,
  * `[` and `]`, as Compose reads it. A line of a key alone is a setting too, whose value Compose
  * takes from the environment it runs in. Every other line is kept as it is and read as nothing.
+ *
+ * An edit reads the whole file again, within its limits, so that the place of everything after it
+ * is right. Each takes as long as `read` does, however little it changes.
  */
 export class Dotenv {
     readonly #limits: Limits;

@@ -33,6 +33,9 @@ import type { PhpValue } from './php-value.ts';
  * file's strings are in, single where as many are in each, or in double quotes where it holds a
  * control character but the tab. An array is written as the one it goes into is, on lines of their
  * own where that array's elements are, and on one line otherwise.
+ *
+ * An edit reads the whole file again, within its limits, so that the place of everything after it
+ * is right. Each takes as long as `read` does, however little it changes.
  */
 export class Php {
     readonly #limits: Limits;

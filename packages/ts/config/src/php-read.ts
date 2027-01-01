@@ -141,8 +141,7 @@ class Open {
 /** @internal The array `text` returns. */
 export function readArray(text: string): PhpArray {
     const scan = new Scan(text);
-    const small = lower(text);
-    const tag = small.indexOf('<?php');
+    const tag = text.search(/<\?php/iu);
     if (tag < 0) {
         throw new Refusal('php_no_array', 0);
     }
@@ -158,7 +157,7 @@ export function readArray(text: string): PhpArray {
         // `$return` and `->return` are names of PHP's own, and no statement.
         const before = text[at - 1];
         const own = before === '$' || before === '>' || before === ':';
-        if (depth === 0 && !own && small.slice(at, end) === 'return') {
+        if (depth === 0 && !own && lower(text.slice(at, end)) === 'return') {
             return returned(scan, end);
         }
         depth = deeper(depth, character, at);
