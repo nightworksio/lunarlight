@@ -428,9 +428,7 @@ test('a token holds from when it is issued until it expires, give or take the le
         expect(answer, JSON.stringify(changes)).toBe(expected);
     }
     // A clock that is no time reads the earliest instant, before which every token is valid.
-    expect(await timing(signed(), { clock: { now: () => new Date(Number.NaN) } })).toBe(
-        'not_yet',
-    );
+    expect(await timing(signed(), { clock: { now: () => new Date(Number.NaN) } })).toBe('not_yet');
 });
 
 test('a token accepted past the last instant there is is accepted until then', async () => {
