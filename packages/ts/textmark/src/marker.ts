@@ -9,6 +9,9 @@ import { textOf, utf8 } from '@nightworksio/lunarlight-shared';
  */
 export const LEAD = '\u200C';
 
+/** The longest name, in bytes of UTF-8. A gettext catalog names a text by its source, which may be a paragraph. */
+export const MOST_NAME = 4096;
+
 /** How many characters check a name. */
 export const CHECKED = 4;
 
@@ -57,8 +60,8 @@ function escaped(name: string): string {
 
 /**
  * The name `held` and `checked` say, what a marker before a text has between its first and its last
- * character. None where the check is another name's, or the name is written otherwise than
- * {@link start} writes it.
+ * character. None where the check is another name's, where the name is longer than
+ * {@link MOST_NAME}, or where it is written otherwise than {@link start} writes it.
  */
 export function named(held: string, checked: string): string | undefined {
     const bytes = Array.from(held.matchAll(/%([\dA-F]{2})|[^]/g), ([sign, digits]) =>
@@ -66,7 +69,11 @@ export function named(held: string, checked: string): string | undefined {
     );
     const name = textOf(Uint8Array.from(bytes));
     const same =
-        name !== undefined && name !== '' && escaped(name) === held && check(name) === checked;
+        bytes.length <= MOST_NAME &&
+        name !== undefined &&
+        name !== '' &&
+        escaped(name) === held &&
+        check(name) === checked;
     return same ? name : undefined;
 }
 

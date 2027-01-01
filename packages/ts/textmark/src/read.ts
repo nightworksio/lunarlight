@@ -24,8 +24,9 @@ export interface Mark {
 
 /**
  * What is wrong with a marker, by the name it has in every language: `cut`, a part of it is missing;
- * `changed`, it begins and ends as a marker does, and what it holds is not what its check says; and
- * `unstarted`, it is the marker after a text, and the one before it is not there.
+ * `changed`, it begins and ends as a marker does, and what it holds is not what its check says, or
+ * names more than `MOST_NAME` bytes; and `unstarted`, it is the marker after a text, and the one
+ * before it is not there.
  */
 export type FaultKind = 'cut' | 'changed' | 'unstarted';
 
