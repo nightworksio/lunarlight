@@ -329,7 +329,9 @@ final class ScheduleClassesTest extends TestCase
             [$refused->reason, $refused->reason(), $refused->kind(), $refused->field],
         );
         $said = $refused->said();
-        self::assertSame('schedule.kind.' . $reason->value, $said['id'] ?? null);
+        // A text too long is refused in the words every reader shares.
+        $id = $reason === Reason::TooLong ? 'said.refused.text_too_long' : 'schedule.kind.' . $reason->value;
+        self::assertSame($id, $said['id'] ?? null);
         self::assertSame(
             $field === null ? null : ['id' => 'schedule.field.' . $field->value, 'arguments' => []],
             $said['arguments']['field'] ?? null,
