@@ -1480,6 +1480,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-bytes",
  "lunarlight-calendar",
+ "lunarlight-named",
  "lunarlight-said",
 ]
 

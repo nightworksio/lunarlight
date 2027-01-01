@@ -135,3 +135,13 @@ fn a_restriction_has_its_name() {
     assert_eq!(Restricted::Region.name(), "region");
     assert_eq!(Restricted::Company.name(), "company");
 }
+
+#[test]
+fn what_gs1_keeps_out_of_open_trade_is_read_back_by_its_name() {
+    assert_eq!(Restricted::ALL, [Restricted::Region, Restricted::Company]);
+    for restricted in Restricted::ALL {
+        assert_eq!(Restricted::named(restricted.name()), Some(restricted));
+    }
+    assert_eq!(Restricted::named("Region"), None);
+    assert_eq!(Restricted::nearest("company_"), Some(Restricted::Company));
+}

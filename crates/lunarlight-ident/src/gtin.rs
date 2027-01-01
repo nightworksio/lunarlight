@@ -22,33 +22,24 @@ pub struct Gtin {
 /// GTIN-14.
 pub const GTIN_LENGTHS: [usize; 4] = [8, 12, 13, 14];
 
-/// The kinds of number GS1 keeps out of open trade, for a store or a
-/// company to give its own items, and which therefore name no item outside
-/// it.
-///
-/// GS1 calls them Restricted Circulation Numbers. A shop prints one on what
-/// it weighs or prices itself, with the weight or the price in the digits,
-/// and the same number is another item in the next shop: a list of
-/// products that matches a scan by its GTIN keeps these apart.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Restricted {
-    /// Within a region, as the GS1 Member Organisation there sets out:
-    /// prefixes `02` and `20` to `29`.
-    Region,
-    /// Within one company, which numbers its own items with them: prefix
-    /// `04`, and a GTIN-8's `0` and `2`.
-    Company,
-}
-
-impl Restricted {
-    /// Its name, in `snake_case`, the same in every language.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Region => "region",
-            Self::Company => "company",
-        }
+lunarlight_named::set! {
+    /// The kinds of number GS1 keeps out of open trade, for a store or a
+    /// company to give its own items, and which therefore name no item outside
+    /// it.
+    ///
+    /// GS1 calls them Restricted Circulation Numbers. A shop prints one on what
+    /// it weighs or prices itself, with the weight or the price in the digits,
+    /// and the same number is another item in the next shop: a list of
+    /// products that matches a scan by its GTIN keeps these apart.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    #[non_exhaustive]
+    pub enum Restricted {
+        /// Within a region, as the GS1 Member Organisation there sets out:
+        /// prefixes `02` and `20` to `29`.
+        Region = "region",
+        /// Within one company, which numbers its own items with them: prefix
+        /// `04`, and a GTIN-8's `0` and `2`.
+        Company = "company",
     }
 }
 
