@@ -2,7 +2,7 @@
 // read, and edited a value at a time with every other character as it was, as the Rust crate's
 // `Php` edits one.
 
-import { bytesBefore, placed, utf8 } from '@nightworksio/lunarlight-shared';
+import { bytesBefore, placed, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
@@ -64,7 +64,7 @@ export class Php {
             return new Php(text, readArray(text), limits);
         } catch (error) {
             // The reader refuses a file with nothing but a `Refusal`.
-            const refusal = error as Refusal;
+            const refusal = thrownAs(error, Refusal);
             const place = placed(utf8(text), bytesBefore(text, refusal.at));
             throw refusal.reason === 'too_deep'
                 ? ConfigError.bound('too_deep', MOST_DEPTH, place)
@@ -184,7 +184,7 @@ export class Php {
             text = edit(new Edit(new Layout(this.#text), this.#root, this.#limits.mostBytes()));
         } catch (error) {
             // An edit refuses with nothing but an `EditRefusal`.
-            throw this.#refusal(error as EditRefusal);
+            throw this.#refusal(thrownAs(error, EditRefusal));
         }
         if (text === undefined) {
             return;
@@ -194,7 +194,7 @@ export class Php {
             made = Php.read(text, this.#limits);
         } catch (error) {
             // A file an edit makes is refused only for its bounds, which name no path.
-            throw (error as ConfigError).about(path);
+            throw thrownAs(error, ConfigError).about(path);
         }
         this.#text = made.#text;
         this.#root = made.#root;

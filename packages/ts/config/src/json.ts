@@ -1,11 +1,11 @@
 // A value at a path of a JSON file, read and set as the json package reads and edits one: a step is a
 // key of an object, or the index of an item where the path has reached an array.
 
-import { columnOf, stepIndex, utf8 } from '@nightworksio/lunarlight-shared';
+import { columnOf, stepIndex, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     DEPTH,
     type Document,
-    type JsonError,
+    JsonError,
     Limits as JsonLimits,
     NewValue,
     type Node,
@@ -84,7 +84,7 @@ function refusing<T>(text: string, limits: Limits, run: () => T): T {
         return run();
     } catch (error) {
         // The json package refuses a text, and an edit of one, with nothing but a `JsonError`.
-        const refused = error as JsonError;
+        const refused = thrownAs(error, JsonError);
         if (refused.kind === 'too_large' || refused.kind === 'too_deep') {
             const { at, line } = refused;
             const column = columnOf(utf8(text), at, true);
