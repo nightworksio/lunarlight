@@ -22,6 +22,11 @@
           "required": [
             "lower_hex"
           ]
+        },
+        {
+          "required": [
+            "decimal"
+          ]
         }
       ],
       "type": "object"
