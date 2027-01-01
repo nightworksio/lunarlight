@@ -203,7 +203,8 @@ application log a warning that names the job, and says so in its documentation.
 | A native process, `Host` | held in the ledger's `lunarlight_wakes` before the answer is sent; at its instant one of the processes that share the database runs it | where it could not be written, or a run that took it is cut |
 | A native process, `Server` | kept in memory, run at its instant | as the process ends, and named in its notes at a stop |
 | Azure Functions | as `Server`, in the handler's process | as the platform ends the process |
-| Fetch, `moth-fetch` | handed to `wake(job, at)`; where none is, run at its instant within `waitUntil` | as the runtime ends |
+| Fetch, `moth-fetch` | handed to `wake(job, at)`, whose promise is waited for before the answer is sent; where none is, run at its instant within `waitUntil` | where `wake` could not keep it; where none is, as the runtime ends |
+| Fetch, a Durable Object of `object.js` | kept in the object's storage before the answer is sent, and run by its alarm | where it could not be written, or failed seven times |
 | Cloudflare Workers | run at its instant within the event's `waitUntil` | as the isolate ends |
 | Spin | held in the ledger before the answer is sent; run at the first tick at or after its instant | where it could not be written, or the component has no cron trigger |
 | Any host of `wasi:http` | not run: the component waits for no instant past its answer | always |
@@ -212,7 +213,7 @@ application log a warning that names the job, and says so in its documentation.
 
 - **Every instant is kept.** Two wakes of one job are each run, and a later one
   takes no earlier one's place. Two of one instant are one where a host keeps
-  them, in a native process and on Spin.
+  them, in a native process, on Spin and in a Durable Object of `object.js`.
 - **An instant that has passed** is run at once, for the instant it was left at;
   one far ahead is waited for, the clock read again on the way.
 - **A run does what each wake that has come asks for**, where a host keeps them,
@@ -226,6 +227,10 @@ application log a warning that names the job, and says so in its documentation.
 - **At most once.** A run that fails, or is cut as its process ends, is not run
   again for its wake, and wakes nothing. A job of a moment is run again at the
   next look, for as long as its moment stays where it was.
+- **Again, in a Durable Object** of `object.js`: a job that fails, or whose
+  object was let go of as it ran, is run again after two seconds and then after
+  waits that double, six times at most, as the platform fires an alarm whose work
+  failed. So it runs at least once, and may run twice.
 - **So many.** A job has at most 1,024 wakes waiting in a ledger or a native
   process, and one more is not kept, which the host logs. A host with a ledger
   lets go of those of a job the application has not, a day after they came.
@@ -234,7 +239,8 @@ application log a warning that names the job, and says so in its documentation.
 A runtime of Fetch keeps an isolate going for a bounded time after its answer,
 so a job whose instant is further off than that is cut with no word, and each
 wake is a run of its own. One that must run then is set where the platform keeps
-it: a Durable Object's alarm, or a job of the schedule.
+it: a Durable Object's alarm, which `object.js` of `moth-fetch` keeps every wake
+by, the earliest first, or a job of the schedule.
 
 The shared suite asks it of each host that runs one at its instant, through
 `conformance::waking` and the suite's `waking`, and `wakingLeft` for left work.

@@ -286,7 +286,8 @@ serve!(build);
 ```
 
 The crate's `fetch.js` is imported by the runtime's main module, and its
-`node.js` serves the module in Node:
+`node.js` serves the module in Node. `host(app, ports)` is one application:
+call it once for each set of ports, and keep what it answers:
 
 ```text
 import { readFileSync } from "node:fs";
@@ -306,6 +307,11 @@ Each request is handed in with `given`: `client`, who sent it,
 `wake(job, at)`, which a job the answer or a job wakes is handed to. Where no
 `waitUntil` is handed in, one that logs what the work threw is; where no
 `wake` is, the job runs at its instant within `waitUntil`.
+
+On a Worker, `object.js` is the class of a Durable Object that keeps the
+jobs that were woken and runs each by its alarm, and `waker(env.WAKES)` the
+`wake` that leaves one with it. A job that fails is run again, six times at
+most, so it is one that may run twice.
 
 The runtime has no cron of the application's own: `jobs()` names each
 job with its period, `run(job, at)` runs one, and `every(served)` runs

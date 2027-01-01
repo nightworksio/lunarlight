@@ -1,7 +1,8 @@
 // Builds the example `conformance_fetch`, the application every host is held to, into
 // one module, serves it as a Worker inside workerd through this crate's fetch.js, the
 // same module Node serves, and asks it the shared suite of vectors/moth/hosts/ over
-// HTTP, then for the ports a Worker hands in; prints that it conforms, or each answer
+// HTTP, then for the ports a Worker hands in and the jobs a Durable Object of object.js
+// runs by its alarm; prints that it conforms, or each answer
 // that was not the one its case expects.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, as
@@ -12,7 +13,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { conform, leaving, listening, Lost, onFreePort, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, Lost, onFreePort, overHttp, said, waking } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
 
@@ -31,7 +32,9 @@ const wasm = JSON.parse(built.match(/"[^"]*conformance_fetch\.wasm"/)[0]);
 // FixedLengthStream, as moth-workers' tests hold a Worker to.
 const main = `import * as app from "./app.js";
 import module from "./app_bg.wasm";
+import { DurableObject } from "cloudflare:workers";
 import { host } from "./fetch.js";
+import { object, waker } from "./object.js";
 
 app.initSync({ module });
 
@@ -43,12 +46,16 @@ const portsOf = (env) => ({
   pipe: (length) => new FixedLengthStream(length),
 });
 
+// The jobs an answer woke, kept by an object, whose own application runs them.
+export class Woken extends object(DurableObject, app, portsOf) {}
+
 let served;
 export default {
   fetch: (request, env, ctx) => {
     served ??= host(app, portsOf(env));
     return served.fetch(request, {
       waitUntil: (work) => ctx.waitUntil(work),
+      wake: waker(env.WAKES),
       client: request.headers.get("cf-connecting-ip") ?? undefined,
     });
   },
@@ -73,11 +80,13 @@ try {
       modules: [
         { type: "ESModule", path: "main.js", contents: main },
         { type: "ESModule", path: "fetch.js", contents: readFileSync(join(crate, "fetch.js"), "utf8") },
+        { type: "ESModule", path: "object.js", contents: readFileSync(join(crate, "object.js"), "utf8") },
         { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
         { type: "CompiledWasm", path: "app_bg.wasm", contents: readFileSync(join(out, "app_bg.wasm")) },
         ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
       ],
       bindings: { REGION: "eu-west", TOKEN: "hunter2" },
+      durableObjects: { WAKES: { className: "Woken", useSQLite: true } },
       compatibilityDate: "2026-07-01",
       cf: false,
       handleRuntimeStdio(...outputs) {
@@ -109,6 +118,8 @@ try {
     const probed = await get("/ports");
     const told = "Ports { .. }\npacks true\nunbound ai unbound: no port `ai` was handed in\nunbound streams unbound: no port `streams` was handed in\nunbound sql(d1) unbound: no port `sql(d1)` was handed in\nunbound sql(pg) unbound: no port `sql(pg)` was handed in\nunbound kv(deno) unbound: no port `kv(deno)` was handed in\nunported unbound true: no port `connect` was handed in\nunbound secret(LATER) unbound: no port `secret(LATER)` was handed in\nunbound secret(REFUSED) unbound: no port `secret(REFUSED)` was handed in";
     if (probed.body !== told) failures.push(`each other port a Worker hands in: ${probed.status} ${JSON.stringify(probed.body)}`);
+    // The jobs an answer and a job wake, kept by the object and run by its alarm.
+    failures.push(...(await waking(send, () => log)));
     said(failures);
   } finally {
     await worker.dispose();

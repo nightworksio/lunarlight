@@ -227,14 +227,65 @@ answered. A Worker is told of no stop, so the deadline is what ends it.
 A handler that leaves a job to be run later puts a
 `Wake` on its
 answer, and a job answers one: the name of a job of the application's and the
-instant it is to run at. The host hands it to `given.wake(job, at)`, a Durable
-Object's alarm on a Worker say, and where none is handed in waits until that
-instant within `given.waitUntil`, and then fires the job, and so the one that
-wakes in its turn.
+instant it is to run at. The host hands it to `given.wake(job, at)`. Where
+that answers a promise, the event is answered once it settled, so what a
+client was told of is kept; one that is refused is a line on the console.
 
-One whose instant has passed is fired at once. Each wake is a run of its own,
-one that fails is not run again, and a runtime that ends before the instant
-loses it with no word. What keeps wakes longer is the `wake` you hand in.
+Where no `wake` is handed in, the host waits until that instant within
+`given.waitUntil`, and then fires the job, and so the one that wakes in its
+turn. One whose instant has passed is fired at once. Each wake is a run of
+its own, one that fails is not run again, and a runtime that ends before the
+instant loses it with no word. What keeps wakes longer is the `wake` you hand
+in.
+
+## A Durable Object that keeps them
+
+`OBJECT`, `object.js`, is the class of a Durable Object whose alarm runs
+the jobs that were woken, and the `wake` that leaves one with it:
+
+```text
+import { DurableObject } from "cloudflare:workers";
+import { host } from "./fetch.js";
+import { object, waker } from "./object.js";
+
+// `WAKES` is the binding of the class, its `class_name` `Woken`.
+export class Woken extends object(DurableObject, app, (env, ctx) => portsOf(env)) {}
+
+let served;
+export default {
+  fetch: (request, env, ctx) => {
+    served ??= host(app, portsOf(env));
+    return served.fetch(request, { waitUntil: (work) => ctx.waitUntil(work), wake: waker(env.WAKES) });
+  },
+};
+```
+
+Each object is served by an application of its own, built with the ports
+the last argument makes, of the object's `ctx.storage` too. `waker` leaves
+every job with the one object named `wakes`, or the name it is given. A
+request sent on to the object is answered by its application, and what
+that answer wakes is kept there.
+
+Each wake is kept in the object's storage, and the alarm set for the
+earliest:
+
+- **Two wakes** are each run at their instant, whichever was left first. Two
+  of one job for one instant are one, and those of a job that came meanwhile
+  are one run, for the last of them.
+- **One in the past** is run at once, for the instant it was left at.
+- **A job that fails** is run again after two seconds, and then after waits
+  that double, six times at most, as the platform fires an alarm again.
+  It holds no other job back meanwhile. One given up on is a line on the
+  console that names it.
+- **Jobs that are due together** run one after another, the earliest first.
+- **An alarm that throws**, as one whose storage is down, is fired again by
+  the platform the same way, and its wakes stay. After its last retry they
+  wait until another is left, and a line says so.
+- **An object let go of** before an instant is made again by its alarm, and
+  runs what it kept. One let go of as a job runs has that job run again, as
+  one that failed.
+
+So a job that is woken runs at least once, and is one that may run twice.
 
 ## Scheduled jobs
 
