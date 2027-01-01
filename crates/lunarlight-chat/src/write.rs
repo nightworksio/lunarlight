@@ -13,7 +13,8 @@ use crate::button::{self, Button};
 use crate::mention::{Mention, Whom};
 
 use crate::answer::MOST_ID_BYTES;
-use crate::target::{ArchiveAfter, Target, Way};
+use crate::status;
+use crate::target::{ArchiveAfter, Statuses, Target, Way};
 use crate::thread::{Head, Text};
 use crate::vendor::Vendor;
 
@@ -214,7 +215,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
                 .filter(|_| first)
                 .map_or("", |(url, _)| url.as_str());
             let status = parted(&[&target.unclaimed(&status), link], BREAK);
-            mastodon(target, &status, writing)
+            mastodon(&target.statuses, &status, writing)
         }
         Vendor::Ntfy => ntfy(target, head, &notice(head, part, first), first),
         Vendor::Gotify => gotify(target, head, &notice(head, part, first), first),
@@ -789,32 +790,14 @@ fn escaped_within(text: &str, most: usize) -> String {
     format!("{}{ending}", graphemes_within(text, room, escaped))
 }
 
-/// A Mastodon status: its text, its language and its warning where they
-/// are named, who sees it, and for a later one the status it replies to.
-///
-/// An edit says its text, its language and its warning, empty where there
-/// is none so that a warning taken away is gone; who sees a status and what
-/// it replies to are not edited
-/// (<https://docs.joinmastodon.org/methods/statuses/#edit>).
-fn mastodon(target: &Target, status: &str, writing: Writing<'_>) -> String {
-    let statuses = &target.statuses;
-    let edit = matches!(writing, Writing::Edit(_));
-    let mut members = vec![("status", New::String(status))];
-    if let Some(language) = statuses.language_code() {
-        members.push(("language", New::String(language)));
+/// A Mastodon status of a post: posted, a later one in reply to the one
+/// before it, or edited, with the empty warning that takes one away where
+/// the post has none.
+fn mastodon(statuses: &Statuses, text: &str, writing: Writing<'_>) -> String {
+    match writing {
+        Writing::Post(ids) => status::post_body(statuses, text, ids.before.as_deref()),
+        Writing::Edit(_) => status::edit_body(statuses, text, Some("")),
     }
-    match statuses.content_warning() {
-        Some(warning) => members.push(("spoiler_text", New::String(warning))),
-        None if edit => members.push(("spoiler_text", New::String(""))),
-        None => {}
-    }
-    if !edit {
-        members.push(("visibility", New::String(statuses.seen_by().name())));
-    }
-    if let Some(before) = &writing.ids().before {
-        members.push(("in_reply_to_id", New::String(before)));
-    }
-    New::Object(members).compact()
 }
 
 /// An ntfy notice: the topic, the title and the link it opens for the
@@ -909,15 +892,14 @@ pub(crate) fn counted(target: &Target, head: &Head, part: &Text, first: bool) ->
             .count(BREAK)
             .saturating_add(Measure::Graphemes.count(link).max(url))
     });
-    status_counted(target, &text).saturating_add(link)
+    status_counted(&target.statuses, &text).saturating_add(link)
 }
 
 /// A Mastodon status of `text`, as [`counted`] counts one: the graphemes
-/// of the account's warning and of `text`, with
+/// of the warning of `statuses` and of `text`, with
 /// [`Statuses::url_length`](crate::Statuses::url_length) more for each web
 /// address in it, which is never less than Mastodon's count.
-pub(crate) fn status_counted(target: &Target, text: &str) -> usize {
-    let statuses = &target.statuses;
+pub(crate) fn status_counted(statuses: &Statuses, text: &str) -> usize {
     let lower = text.to_ascii_lowercase();
     let addresses = ["http://", "https://"]
         .iter()

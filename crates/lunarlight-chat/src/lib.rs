@@ -119,6 +119,9 @@
 //!   or quoting it, as [`Noting`] says, and [`Target::note_written`] a
 //!   line already [`Written`] as Slack, a Discord bot or a Matrix room
 //!   shows one, as it is written.
+//! - A Mastodon status whose text is written already is a
+//!   [`WrittenStatus`], posted or a reply ([`Target::status_written`]) and
+//!   edited ([`Target::status_rewritten`]) as it is written.
 //! - A Discord webhook writes a post's marker on its link where it is
 //!   asked to ([`Target::marking_links`]), for a bot that reads the
 //!   channel to find.
@@ -256,6 +259,7 @@ mod request;
 mod room;
 mod server;
 mod standing;
+mod status;
 #[cfg(test)]
 mod tables;
 mod target;
@@ -303,6 +307,7 @@ pub use post::Post;
 pub use room::{HistoryVisibility, JoinRule, JoinRules, Power, PowerLevels, RoomAct};
 pub use server::StatusLimits;
 pub use standing::Standing;
+pub use status::WrittenStatus;
 pub use target::{
     ArchiveAfter, DISCORD_API, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES, Statuses, Target, Tone,
     Visibility,

@@ -53,6 +53,17 @@ impl Statuses {
         }
     }
 
+    /// The same, each status shown behind `warning` as it is written, its
+    /// white space untouched: for a caller whose warnings are written
+    /// already. One of no character is none.
+    #[must_use]
+    pub fn warning_written(self, warning: &str) -> Self {
+        Self {
+            warning: (!warning.is_empty()).then(|| warning.to_owned()),
+            ..self
+        }
+    }
+
     /// The same, on a server that counts a web address as `characters`,
     /// its `characters_reserved_per_url`.
     #[must_use]

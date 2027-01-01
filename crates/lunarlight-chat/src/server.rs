@@ -99,7 +99,7 @@ impl Target {
     }
 
     /// The base of a Mastodon account's server.
-    fn mastodon_server(&self) -> Result<&str, Error> {
+    pub(crate) fn mastodon_server(&self) -> Result<&str, Error> {
         match (&self.way, self.vendor) {
             (Way::Server { base, .. }, Vendor::Mastodon) => Ok(base),
             _ => Err(Error::of(Kind::Unsupported, self.vendor)),

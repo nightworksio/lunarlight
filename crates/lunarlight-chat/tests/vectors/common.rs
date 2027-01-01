@@ -123,6 +123,7 @@ pub(crate) struct Written {
     visibility: Option<String>,
     language: Option<String>,
     warning: Option<String>,
+    warning_written: Option<String>,
     url_length: Option<usize>,
 }
 
@@ -234,7 +235,7 @@ pub(crate) fn vendor(name: &str) -> Vendor {
     }
 }
 
-fn statuses(written: Option<Written>) -> Result<Statuses, Error> {
+pub(crate) fn statuses(written: Option<Written>) -> Result<Statuses, Error> {
     let Some(written) = written else {
         return Ok(Statuses::new());
     };
@@ -252,6 +253,9 @@ fn statuses(written: Option<Written>) -> Result<Statuses, Error> {
     }
     if let Some(warning) = written.warning {
         statuses = statuses.warning(&warning);
+    }
+    if let Some(warning) = written.warning_written {
+        statuses = statuses.warning_written(&warning);
     }
     if let Some(length) = written.url_length {
         statuses = statuses.counting_urls_as(length);
