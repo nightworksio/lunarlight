@@ -4,9 +4,9 @@ state = "reviewed"
 source = "64e7fabd5836fa4a"
 
 [opened]
-message = "onverwachte ): `)`"
+message = "onverwachte ): `{$written}`"
 state = "reviewed"
-source = "cbaba37b17984f15"
+source = "f288a9e4ebd86fca"
 
 [nested]
 message = "ongeldige herhaling van een herhaling: `{$written}`"
