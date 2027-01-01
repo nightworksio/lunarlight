@@ -178,15 +178,35 @@ fn a_libretranslate_key_is_in_its_sealed_body() {
         .unwrap();
     let (request, body) = sent(&api, &hello(), false);
     assert_eq!(url(&request), "http://localhost:5000/translate");
+    assert_eq!(body.get("api_key"), None);
     assert_eq!(
-        body,
+        serde_json::from_slice::<Value>(&request.body).unwrap(),
         json!({ "q": ["Hello"], "source": "auto", "target": "de", "format": "text", "api_key": "test-key" })
     );
     assert!(request.sealed);
+    assert!(!format!("{request:?}").contains("test-key"));
     let open = Api::libretranslate("http://localhost:5000").unwrap();
     let (request, body) = sent(&open, &hello(), false);
     assert!(!request.sealed);
-    assert_eq!(body.get("api_key"), None);
+    assert_eq!(request.body, body.to_string().into_bytes());
+}
+
+#[test]
+fn a_libretranslate_key_goes_to_the_hosts_it_is_bound_to_alone() {
+    let bound = || {
+        Secret::<String>::named("TRANSLATE_KEY", "test-key")
+            .only_to(["translate.example"])
+            .unwrap()
+    };
+    let at = |base: &str| {
+        let api = Api::libretranslate(base).unwrap().key(bound()).unwrap();
+        sent(&api, &hello(), false).0
+    };
+    assert_eq!(at("https://translate.example").misdirected(), None);
+    let elsewhere = at("https://translate.other.example");
+    let refused = elsewhere.misdirected().unwrap();
+    assert_eq!(refused.secret(), Some("TRANSLATE_KEY"));
+    assert_eq!(refused.host(), Some("translate.other.example"));
 }
 
 fn answered(
