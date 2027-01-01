@@ -292,7 +292,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // request's conditions weighed. Raised for a `Link` read whole, each URL in it shown as one, and
     // for a credential among the sub-protocols of a handshake. Raised for a refused credential as a
     // message. Raised for a date written from the crate's names of the days and months.
-    http: 33_500,
+    // Raised for the limit and the status a client puts around its own message.
+    http: 33_800,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

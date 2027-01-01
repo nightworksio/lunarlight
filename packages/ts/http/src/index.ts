@@ -207,6 +207,7 @@ export {
     type TargetKind,
 } from './target.ts';
 export {
+    aroundAnswer,
     type HttpResponse,
     announcedLengthOf,
     cookiesSetBy,

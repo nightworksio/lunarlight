@@ -368,7 +368,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   it is cut, and one too long names the response's `mostBytes`, worded by
   `tooLongClause` as every package's error for an answer too long words
   it: `, which is 1 byte`, `, which is N bytes`, or nothing where the
-  response names no limit.
+  response names no limit. `aroundAnswer` puts the limit and the status around
+  a client's own message, so its error keeps them as arguments.
 - `HttpError` is nothing answering a request, by the way it went unanswered:
   `unsent` says the request never left, `refusedBeforeSending` that it was
   refused before it left, which asking again does not mend, `connected`
