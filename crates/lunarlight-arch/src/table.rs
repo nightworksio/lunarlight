@@ -409,6 +409,9 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "jiff",
             "js-sys",
             "serde",
+            // Two values compared in time no optimisation shortens, which
+            // `secret` does for every component above it.
+            "subtle",
             "zeroize",
         ],
     },
