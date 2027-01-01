@@ -1,0 +1,9 @@
+# The members a service names a wait in, and how it writes one.
+"{\"retry_after\":"
+"{\"parameters\":"
+"\"RATE_LIMITED\""
+"1e9"
+"0.5"
+"-1"
+"18446744073709551616"
+"[{"

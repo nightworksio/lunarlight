@@ -12,6 +12,8 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
+# The headers of a request, as Moth and its sign-in take them.
+http = "1"
 # A delivery is several fields at once, and the fuzzer mutates them as one
 # input when they are derived from its bytes.
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
@@ -23,8 +25,12 @@ lunarlight-aws = { path = "../crates/lunarlight-aws" }
 lunarlight-backoff = { path = "../crates/lunarlight-backoff" }
 # A run of the shots handed any frames, in both protocols.
 lunarlight-browser = { path = "../crates/lunarlight-browser" }
+# A structure read from the front, and digits read as a number.
+lunarlight-bytes = { path = "../crates/lunarlight-bytes" }
 # A date counted as days and read back, and RFC 3339's texts of one.
 lunarlight-calendar = { path = "../crates/lunarlight-calendar" }
+# A recorded exchange read from any file.
+lunarlight-cassette = { path = "../crates/lunarlight-cassette" }
 # A catalog's files read from any text, checked, and written as code by
 # `generate`, which is off by default.
 lunarlight-catalog = { path = "../crates/lunarlight-catalog", features = ["generate"] }
@@ -42,6 +48,8 @@ lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 # The types of any schema written in each language.
 lunarlight-codegen = { path = "../crates/lunarlight-codegen" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
+# A document of OpenAPI, this crate's own and another writer's.
+lunarlight-contract = { path = "../crates/lunarlight-contract" }
 lunarlight-crawl = { path = "../crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 # What `webhook::verify` checks a signature with: its Ed25519, which is all a
@@ -61,6 +69,8 @@ lunarlight-promql = { path = "../crates/lunarlight-promql" }
 # reads, and no Rust, which would bring a parser no target runs.
 lunarlight-facts = { path = "../crates/lunarlight-facts", default-features = false, features = ["blade", "php", "script"] }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
+# A path held below a directory.
+lunarlight-files = { path = "../crates/lunarlight-files" }
 lunarlight-forge = { path = "../crates/lunarlight-forge" }
 lunarlight-gateway = { path = "../crates/lunarlight-gateway" }
 lunarlight-gitconfig = { path = "../crates/lunarlight-gitconfig" }
@@ -91,13 +101,20 @@ lunarlight-merge = { path = "../crates/lunarlight-merge" }
 # With what a locale writes numbers, lists and dates with, so the target
 # writes a message through each.
 lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
+# A request read by the router and what a handler takes of it. Without its
+# features, none of which reads a request anew.
+lunarlight-moth = { path = "../crates/lunarlight-moth", default-features = false }
 lunarlight-oauth = { path = "../crates/lunarlight-oauth" }
 lunarlight-oci = { path = "../crates/lunarlight-oci" }
 # The rules an ID token is held to, which openid_check fuzzes and
 # webhook_verify checks tokens with.
 lunarlight-openid = { path = "../crates/lunarlight-openid" }
+# The wait a service names in an answer's body.
+lunarlight-pace = { path = "../crates/lunarlight-pace" }
 # How a target polls a future once, where its implementations answer at once.
 lunarlight-port = { path = "../crates/lunarlight-port" }
+# The index a project keeps of its errors.
+lunarlight-problem = { path = "../crates/lunarlight-problem" }
 lunarlight-prose = { path = "../crates/lunarlight-prose" }
 # An expression of Go's written for Rust, which promql compiles.
 lunarlight-re2 = { path = "../crates/lunarlight-re2" }
@@ -106,11 +123,22 @@ lunarlight-registry = { path = "../crates/lunarlight-registry" }
 lunarlight-schedule = { path = "../crates/lunarlight-schedule" }
 lunarlight-schema = { path = "../crates/lunarlight-schema" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
+# What a request carries of a session, before anyone is signed in.
+lunarlight-session = { path = "../crates/lunarlight-session" }
+# The keys a person chose for a shortcut.
+lunarlight-shortcuts = { path = "../crates/lunarlight-shortcuts" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
+# The token and the site a request is made with. Without its features, whose
+# readers are `openid`'s, `oauth`'s and `webauthn`'s, each with a target.
+lunarlight-signin = { path = "../crates/lunarlight-signin", default-features = false }
 lunarlight-sigstore = { path = "../crates/lunarlight-sigstore" }
 lunarlight-slack = { path = "../crates/lunarlight-slack" }
 # A WebSocket's frames, read from any bytes a server sends.
 lunarlight-socket = { path = "../crates/lunarlight-socket" }
+# The list of the files of a build.
+lunarlight-spa = { path = "../crates/lunarlight-spa" }
+# The cursor of a page, signed.
+lunarlight-sql = { path = "../crates/lunarlight-sql" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
 # What a TUF client trusted last, in memory.
@@ -166,746 +194,723 @@ name = "markdown_parse"
 path = "fuzz_targets/markdown_parse.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "markdown_front_matter"
 path = "fuzz_targets/markdown_front_matter.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "markdown_chat"
 path = "fuzz_targets/markdown_chat.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "markdown_chunk"
 path = "fuzz_targets/markdown_chunk.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "markdown_html"
 path = "fuzz_targets/markdown_html.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "feed_read"
 path = "fuzz_targets/feed_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "gateway_discord"
 path = "fuzz_targets/gateway_discord.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "gateway_slack"
 path = "fuzz_targets/gateway_slack.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "hls_read"
 path = "fuzz_targets/hls_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "json_parse"
 path = "fuzz_targets/json_parse.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "json_edit"
 path = "fuzz_targets/json_edit.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "json_rpc"
 path = "fuzz_targets/json_rpc.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "json_canonical"
 path = "fuzz_targets/json_canonical.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "json_pointer"
 path = "fuzz_targets/json_pointer.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "json_write"
 path = "fuzz_targets/json_write.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "redact_stream"
 path = "fuzz_targets/redact_stream.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "statement_read"
 path = "fuzz_targets/statement_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "webhook_verify"
 path = "fuzz_targets/webhook_verify.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "openid_check"
 path = "fuzz_targets/openid_check.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "textmark_read"
 path = "fuzz_targets/textmark_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "token_read"
 path = "fuzz_targets/token_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "webauthn_read"
 path = "fuzz_targets/webauthn_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "sigstore_check"
 path = "fuzz_targets/sigstore_check.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "tuf_renew"
 path = "fuzz_targets/tuf_renew.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "cbor_read"
 path = "fuzz_targets/cbor_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "chat_post"
 path = "fuzz_targets/chat_post.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "chat_inbox"
 path = "fuzz_targets/chat_inbox.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "ci_read"
 path = "fuzz_targets/ci_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "webpush_read"
 path = "fuzz_targets/webpush_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "outward_literal"
 path = "fuzz_targets/outward_literal.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "egress_tunnel"
 path = "fuzz_targets/egress_tunnel.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "exposition_read"
 path = "fuzz_targets/exposition_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "promql_answer"
 path = "fuzz_targets/promql_answer.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "csv_read"
 path = "fuzz_targets/csv_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "directive_read"
 path = "fuzz_targets/directive_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "gitconfig_read"
 path = "fuzz_targets/gitconfig_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "ical_read"
 path = "fuzz_targets/ical_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "lines_decode"
 path = "fuzz_targets/lines_decode.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "ip_read"
 path = "fuzz_targets/ip_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "prose_kind"
 path = "fuzz_targets/prose_kind.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "crypto_keys"
 path = "fuzz_targets/crypto_keys.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "crypto_lists"
 path = "fuzz_targets/crypto_lists.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "crypto_names"
 path = "fuzz_targets/crypto_names.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "crypto_pkcs12"
 path = "fuzz_targets/crypto_pkcs12.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "signature_input"
 path = "fuzz_targets/signature_input.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "signature_cavage"
 path = "fuzz_targets/signature_cavage.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "yaml_read"
 path = "fuzz_targets/yaml_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "messageformat_plural_forms"
 path = "fuzz_targets/messageformat_plural_forms.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "messageformat_parse"
 path = "fuzz_targets/messageformat_parse.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "messageformat_pseudo"
 path = "fuzz_targets/messageformat_pseudo.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "messageformat_placeholders"
 path = "fuzz_targets/messageformat_placeholders.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "locale_read"
 path = "fuzz_targets/locale_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "locale_address"
 path = "fuzz_targets/locale_address.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "glob_match"
 path = "fuzz_targets/glob_match.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "http_challenge"
 path = "fuzz_targets/http_challenge.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "http_host"
 path = "fuzz_targets/http_host.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "http_multipart"
 path = "fuzz_targets/http_multipart.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "sse_feed"
 path = "fuzz_targets/sse_feed.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "socket_frames"
 path = "fuzz_targets/socket_frames.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "schedule_read"
 path = "fuzz_targets/schedule_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "schema_check"
 path = "fuzz_targets/schema_check.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "yaml_edit"
 path = "fuzz_targets/yaml_edit.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "config_edit"
 path = "fuzz_targets/config_edit.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "toml_edit"
 path = "fuzz_targets/toml_edit.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "version_read"
 path = "fuzz_targets/version_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "oauth_read"
 path = "fuzz_targets/oauth_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "codeowners_read"
 path = "fuzz_targets/codeowners_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "oci_reference"
 path = "fuzz_targets/oci_reference.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "mail_reply"
 path = "fuzz_targets/mail_reply.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "mail_address"
 path = "fuzz_targets/mail_address.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "mail_vendors"
 path = "fuzz_targets/mail_vendors.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "activitypub_read"
 path = "fuzz_targets/activitypub_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "forge_read"
 path = "fuzz_targets/forge_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "forge_event"
 path = "fuzz_targets/forge_event.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "registry_read"
 path = "fuzz_targets/registry_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "llm_read"
 path = "fuzz_targets/llm_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "llm_schema"
 path = "fuzz_targets/llm_schema.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "backoff_breaker"
 path = "fuzz_targets/backoff_breaker.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "units_read"
 path = "fuzz_targets/units_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "aws_read"
 path = "fuzz_targets/aws_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "xml_parse"
 path = "fuzz_targets/xml_parse.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "xml_read"
 path = "fuzz_targets/xml_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "ident_phone"
 path = "fuzz_targets/ident_phone.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "crawl_read"
 path = "fuzz_targets/crawl_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "jsonld_read"
 path = "fuzz_targets/jsonld_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "mcp_receive"
 path = "fuzz_targets/mcp_receive.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "mcp_stdio"
 path = "fuzz_targets/mcp_stdio.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "mcp_http"
 path = "fuzz_targets/mcp_http.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "tar_read"
 path = "fuzz_targets/tar_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "claim_read"
 path = "fuzz_targets/claim_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "daemon_write"
 path = "fuzz_targets/daemon_write.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "gzip_read"
 path = "fuzz_targets/gzip_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "gzip_write"
 path = "fuzz_targets/gzip_write.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "translate_read"
 path = "fuzz_targets/translate_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "unicode_graphemes"
 path = "fuzz_targets/unicode_graphemes.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "browser_shots"
 path = "fuzz_targets/browser_shots.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "merge_laws"
 path = "fuzz_targets/merge_laws.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "http_fields"
 path = "fuzz_targets/http_fields.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "url_parse"
 path = "fuzz_targets/url_parse.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "idna_to_ascii"
 path = "fuzz_targets/idna_to_ascii.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "trace_context"
 path = "fuzz_targets/trace_context.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "cloudevents_read"
 path = "fuzz_targets/cloudevents_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "facts_read"
 path = "fuzz_targets/facts_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "calendar_date"
 path = "fuzz_targets/calendar_date.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "catalog_read"
 path = "fuzz_targets/catalog_read.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "codegen_files"
 path = "fuzz_targets/codegen_files.rs"
 test = false
 doc = false
-bench = false
 
 [[bin]]
 name = "re2_rust"
 path = "fuzz_targets/re2_rust.rs"
 test = false
 doc = false
-bench = false
+
+[[bin]]
+name = "encoding_decode"
+path = "fuzz_targets/encoding_decode.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "bytes_read"
+path = "fuzz_targets/bytes_read.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "session_read"
+path = "fuzz_targets/session_read.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "signin_carried"
+path = "fuzz_targets/signin_carried.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "store_page"
+path = "fuzz_targets/store_page.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "sql_page"
+path = "fuzz_targets/sql_page.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "moth_route"
+path = "fuzz_targets/moth_route.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "contract_openapi"
+path = "fuzz_targets/contract_openapi.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "cassette_read"
+path = "fuzz_targets/cassette_read.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "pace_hint"
+path = "fuzz_targets/pace_hint.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "files_below"
+path = "fuzz_targets/files_below.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "spa_list"
+path = "fuzz_targets/spa_list.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "problem_index"
+path = "fuzz_targets/problem_index.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "shortcuts_read"
+path = "fuzz_targets/shortcuts_read.rs"
+test = false
+doc = false

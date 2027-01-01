@@ -1,0 +1,7 @@
+# The numbers at a bound, and a length before what it counts.
+"18446744073709551615"
+"18446744073709551616"
+"00000000000000000000000"
+"\x00\x02ab"
+"\xff\xff"
+"+1"

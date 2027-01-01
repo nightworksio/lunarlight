@@ -123,6 +123,28 @@ This is what each target holds:
 - `re2_rust`: any text read as an expression of Go's, what is written of it
   compiled exactly where it is read, no longer than the text allows, and a
   quoted text written as itself.
+- `encoding_decode`: any text read in each spelling of base64 and hexadecimal,
+  written back as itself, and any bytes percent-encoded and read back.
+- `bytes_read`: any bytes read from the front by any reads, none taking what
+  does not fit, and digits read as a number within any bound.
+- `session_read`: a session's id and key, and where a request says it was sent
+  from, another site's changing nothing whatever token it carries.
+- `signin_carried`: a bearer token and a request's site, read from any headers
+  and body before anyone is signed in.
+- `store_page`: any text read as a cursor, an item's name and an instant, each
+  of one spelling, and as SQL, every statement a part of it.
+- `sql_page`: any text refused as a page's cursor, and the cursor of any values
+  read back for its own query alone, and not with a character changed.
+- `moth_route`: any request through the router to a path's segments, a query, a
+  form and JSON, none of them answered with a failure of the application's.
+- `contract_openapi`: any text read as an OpenAPI document, this crate's own
+  and another writer's, and what was read written the same once read back.
+- `cassette_read`: any text read as a cassette, written the same once read back.
+- `pace_hint`: a wait and a refusal for a rate limit, read from any body.
+- `files_below`: any text read as a path below a directory, none climbing out
+  of it, and each read again as itself.
+- `spa_list`, `problem_index` and `shortcuts_read`: a build's list of files, a
+  project's index of its errors and a shortcut's keys, each the one written.
 - `prose_kind`: any text told what it is under any thresholds, the same
   however often it is asked and for the bytes it reads alone, with and without
   the white space around them, the thresholds deciding between prose and other

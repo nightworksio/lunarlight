@@ -1,0 +1,10 @@
+# The fields of a cassette.
+"{\"version\":1,\"exchanges\":["
+"\"recorded_at\":\"2026-12-05T00:00:00Z\""
+"\"request\":{\"method\":\"GET\",\"url\":\"https://a.example/\""
+"\"response\":{\"status\":200"
+"\"headers\":"
+"\"body\":"
+"\"failure\":\"timed_out\""
+"\"latency_ms\":"
+"\"unconnected\":"

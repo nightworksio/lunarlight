@@ -1,0 +1,10 @@
+# A percent escape, the pads of base64, and the letters one alphabet has alone.
+"%2F"
+"%"
+"%zz"
+"="
+"=="
+"+/"
+"-_"
+"./"
+"$2b$"
