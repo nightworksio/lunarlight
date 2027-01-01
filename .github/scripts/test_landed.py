@@ -266,7 +266,7 @@ class Workflows(unittest.TestCase):
             with self.subTest(workflow=name):
                 self.assertEqual(re.findall(r"scripts/landed\.py ([\w.-]+)", text), [f"{name}.yml"])
                 self.assertIn(f'run: python3 .github/scripts/landed.py {name}.yml >> "$GITHUB_OUTPUT"\n', text)
-                self.assertRegex(text, r"\n          AGAIN: \$\{\{ (steps\.landed|needs\.bases)\.outputs\.again \}\}\n"
+                self.assertRegex(text, r"\n          AGAIN: \$\{\{ (steps\.landed|needs\.bases)\.outputs\.again( \|\| [^}]+)? \}\}\n"
                                        r"          BASE: .*\n        run: \.github/scripts/affected\.py run ")
                 self.assertIn("name: checked-against-${{ steps.against.outputs.base }}\n", text)
                 self.assertIn('if [ "$(git rev-parse HEAD^1)" = "$BASE" ]; then echo "base=${BASE}"', text)

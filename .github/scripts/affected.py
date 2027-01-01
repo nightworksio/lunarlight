@@ -10,11 +10,12 @@ what changed in the lockfile and in the workspace's dependencies, what a
 change to a binding or to a workspace of its own reaches, and from all of it
 the suites, the jobs of ci.yml, adapters.yml, php.yml, python.yml and
 codeql.yml, whose answer the change can alter. A pull request runs those alone. A push to main,
-a nightly run and one started by hand run every suite.
+a nightly run and one started by hand that names none run every suite.
 
 AGAIN names suites asked whatever the change reaches, over the whole
 workspace, and `standalone` for every workspace under standalone/: what a
-push that lands a checked commit has still to ask (landed.py).
+push that lands a checked commit has still to ask (landed.py), and what a run
+started by hand names (php.yml).
 
     affected.py --mutants <tier> <base>
 
