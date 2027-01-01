@@ -9,9 +9,12 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use jiff::tz::TimeZone;
 use lunarlight_moth::{App, Fired, Response, Wake};
-use lunarlight_moth_azure::{Azure, PORT, handler_address};
-use lunarlight_moth_hyper::Connections;
-use lunarlight_moth_hyper::testing::{kept, said};
+use lunarlight_moth_azure::{Azure, Exposed, PORT, handler_address};
+use lunarlight_moth_hyper::testing::{Errand, errand_queue, kept, said};
+use lunarlight_moth_hyper::{Connections, HostError};
+use lunarlight_moth_queue::AppQueues as _;
+use lunarlight_queue::{Consumer, Failure, Received};
+use lunarlight_rand::Undrawn;
 use lunarlight_redact::Redactor;
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::EnvSecrets;
@@ -65,6 +68,7 @@ async fn a_client_s_request_is_the_application_s_and_a_timer_s_its_job_s() {
     let mut connections = Connections::new();
     connections.held = 400;
     let azure = Azure::new()
+        .route_prefix("api")
         .connections(connections)
         .grace(Duration::from_secs(1))
         .notes(move |line| (notes.sink)(line))
@@ -131,7 +135,9 @@ async fn a_job_an_answer_or_a_timer_s_job_wakes_is_run_in_the_process() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (notes, lines) = kept(Redactor::builder().build().ok());
-    let azure = Azure::new().notes(move |line| (notes.sink)(line));
+    let azure = Azure::new()
+        .route_prefix("api")
+        .notes(move |line| (notes.sink)(line));
     let (stop, stopped) = oneshot::channel::<()>();
     let asked = async move {
         let (status, body) = sent(port, "POST", "/api/wake", "").await;
@@ -168,6 +174,66 @@ async fn a_handler_whose_address_is_taken_does_not_serve() {
         matches!(served, Err(lunarlight_moth_hyper::HostError::Bind(_))),
         "{served:?}"
     );
+}
+
+/// Why `azure` does not serve `app`, whose start step is not run.
+async fn refused(azure: Azure, app: App<()>) -> Exposed {
+    let app = app.starting("migrations", async {
+        Err::<(), _>(io::Error::other("the step ran"))
+    });
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let served = azure.serve_on(app, listener, std::future::pending()).await;
+    let Err(HostError::Exposed(why)) = served else {
+        panic!("{served:?}");
+    };
+    why.downcast_ref::<Exposed>().unwrap().clone()
+}
+
+/// An application with the job `tidy`.
+fn tidying() -> App<()> {
+    App::new(())
+        .schedule("tidy", early(), |_, _| async { Ok::<(), io::Error>(()) })
+        .unwrap()
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn an_application_whose_jobs_a_client_could_start_is_not_served() {
+    let open = refused(Azure::new().route_prefix(""), tidying()).await;
+    assert_eq!(open, Exposed::Open);
+    let named = refused(Azure::new().route_prefix("tidy"), tidying()).await;
+    assert_eq!(named, Exposed::Named("tidy".to_owned()));
+    // No host.json is beside this test, so no prefix is known.
+    let unread = refused(Azure::new(), tidying()).await;
+    assert_eq!(unread, Exposed::Unread);
+    let moment = App::new(())
+        .schedule_at(
+            "post",
+            |_| async { Ok::<_, io::Error>(None) },
+            |_, _| async { Ok::<(), io::Error>(()) },
+        )
+        .unwrap();
+    let open = refused(Azure::new().route_prefix("/"), moment).await;
+    assert_eq!(open, Exposed::Open);
+    let consuming = App::new(())
+        .queue(Consumer::new(
+            errand_queue().unwrap(),
+            |_: Received<Errand>| async { Ok::<(), Failure>(()) },
+            Undrawn,
+        ))
+        .unwrap();
+    let open = refused(Azure::new().route_prefix(""), consuming).await;
+    assert_eq!(open, Exposed::Open);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn an_application_of_requests_alone_is_served_under_any_prefix() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let (notes, _) = kept(None);
+    let azure = Azure::new()
+        .route_prefix("")
+        .notes(move |line| (notes.sink)(line));
+    let served = azure.serve_on(App::new(()), listener, std::future::ready(()));
+    served.await.unwrap();
 }
 
 #[test]

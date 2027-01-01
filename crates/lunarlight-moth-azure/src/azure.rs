@@ -14,6 +14,7 @@ use lunarlight_moth_hyper::jobs::{self, Jobs};
 use lunarlight_moth_hyper::serve::{self, Background};
 use lunarlight_moth_hyper::{Connections, GRACE, HostError, Notes, Opening, Terms};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
+use lunarlight_queue::{QueueName, Queues};
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
 use lunarlight_secret::Secrets;
@@ -22,6 +23,7 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use crate::invocations::Invocations;
+use crate::prefix::{self, Exposed};
 
 /// The setting the Functions host names the port it forwards to in.
 pub const PORT: &str = "FUNCTIONS_CUSTOMHANDLER_PORT";
@@ -50,10 +52,18 @@ pub async fn handler_address<S: Secrets + ?Sized>(
 ///   answers it, as a native process answers one.
 /// - **A timer trigger** fires the application's job of the function's
 ///   name, handed the instant its own schedule was due at nearest to the
-///   invocation.
+///   invocation. That of a job of a moment, `App::schedule_at`, is a look: the
+///   job runs for its moment where that has come, so its timer fires as often
+///   as the job is to be looked at, every minute say.
 /// - **A queue's trigger** hands its message to the consumer of the queue
 ///   of the function's name, and sets it aside through the output
 ///   [`ASIDE`](crate::ASIDE) where the consumer says so.
+///
+/// The path of an invocation is the function's name, and the route prefix alone
+/// keeps a client's request off it. So an application that has a job or consumes
+/// a queue is not served where the prefix is empty, or is not known: the handler
+/// reads it from the app's settings and `host.json`, as the Functions host does,
+/// unless [`route_prefix`](Self::route_prefix) names it.
 ///
 /// The process opens nothing: what the application's context holds is the
 /// application's to make. It fires no job at its schedule's instants, as each
@@ -85,6 +95,7 @@ pub async fn handler_address<S: Secrets + ?Sized>(
 pub struct Azure {
     terms: Terms,
     notes: Notes,
+    prefix: Option<String>,
 }
 
 /// How it holds its connections, and how long it gives them as it stops.
@@ -116,6 +127,7 @@ impl Azure {
                 grace: GRACE,
             },
             notes: Notes::new(),
+            prefix: None,
         }
     }
 
@@ -151,6 +163,19 @@ impl Azure {
         self
     }
 
+    /// The same, taking `prefix` as the route prefix the Functions host forwards
+    /// a client's request under, its `extensions.http.routePrefix`, with
+    /// `host.json` not asked: for a handler that cannot read it, as one started
+    /// beside none.
+    ///
+    /// It is believed. Where the Functions host forwards under another, an
+    /// empty one above all, a client may start the application's jobs.
+    #[must_use]
+    pub fn route_prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.prefix = Some(prefix.into());
+        self
+    }
+
     /// Serves `app` on `listen` until the process is told to stop, by
     /// `SIGTERM` or ctrl-c, as [`Azure::serve_on`] says.
     ///
@@ -182,14 +207,24 @@ impl Azure {
     /// # Errors
     ///
     /// [`HostError::Start`] where the application did not start, one that
-    /// keeps what a handler does not run among them, and nothing is served.
+    /// keeps what a handler does not run among them, and
+    /// [`HostError::Exposed`], of an [`Exposed`], where it has a job or consumes
+    /// a queue that a client could start, as far as the handler can tell.
+    /// Nothing is served, and where it is exposed no start step runs.
     pub async fn serve_on<C: Send + Sync + 'static, K: Hold>(
         self,
         app: App<C, K>,
         listener: TcpListener,
         stop: impl Future<Output = ()>,
     ) -> Result<(), HostError> {
-        let Self { terms, notes } = self;
+        let Self {
+            terms,
+            notes,
+            prefix,
+        } = self;
+        guarded(&app, prefix)
+            .await
+            .map_err(|exposed| HostError::Exposed(Box::new(exposed)))?;
         let app = app.random(SystemRandom).clock(SystemClock);
         let runs = Runs::nothing().jobs().afterwards().feature::<Consumers>();
         let mut app = app.start(runs).await.map_err(HostError::Start)?;
@@ -215,4 +250,24 @@ impl Azure {
         serve::listening(app, doors, stop, background, terms, &notes).await;
         Ok(())
     }
+}
+
+/// That no client can start a function of `app`, one of its jobs or a queue it
+/// consumes, by its path: under `prefix`, or the one the handler finds. An
+/// application with neither is served under any.
+async fn guarded<C: Send + Sync + 'static, K: Hold>(
+    app: &App<C, K>,
+    prefix: Option<String>,
+) -> Result<(), Exposed> {
+    let jobs = app.jobs().map(|(name, _)| name).chain(app.moments());
+    let queues = app.queues().into_iter().flat_map(Queues::names);
+    let functions: Vec<&str> = jobs.chain(queues.map(QueueName::as_str)).collect();
+    if functions.is_empty() {
+        return Ok(());
+    }
+    let prefix = match prefix {
+        Some(prefix) => prefix,
+        None => prefix::found().await?,
+    };
+    prefix::guarding(&prefix, functions.into_iter())
 }

@@ -40,8 +40,9 @@ lunarlight-redact.workspace = true
 # The settings the port the handler listens on is read from.
 lunarlight-secret.workspace = true
 lunarlight-settings.workspace = true
-# The listener and the tasks beside it.
-tokio = { workspace = true, features = ["net", "rt", "sync"] }
+# The listener, the tasks beside it, and the `host.json` the route prefix is
+# read from.
+tokio = { workspace = true, features = ["fs", "net", "rt", "sync"] }
 
 [dev-dependencies]
 # The lines the handler says, kept, and the errands of the tests' queue.
