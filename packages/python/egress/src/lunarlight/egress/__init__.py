@@ -148,7 +148,7 @@ class Dialed:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Opened:
     """A WebSocket's handshake the policy lets be sent: the ``url`` as the
     connection is made to it, with the secrets the handshake's had, and the
