@@ -156,3 +156,28 @@ fn each_reason_is_written_for_a_person() {
         "the build of zizmor for linux-aarch64 has no SHA-256 of 64 lower-case hexadecimal digits"
     );
 }
+
+#[test]
+fn each_reason_has_a_kind_of_its_own() {
+    let tool = || "typos".to_owned();
+    for (error, kind) in [
+        (ManifestError::Json(String::new()), "json"),
+        (ManifestError::NoTools, "no_tools"),
+        (
+            ManifestError::Incomplete {
+                tool: tool(),
+                lacks: VERSION,
+            },
+            "incomplete",
+        ),
+        (
+            ManifestError::Build {
+                tool: tool(),
+                platform: "linux-arm64".to_owned(),
+            },
+            "build",
+        ),
+    ] {
+        assert_eq!(error.kind(), kind);
+    }
+}
