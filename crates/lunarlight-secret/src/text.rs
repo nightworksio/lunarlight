@@ -320,8 +320,7 @@ pub fn without_secrets<'s, S: AsRef<str>>(
                 said.push(character);
                 None
             }
-            (Some(run), None) => Some(run),
-            (None, Some(run)) => Some(run),
+            (Some(run), None) | (None, Some(run)) => Some(run),
             (Some((open_after, open_rank, open_secret)), Some((after, rank, secret))) => {
                 let (rank, secret) =
                     min_by_key((open_rank, open_secret), (rank, secret), |&(rank, _)| rank);
