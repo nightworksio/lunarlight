@@ -1,13 +1,12 @@
 //! Requests sent through the host's `wasi:http`.
 
-use std::fmt;
 use std::future::ready;
 use std::time::Duration;
 
-use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept};
+use lunarlight_egress::{Egress, Failed, NoResolver, Policy, Timeout, Unkept};
 use lunarlight_http::{
     BodyPieces, Headers, Http, HttpError, Method, Request, Response, Streamed, StreamedHttp,
-    UnansweredKind, UnconnectedKind,
+    UnansweredKind,
 };
 use lunarlight_secret::SecretText;
 use wasip2::clocks::monotonic_clock::subscribe_duration;
@@ -70,41 +69,11 @@ impl StreamedHttp for WasiHttp {
     }
 }
 
-/// How far a request got, and why no further.
-enum Failed {
-    /// No connection was made, for why.
-    Unconnected(UnconnectedKind, String),
-    /// It ended otherwise.
-    Ended(UnansweredKind, String),
-}
-
-impl Failed {
-    fn refused(why: impl fmt::Display) -> Self {
-        Self::Ended(UnansweredKind::Refused, why.to_string())
-    }
-
-    /// Timed out, for the reason the policy gives.
-    fn timed_out(why: &str) -> Self {
-        Self::Ended(UnansweredKind::TimedOut, why.to_owned())
-    }
-
-    /// The error of the request to `url` that failed so.
-    fn of(self, url: &SecretText) -> HttpError {
-        match self {
-            Self::Unconnected(why, reason) => HttpError::unconnecting(url, why, reason),
-            Self::Ended(unanswered, reason) => HttpError::new(unanswered, url, reason),
-        }
-    }
-}
-
-impl From<ErrorCode> for Failed {
-    fn from(error: ErrorCode) -> Self {
-        match unanswered(&error) {
-            UnansweredKind::Unconnected => {
-                Self::Unconnected(unconnected(&error), error.to_string())
-            }
-            ended => Self::Ended(ended, error.to_string()),
-        }
+/// The failure the host's `error` is.
+fn failed(error: ErrorCode) -> Failed {
+    match unanswered(&error) {
+        UnansweredKind::Unconnected => Failed::Unconnected(unconnected(&error), error.to_string()),
+        ended => Failed::Ended(ended, error.to_string()),
     }
 }
 
@@ -166,12 +135,12 @@ impl WasiHttp {
                 .map(|total| subscribe_duration(nanoseconds(total))),
             idle: self.idle,
         };
-        let coming = handle(outgoing, Some(options))?;
+        let coming = handle(outgoing, Some(options)).map_err(failed)?;
         write(body, &request.body, &deadline)?;
         deadline.wait(&coming.subscribe())?;
         match coming.get() {
-            Some(Ok(response)) => read(response?, request, deadline),
-            _ => Err(ErrorCode::HttpResponseIncomplete.into()),
+            Some(Ok(response)) => read(response.map_err(failed)?, request, deadline),
+            _ => Err(failed(ErrorCode::HttpResponseIncomplete)),
         }
     }
 }
@@ -259,7 +228,7 @@ fn read(
     if !request.method.answered_with_body() {
         return Ok(Streamed::bare(head));
     }
-    let unread = |()| ErrorCode::HttpResponseIncomplete;
+    let unread = |()| failed(ErrorCode::HttpResponseIncomplete);
     let body = response.consume().map_err(unread)?;
     let stream = body.stream().map_err(unread)?;
     Ok(Streamed::new(
@@ -309,7 +278,8 @@ impl Arriving {
                 Err(StreamError::Closed) => return Ok(None),
                 Err(StreamError::LastOperationFailed(error)) => {
                     let error = http_error_code(&error);
-                    return Err(error.unwrap_or(ErrorCode::HttpResponseIncomplete).into());
+                    let error = error.unwrap_or(ErrorCode::HttpResponseIncomplete);
+                    return Err(failed(error));
                 }
             }
         }
