@@ -168,9 +168,14 @@ A job of a moment, `App::schedule_at`, is looked at by each tick, and
 runs for its moment once the application names it as come, once a tick
 at most across the instances.
 
-A job an answer wakes, a `Wake`, is left on
-it: the component waits for no instant past its answer, so a job runs
-by the cron trigger alone.
+A job an answer or a job wakes, a `Wake`, is held
+in the database before the answer is sent, in `lunarlight-ledger`'s table
+`lunarlight_wakes`, and runs at the first tick at or after its instant, once
+however many instances tick. The component waits for no instant itself, so a
+wake is as late as the trigger is rare. Those that have come are one run,
+handed the last of their instants; one due with its schedule or its moment
+runs once, for that. A run that fails is not run again for its wake, and a
+wake of a component with no cron trigger is never run.
 
 A queue is the table `lunarlight_queue`, which each tick polls a batch
 at a time, again while a whole batch was due, as many rounds as

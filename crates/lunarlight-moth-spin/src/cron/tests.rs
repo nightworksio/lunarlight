@@ -681,3 +681,162 @@ async fn a_moment_past_the_last_instant_a_tick_can_be_has_not_come() {
     assert_eq!(ticked.said(), Ok(()));
     assert_eq!(app.context().runs(), Vec::<(String, SystemTime)>::new());
 }
+
+/// The wakes `sqlite` holds, each its job and its seconds after [`MIDNIGHT`].
+async fn held(sqlite: &Sqlite) -> Vec<(String, i64)> {
+    let wakes = Ledger::new(sqlite).wakes(Timestamp::MAX).await.unwrap();
+    let after = |at: Timestamp| at.as_second().checked_sub(MIDNIGHT).unwrap();
+    let rows = wakes.all().map(|(job, at)| (job.to_owned(), after(at)));
+    rows.collect()
+}
+
+/// Keeps a wake of `job` at each of `woken`, as an answer of `app` would.
+async fn wake(sqlite: &Sqlite, clock: &StoppedClock, app: &App<Ran>, job: &str, woken: &[i64]) {
+    for seconds in woken {
+        let wake = Wake::at(job, due(*seconds));
+        keep(sqlite, clock, app, &wake).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_job_an_answer_wakes_runs_once_at_the_first_tick_after_its_instant() {
+    let app = App::new(Ran::default())
+        .schedule("tidy", every("0 0 1 1 *"), mark)
+        .unwrap();
+    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), StoppedClock::at(at(30)));
+    // One whose instant has passed is due at once, and two that came are one.
+    wake(&sqlite, &clock, &app, "tidy", &[10, 50, 200]).await;
+    assert_eq!(
+        held(&sqlite).await,
+        [30, 50, 200].map(|at| ("tidy".to_owned(), at))
+    );
+    clock.set(at(60));
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(ticked.said(), Ok(()));
+    assert_eq!(app.context().runs(), [("tidy".to_owned(), due(50))]);
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs().len(), 1);
+    assert_eq!(held(&sqlite).await, [("tidy".to_owned(), 200)]);
+}
+
+#[tokio::test]
+async fn a_job_woken_as_its_own_instant_is_due_runs_once_for_that() {
+    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), StoppedClock::at(at(30)));
+    let (sweeping, posting) = (sweeping(), posting(Some(due(45))));
+    tick(&sqlite, &clock, &sweeping, Polling::new()).await;
+    wake(&sqlite, &clock, &sweeping, "sweep", &[40, 65]).await;
+    wake(&sqlite, &clock, &posting, "post", &[50]).await;
+    clock.set(at(70));
+    tick(&sqlite, &clock, &sweeping, Polling::new()).await;
+    assert_eq!(sweeping.context().runs(), [("sweep".to_owned(), due(60))]);
+    tick(&sqlite, &clock, &posting, Polling::new()).await;
+    assert_eq!(posting.context().runs(), [("post".to_owned(), due(45))]);
+    assert_eq!(held(&sqlite).await.len(), 0);
+}
+
+#[tokio::test]
+async fn a_job_of_a_moment_that_names_none_is_woken_all_the_same() {
+    let (sqlite, clock, app) = (
+        Sqlite::in_memory().unwrap(),
+        StoppedClock::at(at(30)),
+        posting(None),
+    );
+    wake(&sqlite, &clock, &app, "post", &[40]).await;
+    clock.set(at(60));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs(), [("post".to_owned(), due(40))]);
+}
+
+#[tokio::test]
+async fn a_job_that_wakes_another_at_a_tick_has_it_run_at_a_later_one() {
+    let app = App::new(Ran::default())
+        .schedule("merge", every("* * * * *"), |_, fired: Fired| async move {
+            Ok::<_, Stuck>(Wake::at("tidy", fired.due()))
+        })
+        .unwrap()
+        .schedule("lost", every("* * * * *"), |_, _| async {
+            Ok::<_, Stuck>(Wake::at("nobody", due(0)))
+        })
+        .unwrap()
+        .schedule("tidy", every("0 0 1 1 *"), mark)
+        .unwrap();
+    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), StoppedClock::at(at(30)));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    clock.set(at(61));
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    let said = "the job `nobody` was to be woken, and the application has none";
+    assert_eq!(ticked.said(), Err(said.to_owned()));
+    assert_eq!(ticked.lines(), [(true, said.to_owned())]);
+    assert_eq!(app.context().runs().len(), 0);
+    clock.set(at(62));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs(), [("tidy".to_owned(), due(61))]);
+}
+
+#[tokio::test]
+async fn a_wake_that_cannot_be_kept_or_taken_is_said() {
+    let (sqlite, clock, app) = (
+        Sqlite::in_memory().unwrap(),
+        StoppedClock::at(at(30)),
+        posting(None),
+    );
+    let far = SystemTime::UNIX_EPOCH + Duration::from_secs(400_000_000_000);
+    let past = keep(&sqlite, &clock, &app, &Wake::at("post", far)).await;
+    assert_eq!(
+        past.unwrap_err().to_string(),
+        "the job `post` was to be woken at an instant past the last there is"
+    );
+    wake(&sqlite, &clock, &app, "post", &[40]).await;
+    for when in ["INSERT", "DELETE"] {
+        let refused = format!(
+            "CREATE TRIGGER refused_{when} BEFORE {when} ON lunarlight_wakes BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        );
+        run_sql(&sqlite, &refused).await;
+    }
+    let refused = keep(&sqlite, &clock, &app, &Wake::at("post", due(50))).await;
+    assert!(matches!(refused, Err(Broke::Ledger(LedgerError::Store(_)))));
+    clock.set(at(60));
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(matches!(
+        ticked.broke.as_slice(),
+        [Broke::Ledger(LedgerError::Store(_))]
+    ));
+    assert_eq!(app.context().runs().len(), 0);
+    assert_eq!(held(&sqlite).await, [("post".to_owned(), 40)]);
+}
+
+#[tokio::test]
+async fn a_wake_is_not_kept_where_the_ledger_cannot_be_laid_out() {
+    let sqlite = Sqlite::in_memory().unwrap();
+    run_sql(&sqlite, "CREATE TABLE lunarlight_wakes (x INTEGER)").await;
+    let clock = StoppedClock::at(at(30));
+    let refused = keep(&sqlite, &clock, &posting(None), &Wake::at("post", due(40))).await;
+    assert!(matches!(
+        refused,
+        Err(Broke::Ledger(LedgerError::Layout(_)))
+    ));
+}
+
+#[tokio::test]
+async fn rows_the_ledger_does_not_write_are_counted_and_the_jobs_run() {
+    let (sqlite, clock, app) = (
+        Sqlite::in_memory().unwrap(),
+        StoppedClock::at(at(30)),
+        sweeping(),
+    );
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    for row in [
+        "INSERT INTO lunarlight_cron (job, ran_to) VALUES (x'00', 1)",
+        "INSERT INTO lunarlight_wakes (job, due) VALUES ('sweep', 1.5)",
+    ] {
+        run_sql(&sqlite, row).await;
+    }
+    clock.set(at(59));
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(ticked.said(), Ok(()));
+    let said = "rows of the scheduled jobs passed over, as they could not be read: 2";
+    assert_eq!(ticked.lines(), [(true, said.to_owned())]);
+    clock.set(at(70));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs(), [("sweep".to_owned(), due(60))]);
+}
