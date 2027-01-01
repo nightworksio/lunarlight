@@ -5,7 +5,7 @@
 // once for each of these escapes, and a value found in a reading is taken out of the bytes it was
 // read from. One reading answers for every encoder of its kind.
 
-import { same, utf8 } from '@nightworksio/lunarlight-shared';
+import { append, same, utf8 } from '@nightworksio/lunarlight-shared';
 import { hexDigit } from '@nightworksio/lunarlight-encoding';
 
 import { type Like, noneOf } from './bytes.ts';
@@ -118,7 +118,7 @@ function unicode(text: Uint8Array, at: number, out: number[]): number | undefine
         // Half a pair alone is no character.
         return undefined;
     }
-    out.push(...utf8(String.fromCodePoint(character)));
+    append(out, utf8(String.fromCodePoint(character)));
     return length;
 }
 
@@ -150,7 +150,7 @@ function reading(escapes: Escapes, line: Uint8Array): Reading | undefined {
     while (at < line.length) {
         let length = read(escapes, line, at, bytes);
         if (length === undefined) {
-            bytes.push(...line.subarray(at, at + 1));
+            append(bytes, line.subarray(at, at + 1));
             length = 1;
         } else {
             isEscaped = true;
