@@ -54,6 +54,12 @@ message = """
 """
 arguments.attempts = { kind = "whole", shown = "public" }
 
+[record.unmatched]
+note = "A caller hands over a list of records, and is to answer a list of what becomes of each, as long. The first number is how many it answered."
+message = "the changes answered are a list of {$given :integer useGrouping=never}, for a list of {$listed :integer useGrouping=never}"
+arguments.given = { kind = "whole", shown = "public" }
+arguments.listed = { kind = "whole", shown = "public" }
+
 # Why a database was not brought to the layout a program knows.
 
 [migrate.unread]

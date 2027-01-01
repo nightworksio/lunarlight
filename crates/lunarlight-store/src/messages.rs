@@ -75,6 +75,16 @@ pub(crate) fn record_contended(attempts: impl Into<Whole>) -> Message<'static> {
         .public("attempts", attempts)
 }
 
+/// A caller hands over a list of records, and is to answer a list of what becomes of each, as long. The first number is how many it answered.
+pub(crate) fn record_unmatched(given: impl Into<Whole>, listed: impl Into<Whole>) -> Message<'static> {
+    let given: Whole = given.into();
+    let listed: Whole = listed.into();
+    let english = format!("the changes answered are a list of {given}, for a list of {listed}");
+    Message::new("store.record.unmatched", english)
+        .public("given", given)
+        .public("listed", listed)
+}
+
 /// A migration is a change to how the database is laid out, and each runs once, in order. The reason is one of the messages under `failed`.
 pub(crate) fn migrate_unread(reason: &dyn Says) -> Message<'_> {
     let english = format!("which migrations ran could not be read: {reason}");

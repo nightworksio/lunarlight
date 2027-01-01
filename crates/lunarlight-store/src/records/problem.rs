@@ -28,6 +28,11 @@ impl Explain for RecordError {
                 "This change was not made. The record holds what another writer put there.",
                 "Try again in a moment. Where it keeps happening, wait between the tries or let fewer writers change the one record.",
             ),
+            Self::Unmatched { .. } => (
+                "What becomes of the records was not answered for each of them.",
+                "Nothing was written.",
+                "This is a fault of the program: answer a change for each record of the list, in its order.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
@@ -81,6 +86,15 @@ mod tests {
                 "The record kept changing while it was being written.",
                 "This change was not made. The record holds what another writer put there.",
                 "Try again in a moment. Where it keeps happening, wait between the tries or let fewer writers change the one record.",
+            ),
+            (
+                RecordError::Unmatched {
+                    listed: 3,
+                    given: 2,
+                },
+                "What becomes of the records was not answered for each of them.",
+                "Nothing was written.",
+                "This is a fault of the program: answer a change for each record of the list, in its order.",
             ),
         ] {
             let problem = error.explain(RECORD);

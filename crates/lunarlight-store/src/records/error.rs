@@ -77,6 +77,16 @@ pub enum RecordError {
         /// How many times the change was tried.
         attempts: Attempts,
     },
+    /// What becomes of a list of records was answered as a list of another
+    /// length, so it does not say which change is of which record. Nothing
+    /// was written, and the change is not asked for again: it is the
+    /// caller's own to mend.
+    Unmatched {
+        /// How many the list is of.
+        listed: usize,
+        /// How many changes were answered.
+        given: usize,
+    },
 }
 
 impl RecordError {
@@ -90,6 +100,7 @@ impl RecordError {
             Self::Unreadable { .. } => "unreadable",
             Self::Unwritable { .. } => "unwritable",
             Self::Contended { .. } => "contended",
+            Self::Unmatched { .. } => "unmatched",
         }
     }
 
@@ -101,7 +112,10 @@ impl RecordError {
     pub const fn place(&self) -> Option<usize> {
         match self {
             Self::Unreadable { place, .. } | Self::Unwritable { place, .. } => Some(*place),
-            Self::Store(_) | Self::Unsettled(_) | Self::Contended { .. } => None,
+            Self::Store(_)
+            | Self::Unsettled(_)
+            | Self::Contended { .. }
+            | Self::Unmatched { .. } => None,
         }
     }
 
@@ -130,6 +144,7 @@ impl RecordError {
             Self::Unreadable { unfit, .. } => messages::record_unreadable(unfit.reason()),
             Self::Unwritable { unfit, .. } => messages::record_unwritable(unfit.reason()),
             Self::Contended { attempts } => messages::record_contended(attempts.get()),
+            Self::Unmatched { listed, given } => messages::record_unmatched(*given, *listed),
         }
     }
 }
@@ -140,7 +155,10 @@ impl std::error::Error for RecordError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Store(error) | Self::Unsettled(error) => Some(error),
-            Self::Unreadable { .. } | Self::Unwritable { .. } | Self::Contended { .. } => None,
+            Self::Unreadable { .. }
+            | Self::Unwritable { .. }
+            | Self::Contended { .. }
+            | Self::Unmatched { .. } => None,
         }
     }
 }
@@ -205,7 +223,17 @@ mod tests {
             once.to_string(),
             "the record kept changing: its 1 try lost to another writer"
         );
+        let unmatched = RecordError::Unmatched {
+            listed: 3,
+            given: 2,
+        };
+        assert_eq!(
+            unmatched.to_string(),
+            "the changes answered are a list of 2, for a list of 3"
+        );
+        assert!(unmatched.source().is_none());
         for (error, id) in [
+            (unmatched, "store.record.unmatched"),
             (error, "store.failed.unavailable"),
             (unsettled, "store.record.unsettled"),
             (unreadable, "store.record.unreadable"),
@@ -236,6 +264,13 @@ mod tests {
                 },
                 "contended",
             ),
+            (
+                RecordError::Unmatched {
+                    listed: 1,
+                    given: 0,
+                },
+                "unmatched",
+            ),
         ] {
             assert_eq!(error.kind(), kind, "{error}");
         }
@@ -263,6 +298,10 @@ mod tests {
             RecordError::Unsettled(away),
             RecordError::Contended {
                 attempts: Attempts::DEFAULT,
+            },
+            RecordError::Unmatched {
+                listed: 1,
+                given: 2,
             },
         ] {
             assert_eq!(error.place(), None, "{error}");
