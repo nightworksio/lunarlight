@@ -81,6 +81,7 @@ final class CryptoVectorsTest extends VectorsTestCase
                 ),
                 str_starts_with($case, 'seal/') => base64_encode(self::sealed($input)),
                 str_starts_with($case, 'open/') => self::opened($input),
+                str_starts_with($case, 'open-earlier/') => self::openedEarlier($input),
                 str_starts_with($case, 'seal-under/') => base64_encode(self::sealedUnder($input)),
                 str_starts_with($case, 'open-under/') => self::openedUnder($input),
                 str_starts_with($case, 'box-seal/') => base64_encode(self::boxed($input)),
@@ -140,6 +141,14 @@ final class CryptoVectorsTest extends VectorsTestCase
         [$key, $sealing] = self::sealing($input);
 
         return self::base64($key->open($sealing, Decoded::base64($input->text('sealed'))));
+    }
+
+    /** What the value of `open-earlier/` holds, in base64. */
+    private static function openedEarlier(Input $input): string
+    {
+        [$key, $sealing] = self::sealing($input);
+
+        return self::base64($key->openEarlier($sealing, Decoded::base64($input->text('sealed'))));
     }
 
     /** The value of `seal-under/`, sealed with the salt and the nonce it says are drawn. */
