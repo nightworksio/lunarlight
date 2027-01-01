@@ -652,8 +652,6 @@ const CONTROL_TELLER = 'packages/ts/shared/src/text.ts:isControl';
  * `isControl` does, each with why it writes its own.
  */
 const CONTROL_OTHERS: Readonly<Record<string, string>> = {
-    'packages/ts/shared/src/text.ts:ESCAPED':
-        "it is the set Rust's `escape_debug` escapes, of which `Cc` is one category among several, read in one pattern over a text",
     'packages/ts/xml/src/decode.ts:character':
         'it is the range of a numeric reference that HTML reads as Windows-1252, which is no question of a control',
     'packages/ts/yaml/src/spell.ts:escaped':
