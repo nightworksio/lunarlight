@@ -95,8 +95,9 @@ pub enum Kind {
     /// `X-GitHub-Event`, `X-Gitlab-Event`, `X-Forgejo-Event` and
     /// `X-Gitea-Event`, or not the one of the forge it was read as.
     NotAnEvent,
-    /// GitHub answered an app with an installation token that is empty, or
-    /// that a header cannot carry as it is written: it is no token, and
+    /// GitHub answered an app with an installation token that is empty, that
+    /// a header cannot carry as it is written, or that reaches more than an
+    /// [`InstallationTokens`](crate::InstallationTokens) source asked for:
     /// nothing is asked with it.
     NoToken,
     /// An app's JWT could not be signed: the signer refused its key, as
@@ -178,7 +179,7 @@ impl fmt::Display for Kind {
             Self::Conflict => "the branch holds other than the write expected",
             Self::Missing => "what the write or the listing names is not there",
             Self::NotAnEvent => "the delivery's headers name no forge's event",
-            Self::NoToken => "the forge answered with no token a header can carry",
+            Self::NoToken => "the forge answered with no token that can be used",
             Self::Unsigned => "the app's JWT could not be signed",
             Self::Declined => "the forge declined to do what was asked",
             Self::Answered => "the forge answered with a status that is no answer to what was asked",

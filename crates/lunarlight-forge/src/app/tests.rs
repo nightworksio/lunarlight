@@ -20,11 +20,11 @@ fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
 }
 
-fn now<F: Future>(future: F) -> F::Output {
+pub(super) fn now<F: Future>(future: F) -> F::Output {
     lunarlight_testkit::answered(future).unwrap()
 }
 
-fn key() -> PrivateKey {
+pub(super) fn key() -> PrivateKey {
     PrivateKey::from_pkcs1(&Secret::new(decode_base64(KEY).unwrap())).unwrap()
 }
 

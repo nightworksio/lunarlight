@@ -1,10 +1,11 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::{Poll, Waker};
 
 use lunarlight_http::Method;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::exchange::{headers, response};
-use lunarlight_testkit::{ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, a_turn, answered, poll_with};
 
 use super::*;
 use crate::error::Kind;
@@ -235,4 +236,210 @@ fn a_request_with_a_credential_of_its_own_is_sent_with_it() {
         assert_eq!(tokens.lent(), 0);
         http.finish().unwrap();
     }
+}
+
+/// A client that answers each request the next of `statuses`.
+fn statuses(statuses: &[u16]) -> ScriptedHttp {
+    statuses
+        .iter()
+        .fold(ScriptedHttp::default(), |http, status| {
+            http.answering(Method::Get, RATE, response(*status, &[], "{}"))
+        })
+}
+
+/// The status `renewing` answers a request with.
+fn status_of<H: Http, T: Tokens>(renewing: &Renewing<H, T, At>) -> u16 {
+    let request = Api::github().asking(Method::Get, "/rate_limit").unwrap();
+    answered(renewing.send(request)).unwrap().unwrap().status
+}
+
+#[test]
+fn a_token_refused_is_asked_for_anew_once_and_the_request_sent_once_more() {
+    let (http, tokens) = (statuses(&[401, 200, 401, 403]), Hourly::default());
+    let renewing = Api::github().renewing(&http, &tokens, At::new());
+    assert_eq!(status_of(&renewing), 200);
+    assert_eq!(tokens.lent(), 2);
+    // The new one was taken, so it is asked for again where it is refused.
+    assert_eq!(status_of(&renewing), 403);
+    assert_eq!(tokens.lent(), 3);
+    let carried: Vec<Vec<String>> = http.sent().iter().map(authorization).collect();
+    assert_eq!(
+        carried,
+        [
+            ["Authorization: Bearer t1"],
+            ["Authorization: Bearer t2"],
+            ["Authorization: Bearer t2"],
+            ["Authorization: Bearer t3"],
+        ]
+    );
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_refusal_that_is_not_of_the_token_makes_no_tokens_without_end() {
+    let (http, tokens) = (
+        statuses(&[401, 401, 401, 401, 200, 401, 200]),
+        Hourly::default(),
+    );
+    let renewing = Api::github().renewing(&http, &tokens, At::new());
+    // Sent twice, and the second answer is the answer.
+    assert_eq!(status_of(&renewing), 401);
+    assert_eq!(tokens.lent(), 2);
+    // Sent once each: no token is asked for in place of one never taken.
+    assert_eq!(status_of(&renewing), 401);
+    assert_eq!(status_of(&renewing), 401);
+    assert_eq!(tokens.lent(), 2);
+    // Taken once, it is again one to ask for anew.
+    assert_eq!(status_of(&renewing), 200);
+    assert_eq!(status_of(&renewing), 200);
+    assert_eq!(tokens.lent(), 3);
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_request_sent_once_more_is_the_one_that_was_refused() {
+    let http = ScriptedHttp::default()
+        .answering(Method::Post, RATE, response(401, &[], "{}"))
+        .answering(Method::Post, RATE, response(201, &[], "{}"));
+    let renewing = Api::github().renewing(&http, Hourly::default(), At::new());
+    let request = Api::github().asking(Method::Post, "/rate_limit").unwrap();
+    let request = request.body("a body");
+    answered(renewing.send(request)).unwrap().unwrap();
+    let sent = http.sent();
+    assert_eq!(sent[0].body, b"a body");
+    assert_eq!(sent[1].body, sent[0].body);
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_token_lent_again_is_not_sent_again() {
+    let http = statuses(&[401]);
+    let token = Token::Access(Secret::new("t0ken".to_owned()));
+    let renewing = Api::github().renewing(&http, Fixed::new(token), At::new());
+    assert_eq!(status_of(&renewing), 401);
+    http.finish().unwrap();
+}
+
+/// A source that lends one token, and has none after it.
+#[derive(Default)]
+struct Once(Hourly);
+
+impl Tokens for Once {
+    async fn token(&self) -> Result<Lent, Error> {
+        let lent = self.0.token().await?;
+        if self.0.lent() == 1 {
+            Ok(lent)
+        } else {
+            Err(Error::new(Kind::Missing))
+        }
+    }
+}
+
+#[test]
+fn a_token_refused_that_has_no_other_is_held_no_longer() {
+    let (http, tokens) = (statuses(&[401]), Once::default());
+    let renewing = Api::github().renewing(&http, &tokens, At::new());
+    assert_eq!(status_of(&renewing), 401);
+    assert_eq!(tokens.0.lent(), 2);
+    let request = Api::github().asking(Method::Get, "/rate_limit").unwrap();
+    let refused = answered(renewing.send(request)).unwrap().unwrap_err();
+    assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(tokens.0.lent(), 3);
+    http.finish().unwrap();
+}
+
+/// `0` behind a wait: a source or a client that answers the second time it
+/// is polled.
+struct Slow<T>(T);
+
+impl<T: Tokens + Sync> Tokens for Slow<T> {
+    async fn token(&self) -> Result<Lent, Error> {
+        a_turn().await;
+        self.0.token().await
+    }
+}
+
+impl<T: Http> Http for Slow<T> {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        a_turn().await;
+        self.0.send(request).await
+    }
+}
+
+/// Two requests through `renewing` at once, each polled once before either
+/// is waited for, and what each is answered.
+fn at_once<H: Http, T: Tokens>(renewing: &Renewing<H, T, At>) -> [Result<Response, HttpError>; 2] {
+    let sending = || {
+        let request = Api::github().asking(Method::Get, "/rate_limit").unwrap();
+        Box::pin(renewing.send(request))
+    };
+    let (mut one, mut other) = (sending(), sending());
+    assert!(poll_with(one.as_mut(), Waker::noop()).is_pending());
+    assert!(poll_with(other.as_mut(), Waker::noop()).is_pending());
+    let (mut first, mut second) = (None, None);
+    for _ in 0..8 {
+        if first.is_none()
+            && let Poll::Ready(answer) = poll_with(one.as_mut(), Waker::noop())
+        {
+            first = Some(answer);
+        }
+        if second.is_none()
+            && let Poll::Ready(answer) = poll_with(other.as_mut(), Waker::noop())
+        {
+            second = Some(answer);
+        }
+    }
+    [first.unwrap(), second.unwrap()]
+}
+
+#[test]
+fn requests_that_need_a_token_at_once_ask_for_one() {
+    // However soon the token ends: each ends within the hour asked for.
+    let (http, tokens) = (statuses(&[200, 200]), Slow(Hourly::default()));
+    let renewing = Api::github()
+        .renewing(&http, &tokens, At::new())
+        .renewed_before(Duration::from_secs(7200));
+    for answer in at_once(&renewing) {
+        assert_eq!(answer.unwrap().status, 200);
+    }
+    assert_eq!(tokens.0.lent(), 1);
+    http.finish().unwrap();
+    // A refusal is each one's answer, and the next asks again.
+    let (http, tokens) = (statuses(&[200]), Slow(Once::default()));
+    let renewing = Api::github()
+        .renewing(&http, &tokens, At::new())
+        .renewed_before(Duration::from_secs(7200));
+    let request = Api::github().asking(Method::Get, "/rate_limit").unwrap();
+    lunarlight_testkit::waited(renewing.send(request)).unwrap();
+    for answer in at_once(&renewing) {
+        let refused = answer.unwrap_err();
+        assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+    }
+    assert_eq!(tokens.0.0.lent(), 2);
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_request_dropped_while_it_asks_leaves_the_next_to_ask() {
+    let (http, tokens) = (statuses(&[200]), Slow(Hourly::default()));
+    let renewing = Api::github().renewing(&http, &tokens, At::new());
+    let request = || Api::github().asking(Method::Get, "/rate_limit").unwrap();
+    let mut dropped = Box::pin(renewing.send(request()));
+    assert!(poll_with(dropped.as_mut(), Waker::noop()).is_pending());
+    drop(dropped);
+    lunarlight_testkit::waited(renewing.send(request())).unwrap();
+    assert_eq!(tokens.0.lent(), 1);
+    http.finish().unwrap();
+}
+
+#[test]
+fn requests_refused_with_one_token_ask_for_one_in_its_place() {
+    let http = Slow(statuses(&[401, 401, 200, 200]));
+    let tokens = Hourly::default();
+    let renewing = Api::github().renewing(&http, &tokens, At::new());
+    for answer in at_once(&renewing) {
+        assert_eq!(answer.unwrap().status, 200);
+    }
+    assert_eq!(tokens.lent(), 2);
+    http.0.finish().unwrap();
 }

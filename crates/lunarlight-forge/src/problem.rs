@@ -74,7 +74,7 @@ impl Explain for Error {
                 "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
             ),
             Kind::NoToken => (
-                "The forge answered with no token a header can carry.",
+                "The forge answered with no token that can be used.",
                 REFUSED,
                 "Ask for the token again later, and report the forge if it answers the same.",
             ),

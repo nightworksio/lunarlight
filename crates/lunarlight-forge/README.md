@@ -259,6 +259,11 @@ What is here:
   `Narrowing` it to some repositories and permissions, which
   `InstallationToken::within` holds GitHub's answer to; and
   `Revoking` revokes the token with itself once it is done with.
+- The same kept for a program: `Api::minting` and `Minting::through`
+  make the `InstallationTokens` a `Renewing` client asks for a token
+  each time the one it holds nears its end, or GitHub refuses it. The
+  private key, the JWT and each token are shown by nothing, and go to the
+  API's own host alone.
 - The answers, read into one shape whichever forge wrote them: an
   issue's or a pull request's `State`, its `Account`s, a commit's
   `Person`s. A forge that has no word for something says nothing of

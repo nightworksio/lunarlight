@@ -479,7 +479,7 @@ impl Api {
 
 /// The token an API's requests carry, checked when it was given: whether
 /// it is a job's, which GitLab takes in a header of its own, and the token.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Access {
     job: bool,
     credential: Credential,
