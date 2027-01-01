@@ -70,7 +70,15 @@ function page(read: Page): unknown {
         skipped: data
             .skipped()
             .map(([block, error]) => ({ block, error: error.kind, at: error.at })),
-        stop: read.stop === undefined ? null : { error: read.stop.kind, at: read.stop.at },
+        stop:
+            read.stop === undefined
+                ? null
+                : {
+                      error: read.stop.kind,
+                      at: read.stop.at,
+                      line: read.stop.line,
+                      ...(read.stop.limit === undefined ? {} : { limit: read.stop.limit }),
+                  },
         nodes: data
             .nodes()
             .map((node) => ({ ...at(node), depth: node.depth, types: node.types() })),
