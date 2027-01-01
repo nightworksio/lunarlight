@@ -114,6 +114,11 @@ class Check:
     A check that warns or fails says what it means and what to do, since a
     problem that does not say what to do is a dead end. One written as
     sentences says all three in ``what`` and leaves the other two out.
+
+    ``said`` is the JSON text of the messages its sentences are said by, each
+    an ``id`` and its ``arguments`` under ``title``, ``what``, ``means`` or
+    ``todo``. The JSON of a report writes them, for a reader that has their
+    catalog.
     """
 
     id: str
@@ -124,6 +129,7 @@ class Check:
     todo: str | None = None
     location: Location | None = None
     evidence: Sequence[Evidence] = ()
+    said: str | None = None
 
 
 def _written(check: Check, lent: Lent) -> dict[str, Any]:
@@ -140,6 +146,8 @@ def _written(check: Check, lent: Lent) -> dict[str, Any]:
         written["means"] = whole(check.means)
     if check.todo is not None:
         written["todo"] = whole(check.todo)
+    if check.said is not None:
+        written["said"] = check.said
     if check.location is not None:
         at = check.location
         written["location"] = {"file": whole(at.file), "line": at.line, "column": at.column}
@@ -168,8 +176,9 @@ class Report:
     space between its tokens taken out.
 
     :raises ValueError: where ``extension`` is not one JSON object with each
-        key once, or a line or a column is no count. The message quotes
-        nothing of what was handed over.
+        key once, what a check is ``said`` by is no message for a sentence
+        it has, or a line or a column is no count. The message quotes nothing
+        of what was handed over.
     """
 
     __slots__ = ("_native",)
