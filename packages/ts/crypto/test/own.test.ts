@@ -7,20 +7,12 @@ import { expect, test } from 'vitest';
 import { BOOLEAN, INTEGER, SEQUENCE, explicit, implicit, write } from '../src/der.ts';
 import { type Algorithm, Jwk, x509 } from '../src/index.ts';
 import { fake, key, verify } from './certificates.ts';
-import { SEED, okp } from './keys.ts';
+import { SEED, okp, there } from './keys.ts';
 
 const { Authority, Check, MOST_NAMES, MadeError, Named, Network, SelfSigned, SelfSignedAuthority } =
     x509;
 
 const JWK = Jwk.readSecret(Secret.of(okp({ d: SEED })));
-
-/** What `half` is, which the fixture holds. */
-function there<T>(half: T | undefined): T {
-    if (half === undefined) {
-        throw new TypeError('the fixture is a private key');
-    }
-    return half;
-}
 
 const KEY = there(JWK.private());
 const PUBLIC = there(JWK.public());

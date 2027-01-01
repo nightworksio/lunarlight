@@ -547,7 +547,7 @@ function bcryptRead(rest: string): Read {
     // The cost is two digits between two `$`, the first four characters, as the format writes it.
     const cost = after.slice(1, 3);
     const costed =
-        after.charAt(0) === '$' &&
+        after.startsWith('$') &&
         after.charAt(3) === '$' &&
         isDigit(cost.charCodeAt(0)) &&
         isDigit(cost.charCodeAt(1));
