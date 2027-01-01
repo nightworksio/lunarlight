@@ -108,6 +108,21 @@ describe('a listing asked again by its validators', () => {
         expect([ran.sent.length, ran.came]).toEqual([2, { found: 'unchanged' }]);
     });
 
+    test('a listing that ended with the pages named asks for none past them', () => {
+        const releases = Api.github().limits(new Limits().page(2)).repository('a/b').releases();
+        const known = [new Validators('"1"'), new Validators('"2"')];
+        const ran = driven(
+            releases.relisted(known).ended(),
+            [UNCHANGED, UNCHANGED][Symbol.iterator](),
+        );
+        expect([ran.sent.length, ran.came]).toEqual([2, { found: 'unchanged' }]);
+        const whole = driven(
+            releases.relisted([]).ended(),
+            [released('"1"', 'v1')][Symbol.iterator](),
+        );
+        expect(whole.came).not.toEqual({ found: 'unchanged' });
+    });
+
     test('the pages before the one that changed are read again, the first first', () => {
         const releases = Api.github().limits(new Limits().page(2)).repository('a/b').releases();
         const known = [new Validators('"1"'), new Validators('"2"')];
