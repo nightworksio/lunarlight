@@ -762,6 +762,8 @@ under one prefix, at the instant the host's clock reads.
   one wins, and neither loses a file. What an implementation cannot do with
   that promise kept it refuses as `FilesErrorKind::Unsupported`. `files-std`
   takes a second step on a file system that has no one step for it, as below.
+  `Kept::named_whole` refuses the step that would leave an empty file at the
+  name.
 - `Objects` is the port of a store of whole objects by key, a bucket,
   which has no directories: a read within a bound, a look, a write whole,
   a removal, a put only where the key holds nothing (`put_absent`), which
@@ -816,6 +818,9 @@ under one prefix, at the instant the host's clock reads.
 - `files-std` gives ownership away through the handle of what it just made,
   before a file has its name, and never by path. The owner is that of the
   directory it is made in, which is opened with no link followed.
+- Each directory something is made in, renamed in or taken out of is flushed,
+  so an answer of `Ok` is there after a power cut. That is one flush for each
+  directory made and none for one that was there.
 - Windows flushes no directory, so an answer there never says that a name is
   on the disk.
 - `Directory::overwrite_blocking` writes a file over where it stands, for one
@@ -824,15 +829,24 @@ under one prefix, at the instant the host's clock reads.
 - A name on a disk that is no text stops a listing, unless
   `Directory::with_no_text` passes it over or tells it as an `Entry` whose
   `is_text` says no, which no `Below` names.
-- `Directory::unpack` unpacks a tar archive below a `Place`. The archive
-  is read whole by `tar`, within the `Limits` an `Unpack` names, before
-  anything is made. Then each entry is made in order: a directory as
-  `make_directory` makes one, a file as `create` makes one, or as
-  `write` does where the caller replaces. Files and directories are made
-  as `Kept::SHARED` says unless the caller keeps them otherwise; of an
-  archive's mode only whether a file is run is taken, for whoever may
-  read it. An `Unpack` also names how many leading segments are left
-  out.
+- `Directory::unpack` unpacks a tar archive below a `Place`, and
+  `Directory::unpacking` one that arrives in pieces, over the same code and by
+  the same rules: all of it is put in its place, or nothing.
+- Each entry is made under a hidden directory of mode `0700` on the same file
+  system. Once the archive ended, every name is looked at where it is to go,
+  and then each is moved: a directory that is not there whole, in one step,
+  and one that is there gone into. A step refused after that moves back what
+  was moved, but for a file the caller had written over.
+- A sweep takes the hidden directory away once the newest in it is old. A
+  name of its form is refused anywhere on a path that is written to.
+- Files and directories are made as `Kept::SHARED` says unless the caller
+  keeps them otherwise. Of an archive's mode only whether a file is run is
+  taken, or its permission bits where `Unpack::permissions` asks; never its
+  set-user, set-group or sticky bit.
+- `Unpack::owners` and `Unpack::times` give each entry its owner, as root
+  alone may, and its time, by its handle. `Unpack::no_text` refuses a name
+  that is no text, passes it over or makes it as it is. An `Unpack` also names
+  how many leading segments are left out.
 - An archive's names are held to `Names::Everywhere` unless the caller
   says otherwise, on every platform: any script, and no drive, no `:`,
   no device, none that ends in `.` or a space, no control character and
@@ -850,13 +864,12 @@ under one prefix, at the instant the host's clock reads.
   the limits it is handed. No more is read out than an archive within
   the tar limits takes: `total_bytes`, 2048 for each of `entries`, and
   10 240. The tar limits hold again as the archive is read.
-- A link, a device and a pipe are never made. An archive that holds one
-  is refused before anything is made, or, where the caller says so, the
-  entry is passed over and told in `Unpacked`. An `UnpackError` is
-  `gzip`, `archive`, `other` or `name`, with nothing made, or `taken` or
-  `files`, where what was made before it stays: a caller that wants all
-  of an archive or none unpacks into a directory of its own and moves
-  it into place.
+- A link, a device, a pipe and an entry of another type are never made. An
+  archive that holds one is refused, or, where the caller says so, the entry
+  is passed over and told in `Unpacked` by its name and its kind. An
+  `UnpackError` is `gzip`, `archive`, `other`, `name`, `no_text`, `taken` or
+  `files`, each with nothing at its place but a `files` of `Unflushed`, which
+  is all there.
 - `files-s3` is `Objects` over a bucket of S3's, or of any service that
   speaks its API, R2's among them, through any `Http`, each request one of
   `aws`'s `s3` signed under S3's rules, so `S3Files` keeps the port in a

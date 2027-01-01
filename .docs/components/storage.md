@@ -373,14 +373,16 @@ the walk is started again.
 
 Over the host's file system, `Directory::unpack` unpacks a
 [`tar`](formats.md#tar) archive below a directory, or a gzipped one
-through [`gzip`](formats.md#gzip). The archive is read whole first, and
-no link is made.
+through [`gzip`](formats.md#gzip), and `Directory::unpacking` one that
+arrives in pieces. All of it is put in its place, or nothing, and no link is
+made.
 
 Its names are held to ones every platform takes, in any script, unless
 the caller asks for printable ASCII or takes any.
 
-Unpacking stops at the first entry it refuses, and what it made stays.
-Unpack into a directory of its own, then move it into place.
+Each entry is made under a hidden directory and moved once the archive has
+ended. Its owners, times and permissions are given where you ask for them,
+and its set-user bits never.
 
 A client is handed the right to one file for a time, so that the program
 passes none of its bytes on. `SignedReads` signs a link that reads,

@@ -683,7 +683,9 @@ those that come in, and signs these.
 - On a network disk the claim is as good as the step that makes a file only
   where none is. On NFS under Linux `files-std` makes it by a hard link, which
   the server decides, and sees by the file itself whether a link whose answer
-  was lost was made.
+  was lost was made. Where a file system has neither that rename nor hard
+  links a claim is refused as unsupported: its name would be taken by an empty
+  file first, which another holder would take for nobody's.
 - What each refusal says is a message of the crate's catalog. A file's path
   and a host's words are private in it.
 - Vectors under `vectors/claim/`, fuzz target `claim_read`. `testkit`'s
