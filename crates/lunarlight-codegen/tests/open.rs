@@ -9,8 +9,10 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use self::reading::read;
 use self::types::{Colour, Confused, Held, Reach, ReachOnly, ReachOption1, Shape, Told};
 
+mod reading;
 /// The types as they are written, which is as rustfmt writes them: it
 /// reads them through this module, and finds nothing to change.
 #[path = "open/types/mod.rs"]
@@ -44,11 +46,6 @@ const COMPILED: [(&str, &str); 16] = [
     ("tint.rs", include_str!("open/types/tint.rs")),
     ("told.rs", include_str!("open/types/told.rs")),
 ];
-
-/// `value` read as a `T`, or what is wrong with it.
-fn read<T: DeserializeOwned>(value: &Value) -> Result<T, String> {
-    serde_json::from_value(value.clone()).map_err(|error| error.to_string())
-}
 
 /// `value`, read as a `T` that is written as it came.
 fn kept<T: DeserializeOwned + Serialize>(value: &Value) -> Result<T, String> {

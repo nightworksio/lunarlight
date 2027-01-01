@@ -9,9 +9,9 @@ use std::fmt::Debug;
 use lunarlight_codegen::{Generator, Language};
 use lunarlight_schema::{Limits, Schema};
 use serde::Serialize;
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use self::reading::read;
 use self::types::{_Secret, Account, AccountLevel, Auth, Depths, LoginValue, Tokens};
 
 #[path = "secret/open/mod.rs"]
@@ -20,6 +20,7 @@ use self::types::{_Secret, Account, AccountLevel, Auth, Depths, LoginValue, Toke
     reason = "a field that may be left out and may be null is one of each, as the generator writes it by default"
 )]
 mod open;
+mod reading;
 #[path = "secret/types/mod.rs"]
 mod types;
 
@@ -82,11 +83,6 @@ const TYPES: &[(&str, &str)] = compiled![
     "token.rs",
     "tokens.rs",
 ];
-
-/// `value` read as a `T`, or what is wrong with it.
-fn read<T: DeserializeOwned>(value: &Value) -> Result<T, String> {
-    serde_json::from_value(value.clone()).map_err(|error| error.to_string())
-}
 
 /// What a `Debug` of `value` prints, in both its forms.
 fn printed(value: &impl Debug) -> String {
