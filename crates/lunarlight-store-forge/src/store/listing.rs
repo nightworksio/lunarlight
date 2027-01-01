@@ -13,6 +13,7 @@ use super::{BranchKv, Heads};
 use crate::error::store_error;
 use crate::key::{VALUE, directory, goes_on, key_of, part, within};
 use crate::stored::read;
+use lunarlight_forge::MOST_FILE_PATH;
 
 /// What the store holds below a prefix, and what stands there that it did
 /// not write.
@@ -206,6 +207,10 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// refuses or does not answer.
     pub async fn parts(&self, prefix: &[String]) -> Result<Vec<String>, StoreError> {
         let below = directory(&self.root, prefix);
+        // A forge is asked for no path so long, and so keeps nothing there.
+        if below.len() > MOST_FILE_PATH {
+            return Ok(Vec::new());
+        }
         let Some(at) = self.listed_at().await? else {
             return Ok(Vec::new());
         };
@@ -294,7 +299,13 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         least: usize,
     ) -> Result<Standing, StoreError> {
         let below = directory(&self.root, prefix);
-        let entries = match self.listed_at().await? {
+        // A forge is asked for no longer path, and so keeps nothing there.
+        let at = if below.len() > MOST_FILE_PATH {
+            None
+        } else {
+            self.listed_at().await?
+        };
+        let entries = match at {
             Some(at) => {
                 let tree = self.repository.confirmed_tree(&at, rooted(&below));
                 self.entries(tree).await?

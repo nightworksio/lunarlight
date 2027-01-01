@@ -270,6 +270,11 @@ impl Model {
             .commit_files(vec![(path.to_owned(), Some(content.to_vec()))]);
     }
 
+    /// Writes `files`, each at its path, as one commit of another writer's.
+    pub fn put_together(&self, files: Changes) {
+        self.state().commit_files(files);
+    }
+
     /// Holds the file at `path` by `mode`, as git holds an executable file
     /// or a link.
     pub fn mode(&self, path: &str, mode: &'static str) {

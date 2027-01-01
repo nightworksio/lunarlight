@@ -10,7 +10,9 @@ use lunarlight_secret::Secret;
 use lunarlight_store::{FailedKind, Kv as _, MOST_KEY_BYTES, Pair, StoreError, Versionstamp};
 use lunarlight_store_forge::{BranchKv, Moving, NoBranch};
 use lunarlight_testkit::FakeRandom;
-use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
+use lunarlight_testkit::conformance::{
+    kv_conformance, lease_conformance, limit_conformance, reads_a_longer_key,
+};
 
 use crate::model::{BRANCH, Failing, Model};
 
@@ -73,6 +75,54 @@ async fn a_branch_on_each_forge_passes_the_suites() {
         limit_conformance().run(&kv).await.unwrap();
         assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
         assert!(model.asked().len() > 100, "{forge:?}");
+    }
+}
+
+/// The file of a longer key is laid as a store with no bound laid it.
+#[tokio::test]
+async fn a_file_under_a_longer_key_is_read_and_deleted() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        // Three parts, each in a directory of its own.
+        let part = "k".repeat(200);
+        let longer = vec![part.clone(), part.clone(), part.clone()];
+        let stamp = "0".repeat(32);
+        let directory = format!("state/kv/_{part}/_{part}/_{part}");
+        let content = format!("{stamp}\nleft").into_bytes();
+        let mut files = vec![(format!("{directory}/value"), Some(content))];
+        // The mark the store leaves beside a value on GitLab.
+        if forge == Forge::GitLab {
+            let mark = format!("{directory}/stamp-{stamp}");
+            files.push((mark, Some(stamp.clone().into_bytes())));
+        }
+        model.put_together(files);
+        reads_a_longer_key(&kv, &longer, b"left").await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_key_no_file_s_path_holds_is_absent_and_no_forge_is_asked_of_it() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let longer = vec![".".repeat(4096)];
+        let refused = kv.set_if(&longer, Vec::new(), None).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused, "{forge:?}");
+        assert_eq!(kv.get(&longer).await, Ok(None), "{forge:?}");
+        let gone = kv.delete_if(&longer, Versionstamp("0".repeat(32))).await;
+        assert_eq!(gone, Ok(false), "{forge:?}");
+        assert_eq!(kv.list(&longer).await, Ok(Vec::new()), "{forge:?}");
+        assert_eq!(kv.parts(&longer).await, Ok(Vec::new()), "{forge:?}");
+        for partless in [
+            kv.get(&[]).await.err(),
+            kv.delete_if(&[], Versionstamp(String::new())).await.err(),
+        ] {
+            assert_eq!(partless, Some(StoreError::partless()));
+        }
+        assert_eq!(model.asked(), Vec::<String>::new(), "{forge:?}");
     }
 }
 
@@ -546,26 +596,6 @@ fn a_store_is_named_as_the_forge_takes_names() {
         r#"BranchKv { forge: GitHub, repository: "acme/app", branch: "state", root: "a/b", .. }"#
     );
     assert!(!shown.contains("the token"));
-}
-
-#[tokio::test]
-async fn a_key_no_path_holds_is_refused_before_anything_is_asked() {
-    let repository = repository(Forge::GitHub, 100);
-    let model = Model::new(&repository);
-    let kv = store(&model, repository);
-    let long = vec!["x".repeat(4096)];
-    for refused in [
-        kv.get(&[]).await.unwrap_err(),
-        kv.get(&long).await.unwrap_err(),
-        kv.set_if(&long, Vec::new(), None).await.unwrap_err(),
-        kv.delete_if(&long, Versionstamp("s".to_owned()))
-            .await
-            .unwrap_err(),
-        kv.list(&long).await.unwrap_err(),
-    ] {
-        assert_eq!(refused.failed(), FailedKind::Refused);
-    }
-    assert_eq!(model.asked(), Vec::<String>::new());
 }
 
 #[tokio::test]
