@@ -198,8 +198,6 @@ export class Api {
 
     /**
      * Whether the token its requests carry is a CI job's.
-     *
-     * @internal
      */
     jobToken(): boolean {
         return this.#token?.job === true;

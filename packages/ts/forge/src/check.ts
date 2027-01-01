@@ -92,8 +92,6 @@ export class Check {
 
     /**
      * The check runs one page of GitHub's lists, and how many it lists in all.
-     *
-     * @internal
      */
     static runs(body: string): readonly [readonly Check[], number] {
         const runs = items(needed(members(root(body)), 'check_runs'));

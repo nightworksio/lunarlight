@@ -93,7 +93,7 @@ describe('GraphQL', () => {
             'Pull request is not mergeable; {"a":1}',
         ]);
         const unsaid = refused(() => read('{"errors": [{"type": "X"}]}'));
-        expect([unsaid.kind, unsaid.said]).toEqual(['declined', undefined]);
+        expect([unsaid.kind, unsaid.answered]).toEqual(['declined', undefined]);
         expect(kindOf(() => read('[]'))).toBe('malformed');
         expect(kindOf(() => read('{"errors": null}'))).toBe('malformed');
         expect(kindOf(() => data('github', response(401, '{}'), login))).toBe('unauthorized');
