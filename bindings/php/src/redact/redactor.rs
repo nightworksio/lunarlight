@@ -28,8 +28,8 @@ impl Redactor {
         Self { engine, marker }
     }
 
-    /// The crate's redactor, which a trace's texts and a scrub pass
-    /// through.
+    /// The crate's redactor, which a trace's texts pass through.
+    #[cfg(feature = "trace")]
     pub(crate) const fn engine(&self) -> &lunarlight_redact::Redactor {
         &self.engine
     }
