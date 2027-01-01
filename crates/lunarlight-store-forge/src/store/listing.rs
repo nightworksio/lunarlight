@@ -207,11 +207,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// refuses or does not answer.
     pub async fn parts(&self, prefix: &[String]) -> Result<Vec<String>, StoreError> {
         let below = directory(&self.root, prefix);
-        // A forge is asked for no path so long, and so keeps nothing there.
-        if below.len() > MOST_FILE_PATH {
-            return Ok(Vec::new());
-        }
-        let Some(at) = self.listed_at().await? else {
+        let Some(at) = self.listed_below(&below).await? else {
             return Ok(Vec::new());
         };
         let mut found = BTreeSet::new();
@@ -287,6 +283,17 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             .await
     }
 
+    /// Where the directory `below` is read from, and none where nothing is in
+    /// it: a forge is asked for no path longer than it takes, and so keeps
+    /// nothing there.
+    async fn listed_below(&self, below: &str) -> Result<Option<String>, StoreError> {
+        if below.len() <= MOST_FILE_PATH {
+            self.listed_at().await
+        } else {
+            Ok(None)
+        }
+    }
+
     /// What stands at the path of each key of `least` parts and more that
     /// starts with `prefix`, as [`standing`](Self::standing) says.
     ///
@@ -299,13 +306,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         least: usize,
     ) -> Result<Standing, StoreError> {
         let below = directory(&self.root, prefix);
-        // A forge is asked for no longer path, and so keeps nothing there.
-        let at = if below.len() > MOST_FILE_PATH {
-            None
-        } else {
-            self.listed_at().await?
-        };
-        let entries = match at {
+        let entries = match self.listed_below(&below).await? {
             Some(at) => {
                 let tree = self.repository.confirmed_tree(&at, rooted(&below));
                 self.entries(tree).await?
