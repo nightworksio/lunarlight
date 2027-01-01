@@ -288,8 +288,13 @@ function time(text: string): Date | undefined {
     const date = new Date(0);
     date.setUTCFullYear(field(0, 4), field(5) - 1, field(8));
     date.setUTCHours(field(11), field(14), field(17));
+    return writes(date) && written(date) === text ? date : undefined;
+}
+
+/** Whether the format writes `date`: not where it is none, or outside the years the format has. */
+export function writes(date: Date): boolean {
     const moment = date.getTime();
-    return moment >= EARLIEST && moment <= LATEST && written(date) === text ? date : undefined;
+    return moment >= EARLIEST && moment <= LATEST;
 }
 
 /** `date` as the format writes a time, in whole seconds. */

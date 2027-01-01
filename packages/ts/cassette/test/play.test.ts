@@ -205,6 +205,25 @@ test('a secret that survives is not handed over', async () => {
     expect(JSON.stringify(recorder)).not.toContain(KEY);
 });
 
+test('a time the format does not write leaves the recording undated', async () => {
+    const first = Date.parse('0000-01-01T00:00:00Z');
+    const last = Date.parse('9999-12-30T22:00:00Z');
+    for (const [at, dated] of [
+        [Number.NaN, undefined],
+        [first - 1, undefined],
+        [first, first],
+        [last, last],
+        [last + 1, undefined],
+    ] as const) {
+        const clock = { now: () => new Date(at) };
+        const recorder = new Recorder(scripted(answer('ok')), clock).timing();
+        await recorder.fetch(NOTES);
+        const made = recorder.cassette();
+        expect(made.exchanges.map(({ latencyMs }) => latencyMs)).toEqual([0]);
+        expect(made.recordedAt?.getTime()).toBe(dated);
+    }
+});
+
 test('a request nobody has an answer for yet is not recorded, in the order it was made', async () => {
     let release: (response: Response) => void = () => undefined;
     const held = new Promise<Response>((resolve) => {
