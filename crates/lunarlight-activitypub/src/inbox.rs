@@ -78,8 +78,8 @@ use crate::read::Rules;
 /// has a body.
 pub const COVERED: [&str; 3] = ["(request-target)", "host", "date"];
 
-/// The name a body is covered by where the signature covers no
-/// `Content-Digest`.
+/// The name a body is covered by where the signature covers it, in the place
+/// of [`CONTENT_DIGEST`].
 const DIGEST: &str = "digest";
 
 /// The most bytes of a `Digest` or a `Content-Digest` header read: a
