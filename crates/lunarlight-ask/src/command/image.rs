@@ -3,19 +3,20 @@
 
 use lunarlight_http::Http;
 use lunarlight_oci::{
-    Credentials, Descriptor, Error, Fetched, Image, Kind, Limits, Manifest, Platform, Reference,
-    Registry, Session, run,
+    Credentials, Descriptor, Error, Fetched, Image, Kind, Limits, Manifest, PAGE_TAGS, Platform,
+    Reference, Registry, Session, run,
 };
 use lunarlight_problem::{Code, Problem};
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
 use super::call::{
-    AGENT, API, Call, MOST, MOST_ENTRIES, OfImage, PLATFORM, TOKEN_SERVICE, TYPE, USER,
+    AGENT, API, Call, MOST, MOST_ENTRIES, MOST_TAGS, OfImage, PAGE, PLATFORM, TOKEN_SERVICE, TYPE,
+    USER,
 };
 use super::explain::{
     ASK_MISSING, ASK_REFUSED, ASK_TOO_LONG, ASK_UNREADABLE, answered, missing, refused, unanswered,
-    unasked, usage,
+    unasked, usage, waiting,
 };
 use super::reach::secure;
 
@@ -34,7 +35,7 @@ pub(super) async fn answer<H: Http>(
     http: &H,
 ) -> Result<Value, Problem> {
     let reference = Reference::parse(call.word(0)).map_err(|error| unasked(&error))?;
-    let registry = registry(call, &reference, secret)?;
+    let registry = registry(call, asked, &reference, secret)?;
     let mut session =
         Session::pull(&registry, reference.repository()).map_err(|error| unasked(&error))?;
     let image = format!("{}/{}", reference.registry(), reference.repository());
@@ -99,6 +100,7 @@ pub(super) async fn answer<H: Http>(
 /// place, with the credential and the bounds of `call`.
 fn registry(
     call: &Call,
+    asked: OfImage,
     reference: &Reference,
     secret: Option<&Secret<String>>,
 ) -> Result<Registry, Problem> {
@@ -125,10 +127,18 @@ fn registry(
     if let Some(agent) = call.one(AGENT) {
         registry = registry.identified(agent);
     }
-    Ok(match call.count(MOST, MOST_ENTRIES)? {
-        Some(most) => registry.limits(Limits::new().tags(most).referrers(most)),
-        None => registry,
-    })
+    let mut limits = Limits::new();
+    let bound = match asked {
+        OfImage::Tags => MOST_TAGS,
+        OfImage::Manifest | OfImage::Referrers => MOST_ENTRIES,
+    };
+    if let Some(most) = call.count(MOST, bound)? {
+        limits = limits.tags(most).referrers(most);
+    }
+    if let Some(page) = call.count(PAGE, PAGE_TAGS)? {
+        limits = limits.page(page);
+    }
+    Ok(registry.limits(limits))
 }
 
 /// The manifest `reference` names, as the registry holds it.
@@ -192,5 +202,6 @@ fn told(error: &Error) -> Problem {
         Kind::Unanswered(kind) => unanswered(kind),
         _ => ASK_UNREADABLE,
     };
-    refused(error, code, error.status())
+    let problem = refused(error, code, error.status());
+    waiting(problem, error.retry_after())
 }

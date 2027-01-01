@@ -12,7 +12,9 @@ use lunarlight_said::Sentence;
 use lunarlight_secret::{Secret, withheld::Quoted};
 use serde_json::{Value, json};
 
-use super::call::{AGENT, API, Call, INSIDE, MOST, MOST_ENTRIES, OfPackage, PRE_RELEASES, USER};
+use super::call::{
+    AGENT, API, Call, INSIDE, MOST, MOST_ENTRIES, OfPackage, PAGE, PRE_RELEASES, USER,
+};
 use super::explain::{
     ASK_LIMITED, ASK_REFUSED, ASK_TOO_LONG, ASK_UNREADABLE, answered, missing, refused, unanswered,
     unasked, usage, waiting,
@@ -85,20 +87,27 @@ fn api(call: &Call, registry: Registry, secret: Option<&Secret<String>>) -> Resu
     if let Some(agent) = call.one(AGENT) {
         api = api.identified(agent);
     }
-    Ok(api.limits(limits(registry, call.count(MOST, MOST_ENTRIES)?)))
+    let page = call.count(PAGE, MOST_PAGE)?;
+    if page.is_some() && !registry.pages() {
+        return Err(usage(&messages::explained_usage_page()));
+    }
+    Ok(api.limits(limits(registry, call.count(MOST, MOST_ENTRIES)?, page)))
 }
 
-/// The bounds `most` entries are read within. A registry that pages is read
-/// as many pages back as hold them; one that answers every version at once
-/// is refused where they are more.
-fn limits(registry: Registry, most: Option<usize>) -> Limits {
+/// The bounds `most` entries are read within, `page` of them at a time. A
+/// registry that pages is read as many pages back as hold them; one that
+/// answers every version at once is refused where they are more.
+fn limits(registry: Registry, most: Option<usize>, page: Option<usize>) -> Limits {
     let limits = Limits::new();
+    let size = page.unwrap_or(MOST_PAGE);
     match most {
-        None => limits.pages(PAGES),
+        None => limits
+            .page(size)
+            .pages(PAGES.saturating_mul(MOST_PAGE).div_ceil(size)),
         Some(most) if registry.pages() => limits
             .listed(most)
-            .page(most)
-            .pages(most.div_ceil(MOST_PAGE)),
+            .page(size.min(most))
+            .pages(most.div_ceil(size)),
         Some(most) => limits.listed(most).versions(most),
     }
 }

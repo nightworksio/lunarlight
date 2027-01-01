@@ -47,6 +47,11 @@ message = "Een image-registry neemt een credential aan met zijn account, dat `--
 state = "draft"
 source = "8a294c90f690eb11"
 
+[explained.usage.page]
+message = "`--page` zegt niets tegen een registry die een lijst in één keer geeft."
+state = "draft"
+source = "1e02a42ddab44b33"
+
 [explained.credential.one_place]
 message = "Een credential komt van één plek, `--token-env` of `--token-stdin`."
 state = "draft"

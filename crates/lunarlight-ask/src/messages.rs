@@ -60,6 +60,12 @@ pub(crate) const fn explained_usage_account() -> Sentence<'static> {
     Sentence::plain("ask.explained.usage.account", "An image registry takes a credential with its account, which `--user` names.")
 }
 
+/// --page says how many entries one answer holds. A registry is a service that holds packages.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_usage_page() -> Sentence<'static> {
+    Sentence::plain("ask.explained.usage.page", "`--page` says nothing to a registry that answers a listing whole.")
+}
+
 /// A credential is a token or a password. --token-env and --token-stdin are the two ways to give one.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_credential_one_place() -> Sentence<'static> {

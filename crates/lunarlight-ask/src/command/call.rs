@@ -23,6 +23,8 @@ pub(super) const USER: &str = "--user";
 pub(super) const AGENT: &str = "--agent";
 /// The most items of a listing.
 pub(super) const MOST: &str = "--most";
+/// How many items a page of a listing asks for.
+pub(super) const PAGE: &str = "--page";
 /// Another origin an image registry sends for a token to.
 pub(super) const TOKEN_SERVICE: &str = "--token-service";
 /// The platform an image is asked for.
@@ -44,6 +46,11 @@ pub(super) const STATE: &str = "--state";
 
 /// The most items of a listing a caller may ask for.
 pub(super) const MOST_ENTRIES: usize = 10_000;
+
+/// The most tags of an image a caller may ask for: one built for every
+/// commit has more than any other listing holds, and comes a thousand names
+/// to a page.
+pub(super) const MOST_TAGS: usize = 1_000_000;
 
 /// How the command is called.
 pub const USAGE: &str = "\
@@ -89,7 +96,11 @@ every question but a version's:
   --agent TEXT        who asks, which crates.io wants told
 
 a listing's:
-  --most COUNT        the most items read (at most 10000)
+  --most COUNT        the most items read (at most 10000, and 1000000 of
+                      an image's tags)
+  --page COUNT        the items asked for at a time (at most 100, and 1000
+                      of an image's tags), where the service answers a
+                      listing in pages; fewer where a page is too long
 
 an image registry's:
   --token-service URL another origin it may send for a token to, given
@@ -140,9 +151,9 @@ const fn flag(name: &'static str) -> Given {
 }
 
 /// Every option there is.
-static OPTIONS: [Given; 17] = options();
+static OPTIONS: [Given; 18] = options();
 
-const fn options() -> [Given; 17] {
+const fn options() -> [Given; 18] {
     [
         valued(API),
         repeated(INSIDE),
@@ -152,6 +163,7 @@ const fn options() -> [Given; 17] {
         valued(AGENT),
         valued(USER),
         valued(MOST),
+        valued(PAGE),
         repeated(TOKEN_SERVICE),
         valued(PLATFORM),
         valued(TYPE),
@@ -259,7 +271,7 @@ const fn questions() -> [Question; 21] {
             Ask::Service(OfService::Image(OfImage::Tags)),
             ["oci", "tags"],
             1,
-            &[MOST, USER, TOKEN_SERVICE],
+            &[MOST, PAGE, USER, TOKEN_SERVICE],
         ),
         question(
             Ask::Service(OfService::Image(OfImage::Manifest)),
@@ -277,13 +289,13 @@ const fn questions() -> [Question; 21] {
             Ask::Service(OfService::Package(OfPackage::Versions)),
             ["registry", "versions"],
             2,
-            &[PRE_RELEASES, MOST, USER],
+            &[PRE_RELEASES, MOST, PAGE, USER],
         ),
         question(
             Ask::Service(OfService::Package(OfPackage::Packages)),
             ["registry", "packages"],
             2,
-            &[MOST, USER],
+            &[MOST, PAGE, USER],
         ),
         question(Ask::Version(OfVersion::Read), ["version", "read"], 2, &[]),
         question(
@@ -298,17 +310,27 @@ const fn questions() -> [Question; 21] {
             1,
             &[SCHEME],
         ),
-        of_forge(OfForge::Releases, "releases", 2, &[MOST, JOB_TOKEN]),
+        of_forge(OfForge::Releases, "releases", 2, &[MOST, PAGE, JOB_TOKEN]),
         of_forge(OfForge::Release, "release", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Tags, "tags", 2, &[MOST, JOB_TOKEN]),
+        of_forge(OfForge::Tags, "tags", 2, &[MOST, PAGE, JOB_TOKEN]),
         of_forge(OfForge::Tag, "tag", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Commits, "commits", 2, &[REF, MOST, JOB_TOKEN]),
+        of_forge(
+            OfForge::Commits,
+            "commits",
+            2,
+            &[REF, MOST, PAGE, JOB_TOKEN],
+        ),
         of_forge(OfForge::Commit, "commit", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Issues, "issues", 2, &[STATE, MOST, JOB_TOKEN]),
+        of_forge(
+            OfForge::Issues,
+            "issues",
+            2,
+            &[STATE, MOST, PAGE, JOB_TOKEN],
+        ),
         of_forge(OfForge::Issue, "issue", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Pulls, "pulls", 2, &[STATE, MOST, JOB_TOKEN]),
+        of_forge(OfForge::Pulls, "pulls", 2, &[STATE, MOST, PAGE, JOB_TOKEN]),
         of_forge(OfForge::Pull, "pull", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Checks, "checks", 3, &[MOST, JOB_TOKEN]),
+        of_forge(OfForge::Checks, "checks", 3, &[MOST, PAGE, JOB_TOKEN]),
         of_forge(OfForge::File, "file", 3, &[REF, JOB_TOKEN]),
         of_forge(OfForge::Compare, "compare", 4, &[JOB_TOKEN]),
     ]
