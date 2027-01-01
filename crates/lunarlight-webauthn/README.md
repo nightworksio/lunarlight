@@ -71,6 +71,11 @@ What is here:
   the FIDO Metadata Service, version 3: the metadata's certificates
   checked to FIDO's root and against their revocation lists, its
   signature, who signed it, its number and the day its next is due.
+  A relying party handed the metadata by hand names each check it does
+  without, and none is left out by itself: `Revocation::Unchecked`,
+  `Overdue::Allowed` and `Anchor::NameAndKey`. `Judging::Latest` has a model
+  judged by its latest report alone, and `Attachment` is how its vendor says it
+  is attached.
 - `RelyingParty::register`, which checks a registration and answers
   the passkey's `CredentialRecord`, and
   `RelyingParty::authenticate`, which checks an assertion against

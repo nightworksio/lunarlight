@@ -68,9 +68,12 @@ fn a_model_says_what_names_it_and_what_it_was_reported_as() {
     assert_eq!((model.aaguid(), model.keys()), (None, &[[7; 20]][..]));
     let described = Model {
         description: Some("A key".to_owned()),
+        attachments: vec![Attachment::External],
         ..model
     };
     assert_eq!(described.description(), Some("A key"));
+    assert_eq!(described.attachments(), [Attachment::External]);
+    assert!(format!("{described:?}").contains("External"));
 }
 
 #[test]
@@ -308,6 +311,68 @@ fn a_list_stands_until_the_day_its_next_is_due_is_over() {
     }
     models.next_update = Some("2027-01-14".to_owned());
     assert_eq!(roots(&models), Err(Kind::ModelsExpired));
+    // One that may be overdue vouches, and still says that it is.
+    let allowed = models.clone().overdue(Overdue::Allowed);
+    assert_eq!(roots(&allowed), Ok(vec![root()]));
+    assert!(!allowed.stands_at(now()));
+    let refused = allowed.overdue(Overdue::Refused);
+    assert_eq!(roots(&refused), Err(Kind::ModelsExpired));
+}
+
+#[test]
+fn a_model_is_judged_by_its_latest_report_where_the_list_says_so() {
+    use ModelStatus::{AttestationKeyCompromise, FidoCertified, Revoked, UpdateAvailable};
+
+    let model = || Model::of_aaguid(AAGUID, &[root()]);
+    let judged = |model: Model| {
+        let history = Models::new().and(model);
+        let latest = history.clone().judging(Judging::Latest);
+        (roots(&history).is_ok(), roots(&latest).is_ok())
+    };
+    let breached = || dated(model(), AttestationKeyCompromise, Some("2026-03-01"));
+    assert_eq!(judged(breached()), (false, false));
+    // An update reported later clears nothing, and is the latest word.
+    let updated = dated(breached(), UpdateAvailable, Some("2026-04-01"));
+    assert_eq!(updated.latest_at(now()), [UpdateAvailable]);
+    assert_eq!(judged(updated), (false, true));
+    let back = dated(model(), Revoked, Some("2026-03-01"));
+    let back = dated(back, FidoCertified, Some("2026-04-01"));
+    assert_eq!(judged(back), (false, true));
+    // Reports of one day are all the latest, one of no day always is, and
+    // one of a day to come is not yet.
+    let same = dated(breached(), UpdateAvailable, Some("2026-03-01"));
+    assert_eq!(
+        same.latest_at(now()),
+        [UpdateAvailable, AttestationKeyCompromise]
+    );
+    assert_eq!(judged(same), (false, false));
+    let always = dated(model(), AttestationKeyCompromise, None);
+    assert_eq!(always.latest_at(now()), [AttestationKeyCompromise]);
+    let always = dated(always, FidoCertified, Some("2026-04-01"));
+    assert_eq!(judged(always), (false, false));
+    let coming = dated(breached(), UpdateAvailable, Some("2027-01-16"));
+    assert_eq!(judged(coming), (false, false));
+    assert_eq!(model().latest_at(now()), []);
+}
+
+#[test]
+fn each_choice_and_hint_is_found_by_its_name() {
+    assert_eq!(Overdue::ALL.map(Overdue::name), ["refused", "allowed"]);
+    assert_eq!(Judging::ALL.map(Judging::name), ["history", "latest"]);
+    assert_eq!(
+        Attachment::ALL.map(Attachment::name),
+        [
+            "internal",
+            "external",
+            "wired",
+            "wireless",
+            "nfc",
+            "bluetooth",
+            "network",
+            "ready",
+            "wifi_direct"
+        ]
+    );
 }
 
 #[test]
@@ -318,7 +383,9 @@ fn a_list_is_kept_and_read_again() {
             ModelStatus::UpdateAvailable,
         ))
         .and(Model::of_keys(&[[7; 20]], &[another()]))
-        .refusing(&[ModelStatus::UpdateAvailable]);
+        .refusing(&[ModelStatus::UpdateAvailable])
+        .overdue(Overdue::Allowed)
+        .judging(Judging::Latest);
     models.number = Some(312);
     models.next_update = Some("2027-01-15".to_owned());
     let json = models.to_json();
@@ -330,6 +397,8 @@ fn a_list_is_kept_and_read_again() {
     assert!(shown.contains("models: 2"), "{shown}");
     assert!(shown.contains("312"), "{shown}");
     assert!(shown.contains("2027-01-15"), "{shown}");
+    assert!(shown.contains("overdue: Allowed"), "{shown}");
+    assert!(shown.contains("judging: Latest"), "{shown}");
     assert!(!shown.contains(UUID), "{shown}");
 }
 
@@ -343,7 +412,7 @@ fn a_list_is_read_within_its_bounds() {
     assert_eq!(refused(&format!("{longest} ")), Kind::Models);
     assert_eq!(refused("not json"), Kind::Models);
     let of = |count: usize| {
-        let model = r#"{"aaguid":null,"description":null,"keys":[],"reports":[],"roots":[]}"#;
+        let model = r#"{"aaguid":null,"attachments":[],"description":null,"keys":[],"reports":[],"roots":[]}"#;
         json.replace(
             r#""models":[]"#,
             &format!(r#""models":[{}]"#, vec![model; count].join(",")),

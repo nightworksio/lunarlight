@@ -29,11 +29,14 @@
 //!   the text written again.
 //! - `models/`: `{ "models" }`, a list of authenticator models as it is
 //!   kept. `ok` is the text written again.
-//! - `metadata/`: `{ "signer", "roots", "metadata", "lists", "held", "now"
-//!   }`: the name the metadata service signs under and its roots, the
-//!   metadata as it is served, the revocation lists of its certificates and
-//!   the number of the metadata held, or `null`; each root and list DER in
-//!   base64 with padding. `ok` is the models it lists, as they are kept.
+//! - `metadata/`: `{ "signer", "roots", "metadata", "lists", "held", "now",
+//!   "anchor", "overdue" }`: the name the metadata service signs under and
+//!   its roots, the metadata as it is served, the revocation lists of its
+//!   certificates, or `null` where they are not asked of, and the number of
+//!   the metadata held, or `null`; each root and list DER in base64 with
+//!   padding. `anchor` is there, as `name_and_key`, where a root is trusted
+//!   for those alone, and `overdue`, as `allowed`, where overdue metadata is
+//!   taken. `ok` is the models it lists, as they are kept.
 //! - `app-attest/configuration/`: `{ "configuration" }`, App Attest's. `ok`
 //!   is `true`.
 //! - `app-attest/attestation/`: `{ "configuration", "key_id",
@@ -147,9 +150,9 @@ mod runner {
     use lunarlight_testkit::vectors::{self, Vector, unhex};
     use lunarlight_testkit::{FakeRandom, answered};
     use lunarlight_webauthn::{
-        AndroidAttest, AndroidPackage, AppAttest, AppKey, AuthenticationResponse, Ceremony,
+        Anchor, AndroidAttest, AndroidPackage, AppAttest, AppKey, AuthenticationResponse, Ceremony,
         CredentialRecord, Error, KeyDescription, KeyOrigin, MetadataError, MetadataService, Models,
-        RegistrationResponse, RelyingParty, User,
+        Overdue, RegistrationResponse, RelyingParty, Revocation, User,
     };
     use serde_json::{Value as Json, json};
 
@@ -378,18 +381,30 @@ mod runner {
             .iter()
             .map(|der| Certificate::read(der).unwrap())
             .collect();
-        let lists: Vec<RevocationList> = ders(&input["lists"])
-            .iter()
-            .map(|der| RevocationList::read(der).unwrap())
-            .collect();
+        let lists: Option<Vec<RevocationList>> = input["lists"].is_array().then(|| {
+            ders(&input["lists"])
+                .iter()
+                .map(|der| RevocationList::read(der).unwrap())
+                .collect()
+        });
+        let revocation = lists
+            .as_deref()
+            .map_or(Revocation::Unchecked, Revocation::Lists);
         let held = input["held"].as_u64().map(|held| held.try_into().unwrap());
         let url = SecretText::plain("https://mds.example/");
-        let service = MetadataService::new(url, text(&input["signer"]), &roots).unwrap();
+        let mut service = MetadataService::new(url, text(&input["signer"]), &roots).unwrap();
+        if let Some(anchor) = input["anchor"].as_str() {
+            assert_eq!(anchor, "name_and_key");
+            service = service.anchored_at(Anchor::NameAndKey);
+        }
+        if let Some(overdue) = input["overdue"].as_str() {
+            service = service.overdue(Overdue::named(overdue).unwrap());
+        }
         let verifier = RustCrypto::verifying();
         let checked = service.check(
             &verifier,
             text(&input["metadata"]).as_bytes(),
-            &lists,
+            revocation,
             held,
             now(input),
         );

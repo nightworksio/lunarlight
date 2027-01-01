@@ -31,23 +31,31 @@
 //!    model is judged by as [`Models`] says; one whose day is not written as
 //!    ISO 8601 writes one is kept as one of no day, in force for as long as
 //!    it is listed.
-//!
-//! The service's root is held to its dates, as every root of a chain is.
 //! 6. Its number is no lower than that of the metadata held, and the day
 //!    its next issue is due is not over. Section 3.2 leaves the second to
 //!    the relying party. Here it is refused, since whoever keeps the next
 //!    issue from arriving keeps from it what that revokes.
+//!
+//! The service's root is held to its dates, as every root of a chain is.
+//!
+//! [`MetadataService::fetch`] makes every one of these checks. A relying
+//! party that fetches nothing, and is handed its metadata by hand, may have
+//! to do without some of them, and says so by name: no revocation list
+//! ([`Revocation::Unchecked`]), an issue that is overdue
+//! ([`Overdue::Allowed`]), and a root that is a name and a key alone
+//! ([`Anchor::NameAndKey`]). None is ever chosen for it, and each says what
+//! is no longer known once it is.
 
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use lunarlight_crypto::jws::{Compact, JwsError};
+use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::x509::{
     AlternativeName, Certificate, Check, MOST_LIST_BYTES, RevocationList,
 };
-use lunarlight_crypto::{Algorithm, Verifier};
+use lunarlight_crypto::{Algorithm, Jwk, Verifier};
 use lunarlight_encoding::decode_base64;
 use lunarlight_http::{Http, Method, Request, Response, ServiceAnswer, Validators};
 use lunarlight_secret::SecretText;
@@ -56,8 +64,8 @@ use serde_json::{Map, Value};
 use crate::encoding::from_uuid;
 use crate::error::{Error, Kind};
 use crate::models::{
-    MOST_MODEL_ROOTS, MOST_MODELS, Model, ModelStatus, Models, Report, day, in_order,
-    key_identifiers,
+    Attachment, MOST_MODEL_ROOTS, MOST_MODELS, Model, ModelStatus, Models, Overdue, Report, day,
+    hints, in_order, key_identifiers,
 };
 use crate::party::{MOST_NAME_BYTES, listed_once, root};
 
@@ -93,6 +101,43 @@ const SIGNED_UNDER: [Algorithm; 3] = [
     Algorithm::EcdsaP384Sha384,
 ];
 
+/// What [`MetadataService::check`] asks whether a certificate of the
+/// metadata's chain was taken back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Revocation<'a> {
+    /// These lists, one of which has to answer for each certificate: one
+    /// that none answers for refuses the metadata.
+    Lists(&'a [RevocationList]),
+    /// Nobody, for a relying party that is handed metadata by hand and no
+    /// lists with it.
+    ///
+    /// What is no longer known is whether the authority took the service's
+    /// certificate back, as it does once its key leaks: metadata whoever
+    /// holds that key signed is taken until the certificate runs out. The
+    /// FIDO Metadata Service requires the check (version 3.1, section 3.2).
+    Unchecked,
+}
+
+/// What of a service's root is trusted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Anchor {
+    /// The certificate that was given: the chain's last certificate is
+    /// issued by it, and it is held to its dates.
+    #[default]
+    Certificate,
+    /// The name and the key of the certificate that was given, which is all
+    /// RFC 5280 (section 6.1.1) takes of a trust anchor. A certificate
+    /// above the service's own that has that name and key is the root, in
+    /// whichever issue, and ends the chain: it and what is above it are not
+    /// read on.
+    ///
+    /// What is no longer known is whether the root was retired: its dates
+    /// are asked of nobody, so an authority that let its root run out is
+    /// trusted for as long as the caller names it.
+    NameAndKey,
+}
+
 /// A service that publishes metadata as the FIDO Metadata Service does:
 /// where, under what name it signs, and the roots its certificate chains
 /// to.
@@ -103,6 +148,8 @@ pub struct MetadataService {
     url: SecretText,
     signer: String,
     roots: Vec<Certificate>,
+    anchor: Anchor,
+    overdue: Overdue,
 }
 
 impl fmt::Debug for MetadataService {
@@ -111,6 +158,8 @@ impl fmt::Debug for MetadataService {
             .field("url", &self.url.without_credentials())
             .field("signer", &self.signer)
             .field("roots", &self.roots)
+            .field("anchor", &self.anchor)
+            .field("overdue", &self.overdue)
             .finish()
     }
 }
@@ -145,11 +194,31 @@ impl MetadataService {
             url,
             signer: signer.to_owned(),
             roots: roots.to_vec(),
+            anchor: Anchor::Certificate,
+            overdue: Overdue::Refused,
         })
     }
 
+    /// The same service, `anchor` deciding what of its root is trusted: the
+    /// certificate, by default.
+    #[must_use]
+    pub const fn anchored_at(mut self, anchor: Anchor) -> Self {
+        self.anchor = anchor;
+        self
+    }
+
+    /// The same service, `overdue` deciding whether metadata is taken once
+    /// the day its next issue was due is over, which it is not by default.
+    /// The models it lists keep the choice, as [`Models::overdue`] has it,
+    /// and vouch by it.
+    #[must_use]
+    pub const fn overdue(mut self, overdue: Overdue) -> Self {
+        self.overdue = overdue;
+        self
+    }
+
     /// The models `metadata` lists, as it was served, checked at `now`, its
-    /// certificates against the revocation lists `lists` and its signatures
+    /// certificates asked of as `revocation` says and its signatures
     /// through `verifier`. `held` is the number of the metadata held, where
     /// some is.
     ///
@@ -164,14 +233,17 @@ impl MetadataService {
         &self,
         verifier: &V,
         metadata: &[u8],
-        lists: &[RevocationList],
+        revocation: Revocation<'_>,
         held: Option<u32>,
         now: Timestamp,
     ) -> Result<Models, MetadataError> {
         let token = token(metadata)?;
-        let check = Check::new(&self.roots, now).against(lists);
+        let check = match revocation {
+            Revocation::Lists(lists) => self.rooted(now).against(lists),
+            Revocation::Unchecked => self.rooted(now),
+        };
         self.signed(verifier, &token, &check).await?;
-        contents(&token, held, now)
+        contents(&token, held, now, self.overdue)
     }
 
     /// The models the service lists, asked for through `http` and checked at
@@ -214,7 +286,7 @@ impl MetadataService {
         }
         let metadata = body(response)?;
         let token = token(&metadata)?;
-        let check = Check::new(&self.roots, now);
+        let check = self.rooted(now);
         let chain = self.signed(verifier, &token, &check).await?;
         let lists = lists(http, &chain).await;
         check
@@ -222,11 +294,38 @@ impl MetadataService {
             .verify(&verifier, &chain)
             .await
             .map_err(MetadataError::chain)?;
-        contents(&token, held, now).map(Some)
+        contents(&token, held, now, self.overdue).map(Some)
     }
 
-    /// The certificates of `token`, whose signature is the first one's, made
-    /// out to the service, once `check` finds them a chain.
+    /// The check of a chain to the service's roots at `now`.
+    const fn rooted(&self, now: Timestamp) -> Check<'_> {
+        let check = Check::new(self.roots.as_slice(), now);
+        match self.anchor {
+            Anchor::Certificate => check,
+            Anchor::NameAndKey => check.ignoring_the_roots_dates(),
+        }
+    }
+
+    /// The certificates of `chain` below the first that is a root of the
+    /// service by its name and key, where those are what is trusted. The
+    /// service's own certificate, the first, is never its own root.
+    fn below_the_root(&self, mut chain: Vec<Certificate>) -> Vec<Certificate> {
+        if self.anchor == Anchor::NameAndKey {
+            let is_root = |certificate: &Certificate| {
+                self.roots.iter().any(|root| {
+                    root.subject() == certificate.subject() && root.key() == certificate.key()
+                })
+            };
+            let above = chain.iter().skip(1).take_while(|held| !is_root(held));
+            let kept = above.count().saturating_add(1);
+            chain.truncate(kept);
+        }
+        chain
+    }
+
+    /// The certificates of `token` below its root, whose signature is the
+    /// first one's, made out to the service, once `check` finds them a
+    /// chain.
     async fn signed<V: Verifier + ?Sized>(
         &self,
         verifier: &V,
@@ -239,13 +338,20 @@ impl MetadataService {
         let chain = token
             .certificates()
             .map_err(|_| MetadataError::new(MetadataKind::Unreadable))?;
-        let own = token
-            .verify_chained(&verifier, algorithm, check)
+        let chain = self.below_the_root(chain);
+        check
+            .verify(&verifier, &chain)
             .await
-            .map_err(|error| match error {
-                JwsError::Chain(error) => MetadataError::chain(error),
-                _ => MetadataError::new(MetadataKind::Signature),
-            })?;
+            .map_err(MetadataError::chain)?;
+        let own = chain
+            .first()
+            .ok_or(MetadataError::new(MetadataKind::Unreadable))?;
+        let key =
+            Jwk::public_of(own.key().clone()).ok_or(MetadataError::new(MetadataKind::Signature))?;
+        token
+            .verify(&verifier, algorithm, &key)
+            .await
+            .map_err(|_| MetadataError::new(MetadataKind::Signature))?;
         let names = own.alternative_names().unwrap_or_default();
         let made_out = names.iter().any(|name| {
             matches!(name, AlternativeName::Dns(name) if name.eq_ignore_ascii_case(&self.signer))
@@ -313,11 +419,12 @@ async fn list<H: Http + ?Sized>(http: &H, url: &str) -> Option<RevocationList> {
 
 /// The models the payload of `token`, whose signature has held, lists, where
 /// it is metadata as FIDO writes it, no older than `held` and not overdue at
-/// `now`.
+/// `now`, unless `overdue` allows that.
 fn contents(
     token: &Compact<'_>,
     held: Option<u32>,
     now: Timestamp,
+    overdue: Overdue,
 ) -> Result<Models, MetadataError> {
     // The one reader of a payload that refuses a member named twice.
     let payload = token.unverified_claims().ok();
@@ -327,10 +434,10 @@ fn contents(
     if held > models.number {
         return Err(MetadataError::new(MetadataKind::Older));
     }
-    if !models.stands_at(now) {
+    if overdue == Overdue::Refused && !models.stands_at(now) {
         return Err(MetadataError::new(MetadataKind::Expired));
     }
-    Ok(models)
+    Ok(models.overdue(overdue))
 }
 
 /// The models `payload` lists (section 3.1.6): an object of `no`, its
@@ -385,6 +492,7 @@ fn model<'a>(entry: &'a Value, certificates: &mut Certificates<'a>) -> Option<Mo
     }
     let mut roots = Vec::new();
     let mut description = None;
+    let mut attachments = Vec::new();
     if let Some(statement) = entry.get("metadataStatement") {
         let listed = statement.get("attestationRootCertificates")?.as_array()?;
         if listed.len() > MOST_MODEL_ROOTS {
@@ -401,6 +509,14 @@ fn model<'a>(entry: &'a Value, certificates: &mut Certificates<'a>) -> Option<Mo
             .and_then(Value::as_str)
             .filter(|text| text.len() <= MOST_NAME_BYTES)
             .map(ToOwned::to_owned);
+        // A hint is shown and judges nothing, so one not written as FIDO
+        // writes it costs the hint alone.
+        let listed = statement.get("attachmentHint").and_then(Value::as_array);
+        attachments = listed
+            .into_iter()
+            .flatten()
+            .filter_map(|hint| Attachment::named(hint.as_str()?))
+            .collect();
     }
     Some(Model {
         aaguid,
@@ -408,6 +524,7 @@ fn model<'a>(entry: &'a Value, certificates: &mut Certificates<'a>) -> Option<Mo
         roots,
         reports: in_order(reports),
         description,
+        attachments: hints(&attachments),
     })
 }
 
