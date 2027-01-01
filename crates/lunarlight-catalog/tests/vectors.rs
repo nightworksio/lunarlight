@@ -29,8 +29,10 @@
 mod runner {
     use std::time::Duration;
 
-    use lunarlight_catalog::{Catalog, Catalogs, Error, Finding, Limits, agreed, check, source_of};
-    use lunarlight_catalog::{State, Translated, check_translation};
+    use lunarlight_catalog::{
+        Catalog, Catalogs, Error, Finding, Limits, State, Translated, agreed, check,
+        check_translation, source_of,
+    };
     use lunarlight_said::{Argument, ByteSize, Lasting, Said};
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
