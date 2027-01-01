@@ -141,7 +141,8 @@ struct Costly;
 impl<'de> Deserialize<'de> for Costly {
     fn deserialize<D: serde::Deserializer<'de>>(read: D) -> Result<Self, D::Error> {
         READ.fetch_add(1, Ordering::SeqCst);
-        serde::de::IgnoredAny::deserialize(read).map(|_| Self)
+        let serde::de::IgnoredAny = Deserialize::deserialize(read)?;
+        Ok(Self)
     }
 }
 
