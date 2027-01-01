@@ -20,7 +20,7 @@ it. The handler takes what was proven as a `Delivery`:
 <!-- from: crates/lunarlight-moth-webhook/src/inbound/tests.rs -->
 
 ```rust
-fn github(clock: &FakeClock) -> Webhook {
+fn github(clock: &StoppedClock) -> Webhook {
     let keys = Keys::from(Secret::new(SECRET));
     Webhook::new(
         vendors::GITHUB,
