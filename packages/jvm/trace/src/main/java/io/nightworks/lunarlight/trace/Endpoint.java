@@ -65,8 +65,8 @@ public final class Endpoint implements AutoCloseable {
      * headers}.
      *
      * @throws io.nightworks.lunarlight.LunarlightException of kind {@code misdirected} where a
-     *     secret of it or of its headers is bound to another host, with the {@code reason}, the
-     *     {@code secret}'s name and the {@code host}
+     *     secret of it or of its headers is bound to another host, which {@link
+     *     io.nightworks.lunarlight.secret.Misdirected#of} reads
      */
     public static Endpoint json(SecretText url, Map<String, Secret> headers) {
         Given.here(url, "url");

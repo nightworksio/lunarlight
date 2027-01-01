@@ -1,7 +1,13 @@
 package io.nightworks.lunarlight.secret;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import io.nightworks.lunarlight.LunarlightException;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -11,6 +17,31 @@ class MisdirectedTest {
         assertEquals(said, new Misdirected(kind, null, host).toString());
         assertEquals(
                 said + ", in the secret API_KEY", new Misdirected(kind, "API_KEY", host).toString());
+    }
+
+    @Test
+    void aRefusalOfAConnectionSaysWhichSecretAndWhichHost() {
+        Map<String, Object> detail = new HashMap<>();
+        detail.put("reason", "plain");
+        detail.put("secret", "API_KEY");
+        detail.put("host", "api.example");
+        Misdirected refused =
+                Misdirected.of(new LunarlightException("misdirected", "not sent", detail));
+        assertNotNull(refused);
+        assertEquals(Misdirected.Kind.PLAIN, refused.kind());
+        assertEquals("API_KEY", refused.secret());
+        assertEquals("api.example", refused.host());
+        assertNull(Misdirected.of(new LunarlightException("pattern", "not read", detail)));
+        assertNull(Misdirected.of(new LunarlightException("misdirected", "not sent")));
+        Misdirected bare =
+                Misdirected.of(
+                        new LunarlightException(
+                                "misdirected",
+                                "not sent",
+                                Collections.singletonMap("reason", "hostless")));
+        assertNotNull(bare);
+        assertNull(bare.secret());
+        assertNull(bare.host());
     }
 
     @Test

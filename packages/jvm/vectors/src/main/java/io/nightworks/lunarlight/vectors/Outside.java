@@ -9,6 +9,8 @@ import io.nightworks.lunarlight.egress.Passed;
 import io.nightworks.lunarlight.egress.Policy;
 import io.nightworks.lunarlight.egress.Resolver;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Word;
+import io.nightworks.lunarlight.secret.Misdirected;
 import io.nightworks.lunarlight.secret.Secret;
 import io.nightworks.lunarlight.secret.SecretText;
 import io.nightworks.lunarlight.vectors.Vectors.Case;
@@ -59,14 +61,15 @@ final class Outside {
     /** Why a secret is not sent, beside the kind, which names the secret the vector binds. */
     private static Map<String, @Nullable Object> misdirected(
             Case one, LunarlightException refused) {
-        if (!refused.kind().equals("misdirected")) {
+        Misdirected why = Misdirected.of(refused);
+        if (why == null) {
             return Collections.emptyMap();
         }
         Object name = Json.object(one.input.get("bound")).get("name");
-        if (!Objects.equals(name, refused.text("secret"))) {
+        if (!Objects.equals(name, why.secret())) {
             throw new IllegalStateException("the refusal names another secret");
         }
-        return Vectors.field("reason", refused.text("reason"));
+        return Vectors.field("reason", Word.of(why.kind()));
     }
 
     private static Policy policy(Case one) {

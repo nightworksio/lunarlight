@@ -1,5 +1,8 @@
 package io.nightworks.lunarlight.secret;
 
+import io.nightworks.lunarlight.LunarlightException;
+import io.nightworks.lunarlight.internal.Given;
+import io.nightworks.lunarlight.internal.Word;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -15,6 +18,22 @@ public final class Misdirected {
         this.kind = kind;
         this.secret = secret;
         this.host = host;
+    }
+
+    /**
+     * Which secret {@code refused} would take where it may not go, or none where it was refused for
+     * anything else: what the engine says beside a refusal of kind {@code misdirected}, such as a
+     * dial's or a collector's. An exception that was serialised says it no more.
+     */
+    public static @Nullable Misdirected of(LunarlightException refused) {
+        Given.here(refused, "refused");
+        String reason = refused.text("reason");
+        return reason == null || !refused.kind().equals("misdirected")
+                ? null
+                : new Misdirected(
+                        Word.read(Kind.values(), reason),
+                        refused.text("secret"),
+                        refused.text("host"));
     }
 
     /** Why. */
