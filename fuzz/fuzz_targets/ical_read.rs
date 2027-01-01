@@ -14,9 +14,9 @@
 //! knows a zone by every name of even length: the expansion answers at
 //! most its bound of occurrences, each in the window, in the order they
 //! start, and passes over an event that cannot be read, saying why and on
-//! which line. Every rule an event has writes in its
-//! one spelling and reads back as the same rule, and the bytes read as a
-//! rule are refused or read back as themselves.
+//! which line. Every rule an event has writes in its one spelling and reads
+//! back as the same rule, and the bytes read as a rule are refused or read
+//! back as themselves.
 //!
 //! In the same year, the alarms fire at most their bound of times, each in
 //! the window, in order, and the busy times are each in the window, take
@@ -125,51 +125,47 @@ fn expanded(calendar: &Calendar) {
     let until: Timestamp = "2027-01-01T00:00:00Z".parse().expect("an instant");
     let window = Window::new(from, until);
     let lookup = |name: &str| (name.len() % 2 == 0).then_some(TimeZone::UTC);
-    {
-        let alarms = calendar.alarms(&window, lookup);
-        told(alarms.unread());
-        let fired = alarms.fired();
-        assert!(fired.len() <= MOST_FIRINGS, "the alarms are bounded");
+    let alarms = calendar.alarms(&window, lookup);
+    told(alarms.unread());
+    let fired = alarms.fired();
+    assert!(fired.len() <= MOST_FIRINGS, "the alarms are bounded");
+    assert!(
+        fired.windows(2).all(|pair| pair[0].at() <= pair[1].at()),
+        "alarms come in the order they fire"
+    );
+    for firing in fired {
         assert!(
-            fired.windows(2).all(|pair| pair[0].at() <= pair[1].at()),
-            "alarms come in the order they fire"
+            from <= firing.at() && firing.at() < until,
+            "an alarm fires in the window"
         );
-        for firing in fired {
-            assert!(
-                from <= firing.at() && firing.at() < until,
-                "an alarm fires in the window"
-            );
-            assert!(
-                firing.event().alarms().get(firing.index()) == Some(firing.alarm()),
-                "a firing is of one of its event's alarms"
-            );
-        }
+        assert!(
+            firing.event().alarms().get(firing.index()) == Some(firing.alarm()),
+            "a firing is of one of its event's alarms"
+        );
     }
-    {
-        let busy = calendar.busy(&window, lookup);
-        told(busy.unread());
-        assert_eq!(
-            busy.periods().is_ok(),
-            busy.unread().is_empty() && !busy.cut_short(),
-            "a taken time is never called free in silence"
+    let busy = calendar.busy(&window, lookup);
+    told(busy.unread());
+    assert_eq!(
+        busy.periods().is_ok(),
+        busy.unread().is_empty() && !busy.cut_short(),
+        "a taken time is never called free in silence"
+    );
+    let periods = busy.at_least();
+    for period in periods {
+        assert!(
+            from <= period.from() && period.until() <= until,
+            "busy in the window"
         );
-        let periods = busy.at_least();
-        for period in periods {
-            assert!(
-                from <= period.from() && period.until() <= until,
-                "busy in the window"
-            );
-            assert!(period.from() < period.until(), "a busy time takes time");
-        }
-        for (at, period) in periods.iter().enumerate() {
-            assert!(
-                periods[at + 1..]
-                    .iter()
-                    .all(|later| later.from() >= period.from()
-                        && (later.kind() != period.kind() || later.from() > period.until())),
-                "busy times come in order, of one type apart"
-            );
-        }
+        assert!(period.from() < period.until(), "a busy time takes time");
+    }
+    for (at, period) in periods.iter().enumerate() {
+        assert!(
+            periods[at + 1..]
+                .iter()
+                .all(|later| later.from() >= period.from()
+                    && (later.kind() != period.kind() || later.from() > period.until())),
+            "busy times come in order, of one type apart"
+        );
     }
     let expansion = calendar.occurrences(&window, lookup);
     told(expansion.unread());
