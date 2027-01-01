@@ -19,6 +19,9 @@ first. So a crate's texts are in one place, its catalog: the directory
 - `check` finds everything wrong with what the messages say, and what
   is left to translate. A `Finding` is a fault, or work to do:
   `FindingKind::is_fault` tells them apart.
+- `check_translation` finds the same of one message in another
+  language, a `Translated` held to its `Entry`, with no catalog
+  around it: for the page a translator writes on.
 - `source_of` is what a translation names the English it was made from
   by, so that one made from older words is found.
 

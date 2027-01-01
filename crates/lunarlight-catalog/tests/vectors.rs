@@ -16,6 +16,12 @@
 //! - `agreed/…`: `input` is `{ "catalogs" }`, a list of the files of each
 //!   catalog as `check/…` has them. `expect` is `{ "ok": [{ "kind", "file",
 //!   "id" }, …] }`, everything `agreed` finds of them together, in its order.
+//! - `translation/…`: `input` is `{ "english", "language", "message",
+//!   "state", "source" }`: the text of an `en.toml` of one message, and that
+//!   message as it is put into the language; `source` is left out where it
+//!   was made from that English. `expect` is `{ "ok": [{ "kind", "file",
+//!   "id", "what" }, …] }`, everything the check of the one translation
+//!   finds, in its order, each with its sentence.
 //! - `source/…`: `input` is `{ "message" }`. `expect` is `{ "ok": <text> }`,
 //!   what a translation of it names it by.
 
@@ -24,6 +30,7 @@ mod runner {
     use std::time::Duration;
 
     use lunarlight_catalog::{Catalog, Catalogs, Error, Finding, Limits, agreed, check, source_of};
+    use lunarlight_catalog::{State, Translated, check_translation};
     use lunarlight_said::{Argument, ByteSize, Lasting, Said};
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
@@ -96,6 +103,34 @@ mod runner {
         listed(&agreed(&catalogs))
     }
 
+    fn translation(input: &Json) -> Json {
+        let text = |name: &str| input[name].as_str();
+        let files = [
+            ("catalog.toml", "prefix = \"acme\""),
+            ("en.toml", text("english").unwrap()),
+        ];
+        let catalog = Catalog::read(files, Limits::new()).unwrap();
+        let entry = &catalog.messages()[0];
+        let state = State::named(text("state").unwrap()).unwrap();
+        let mut written = Translated::of(entry, text("message").unwrap(), state);
+        if let Some(source) = text("source") {
+            written = written.made_from(source);
+        }
+        let language = text("language").unwrap().parse().unwrap();
+        let found: Vec<Json> = check_translation(entry, &language, &written)
+            .iter()
+            .map(|one| {
+                json!({
+                    "kind": one.kind().name(),
+                    "file": one.file(),
+                    "id": one.id(),
+                    "what": one.what(),
+                })
+            })
+            .collect();
+        json!({ "ok": found })
+    }
+
     fn refused(error: &Error) -> Json {
         let mut answer = json!({ "error": error.kind(), "file": error.file() });
         if let Some(line) = error.line() {
@@ -107,6 +142,8 @@ mod runner {
     fn answer(case: &str, input: &Json) -> Json {
         if case.starts_with("check/") {
             checked(input)
+        } else if case.starts_with("translation/") {
+            translation(input)
         } else if case.starts_with("lasting/") {
             lasting(input)
         } else if case.starts_with("agreed/") {

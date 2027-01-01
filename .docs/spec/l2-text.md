@@ -182,6 +182,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 - Or it is work: a translation that is stale, missing or a draft. It is no
   fault, so the English can be reworded by whoever reads no other
   language. `FindingKind::is_fault` tells the two apart.
+- `check_translation` finds the same of one message in another language, a
+  `Translated` held to its `Entry`, with no catalog around it. Its ids have
+  no prefix, which a catalog alone says.
 - A retired id is listed in `catalog.toml` with the version it was retired
   in and its successor, and stays listed for as long as the catalog does,
   since a log or a client of an older version may hold it.
@@ -225,8 +228,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   Unicode's marks in a language read from the right.
 - Features: `numbers`, `lists` and `dates`, as `messageformat` has them.
 - Vectors: `check/`, what is found in a catalog's files or why one is
-  refused, `lasting/`, a length of time and a size in each language, and
-  `source/`.
+  refused, `translation/`, what is found of one message in a language,
+  `lasting/`, a length of time and a size in each language, and `source/`.
 
 ## L2 `lunarlight-facts` (Rust only)
 

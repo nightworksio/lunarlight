@@ -3,7 +3,7 @@
 use lunarlight_locale::Tag;
 
 use crate::read::{File, Table};
-use crate::{Error, ErrorKind, Limits};
+use crate::{Entry, Error, ErrorKind, Limits};
 
 /// How far a translation is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -50,6 +50,30 @@ pub struct Translated {
 }
 
 impl Translated {
+    /// `message` as a translation of `entry`, `state` far, made from the
+    /// English the entry has: what [`check_translation`](crate::check_translation)
+    /// takes of a text that is in no file yet.
+    #[must_use]
+    pub fn of(entry: &Entry, message: &str, state: State) -> Self {
+        Self {
+            id: entry.id().to_owned(),
+            message: message.to_owned(),
+            state,
+            source: entry.source(),
+        }
+    }
+
+    /// It, made from the English `source` names, as
+    /// [`source_of`](crate::source_of) names it: for a text made from an
+    /// earlier English than the entry has.
+    #[must_use]
+    pub fn made_from(self, source: &str) -> Self {
+        Self {
+            source: source.to_owned(),
+            ..self
+        }
+    }
+
     /// Its id, without the prefix of the catalog.
     #[must_use]
     pub fn id(&self) -> &str {
@@ -76,6 +100,12 @@ impl Translated {
     }
 }
 
+/// The file the messages in `language` are in, by its name in a catalog's
+/// directory.
+pub(crate) fn file_of(language: &Tag) -> String {
+    format!("{language}.toml")
+}
+
 /// The messages of a catalog in one other language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Translation {
@@ -93,7 +123,7 @@ impl Translation {
     /// The file it is in, by its name in the catalog's directory.
     #[must_use]
     pub fn file(&self) -> String {
-        format!("{}.toml", self.language)
+        file_of(&self.language)
     }
 
     /// Its messages, in the order the file has them.
