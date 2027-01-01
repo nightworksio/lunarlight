@@ -14,8 +14,7 @@ import { type IcalError, whole } from './error.ts';
 import type { Event } from './event.ts';
 import { Held, type Occurrence, Window, expand } from './expand.ts';
 import type { Component } from './tree.ts';
-import { Duration, held } from './value.ts';
-import { DAY } from './walk.ts';
+import { DAY, Duration, held } from './value.ts';
 import { UTC, type Zone } from './zone.ts';
 
 /** The most firings one answer lists, the earliest; past them it is cut short. */

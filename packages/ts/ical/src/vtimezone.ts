@@ -13,8 +13,7 @@ import { days } from '@nightworksio/lunarlight-calendar';
 import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import { Component, Property } from './tree.ts';
-import { readValue, wallSeconds, writtenBare, When, wallParts } from './value.ts';
-import { DAY } from './walk.ts';
+import { DAY, readValue, wallSeconds, writtenBare, When, wallParts } from './value.ts';
 import { listed } from './write.ts';
 import { Database, STEP, TIME_ZONE } from './zone.ts';
 

@@ -17,8 +17,8 @@ import { fromSeconds, instant, seconds, wallOf } from '@nightworksio/lunarlight-
 import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import type { Component, Property } from './tree.ts';
-import { Period, held, readValue, readWhen, wallSeconds } from './value.ts';
-import { type Budget, DAY, walk } from './walk.ts';
+import { DAY, Period, held, readValue, readWhen, wallSeconds } from './value.ts';
+import { type Budget, walk } from './walk.ts';
 
 /** The name of a zone's component. */
 export const TIME_ZONE = 'VTIMEZONE';

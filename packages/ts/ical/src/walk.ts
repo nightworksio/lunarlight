@@ -41,9 +41,7 @@ import {
 import { search } from '@nightworksio/lunarlight-shared';
 
 import type { Frequency, Rule } from './rule.ts';
-
-/** The seconds of a day. */
-export const DAY = 86_400;
+import { DAY } from './value.ts';
 
 /** The days of a 400-year cycle of the calendar: the most days a walk examines. */
 export const CYCLE: number = ERA;
