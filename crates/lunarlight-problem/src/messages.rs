@@ -4,6 +4,8 @@
 //! where the two differ.
 
 use lunarlight_said::{Message, Sentence, Whole};
+#[cfg(feature = "clock")]
+use lunarlight_said::Lasting;
 
 /// The name is of an extension member of a problem document, and `_` is the character itself.
 pub(crate) const fn member_name() -> Message<'static> {
