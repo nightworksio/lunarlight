@@ -671,7 +671,7 @@ fn a_fuzz_harness_keeps_every_source_rule_but_the_ban_on_stopping() {
         found,
         [
             "crates/flat/lib.rs:4: `unwrap(` outside #[cfg(test)]; answer an error value instead",
-            "crates/lunarlight-fuzz/fuzz_targets/shared/mod.rs:2: `api_key` may hold a credential and its type derives Debug or Serialize; hold it in a Secret or a SecretText",
+            "crates/lunarlight-fuzz/fuzz_targets/shared/mod.rs:2: `api_key` may hold a credential and its type derives Debug, Display or Serialize; hold it in a Secret or a SecretText",
             "crates/lunarlight-fuzz/fuzz_targets/two.rs:2: a lint is suppressed here; change the code, or change the rule for everyone",
             "crates/lunarlight-fuzz/fuzz_targets/two.rs:3: `unsafe` in a crate that forbids it; only a crate whose row allows it may hold it",
             "crates/tool/bins/part.rs:1: `unwrap(` outside #[cfg(test)]; answer an error value instead",

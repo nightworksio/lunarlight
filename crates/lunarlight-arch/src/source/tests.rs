@@ -673,7 +673,7 @@ fn a_variant_named_like_a_credential_carries_it_in_a_redacting_type() {
     assert_eq!(
         said.findings.first().map(|finding| finding.what.as_str()),
         Some(
-            "`Token` may carry a credential and its type derives Debug or Serialize; carry it in a Secret or a SecretText"
+            "`Token` may carry a credential and its type derives Debug, Display or Serialize; carry it in a Secret or a SecretText"
         )
     );
     let held = "#[derive(Debug, Serialize)]\nenum Auth {\n    Token(Secret<String>),\n    ApiKey(Option<SecretText>, u8),\n    Password { value: lunarlight_secret::Secret<String>, hint: String },\n}\n";
@@ -842,7 +842,7 @@ fn a_derive_over_a_url_held_as_a_text_is_a_leak() {
     assert_eq!(
         said.findings.first().map(|finding| finding.what.as_str()),
         Some(
-            "`url` holds a URL as a SecretText and its type derives Debug or Serialize, which prints its plain text; show it by SecretText::without_credentials"
+            "`url` holds a URL as a SecretText and its type derives Debug, Display or Serialize, which prints its plain text; show it by SecretText::without_credentials"
         )
     );
     let variant =
