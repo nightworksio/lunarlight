@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use lunarlight_egress::outward::literal;
-use lunarlight_egress::{Outward, Policy, Proxy, Timeout, as_judged};
+use lunarlight_egress::{Failed, Outward, Policy, Proxy, Timeout, as_judged};
 use lunarlight_http::{
     BodyPieces, Headers, Http, HttpError, Request, Response, Streamed, StreamedHttp, UnansweredKind,
 };
@@ -19,7 +19,7 @@ use reqwest::header::HeaderValue;
 use rustls::ClientConfig;
 use tokio::time::Instant;
 
-use crate::error::{Failure, failure, unmade};
+use crate::error::{failure, unmade};
 use crate::tls;
 use crate::tunnel::Tunnels;
 
@@ -516,7 +516,7 @@ struct Arriving {
 impl Arriving {
     /// The next part of the body. reqwest's read is given up on where it
     /// stands and loses nothing.
-    async fn part(&mut self) -> Result<Option<Vec<u8>>, Failure> {
+    async fn part(&mut self) -> Result<Option<Vec<u8>>, Failed> {
         // Asked before the part is, as a body that always has more ready
         // would never come to its time.
         if self.until.is_some_and(|until| Instant::now() >= until) {
@@ -561,7 +561,7 @@ async fn exchange(
     request: Request,
     url: reqwest::Url,
     tunnelled: Option<(&Tunnels, &Proxied, Duration)>,
-) -> Result<(Response, reqwest::Response), Failure> {
+) -> Result<(Response, reqwest::Response), Failed> {
     let client = client.map_err(failure)?;
     let method = match request.method {
         lunarlight_http::Method::Get => reqwest::Method::GET,
@@ -598,14 +598,14 @@ async fn exchange(
 }
 
 /// The failure of a request through a tunnel that had all its time.
-fn spent() -> Failure {
-    Failure::Ended(UnansweredKind::TimedOut, Policy::TOTAL_PASSED.to_owned())
+fn spent() -> Failed {
+    Failed::timed_out(Policy::TOTAL_PASSED)
 }
 
 /// The failure of a request whose service went quiet for longer than the
 /// policy's idle.
-pub(crate) fn quiet() -> Failure {
-    Failure::Ended(UnansweredKind::TimedOut, Policy::IDLE_PASSED.to_owned())
+pub(crate) fn quiet() -> Failed {
+    Failed::timed_out(Policy::IDLE_PASSED)
 }
 
 /// The policy alone: a client's own `Debug` shows the proxy it goes through.

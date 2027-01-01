@@ -16,14 +16,14 @@ use std::time::Duration;
 use hyper::header::{ACCEPT, HOST, HeaderValue};
 use hyper::{Request as HyperRequest, Uri};
 use hyper_util::rt::TokioIo;
-use lunarlight_egress::Policy;
+use lunarlight_egress::{Failed, Policy};
 use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_native::{Accepting, BuildError, Proxied, secure, unconnected};
 use rustls::ClientConfig;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_rustls::TlsConnector;
 
-use crate::error::{Failure, failure};
+use crate::error::failure;
 use crate::http::quiet;
 
 /// The TLS of each end of a tunnel, and how long the head of an answer is
@@ -65,12 +65,12 @@ impl Tunnels {
         via: &Proxied,
         built: reqwest::Request,
         given: Duration,
-    ) -> Result<reqwest::Response, Failure> {
+    ) -> Result<reqwest::Response, Failed> {
         let url = built.url().clone();
         let secured = url.scheme() == "https";
         if self.pinned && !secured {
             let why = "a client that pins certificates sends nothing in the clear";
-            return Err(Failure::Ended(UnansweredKind::Refused, why.to_owned()));
+            return Err(Failed::refused(why));
         }
         // A URL a proxy carries is an `http` or an `https` one, which has
         // both; an IPv6 address is in brackets, as `CONNECT` and `Host`
@@ -108,8 +108,8 @@ impl Tunnels {
         match opened.await {
             Ok(Ok(Opened::Plain(link))) => over(link, request, self.idle).await,
             Ok(Ok(Opened::Tls(tls))) => over(tls, request, self.idle).await,
-            Ok(Err(why)) => Err(Failure::Unconnected(unconnected(&why), why.to_string())),
-            Err(_) => Err(Failure::Unconnected(
+            Ok(Err(why)) => Err(Failed::Unconnected(unconnected(&why), why.to_string())),
+            Err(_) => Err(Failed::Unconnected(
                 UnconnectedKind::TimedOut,
                 format!(
                     "it was not connected to in the time it was given, {} ms",
@@ -134,7 +134,7 @@ async fn over<S: AsyncRead + AsyncWrite + Send + Unpin + 'static>(
     stream: S,
     request: HyperRequest<reqwest::Body>,
     idle: Duration,
-) -> Result<reqwest::Response, Failure> {
+) -> Result<reqwest::Response, Failed> {
     let headed = tokio::time::timeout(idle, headed(stream, request)).await;
     headed.unwrap_or_else(|_| Err(quiet()))
 }
@@ -143,8 +143,8 @@ async fn over<S: AsyncRead + AsyncWrite + Send + Unpin + 'static>(
 async fn headed<S: AsyncRead + AsyncWrite + Send + Unpin + 'static>(
     stream: S,
     request: HyperRequest<reqwest::Body>,
-) -> Result<reqwest::Response, Failure> {
-    let broken = |error: hyper::Error| Failure::Ended(UnansweredKind::Broken, error.to_string());
+) -> Result<reqwest::Response, Failed> {
+    let broken = |error: hyper::Error| Failed::Ended(UnansweredKind::Broken, error.to_string());
     let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
         .await
         .map_err(broken)?;
