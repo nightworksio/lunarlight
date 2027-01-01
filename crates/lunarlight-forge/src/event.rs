@@ -13,6 +13,8 @@
 //! let delivery = Delivery::from_headers(&headers)?;
 //! let scheme = match delivery.forge() {
 //!     Forge::GitHub => &vendors::GITHUB,
+//!     // A hook made with GitLab's older secret token, not a signing token.
+//!     Forge::GitLab if secret_token => &vendors::GITLAB_TOKEN,
 //!     Forge::GitLab => &vendors::GITLAB,
 //!     _ => &vendors::FORGEJO_GITEA,
 //! };
@@ -22,8 +24,11 @@
 //!
 //! The forge a header names is only a claim until the signature under that
 //! forge's key holds, which is why the scheme is chosen by it and the body
-//! read after. A caller that takes deliveries of one forge alone names it
-//! with [`Delivery::from_forge`], and reads no other forge's headers.
+//! read after. Which of GitLab's two schemes a hook has is the caller's own
+//! setting and never told from a header: the secret token signs nothing, so
+//! a sender that could choose it would choose the weaker. A caller that
+//! takes deliveries of one forge alone names it with
+//! [`Delivery::from_forge`], and reads no other forge's headers.
 
 mod alert;
 mod check;

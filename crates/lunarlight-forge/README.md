@@ -299,7 +299,8 @@ says what went wrong by its `Kind`.
 
 Whether a delivery came from its forge is `lunarlight-webhook`'s to
 verify, and a delivery is read once it is: its headers name the forge,
-the forge chooses the scheme (`vendors::GITHUB`, `vendors::GITLAB` or
+the forge chooses the scheme (`vendors::GITHUB`, `vendors::GITLAB`, or
+`vendors::GITLAB_TOKEN` for a hook made with the older secret token, or
 `vendors::FORGEJO_GITEA`) and the key that `webhook::verify` checks the
 headers and the body with, and the body is read after.
 
