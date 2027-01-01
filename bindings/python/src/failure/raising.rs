@@ -21,11 +21,9 @@ fn raised(failed: &Failed) -> PyErr {
 /// cannot cross, and told as the bridge's `fault`, in words that quote
 /// nothing it said.
 pub(crate) fn guarded<T>(call: impl FnOnce() -> Result<T, Failed>) -> Result<T, PyErr> {
-    match catch_unwind(AssertUnwindSafe(call)) {
-        Ok(Ok(answer)) => Ok(answer),
-        Ok(Err(failed)) => Err(raised(&failed)),
-        Err(_) => Err(raised(&Failed::new(Failed::FAULT, Failed::FAULT_SAID))),
-    }
+    let broke = |_| Err(Failed::new(Failed::FAULT, Failed::FAULT_SAID));
+    let called = catch_unwind(AssertUnwindSafe(call)).unwrap_or_else(broke);
+    called.map_err(|failed| raised(&failed))
 }
 
 /// What `call` answers, which fails in no way of its own: a panic is
