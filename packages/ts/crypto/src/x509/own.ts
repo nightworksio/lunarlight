@@ -17,11 +17,13 @@ import {
     MadeError,
     NAME_CONSTRAINTS,
     type PublicOf,
+    type Purpose,
     certificateOf,
     commonName,
     datesOf,
     extension,
     identified,
+    keyPurposes,
     signedPart,
     subjectNamed,
     under,
@@ -37,41 +39,93 @@ const AN_AUTHORITY = Uint8Array.of(0x01, 0x01, 0xff);
 /** The longest path an authority writes: the most a `u32` holds. */
 const MOST_PATH = 0xff_ff_ff_ff;
 
+/** The subtree of a network as an `iPAddress`, and whether it is one of IPv4. */
+let writtenOf: (network: Network) => readonly [Bytes, boolean];
+
+/**
+ * A network an authority may vouch for the addresses of: an address, and how many of its first bits
+ * every address in it starts with.
+ */
+export class Network {
+    readonly #base: Bytes;
+    readonly #four: boolean;
+
+    private constructor(base: Bytes, four: boolean) {
+        this.#base = base;
+        this.#four = four;
+    }
+
+    static {
+        writtenOf = (network) => [network.#base, network.#four];
+    }
+
+    /**
+     * The network of the addresses whose first `bits` bits are those of `octets`, four bytes of IPv4
+     * or sixteen of IPv6, as `192.168.1.0/24` writes one, or that address alone where `bits` is left
+     * out. It throws the {@link MadeError} `network` for bytes of another length, more bits than the
+     * address has, or one set past them, which would name one address and permit others.
+     */
+    static of(octets: Uint8Array, bits: number = octets.length * 8): Network {
+        const four = octets.length === 4;
+        const whole = Number.isInteger(bits) && bits >= 0 && bits <= octets.length * 8;
+        if (!whole || (!four && octets.length !== 16)) {
+            throw new MadeError('network');
+        }
+        const mask = Uint8Array.from(octets, (_, at) => maskOf(bits - at * 8));
+        if (octets.some((octet, at) => (octet & ~(mask[at] ?? 0)) !== 0)) {
+            throw new MadeError('network');
+        }
+        return new Network(write(implicit(7), octets, mask), four);
+    }
+}
+
+/** The byte whose first `bits` bits are ones, none of them below zero bits and all past eight. */
+function maskOf(bits: number): number {
+    return 0xff & ~(0xff >> Math.min(Math.max(bits, 0), 8));
+}
+
 /** What an authority to be made holds, which each of its methods copies with one part changed. */
 interface Asked {
     readonly commonName: string;
     readonly permitted: readonly string[];
+    readonly networks: readonly Network[];
+    readonly purposes: readonly Purpose[];
     readonly pathLength: number;
     readonly dates: Dates;
     readonly algorithm: Algorithm | undefined;
 }
 
 /**
- * An authority to be made, signed by its own key: its name, the names in DNS it may vouch for, how
- * many authorities may stand below it, the dates it holds between and the algorithm it is signed
- * under.
+ * An authority to be made, signed by its own key: its name, the hosts and the addresses it may vouch
+ * for, how many authorities may stand below it, the dates it holds between, the purposes of the keys
+ * below it and the algorithm it is signed under.
  *
  * Whoever trusts an authority takes every certificate it signs, so one that a household or a test
  * puts on a phone is, unless it says otherwise, one that can vouch for a bank. Two things it writes
  * itself keep it to its own, each critical, so that a reader that does not know one refuses the
- * authority rather than pass over it: the names it permits (RFC 5280, section 4.2.1.10), a host's
- * name being within `home.example` where it is that name or has labels before it; and how many
- * authorities may stand between it and a certificate for a key (section 4.2.1.9), none unless
- * {@link SelfSignedAuthority.withPathLength} says more. One that permits every name is asked for as
- * such, {@link SelfSignedAuthority.ofAnyName}.
+ * authority rather than pass over it: what it may vouch for (RFC 5280, section 4.2.1.10), a host's
+ * name being within `home.example` where it is that name or has labels before it, and an address
+ * within a {@link Network}; and how many authorities may stand between it and a certificate for a
+ * key (section 4.2.1.9), none unless {@link SelfSignedAuthority.withPathLength} says more. One that
+ * may vouch for anything is asked for as such, {@link SelfSignedAuthority.ofAnyName}.
  *
- * The names permitted are names in DNS alone: they do not keep it from vouching for an address, a
- * mailbox or a name of attributes, as RFC 5280 constrains each kind by itself. A `Check` holds a
- * chain to both, the authority being the root it is checked to or standing in the chain. A reader
- * that keeps of a root its name, its key and its name constraints, as `rustls-webpki` does, never
- * sees a root's path length; OpenSSL does.
+ * What it is not given is excluded whole, every host, IPv4 and IPv6 each by itself, as RFC 5280
+ * constrains each kind by itself and the CA/Browser Forum's Baseline Requirements have a constrained
+ * authority write it (section 7.1.2.5.2). Mailboxes and URIs stay open, which no client takes for the
+ * host it connects to and for which RFC 5280 gives no name that means every one: an authority
+ * trusted for TLS is not to be trusted for mail or for services that name each other by URI.
+ *
+ * A `Check` holds a chain to the names, the addresses and the path length, and reads no purpose;
+ * OpenSSL holds one to all of them. `rustls-webpki` keeps of a root its name constraints alone, and
+ * never sees its path length or its purposes. Java's PKIX validator reads none of them of a root.
  *
  * What is written is fixed by what is asked, so every implementation writes the same bytes for the
  * same key, name and dates: the serial number, the dates, the key's identifier and the signature as
  * `SelfSigned` writes them; the issuer and the subject its common name alone; and the extensions:
  * basic constraints, critical; key usage, critical, that it signs certificates and revocation lists
- * and nothing else; the name constraints, critical, where it permits some names alone; and the
- * key's identifier.
+ * and nothing else; the extended key usage, where it names a purpose; the name constraints,
+ * critical, where it may not vouch for anything, the hosts permitted, the networks, and then what
+ * is excluded; and the key's identifier.
  */
 export class SelfSignedAuthority {
     readonly #asked: Asked;
@@ -81,39 +135,51 @@ export class SelfSignedAuthority {
     }
 
     /**
-     * An authority of the common name `name` that may vouch for the hosts of `names` and those below
-     * them, and no other, holding from the Unix epoch to {@link LAST_SECOND}, with no authority below
-     * it. It throws the {@link MadeError} `common_name` where `name` is empty, longer than
-     * `MOST_COMMON_NAME` characters, or holds a control character; `name` where one of `names` is no
-     * host's name, a wildcard and a name that starts with a dot among them, as each name permits
-     * those below it; and `unreadable_constraints` where there are none, which would permit every
-     * name, or more than {@link MOST_NAMES}.
+     * An authority of the common name `name` that may vouch for the hosts of `hosts` and those below
+     * them, and for the addresses in `networks`, and for no other host or address, holding from the
+     * Unix epoch to {@link LAST_SECOND}, with no authority below it. It throws the {@link MadeError}
+     * `common_name` where `name` is empty, longer than `MOST_COMMON_NAME` characters, or holds a
+     * control character; `name` where one of `hosts` is no host's name, a wildcard and a name that
+     * starts with a dot among them, as each name permits those below it; and
+     * `unreadable_constraints` where there is neither a host nor a network, or more than
+     * {@link MOST_NAMES} of both together.
      */
-    static permitting(name: string, names: readonly string[]): SelfSignedAuthority {
+    static permitting(
+        name: string,
+        hosts: readonly string[],
+        networks: readonly Network[] = [],
+    ): SelfSignedAuthority {
         const asked = SelfSignedAuthority.ofAnyName(name).#asked;
-        for (const [at, permitted] of names.entries()) {
-            if (hostNameFault(permitted) !== undefined) {
+        const most = MOST_NAMES - networks.length;
+        for (const [at, host] of hosts.entries()) {
+            if (hostNameFault(host) !== undefined) {
                 throw new MadeError('name');
             }
-            if (at === MOST_NAMES) {
+            if (at >= most) {
                 throw new MadeError('unreadable_constraints');
             }
         }
-        if (names.length === 0) {
+        if (hosts.length + networks.length === 0 || most < 0) {
             throw new MadeError('unreadable_constraints');
         }
-        return new SelfSignedAuthority({ ...asked, permitted: [...names] });
+        return new SelfSignedAuthority({
+            ...asked,
+            permitted: [...hosts],
+            networks: [...networks],
+        });
     }
 
     /**
-     * An authority of the common name `name` that may vouch for any name there is: whoever holds its
-     * key is every host there is to whoever trusts it. It throws the {@link MadeError} `common_name`
-     * as {@link SelfSignedAuthority.permitting} does.
+     * An authority of the common name `name` that may vouch for any name and any address there is:
+     * whoever holds its key is every host there is to whoever trusts it. It throws the
+     * {@link MadeError} `common_name` as {@link SelfSignedAuthority.permitting} does.
      */
     static ofAnyName(name: string): SelfSignedAuthority {
         return new SelfSignedAuthority({
             commonName: commonName(name),
             permitted: [],
+            networks: [],
+            purposes: [],
             pathLength: 0,
             dates: datesOf(0, LAST_SECOND),
             algorithm: undefined,
@@ -140,6 +206,19 @@ export class SelfSignedAuthority {
         return new SelfSignedAuthority({ ...this.#asked, dates: datesOf(notBefore, notAfter) });
     }
 
+    /**
+     * The same authority, with the keys below it for `purposes` alone: an extended key usage of its
+     * own, and none where they are none, which is how it is made. RFC 5280 (section 4.2.1.12) says
+     * nothing of what the usage means in an authority's certificate; OpenSSL holds each certificate
+     * of a chain to it, the root among them, where it is asked about a purpose. The Baseline
+     * Requirements ask it of an authority below a root and forbid it in a root's own certificate
+     * (section 7.1.2.1.2), which an authority here is, so it is left out unless it is named. A
+     * `Check` does not read it.
+     */
+    forPurposes(purposes: readonly Purpose[]): SelfSignedAuthority {
+        return new SelfSignedAuthority({ ...this.#asked, purposes: [...purposes] });
+    }
+
     /** The same authority, signed under `algorithm`, as `SelfSigned.signedUnder` has it. */
     signedUnder(algorithm: Algorithm): SelfSignedAuthority {
         return new SelfSignedAuthority({ ...this.#asked, algorithm });
@@ -163,21 +242,43 @@ export class SelfSignedAuthority {
 
     /** The `SEQUENCE` of the extensions of the authority whose key's `SubjectPublicKeyInfo` is `spki`. */
     #extensions(spki: Bytes): Bytes {
-        const { permitted, pathLength } = this.#asked;
+        const { pathLength, permitted, networks, purposes } = this.#asked;
         const length = integer(fourBytes(pathLength));
         const written = [
             extension(BASIC_CONSTRAINTS, true, write(SEQUENCE, AN_AUTHORITY, length)),
             extension(KEY_USAGE, true, SIGNS_CERTIFICATES),
+            ...keyPurposes(purposes),
         ];
-        if (permitted.length > 0) {
-            const subtrees = permitted.map((name) =>
-                write(SEQUENCE, write(implicit(2), utf8(name))),
-            );
-            const constraints = write(SEQUENCE, write(explicit(0), ...subtrees));
-            written.push(extension(NAME_CONSTRAINTS, true, constraints));
+        if (permitted.length + networks.length > 0) {
+            written.push(extension(NAME_CONSTRAINTS, true, constraintsOf(permitted, networks)));
         }
         return write(SEQUENCE, ...written, identified(spki));
     }
+}
+
+/** Every address of IPv4, and every one of IPv6, each as an address and a mask of zeros. */
+const EVERY_FOUR = write(implicit(7), new Uint8Array(8));
+const EVERY_SIX = write(implicit(7), new Uint8Array(32));
+
+/**
+ * The `NameConstraints` of an authority that may vouch for `hosts` and `networks`: what it permits,
+ * and then, whole, each kind it is given none of.
+ */
+function constraintsOf(hosts: readonly string[], networks: readonly Network[]): Bytes {
+    const host = (name: string): Bytes => write(implicit(2), utf8(name));
+    const given = networks.map(writtenOf);
+    const permitted = [...hosts.map(host), ...given.map(([base]) => base)];
+    const excluded = [
+        ...(hosts.length === 0 ? [host('')] : []),
+        ...(given.some(([, four]) => four) ? [] : [EVERY_FOUR]),
+        ...(given.every(([, four]) => four) ? [EVERY_SIX] : []),
+    ];
+    const lists = [permitted, excluded].map((bases, at) =>
+        bases.length === 0
+            ? new Uint8Array()
+            : write(explicit(at), ...bases.map((base) => write(SEQUENCE, base))),
+    );
+    return write(SEQUENCE, ...lists);
 }
 
 /** The four bytes of `value`, a whole number a `u32` holds, the greatest first. */

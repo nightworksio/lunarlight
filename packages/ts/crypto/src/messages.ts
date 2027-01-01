@@ -363,6 +363,11 @@ export function chainUnacceptedAlgorithm(): said.Message {
     return new said.Message('crypto.chain.unaccepted_algorithm', 'a certificate of the chain is signed under an algorithm that is not accepted');
 }
 
+/** A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An algorithm is a way to sign. */
+export function chainUnsupportedAlgorithm(): said.Message {
+    return new said.Message('crypto.chain.unsupported_algorithm', 'a certificate of the chain is signed under an algorithm that is not checked here');
+}
+
 /** A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. */
 export function chainUnsigned(): said.Message {
     return new said.Message('crypto.chain.unsigned', 'a certificate of the chain is not signed by its issuer');
@@ -411,6 +416,11 @@ export function madeNoName(): said.Message {
 /** A certificate says whose a key is, and is signed by its issuer. DNS is where the names of hosts are looked up. */
 export function madeName(): said.Message {
     return new said.Message('crypto.made.name', "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens");
+}
+
+/** A certificate says whose a key is, and is signed by its issuer. An address is the number a host is reached by. */
+export function madeNetwork(): said.Message {
+    return new said.Message('crypto.made.network', 'a network is an address and as many of its first bits as are the same, the rest of them zero');
 }
 
 /** A certificate says whose a key is, and is signed by its issuer. The common name is a name within it. */

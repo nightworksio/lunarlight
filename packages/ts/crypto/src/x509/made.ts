@@ -111,6 +111,7 @@ const VERSION_3 = Uint8Array.of(0xa0, 0x03, 0x02, 0x01, 0x02);
 export type MadeReason =
     | 'no_name'
     | 'name'
+    | 'network'
     | 'common_name'
     | 'dates'
     | 'algorithm'
@@ -123,6 +124,7 @@ export type MadeReason =
 const MADE_SAID: Readonly<Record<MadeReason, () => Message>> = {
     no_name: () => messages.madeNoName(),
     name: () => messages.madeName(),
+    network: () => messages.madeNetwork(),
     common_name: () => messages.madeCommonName(MOST_COMMON_NAME),
     dates: () => messages.madeDates(),
     algorithm: () => messages.madeAlgorithm(),
@@ -505,17 +507,7 @@ function extensionsOf(
         extension(BASIC_CONSTRAINTS, true, NO_AUTHORITY),
         extension(KEY_USAGE, true, usage),
     ];
-    const purposes = (
-        [
-            ['server', SERVER_AUTH],
-            ['client', CLIENT_AUTH],
-        ] as const
-    )
-        .filter(([purpose]) => parts.purposes.includes(purpose))
-        .map(([, named]) => oid(named));
-    if (purposes.length > 0) {
-        written.push(extension(EXTENDED_KEY_USAGE, false, write(SEQUENCE, ...purposes)));
-    }
+    written.push(...keyPurposes(parts.purposes));
     const unnamed = common(parts) === undefined;
     written.push(
         extension(SUBJECT_ALT_NAME, unnamed, generalNames(asked)),
@@ -534,6 +526,21 @@ function extensionsOf(
  */
 export function keyIdentifier(spki: Bytes): Bytes {
     return sha256(subjectKey(spki)).slice(0, IDENTIFIER_BYTES);
+}
+
+/** The extended key usage that names `purposes`, a server's first, or none where they are none. */
+export function keyPurposes(purposes: readonly Purpose[]): readonly Bytes[] {
+    const named = (
+        [
+            ['server', SERVER_AUTH],
+            ['client', CLIENT_AUTH],
+        ] as const
+    )
+        .filter(([purpose]) => purposes.includes(purpose))
+        .map(([, purpose]) => oid(purpose));
+    return named.length === 0
+        ? []
+        : [extension(EXTENDED_KEY_USAGE, false, write(SEQUENCE, ...named))];
 }
 
 /** The extension that identifies the key whose `SubjectPublicKeyInfo` is `spki`. */
