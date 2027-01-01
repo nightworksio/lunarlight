@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/gob"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -119,6 +120,29 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 			t.Errorf("%s is encoded by gob", name)
 		}
 	}
+}
+
+func TestAnEndpointASecretMayNotGoToSaysWhichSecretAndWhichHost(t *testing.T) {
+	elsewhere, err := secret.NewNamed("COLLECTOR_KEY", "Bearer "+token).OnlyTo(t.Context(), "other.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = trace.JSONEndpoint(t.Context(), secret.New(address), trace.SecretHeader{Name: "authorization", Value: elsewhere})
+	var refused *trace.MisdirectedError
+	var why *secret.Misdirected
+	var said *lunarlight.Error
+	if !errors.As(err, &refused) || !errors.As(err, &why) || !errors.As(err, &said) {
+		t.Fatalf("the endpoint is refused with %v", err)
+	}
+	name, _ := why.Secret()
+	to, _ := why.Host()
+	if refused.Kind() != "misdirected" || why.Reason() != secret.Unlisted || name != "COLLECTOR_KEY" || to != host {
+		t.Errorf("the endpoint is refused as %s, %s, of %s to %s", refused.Kind(), why.Reason(), name, to)
+	}
+	if refused.Error() != why.Error() || said.Error() != why.Error() {
+		t.Errorf("the endpoint is refused in the words %q, and the secret in %q", refused, why)
+	}
+	heldBack(t, "the refusal", []string{err.Error()})
 }
 
 func TestACollectorsAnswerIsShownByItsStatusAndTheLengthOfItsBody(t *testing.T) {

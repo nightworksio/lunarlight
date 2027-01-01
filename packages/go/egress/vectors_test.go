@@ -90,15 +90,17 @@ func token(ctx context.Context, bound map[string]any) (secret.Secret, error) {
 // refusal is what a vector says of err, which refuses for kind: a secret that
 // may not go there is refused by its name in bound, and why.
 func refusal(kind string, err error, bound map[string]any) (any, error) {
-	var said *lunarlight.Error
-	if kind != "misdirected" || !errors.As(err, &said) {
+	var said *secret.Misdirected
+	if kind != "misdirected" {
 		return map[string]any{"error": kind}, nil
 	}
-	detail := said.Detail()
-	if detail["secret"] != bound["name"] {
-		return nil, fmt.Errorf("the refusal names %v and not %v", detail["secret"], bound["name"])
+	if !errors.As(err, &said) {
+		return nil, fmt.Errorf("the refusal says nothing of the secret: %w", err)
 	}
-	return map[string]any{"error": kind, "reason": detail["reason"]}, nil
+	if named, _ := said.Secret(); named != bound["name"] {
+		return nil, fmt.Errorf("the refusal names %v and not %v", named, bound["name"])
+	}
+	return map[string]any{"error": kind, "reason": string(said.Reason())}, nil
 }
 
 // answer is what this package answers for the vector of name.

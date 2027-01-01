@@ -33,9 +33,8 @@ type SecretHeader struct {
 // it shows its encoding and its host alone, wherever it is shown.
 //
 // One whose address or header is bound to other hosts than the collector's
-// is refused as it is made, with a [*lunarlight.Error] of kind `misdirected`
-// that names the secret and the host: an export goes to whoever sends it
-// with all it carries.
+// is refused as it is made, with a [*MisdirectedError]: an export goes to
+// whoever sends it with all it carries.
 type Endpoint struct {
 	handle   *native.Handle
 	encoding Encoding
