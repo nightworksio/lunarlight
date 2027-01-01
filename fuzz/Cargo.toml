@@ -237,6 +237,27 @@ doc = false
 bench = false
 
 [[bin]]
+name = "json_canonical"
+path = "fuzz_targets/json_canonical.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json_pointer"
+path = "fuzz_targets/json_pointer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json_write"
+path = "fuzz_targets/json_write.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "redact_stream"
 path = "fuzz_targets/redact_stream.rs"
 test = false

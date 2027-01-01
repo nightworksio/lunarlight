@@ -91,9 +91,13 @@ This is what each target holds:
   matter read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its four forms, the
   flattened text the text wherever that is not refused.
-- Three of `json`: `parse` against `serde_json`, every edit read again, and
-  any text read as JSON-RPC requests and answers, each refusal answered to its
-  id and each request written again reading as itself.
+- Six of `json`: `parse` and `strict::unique` against `serde_json`; every
+  edit read again; any text read as JSON-RPC requests and answers, each refusal
+  answered to its id and each request written again reading as itself;
+  `json_canonical`, the canonical text the same when it is read and written
+  again, and of the value that was read; `json_pointer`, any text read as a
+  pointer where RFC 6901 says so, and every value found by its own; and
+  `json_write`, a document's values made anew, written compact and laid out.
 - Two of `xml`: `xml_parse`, any text read with each of its options as XML and
   as HTML, every part where it says, a text and a value written again through
   `Escape` reading as they said, and any text escaped reading back as itself,
