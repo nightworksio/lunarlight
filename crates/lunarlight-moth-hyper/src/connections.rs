@@ -263,7 +263,7 @@ pub enum Full {
         /// each of those is taken: it may hold more than these while there is room for
         /// anybody, and others then have as many fewer. It is held to neither
         /// [`Connections::per_client`] nor [`Connections::held`], so its streams
-        /// and its WebSockets are opened however many others are. An application
+        /// and its `WebSocket`s are opened however many others are. An application
         /// served beside the process's keeps as many of its own.
         ///
         /// It is told by the address that connects, as the socket says it: one of
