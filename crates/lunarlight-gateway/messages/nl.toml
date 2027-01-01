@@ -18,7 +18,7 @@ state = "draft"
 source = "4b4c0fc8eb320c4f"
 
 [reason.repeated]
-message = "het frame noemt een lid twee keer"
+message = "het frame noemt een veld twee keer"
 state = "draft"
 source = "c95d6d3c04c293c5"
 
@@ -88,7 +88,7 @@ state = "draft"
 source = "327953aff3aeb286"
 
 [part.at]
-message = "{$what}, bij byte {$at :integer useGrouping=never}"
+message = "{$what}, op byte {$at :integer useGrouping=never}"
 state = "draft"
 source = "ca046a349a963f43"
 
