@@ -32,6 +32,7 @@ use std::time::Duration;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, JwkSet, Limits, Verifier};
 use lunarlight_http::Headers;
+use lunarlight_json::strict::{Mark, unique_bounded};
 use lunarlight_openid::{IdToken, Rules};
 use serde_json::Value;
 
@@ -207,7 +208,7 @@ impl BotFramework {
         if keys.len() > limits.most_bytes() {
             return Err(Refused::UnusableKey);
         }
-        let Ok(Value::Object(mut set)) = crate::unique::read(keys) else {
+        let Ok(Value::Object(mut set)) = unique_bounded(keys, Mark::Refused) else {
             return Err(Refused::UnusableKey);
         };
         let Some(Value::Array(listed)) = set.remove("keys") else {

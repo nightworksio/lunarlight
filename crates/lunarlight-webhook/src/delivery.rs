@@ -7,14 +7,16 @@ use lunarlight_crypto::SharedKey;
 use lunarlight_encoding::{decode_base64, decode_hex};
 use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{Authorization, Headers};
+use lunarlight_json::Kind;
+use lunarlight_json::strict::{Mark, Unread, unique_bounded};
 use lunarlight_secret::Secret;
+use serde_json::Value;
 
 use crate::key::Key;
 use crate::refused::Refused;
 use crate::scheme::{
     Carried, Encoding, KeyForm, MOST_SIGNATURES, Part, Scheme, Unit, names_a_signature,
 };
-use crate::unique::Unread;
 
 /// The header credentials are in.
 pub(crate) const AUTHORIZATION: &str = "authorization";
@@ -187,10 +189,12 @@ impl Delivery<'_> {
                 Ok((AUTHORIZATION, token))
             }
             // A body that names a key twice says two things to two readers.
-            Carried::Field(field) => match crate::unique::read(self.body) {
-                Err(Unread::Repeated) => Err(Refused::Malformed {
-                    what: field.to_owned(),
-                }),
+            Carried::Field(field) => match unique_bounded::<Value>(self.body, Mark::Refused) {
+                Err(Unread::Json(error)) if error.reason() == Kind::Repeated => {
+                    Err(Refused::Malformed {
+                        what: field.to_owned(),
+                    })
+                }
                 read => read
                     .ok()
                     .as_ref()

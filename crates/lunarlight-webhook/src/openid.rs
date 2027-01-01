@@ -42,9 +42,10 @@
 //! the keys between as [`Refused::UnusableKey`].
 
 use lunarlight_clock::{Clock, whole_second};
-use lunarlight_crypto::jws::{Compact, JwsError};
+use lunarlight_crypto::jws::{Compact, JwsError, claimed_instant};
 use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_http::{Authorization, Headers};
+use lunarlight_json::strict::{Mark, unique_bounded};
 use lunarlight_secret::Secret;
 use serde_json::Value;
 
@@ -74,9 +75,6 @@ const ALGORITHM: Algorithm = Algorithm::RsaPkcs1Sha256;
 pub(crate) const MOST: usize = 16 * 1024;
 /// How many seconds the issuer's clock and this one may differ.
 pub(crate) const SKEW: i64 = 60;
-/// The most seconds a claim may say either way of 1970: 2^53 - 1, the most
-/// that every language reads exactly.
-const EXACT: u64 = (1 << 53) - 1;
 
 /// Who a token has to be from, and for.
 #[derive(Debug, Clone, Copy)]
@@ -122,42 +120,6 @@ fn refused(error: JwsError, what: &str) -> Refused {
     }
 }
 
-/// Whether one of `keys` signed `token` under `algorithm`, as `verifier`
-/// checks it: the key the token names, which fits the algorithm, and is one
-/// worth checking with, an RSA key from [`FEWEST_RSA_BITS`] up, and from
-/// `fewest` up where the caller asks for more.
-///
-/// Leading zero bytes add no bits, and the key is measured without them: a
-/// short key padded with zeros is still short. A key below the floor every
-/// implementation keeps cannot be used at all; one between it and the
-/// caller's is a key the caller does not take for this, and is unfit.
-/// Whether an Ed25519 key's bytes are a point worth checking with is the
-/// signature check's to say, which refuses one that fits more than one
-/// message. A signature that is no signature names the token's place,
-/// `what`.
-async fn signed(
-    verifier: &impl Verifier,
-    token: &Compact<'_>,
-    keys: &JwkSet,
-    (algorithm, fewest): (Algorithm, usize),
-    what: &str,
-) -> Result<(), Refused> {
-    let key = token
-        .key(keys, algorithm)
-        .map_err(|error| refused(error, what))?;
-    let public = key.public();
-    if !public.is_some_and(|key| key.takes_from(FEWEST_RSA_BITS)) {
-        return Err(Refused::UnusableKey);
-    }
-    if !public.is_some_and(|key| key.takes_from(fewest)) {
-        return Err(Refused::UnfitKey);
-    }
-    token
-        .verify(verifier, algorithm, key)
-        .await
-        .map_err(|error| refused(error, what))
-}
-
 /// Whether the token a delivery carries is the one `expected`, signed by one
 /// of `keys`, as `verifier` checks the signature.
 ///
@@ -196,7 +158,7 @@ async fn pushed(
     let written = bearer(headers)?;
     let token =
         Compact::read_within(written.expose(), MOST).map_err(|error| refused(error, HEADER))?;
-    let claims = crate::unique::read(token.payload()).map_err(|_| malformed())?;
+    let claims: Value = unique_bounded(token.payload(), Mark::Refused).map_err(|_| malformed())?;
     // Before the key is looked for, so no token can choose how it is checked.
     let algorithm = token
         .algorithm(&[ALGORITHM])
@@ -204,7 +166,10 @@ async fn pushed(
     if token.key_id().is_none() {
         return Err(Refused::UnknownKey);
     }
-    signed(verifier, &token, keys, (algorithm, FEWEST_RSA_BITS), HEADER).await?;
+    token
+        .verify_among(verifier, keys, algorithm, FEWEST_RSA_BITS, FEWEST_RSA_BITS)
+        .await
+        .map_err(|error| refused(error, HEADER))?;
     believed(&claims, expected, clock.now())?;
     Ok(Verified {
         scheme: SCHEME.to_owned(),
@@ -256,8 +221,13 @@ fn believed(claims: &Value, expected: &Expected<'_>, now: jiff::Timestamp) -> Re
         return Err(Refused::WrongAccount);
     }
     let outside = |timing| Refused::OutsideTolerance { timing };
-    let expires = time(claims.get("exp"), Timing::NoExpiry).map_err(outside)?;
-    let issued = time(claims.get("iat"), Timing::NoIssue).map_err(outside)?;
+    // The time the claim `name` says, which is `missing` where it is not there.
+    let time = |name: &str, missing: Timing| {
+        let claim = claims.get(name).ok_or(outside(missing))?;
+        claimed_instant(claim).ok_or(outside(Timing::NotWhole))
+    };
+    let expires = time("exp", Timing::NoExpiry)?;
+    let issued = time("iat", Timing::NoIssue)?;
     let now = whole_second(now);
     if now >= expires.saturating_add(SKEW) {
         return Err(outside(Timing::Expired));
@@ -266,30 +236,4 @@ fn believed(claims: &Value, expected: &Expected<'_>, now: jiff::Timestamp) -> Re
         return Err(outside(Timing::IssuedAhead));
     }
     Ok(())
-}
-
-/// The time `claim` says, as [`instant`] reads it: `missing` where it is
-/// not there, and [`Timing::NotWhole`] where it is and is no time.
-fn time(claim: Option<&Value>, missing: Timing) -> Result<i64, Timing> {
-    instant(claim.ok_or(missing)?).ok_or(Timing::NotWhole)
-}
-
-/// The whole number of seconds from 1970 `value` says, as [`whole`] reads
-/// it: none before 1970, which is no time a token is issued at.
-fn instant(value: &Value) -> Option<i64> {
-    whole(value).filter(|seconds| *seconds >= 0)
-}
-
-/// The whole number `value` is, judged by its value and not by how it is
-/// written: `1.0` and `1e9` are whole, and `-0` is zero. Within [`EXACT`] a
-/// number is read as the same one in every language.
-fn whole(value: &Value) -> Option<i64> {
-    value
-        .as_f64()?
-        // A whole number is written without a fraction, and those digits read
-        // as an integer; a fraction does not, and neither does one past i64.
-        .to_string()
-        .parse::<i64>()
-        .ok()
-        .filter(|seconds| seconds.unsigned_abs() <= EXACT)
 }
