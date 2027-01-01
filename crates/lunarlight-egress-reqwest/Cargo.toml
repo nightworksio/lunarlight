@@ -49,8 +49,8 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519
 lunarlight-encoding.workspace = true
 lunarlight-store.workspace = true
 # A host that takes a connection and never answers it, which a client's
-# time to connect is tested against.
-lunarlight-testkit = { workspace = true, features = ["silent"] }
+# time to connect is tested against, and the suite of every client.
+lunarlight-testkit = { workspace = true, features = ["egress", "http", "silent"] }
 lunarlight-tuf.workspace = true
 rcgen.workspace = true
 # The version of a root the example of a TUF client trusts.
