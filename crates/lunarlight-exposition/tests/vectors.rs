@@ -212,6 +212,16 @@ mod runner {
         described
     }
 
+    /// An instant, tagged where it is past what a double holds apart from its
+    /// neighbour.
+    fn instant(at: i64) -> Json {
+        if at.unsigned_abs() < 1 << 53 {
+            json!(at)
+        } else {
+            json!({ "$integer": at.to_string() })
+        }
+    }
+
     fn shown(family: &Family) -> Json {
         let samples: Vec<Json> = family
             .samples()
@@ -227,10 +237,10 @@ mod runner {
                         "labels": exemplar.labels(),
                         "value": number::general(exemplar.value()),
                     });
-                    with(described, "at", exemplar.measured_at())
+                    with(described, "at", exemplar.measured_at().map(instant))
                 });
                 with(
-                    with(described, "at", sample.measured_at()),
+                    with(described, "at", sample.measured_at().map(instant)),
                     "exemplar",
                     exemplar,
                 )
