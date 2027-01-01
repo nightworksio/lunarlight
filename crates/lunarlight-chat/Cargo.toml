@@ -24,8 +24,6 @@ lunarlight-clock.workspace = true
 # The key each message of a thread is sent under, a digest of the post's
 # key and the message's place.
 lunarlight-crypto.workspace = true
-# A platform's form fields and an action's value, percent-encoded.
-lunarlight-encoding.workspace = true
 # A Discord interaction the bot's own Gateway session received is read
 # from the session's own `Dispatch`, which nothing else can make.
 lunarlight-gateway.workspace = true
@@ -65,6 +63,8 @@ lunarlight-withheld.workspace = true
 # The signatures and tokens of what a chat sends in, checked as a host
 # checks them: Discord's Ed25519 and the Bot Framework's RS256.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
+# A platform's form fields and an action's value, percent-encoded.
+lunarlight-encoding.workspace = true
 # Every vector answered, and every wrong answer named at once, the tables
 # the twins read, written, an answer handed in and a header read of what
 # was asked, and the draws a Gateway session that reads a dispatch is made

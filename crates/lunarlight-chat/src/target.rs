@@ -5,7 +5,7 @@ use lunarlight_http::{Base, Credential, Plain, is_segment_value};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_slack::API as SLACK_API;
 
-use crate::act::segment;
+use crate::act::escaped;
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
 use crate::marked::Marked;
@@ -716,7 +716,7 @@ impl Target {
     pub(crate) fn team_query(&self, joint: char) -> String {
         self.team
             .as_deref()
-            .map(|team| format!("{joint}team_id={}", segment(team)))
+            .map(|team| format!("{joint}team_id={}", escaped(team)))
             .unwrap_or_default()
     }
 

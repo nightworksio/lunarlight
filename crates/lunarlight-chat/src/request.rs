@@ -1,12 +1,11 @@
 //! The request for one message of a thread.
 
 use lunarlight_crypto::{Framing, Parts};
-use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_http::base::{LED, led_from};
 use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 
-use crate::act::segment;
+use crate::act::{escaped, segment};
 use crate::answer::{MOST_ANSWER_BYTES, Posted, names_thread};
 use crate::error::{Error, Kind};
 use crate::target::{Access, Later, Shown, Target, Way};
@@ -151,7 +150,7 @@ impl Target {
                     let channel = ids.root.as_deref().unwrap_or(place);
                     let request = json(
                         Method::Post,
-                        format!("{base}/channels/{}/messages", segment(channel)),
+                        format!("{base}/channels/{}/messages", segment(vendor, channel)?),
                     );
                     if key.is_some() {
                         request.repeatable()
@@ -165,8 +164,8 @@ impl Target {
                         Method::Put,
                         format!(
                             "{}/send/{MATRIX_MESSAGE}/{}",
-                            room_url(base, place),
-                            encode(txn.as_bytes(), Kept::UNRESERVED),
+                            room_url(base, place)?,
+                            segment(vendor, &txn)?,
                         ),
                     )
                     .repeatable()
@@ -177,10 +176,10 @@ impl Target {
                         // thread its first opened.
                         Some(root) => format!(
                             "{base}/v3/conversations/{}/replyChains/{}",
-                            encode(place.as_bytes(), Kept::UNRESERVED),
-                            segment(root),
+                            segment(vendor, place)?,
+                            segment(vendor, root)?,
                         ),
-                        None => activities_url(base, place),
+                        None => activities_url(base, place)?,
                     };
                     json(Method::Post, url)
                 }
@@ -212,7 +211,7 @@ impl Target {
             // opened.
             (Vendor::Discord, Some(thread)) => self
                 .waited(url)
-                .and(format!("&thread_id={}", segment(thread))),
+                .and(format!("&thread_id={}", escaped(thread))),
             // Discord answers with the message, and its id, only where it is
             // asked to wait for it, and shows its buttons only where it is
             // asked to.
@@ -402,20 +401,24 @@ pub(crate) fn nonce(key: &IdempotencyKey) -> String {
 }
 
 /// The URL of the Matrix room `room` on the homeserver at `base`.
-pub(crate) fn room_url(base: &str, room: &str) -> String {
-    format!(
-        "{base}/_matrix/client/v3/rooms/{}",
-        encode(room.as_bytes(), Kept::UNRESERVED)
-    )
+///
+/// # Errors
+///
+/// [`Kind::BadId`] as [`segment`].
+pub(crate) fn room_url(base: &str, room: &str) -> Result<String, Error> {
+    let room = segment(Vendor::Matrix, room)?;
+    Ok(format!("{base}/_matrix/client/v3/rooms/{room}"))
 }
 
 /// The URL of the activities of the Teams conversation `conversation`
 /// through the Bot Framework's service at `base`.
-pub(crate) fn activities_url(base: &str, conversation: &str) -> String {
-    format!(
-        "{base}/v3/conversations/{}/activities",
-        encode(conversation.as_bytes(), Kept::UNRESERVED)
-    )
+///
+/// # Errors
+///
+/// [`Kind::BadId`] as [`segment`].
+pub(crate) fn activities_url(base: &str, conversation: &str) -> Result<String, Error> {
+    let conversation = segment(Vendor::Teams, conversation)?;
+    Ok(format!("{base}/v3/conversations/{conversation}/activities"))
 }
 
 #[cfg(test)]

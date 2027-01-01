@@ -13,7 +13,7 @@ use lunarlight_json::{Limits, Node, Options, parse_unique};
 use lunarlight_secret::{Secret, SecretText};
 
 use super::{Account, Cursor, Found, MOST_PAGE_DEPTH, Page, owned_mark, text_at};
-use crate::act::segment;
+use crate::act::escaped;
 use crate::answer::{Posted, shaped};
 use crate::error::{Error, Kind};
 use crate::target::{Target, Way};
@@ -77,7 +77,7 @@ impl Target {
         cursor: Option<&Cursor>,
     ) -> Result<Request, Error> {
         self.of_ntfy(account)?;
-        let since = cursor.map_or_else(|| "all".to_owned(), |after| segment(after.as_str()));
+        let since = cursor.map_or_else(|| "all".to_owned(), |after| escaped(after.as_str()));
         let url = SecretText::plain(format!("{base}/"))
             .and_secret(topic.clone())
             .and(format!("/json?poll=1&since={since}"));

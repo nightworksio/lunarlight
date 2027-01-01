@@ -117,8 +117,8 @@ impl Target {
     /// As [`permissions`](Self::permissions).
     pub fn standing(&self, account: &Account, guild: &str) -> Result<[Request; 2], Error> {
         let (base, bot) = self.serving(account, guild)?;
-        let server = format!("{base}/guilds/{}", segment(guild));
-        let member = format!("{server}/members/{}", segment(bot));
+        let server = format!("{base}/guilds/{}", segment(self.vendor, guild)?);
+        let member = format!("{server}/members/{}", segment(self.vendor, bot)?);
         Ok([
             self.reading(server, MOST_PAGE_BYTES),
             self.reading(member, MOST_PAGE_BYTES),

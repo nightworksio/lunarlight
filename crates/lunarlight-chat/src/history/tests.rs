@@ -277,6 +277,22 @@ fn a_slack_token_of_no_bot_names_its_scopes_and_finds_nothing() {
 }
 
 #[test]
+fn an_account_is_named_by_no_step_of_a_path() {
+    for vendor in [
+        Vendor::Slack,
+        Vendor::Discord,
+        Vendor::Matrix,
+        Vendor::Mastodon,
+    ] {
+        for dots in ["", ".", ".."] {
+            let error = Account::kept(vendor, dots).unwrap_err();
+            assert_eq!(error.reason(), Kind::BadId, "{vendor:?} {dots:?}");
+        }
+        assert_eq!(account(vendor, "...").id(), Some("..."));
+    }
+}
+
+#[test]
 fn an_account_is_the_one_its_id_names() {
     let account = Account::kept(Vendor::Slack, "B1").unwrap();
     assert!(account.is(Some("B1")));

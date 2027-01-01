@@ -13,7 +13,7 @@ use lunarlight_http::status::NOT_FOUND;
 use lunarlight_http::{Request, Response};
 use lunarlight_json::Value;
 
-use crate::act::segment;
+use crate::act::{escaped, segment};
 use crate::answer::{MOST_ANSWER_BYTES, Posted, member, object};
 use crate::error::{Error, Kind};
 use crate::history::{
@@ -56,8 +56,8 @@ impl Target {
         let ts = self.aimed(message)?;
         let url = format!(
             "{base}/chat.getPermalink?channel={}&message_ts={}{}",
-            segment(place),
-            segment(ts),
+            escaped(place),
+            escaped(ts),
             self.team_query('&'),
         );
         Ok(self.reading(url, MOST_ANSWER_BYTES))
@@ -125,8 +125,8 @@ impl Target {
         let url = match back {
             Back::Slack { base, place } => format!(
                 "{base}/conversations.history?channel={}&latest={}&inclusive=true&limit=1&include_all_metadata=true{}",
-                segment(place),
-                segment(id),
+                escaped(place),
+                escaped(id),
                 self.team_query('&'),
             ),
             Back::Discord { base, place } => format!(
@@ -134,9 +134,15 @@ impl Target {
                 message.thread().unwrap_or(place)
             ),
             Back::Matrix { base, place } => {
-                format!("{}/event/{}", room_url(base, place), segment(id))
+                format!(
+                    "{}/event/{}",
+                    room_url(base, place)?,
+                    segment(self.vendor, id)?
+                )
             }
-            Back::Mastodon { base } => format!("{base}/api/v1/statuses/{}", segment(id)),
+            Back::Mastodon { base } => {
+                format!("{base}/api/v1/statuses/{}", segment(self.vendor, id)?)
+            }
             Back::Gotify { base } => {
                 let since =
                     notices::since(id).ok_or_else(|| Error::of(Kind::BadId, self.vendor))?;
@@ -218,14 +224,14 @@ impl Target {
         let id = self.aimed(message)?;
         let after = |name: &str| {
             cursor
-                .map(|cursor| format!("&{name}={}", segment(cursor.as_str())))
+                .map(|cursor| format!("&{name}={}", escaped(cursor.as_str())))
                 .unwrap_or_default()
         };
         let url = match (&self.way, self.vendor) {
             (Way::Api { base, place, .. }, Vendor::Slack) => format!(
                 "{base}/conversations.replies?channel={}&ts={}&limit={PAGE_MESSAGES}&include_all_metadata=true{}{}",
-                segment(place),
-                segment(id),
+                escaped(place),
+                escaped(id),
                 after("cursor"),
                 self.team_query('&'),
             ),

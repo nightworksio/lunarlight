@@ -14,11 +14,11 @@
 //! for each.
 
 use jiff::Timestamp;
-use lunarlight_http::{Method, Request, Response};
+use lunarlight_http::{Method, Request, Response, is_segment_value};
 use lunarlight_json::{Limits, Node, Options, Value, parse_unique};
 use lunarlight_secret::SecretText;
 
-use crate::act::segment;
+use crate::act::{escaped, segment};
 use crate::answer::{MOST_ANSWER_BYTES, MOST_ID_BYTES, Posted, matrix_to, member, object, shaped};
 use crate::app::app_id;
 use crate::error::{Error, Kind};
@@ -134,10 +134,10 @@ impl Account {
     /// # Errors
     ///
     /// [`Kind::BadId`] where `id` is empty, longer than
-    /// [`MOST_ID_BYTES`], or holds a byte that is not
-    /// printable ASCII.
+    /// [`MOST_ID_BYTES`], holds a byte that is not printable ASCII, or is
+    /// `.` or `..`, which a URL's path reads as a step and not as a name.
     pub fn kept(vendor: Vendor, id: &str) -> Result<Self, Error> {
-        let named = !id.is_empty()
+        let named = is_segment_value(id)
             && id.len() <= MOST_ID_BYTES
             && id.bytes().all(|byte| byte.is_ascii_graphic());
         if !named {
@@ -401,13 +401,13 @@ impl Target {
         let back = self.reading_back(account)?;
         let after = |name: &str| {
             cursor
-                .map(|cursor| format!("&{name}={}", segment(cursor.as_str())))
+                .map(|cursor| format!("&{name}={}", escaped(cursor.as_str())))
                 .unwrap_or_default()
         };
         let url = match back {
             Back::Slack { base, place } => format!(
                 "{base}/conversations.history?channel={}&limit={PAGE_MESSAGES}&include_all_metadata=true{}{}",
-                segment(place),
+                escaped(place),
                 after("cursor"),
                 self.team_query('&'),
             ),
@@ -417,12 +417,12 @@ impl Target {
             ),
             Back::Matrix { base, place } => format!(
                 "{}/messages?dir=b&limit={PAGE_EVENTS}{}",
-                room_url(base, place),
+                room_url(base, place)?,
                 after("from")
             ),
             Back::Mastodon { base } => format!(
                 "{base}/api/v1/accounts/{}/statuses?limit={PAGE_STATUSES}&exclude_reblogs=true{}",
-                segment(self.owner(account)?),
+                segment(self.vendor, self.owner(account)?)?,
                 after("max_id")
             ),
             Back::Gotify { base } => format!(

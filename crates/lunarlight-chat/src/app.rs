@@ -8,7 +8,7 @@
 
 use lunarlight_http::{Request, Response};
 
-use crate::act::segment;
+use crate::act::escaped;
 use crate::answer::{MOST_ANSWER_BYTES, MOST_ID_BYTES, member, object};
 use crate::error::{Error, Kind};
 use crate::history::{Account, Found, text_at};
@@ -76,7 +76,7 @@ impl Target {
         let (base, bot) = self.app_of(account)?;
         let url = format!(
             "{base}/bots.info?bot={}{}",
-            segment(bot),
+            escaped(bot),
             self.team_query('&')
         );
         Ok(self.reading(url, MOST_ANSWER_BYTES))

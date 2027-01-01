@@ -11,7 +11,7 @@ use lunarlight_http::{Method, Request, Response};
 use lunarlight_json::{Limits, New, Node, Options, parse_unique};
 use lunarlight_secret::SecretText;
 
-use crate::act::{segment, under};
+use crate::act::{escaped, segment, under};
 use crate::answer::{MOST_ANSWER_BYTES, object, signed};
 use crate::conversation::{Permissions, bits};
 use crate::error::{Error, Kind};
@@ -523,7 +523,7 @@ impl Target {
         if !shown(reason, MOST_REASON_CHARS) {
             return Err(Error::of(Kind::BadReason, self.vendor));
         }
-        Ok(request.replacing(AUDIT_REASON, SecretText::plain(segment(reason))))
+        Ok(request.replacing(AUDIT_REASON, SecretText::plain(escaped(reason))))
     }
 
     /// The request that lists the roles of the server `guild`, read by
@@ -663,7 +663,7 @@ impl Target {
     /// writes an id.
     fn discord_id(&self, id: &str) -> Result<String, Error> {
         if snowflake(id) {
-            Ok(segment(id))
+            segment(self.vendor, id)
         } else {
             Err(Error::of(Kind::BadId, self.vendor))
         }

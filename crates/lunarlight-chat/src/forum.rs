@@ -51,8 +51,8 @@ impl Target {
         let id = self.aimed(message)?;
         let path = format!(
             "channels/{}/messages/{}/crosspost",
-            segment(place),
-            segment(id)
+            segment(self.vendor, place)?,
+            segment(self.vendor, id)?
         );
         Ok(self.sent(under(Method::Post, base, &path), None))
     }
@@ -86,8 +86,8 @@ impl Target {
         }
         let path = format!(
             "channels/{}/messages/{}/threads",
-            segment(place),
-            segment(id)
+            segment(self.vendor, place)?,
+            segment(self.vendor, id)?
         );
         Ok(self.sent(
             under(Method::Post, base, &path),
@@ -130,11 +130,11 @@ impl Target {
     pub fn rename_thread(&self, message: &Posted, name: &str) -> Result<Request, Error> {
         let (base, thread) = self.thread_acted(message)?;
         let name = self.thread_name(name)?;
-        Ok(self.changed(
+        self.changed(
             base,
             thread,
             New::Object(vec![("name", New::String(name))]).compact(),
-        ))
+        )
     }
 
     /// The request that archives the thread `message` is in or opened: it
@@ -146,7 +146,7 @@ impl Target {
     /// As [`rename_thread`](Self::rename_thread), but for the name.
     pub fn archive_thread(&self, message: &Posted) -> Result<Request, Error> {
         let (base, thread) = self.thread_acted(message)?;
-        Ok(self.changed(base, thread, archiving()))
+        self.changed(base, thread, archiving())
     }
 
     /// The requests that lock the thread `message` is in or opened, in
@@ -165,8 +165,8 @@ impl Target {
         ])
         .compact();
         Ok(vec![
-            self.changed(base, thread, locked),
-            self.changed(base, thread, archiving()),
+            self.changed(base, thread, locked)?,
+            self.changed(base, thread, archiving())?,
         ])
     }
 
@@ -180,11 +180,11 @@ impl Target {
         } else {
             NO_FLAG
         };
-        Ok(self.changed(
+        self.changed(
             base,
             thread,
             New::Object(vec![("flags", New::from(flag))]).compact(),
-        ))
+        )
     }
 
     /// The thread `message` is in, where it is not the channel of this
@@ -216,9 +216,9 @@ impl Target {
 
     /// The request to the API at `base` that changes the thread `thread`
     /// as `body` says.
-    fn changed(&self, base: &str, thread: &str, body: String) -> Request {
-        let path = format!("channels/{}", segment(thread));
-        self.sent(under(Method::Patch, base, &path), Some(body))
+    fn changed(&self, base: &str, thread: &str, body: String) -> Result<Request, Error> {
+        let path = format!("channels/{}", segment(self.vendor, thread)?);
+        Ok(self.sent(under(Method::Patch, base, &path), Some(body)))
     }
 
     /// The API's base and the channel of a Discord bot.

@@ -17,7 +17,7 @@ use jiff::Timestamp;
 use lunarlight_http::{Request, Response};
 use lunarlight_json::{Node, Value};
 
-use crate::act::segment;
+use crate::act::{escaped, segment};
 use crate::answer::{MOST_ANSWER_BYTES, member, object};
 use crate::error::{Error, Kind};
 use crate::history::{
@@ -169,7 +169,7 @@ impl Target {
         };
         let url = format!(
             "{base}/conversations.info?channel={}{}",
-            segment(place),
+            escaped(place),
             self.team_query('&'),
         );
         Ok(self.reading(url, MOST_ANSWER_BYTES))
@@ -622,8 +622,8 @@ impl Target {
     /// server's.
     pub fn permissions(&self, account: &Account, guild: &str) -> Result<[Request; 3], Error> {
         let (base, place, bot) = self.permitting(account, guild)?;
-        let guild = segment(guild);
-        let bot = segment(bot);
+        let guild = segment(self.vendor, guild)?;
+        let bot = segment(self.vendor, bot)?;
         Ok([
             self.reading(format!("{base}/channels/{place}"), MOST_PAGE_BYTES),
             self.reading(format!("{base}/guilds/{guild}"), MOST_PAGE_BYTES),

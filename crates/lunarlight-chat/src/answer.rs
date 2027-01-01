@@ -10,7 +10,6 @@
 
 use std::time::Duration;
 
-use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_http::MediaReading;
 use lunarlight_http::call::MOST_SAID;
 use lunarlight_http::{Refusal as ServiceRefusal, Response, is_segment_value};
@@ -18,6 +17,7 @@ use lunarlight_json::{Document, Limits, Node, Options, Step, Unit, Value, parse_
 use lunarlight_slack::Refusal;
 use lunarlight_withheld::Quoted;
 
+use crate::act::escaped;
 use crate::error::{Error, Kind};
 use crate::mention::slack_id;
 use crate::post::web;
@@ -330,11 +330,7 @@ impl Target {
 
 /// The `matrix.to` link of the event `id` in the room `room`.
 pub(crate) fn matrix_to(room: &str, id: &str) -> String {
-    format!(
-        "{MATRIX_TO}#/{}/{}",
-        encode(room.as_bytes(), Kept::UNRESERVED),
-        encode(id.as_bytes(), Kept::UNRESERVED)
-    )
+    format!("{MATRIX_TO}#/{}/{}", escaped(room), escaped(id))
 }
 
 /// The member of a success that names the message: Slack's `ts`, Matrix's

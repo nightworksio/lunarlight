@@ -16,7 +16,7 @@ use lunarlight_json::{New, Node};
 
 use super::matrix::command;
 use super::{Inbox, Interaction, Taking, document};
-use crate::act::segment;
+use crate::act::escaped;
 use crate::error::{Error, Kind};
 use crate::history::{Cursor, at, optional_list_at, text_at};
 use crate::request::MATRIX_MESSAGE;
@@ -229,11 +229,11 @@ pub(super) fn sync_url(base: &str, room: Option<&str>, messages: bool, asked: &S
     let waited = asked.waits().as_millis();
     let mut url = format!(
         "{base}/_matrix/client/v3/sync?filter={}&timeout={waited}",
-        segment(&filter)
+        escaped(&filter)
     );
     if let Some(since) = asked.begins() {
         url.push_str("&since=");
-        url.push_str(&segment(since.as_str()));
+        url.push_str(&escaped(since.as_str()));
     }
     url
 }

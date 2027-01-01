@@ -157,7 +157,7 @@ impl Target {
             NotedAt::Slack { base } => under(Method::Post, base, "chat.postMessage"),
             NotedAt::Discord { base, place } => {
                 let channel = thread.or_else(|| self.thread_of(message)).unwrap_or(place);
-                let path = format!("channels/{}/messages", segment(channel));
+                let path = format!("channels/{}/messages", segment(vendor, channel)?);
                 let request = under(Method::Post, base, &path);
                 if key.is_some() {
                     request.repeatable()
@@ -167,21 +167,21 @@ impl Target {
             }
             NotedAt::Matrix { base, place } => {
                 let txn = match key {
-                    Some(key) => segment(key.as_str()),
+                    Some(key) => segment(vendor, key.as_str())?,
                     None => Parts::new(Framing::BigEndian, NOTE_TXN)
                         .part(id)
                         .part(body.as_bytes())
                         .digest()
                         .half_hex(),
                 };
-                let url = format!("{}/send/{MATRIX_MESSAGE}/{txn}", room_url(base, place));
+                let url = format!("{}/send/{MATRIX_MESSAGE}/{txn}", room_url(base, place)?);
                 Request::new(Method::Put, SecretText::plain(url)).repeatable()
             }
             NotedAt::Teams { base, place } => {
                 let path = format!(
                     "v3/conversations/{}/replyChains/{}",
-                    segment(place),
-                    segment(id)
+                    segment(vendor, place)?,
+                    segment(vendor, id)?
                 );
                 under(Method::Post, base, &path)
             }

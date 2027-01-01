@@ -183,7 +183,7 @@ impl Target {
             .limits
             .most_message()
             .unwrap_or(MOST_MATRIX_CONTENT_BYTES);
-        let room = room_url(base, room);
+        let room = room_url(base, room)?;
         parts
             .iter()
             .enumerate()

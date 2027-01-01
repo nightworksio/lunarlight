@@ -53,7 +53,8 @@ pub enum Kind {
     BadCommand,
     /// An id of an earlier message is not one the vendor gives, or an id
     /// of a Discord application, server, member or role is not written as
-    /// Discord writes one.
+    /// Discord writes one; or an id or a key a request's path would name
+    /// is `.` or `..`, which a path reads as a step.
     BadId,
     /// The target cannot do what is asked of it: a base set for a webhook,
     /// whose URL is whole, or a thread cut for another vendor.

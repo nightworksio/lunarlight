@@ -204,9 +204,12 @@ impl Target {
             Callback::Choices(typing, choices) => offered(choices, typing.takes)?,
         };
         let base = self.api_base().unwrap_or(DISCORD_API);
-        let url = SecretText::plain(format!("{base}/interactions/{}/", segment(interaction)))
-            .and_secret(Secret::named(TOKEN, segment(token.expose())))
-            .and("/callback");
+        let url = SecretText::plain(format!(
+            "{base}/interactions/{}/",
+            segment(vendor, interaction)?
+        ))
+        .and_secret(Secret::named(TOKEN, segment(vendor, token.expose())?))
+        .and("/callback");
         Ok(self.tokenless(Request::new(Method::Post, url), body))
     }
 }

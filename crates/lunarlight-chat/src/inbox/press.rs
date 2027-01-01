@@ -118,8 +118,8 @@ impl Target {
         };
         let url = format!(
             "{}/event/{}",
-            room_url(base, &pressing.room),
-            segment(&pressing.answer)
+            room_url(base, &pressing.room)?,
+            segment(self.vendor, &pressing.answer)?
         );
         Ok(self.reading(url, MOST_PAGE_BYTES))
     }

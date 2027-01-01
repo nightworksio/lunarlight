@@ -226,8 +226,11 @@ impl Target {
                 application, token, ..
             } => {
                 let base = api.unwrap_or(DISCORD_API);
-                let hook = SecretText::plain(format!("{base}/webhooks/{}/", segment(application)))
-                    .and_secret(Secret::named(TOKEN, segment(token.expose())));
+                let hook = SecretText::plain(format!(
+                    "{base}/webhooks/{}/",
+                    segment(vendor, application)?
+                ))
+                .and_secret(Secret::named(TOKEN, segment(vendor, token.expose())?));
                 let content = ("content", New::String(part.body()));
                 let components = button::discord(carried.buttons).map(|rows| ("components", rows));
                 let nobody = New::Object(vec![("parse", New::Array(Vec::new()))]);
@@ -263,7 +266,7 @@ impl Target {
                 let base = api.ok_or_else(unsupported)?;
                 let line = (part.body(), part.html());
                 let body = matrix(line, event, thread.as_deref(), seen, carried.pressed);
-                Ok(self.matrix_answer(&room_url(base, room), event, index, body))
+                Ok(self.matrix_answer(&room_url(base, room)?, event, index, body))
             }
             To::Teams {
                 service,
@@ -279,8 +282,8 @@ impl Target {
                 }
                 let url = format!(
                     "{}/{}",
-                    activities_url(service, conversation),
-                    segment(activity)
+                    activities_url(service, conversation)?,
+                    segment(vendor, activity)?
                 );
                 let request = Request::new(Method::Post, SecretText::plain(url));
                 Ok(self.sent(request, Some(teams(part.body(), activity, carried.buttons))))

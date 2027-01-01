@@ -554,7 +554,7 @@ impl Target {
     /// key, whose `/` may be left out.
     fn state_url(&self, event: &str) -> Result<String, Error> {
         let (base, room) = self.matrix_room()?;
-        Ok(format!("{}/state/{event}", room_url(base, room)))
+        Ok(format!("{}/state/{event}", room_url(base, room)?))
     }
 
     /// The request for the content of the state `event` of the target's
