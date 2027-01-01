@@ -58,7 +58,7 @@ fn a_host_is_held_to_what_it_cannot_keep_beside_the_suite_of_every_client() {
         [
             "the standard policy: not refused as names",
             "special-use names looked up: not refused as special_use",
-            "http_conformance: 5 of 5 cases failed",
+            "http_conformance: 6 of 6 cases failed",
         ]
     );
     assert_eq!(
