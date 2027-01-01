@@ -126,11 +126,12 @@ test('each option turns its check on and off', () => {
     expect(refused('a..b', STRICT)).toBe('length');
     expect(refused('', STRICT)).toBe('length');
     expect(refused('.', STRICT)).toBe('length');
-    expect(toAscii('example.com.', STRICT)).toBe('example.com.');
+    expect(refused('example.com.', STRICT)).toBe('length');
+    expect(toAscii('example.com.')).toBe('example.com.');
     expect(toAscii('a', STRICT)).toBe('a');
     const name = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63), 'd'.repeat(61)].join('.');
     expect(toAscii(name, STRICT)).toBe(name);
-    expect(toAscii(`${name}.`, STRICT)).toBe(`${name}.`);
+    expect(refused(`${name}.`, STRICT)).toBe('length');
     expect(refused(`${name}e`, STRICT)).toBe('length');
 });
 
