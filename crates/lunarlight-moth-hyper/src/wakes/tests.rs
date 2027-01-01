@@ -247,10 +247,10 @@ async fn a_job_woken_as_its_moment_comes_runs_once_for_its_moment() {
         turns: &Alone,
         wakes: &wakes,
     };
-    let (notes, _) = redacted();
+    let (lines, _) = redacted();
     let app = Arc::new(app.unwrap());
     timer
-        .run(run(&app, job, &clock, &timer, stopped(told), &notes))
+        .run(run(&app, job, &clock, &timer, stopped(told), &lines))
         .await;
     assert_eq!(*runs.lock().unwrap(), [(20, 20), (50, 50)]);
 }
@@ -303,10 +303,7 @@ struct Posting {
 
 /// An application whose handler leaves work that holds the post back, and
 /// wakes `post` for it.
-async fn later(
-    leave: Leave,
-    holds: Arc<Mutex<Option<SystemTime>>>,
-) -> Result<&'static str, Refusal> {
+fn later(leave: &Leave, holds: Arc<Mutex<Option<SystemTime>>>) -> Result<&'static str, Refusal> {
     let work = async move {
         *holds.lock().unwrap() = Some(held_back());
         Wake::at("post", held_back())
@@ -317,7 +314,9 @@ async fn later(
 
 /// The post the tests hold back.
 fn held_back() -> SystemTime {
-    instant_at(25) + Duration::from_micros(300)
+    instant_at(25)
+        .checked_add(Duration::from_micros(300))
+        .unwrap()
 }
 
 impl Posting {
@@ -340,7 +339,7 @@ impl Posting {
             .unwrap()
             .later(Later::new(NonZeroUsize::MIN))
             .post("/later", move |leave: Leave| {
-                later(leave, Arc::clone(&leaves))
+                std::future::ready(later(&leave, Arc::clone(&leaves)))
             })
             .unwrap()
             .schedule("import", utc(NEVER).unwrap(), move |_, _| {
@@ -420,7 +419,7 @@ async fn a_moment_named_sooner_runs_at_it_and_once_where_an_answer_wakes_its_job
         let now = crate::jobs::read(&posting.clock);
         posting.wakes.leave(&wake, now, &notes).await;
     };
-    is_once_and_in_time(&posting.run_beside(holding).await);
+    is_once_and_in_time(&Box::pin(posting.run_beside(holding)).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -438,7 +437,7 @@ async fn a_moment_named_sooner_runs_at_it_and_once_where_left_work_wakes_its_job
         assert_eq!(answered.await.response.status(), 200);
         posting.app.leftover().unwrap().await;
     };
-    is_once_and_in_time(&posting.run_beside(holding).await);
+    is_once_and_in_time(&Box::pin(posting.run_beside(holding)).await);
 }
 
 #[tokio::test(start_paused = true)]
