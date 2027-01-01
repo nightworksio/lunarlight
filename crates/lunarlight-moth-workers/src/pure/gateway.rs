@@ -1,6 +1,7 @@
-//! A Discord bot's session held by a Durable Object, apart from the
-//! runtime: whether the object's serving still runs, the place it is
-//! taken up from as the object keeps it, and the serving itself.
+//! A bot's or an app's session held by a Durable Object, apart from the
+//! runtime: whether the object's serving still runs, and for Discord the
+//! place it is taken up from as the object keeps it, and the serving itself.
+//! Slack's serving is [`slack`]'s.
 //!
 //! Whether an object with only an outbound socket stays in memory between
 //! its events is the platform's to decide, and it says little of it. So
@@ -22,11 +23,14 @@ use lunarlight_secret::Secret;
 use lunarlight_socket::WebSockets;
 use lunarlight_withheld::Quoted;
 
+pub mod slack;
+
 /// How long past the end of the last wait its driver asked for a serving
 /// may go before an alarm takes it as gone. A driver that runs asks its
 /// timer for a wait each time it waits for a frame, to a deadline of a
-/// heartbeat at the latest; one that has not since is stuck in work the
-/// platform cut off, and holds no live socket.
+/// heartbeat at the latest, and a serving of Slack's asks for one each half
+/// minute besides; one that has not since is stuck in work the platform cut
+/// off, and holds no live socket.
 pub(crate) const STALE: Duration = Duration::from_secs(60);
 
 /// The key the object keeps the place of its session under.
@@ -62,6 +66,16 @@ impl fmt::Display for Unkept {
 }
 
 impl std::error::Error for Unkept {}
+
+/// The servings of one object: a session of each platform at most, each
+/// with its own, as both may be the work of the one alarm the object has.
+#[derive(Debug, Default)]
+pub(crate) struct Lives {
+    /// That of a Discord bot's session.
+    pub(crate) discord: Arc<Live>,
+    /// That of a Slack app's session.
+    pub(crate) slack: Arc<Live>,
+}
 
 /// One object's serving of its session, as the isolate that holds the
 /// object knows it. An object that was let go of comes back with none.

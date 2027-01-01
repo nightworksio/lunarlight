@@ -27,6 +27,13 @@ name = "starter"
 path = "tests/starter/field-notes/src/lib.rs"
 crate-type = ["cdylib"]
 
+# The Durable Object that holds a bot's session and an app's beside it, which
+# tests/slack.mjs runs against a Slack of its own.
+[[example]]
+name = "slack_probe"
+crate-type = ["cdylib"]
+required-features = ["gateway"]
+
 # A Durable Object that holds a bot's session, which the guide quotes.
 [[example]]
 name = "gateway_worker"
@@ -40,8 +47,8 @@ crate-type = ["cdylib"]
 required-features = ["gateway"]
 
 [features]
-# `DiscordGateway`, a Discord bot's session held by a Durable Object and
-# taken up again by its alarm. Off by default, so that a Worker that holds
+# `DiscordGateway` and `SlackGateway`, a bot's or an app's session held by a
+# Durable Object and taken up again by its alarm. Off by default, so that a Worker that holds
 # no bot's session builds none.
 gateway = ["dep:lunarlight-gateway", "dep:lunarlight-socket"]
 
@@ -169,6 +176,9 @@ lunarlight-typed.workspace = true
 
 # The runtime the starter project's tests run on, natively.
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+# The database a serving of Slack's marks its envelopes in, as the SQLite a
+# Durable Object has.
+lunarlight-store-sqlite.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

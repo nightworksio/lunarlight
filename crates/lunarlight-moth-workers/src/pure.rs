@@ -8,6 +8,7 @@ pub mod gateway;
 pub mod incoming;
 pub mod instance;
 pub mod jobs;
+pub mod pair;
 pub mod passes;
 pub mod plan;
 pub mod polling;

@@ -4063,6 +4063,7 @@ dependencies = [
  "lunarlight-store-d1",
  "lunarlight-store-durable-object",
  "lunarlight-store-js",
+ "lunarlight-store-sqlite",
  "lunarlight-testkit",
  "lunarlight-token",
  "lunarlight-trace",

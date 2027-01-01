@@ -300,8 +300,7 @@ and O7.
 - [x] **O26 `moth` and `moth-tokio`: a job that wakes at a moment the
       application names.** (M)
 - [ ] **O27 `gateway`: a driver over WebSockets, a timer and HTTP.** (L)
-      Native, and inside a Durable Object. Missing: Slack's Socket Mode inside
-      a Durable Object.
+      Native, and inside a Durable Object, for Discord and for Slack.
 - [x] **O28 `store`: a SQL port over HTTP.** (M)
 - [x] **O29 Scrubbed log lines outside Moth.** (M) A log line scrubbed of
       credentials by an application that does not run on Moth.

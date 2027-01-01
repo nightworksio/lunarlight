@@ -436,6 +436,23 @@ replays what it dispatched in between. Set the first alarm with
 `Object::wake_after` from a call or a request, and clear it with
 `wake_never` to stop it coming round.
 
+`SlackGateway` holds a Slack app's session in Socket Mode the same way:
+
+<!-- from: crates/lunarlight-moth-workers/examples/slack_probe.rs -->
+
+```rust
+let app = SlackGateway::new(token, http, sockets.clone(), Desk)?.every(HALF);
+```
+
+Hand `Worker::alarm` the one, or both as `(bot, app)`: a pair of works is
+one alarm's, so one object may hold two sessions.
+
+Each envelope is acknowledged within Slack's three seconds, and your
+handler's work goes on beside the session where it takes longer. Each is
+handed over once, even after the object was let go of, by a mark in its
+SQLite database. So work that was cut off is not taken up again: write
+down what must be done before you begin it.
+
 ## Any host of `wasi:http`
 
 [`lunarlight-moth-wasi`](../../crates/lunarlight-moth-wasi/README.md)

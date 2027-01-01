@@ -490,6 +490,29 @@
 //! serving whose driver has not waited for a minute past its last wait is
 //! taken as cut off. The application sets the first alarm; clearing it
 //! stops the session being taken up again.
+//!
+//! # An app's session in an object
+//!
+//! `SlackGateway`, behind the same feature, is a Slack app's session in
+//! Socket Mode, held so too. Slack keeps nothing of a connection, so each
+//! serving asks for one afresh, and what nobody acknowledged is delivered
+//! again. A connection Slack is about to end serves on until the next is
+//! greeted.
+//!
+//! An envelope is acknowledged once, within the three seconds Slack gives
+//! it: at once, or after two at most where the acknowledgement may carry
+//! the app's answer. What takes the app longer goes on beside the session,
+//! 32 at most, in no order. One that cannot be read holds up no other.
+//!
+//! Each is handed over once. It is marked in the object's SQLite database
+//! before the app has it, an event by its `event_id`, and known for 25
+//! hours. So work that was cut off is not done twice, **and not taken up
+//! again**: an app whose work must be done writes it down first.
+//!
+//! An object has one alarm, and a pair of works is one of it:
+//! `Worker::alarm((discord, slack))` holds both sessions in one object.
+//! `Object::wake_within` sets the alarm unless it is set for sooner, so
+//! that neither puts off the other.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
@@ -509,7 +532,7 @@ pub use crate::wasm::{
     WorkersTimer, WorkersWorkflows, Working, Written, d1, durable_object, files_r2, http, sockets,
 };
 #[cfg(all(feature = "gateway", target_family = "wasm", target_os = "unknown"))]
-pub use crate::wasm::{DiscordGateway, GATEWAY_EVERY};
+pub use crate::wasm::{DiscordGateway, GATEWAY_EVERY, SlackGateway};
 pub use lunarlight_moth_fetch_handler::Told;
 
 /// The Worker's main module: the class of its Durable Object, the class of
