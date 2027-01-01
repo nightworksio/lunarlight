@@ -107,6 +107,8 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/cloudevents/message.rs", 150),
     ("bindings/php/src/cloudevents/mod.rs", 100),
     ("bindings/php/src/codegen/collided.rs", 200),
+    // Each setting of the crate's generator is a method, and a grammar of the
+    // caller's is asked of each file.
     ("bindings/php/src/codegen/generate.rs", 400),
     ("bindings/php/src/codegen/language.rs", 450),
     ("bindings/php/src/codegen/mod.rs", 150),
@@ -230,6 +232,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/http/request.rs", 450),
     ("bindings/php/src/http/response.rs", 450),
     ("bindings/php/src/http/retirement.rs", 150),
+    // Four enums of PHP's for the crate's, and a method for each header.
     ("bindings/php/src/http/security.rs", 500),
     ("bindings/php/src/http/session.rs", 250),
     ("bindings/php/src/http/structured.rs", 300),
@@ -300,6 +303,8 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/merge/mod.rs", 200),
     ("bindings/php/src/merge/text.rs", 250),
     ("bindings/php/src/messageformat.rs", 600),
+    // What an application's own function is asked and answers, read field by
+    // field from PHP's arrays, and each field refused by its name.
     ("bindings/php/src/messageformat/function.rs", 500),
     ("bindings/php/src/messageformat/gettext.rs", 250),
     ("bindings/php/src/messageformat/pseudo.rs", 200),
@@ -350,6 +355,8 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/redact/checksum.rs", 100),
     ("bindings/php/src/redact/gate.rs", 150),
     ("bindings/php/src/redact/learned.rs", 400),
+    // The keys and the shapes are written for a cassette's scrub beside the
+    // crate's own, and a report is an array and an object of PHP's.
     ("bindings/php/src/redact/mod.rs", 400),
     ("bindings/php/src/redact/redactor.rs", 350),
     ("bindings/php/src/redact/reference.rs", 100),
@@ -425,7 +432,9 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/webhook/enums.rs", 450),
     ("bindings/php/src/webhook/mod.rs", 650),
     ("bindings/php/src/webhook/refused.rs", 250),
-    ("bindings/php/src/webhook/scheme.rs", 350),
+    // The schemes a caller makes hold texts of PHP's, which the crate's
+    // borrow, and a bound is an int or a float: the crate takes each.
+    ("bindings/php/src/webhook/scheme.rs", 300),
     ("bindings/php/src/webhook/seen.rs", 150),
     ("bindings/php/src/webhook/sign.rs", 250),
     ("bindings/php/src/webhook/unsigned.rs", 150),
@@ -441,7 +450,8 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/yaml/mod.rs", 200),
     ("bindings/php/src/yaml/node.rs", 400),
     ("bindings/php/src/yaml/options.rs", 300),
-    ("bindings/php/src/yaml/tree.rs", 250),
+    // A tree PHP holds owns its texts, which the crate's borrows.
+    ("bindings/php/src/yaml/tree.rs", 200),
     ("bindings/php/src/zone.rs", 100),
     ("bindings/python/src/cassette.rs", 200),
     ("bindings/python/src/clock.rs", 100),
