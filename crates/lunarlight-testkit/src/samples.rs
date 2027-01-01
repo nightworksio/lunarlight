@@ -19,7 +19,7 @@ use crate::when::When;
 ///
 /// ```
 /// use lunarlight_promql::{Engine, Labels, Limits, Query, Sample, Series, Value};
-/// use lunarlight_testkit::{StoppedClock, FakeSamples, answered};
+/// use lunarlight_testkit::{FakeSamples, StoppedClock, answered};
 ///
 /// let up = Series {
 ///     labels: Labels::new([("__name__", "up"), ("job", "api")]),
