@@ -543,9 +543,11 @@ vectors-touched BASE='origin/main':
 # holds its own bound and fails over it: `full_pass` of lunarlight-facts
 # reads a large application's sources in the seconds SPEC 4 gives it.
 
-# The benchmarks, each failing over its own bound.
+# The benchmarks, each failing over its own bound, and the deepest sources on
+# a wasm module's stack, which an optimised build alone is held to.
 bench:
     cargo bench --locked -p lunarlight-facts --all-features --bench full_pass
+    cargo test --release --locked -p lunarlight-facts --test stack
 
 # Not part of `ci`, and part of CI, nightly and on a push for the targets of
 # what it changed (fuzz.yml): it needs cargo-fuzz and the nightly toolchain
