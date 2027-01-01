@@ -101,6 +101,9 @@ for the first and the last two, which name theirs in their own text.
   The Prometheus Authors, under the Apache License 2.0: the cases of its
   version 3.17.0 in `vectors/promql/suite/`, with the licence and its notice
   beside them. <https://github.com/prometheus/prometheus>
+- **The tests of Go's `regexp` and `regexp/syntax`**, Copyright 2009 The Go
+  Authors, under the 3-Clause BSD licence: the cases of go1.25.0 in
+  `vectors/re2/`, with the licence beside them. <https://github.com/golang/go>
 - **Sigstore's TUF repository**, Copyright 2021 The Sigstore Authors, under
   the Apache License 2.0: the files in `crates/lunarlight-tuf/tests/fixtures/`,
   with the licence beside them. <https://github.com/sigstore/root-signing>

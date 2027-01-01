@@ -289,6 +289,7 @@ validator, and is written from the row.
 | `promql` | the head of `crates/lunarlight-promql/tests/vectors.rs` | the directory: `api/`, `evaluate/`, `parse/` or `suite/` |
 | `prose` | the head of `crates/lunarlight-prose/tests/vectors.rs` | the key of `input`: `texts` or `built` |
 | `queue` | the head of `crates/lunarlight-queue/tests/vectors.rs` | the directories: `envelope/sent/`, `envelope/read/` or `envelope/letter/` |
+| `re2` | the head of `crates/lunarlight-re2/tests/vectors.rs` | the directory: `find/`, `groups/` or `read/` |
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `scan`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `reference`, `holds`, `gate`, `alike`, `learned` or `left_out` |
 | `registry` | the head of `crates/lunarlight-registry/tests/vectors.rs` | the directory: `normalized/`, `package/`, `request/`, `versions/` or `namespace/` |
 | `said` | the head of `crates/lunarlight-said/tests/vectors.rs` | the directory: `json/`, `english/`, `open/` or `fields/` |
