@@ -137,10 +137,7 @@ func New(ctx context.Context, policy Policy) (*Egress, error) {
 		written["special_use"] = string(policy.SpecialUse)
 	}
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_egress_new", f.JSON(written), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_egress_free")
+		return f.Made("lunarlight_egress_new", "lunarlight_egress_free", f.JSON(written))
 	})
 	if err != nil {
 		return nil, refused(err, nil)
@@ -155,14 +152,7 @@ func New(ctx context.Context, policy Policy) (*Egress, error) {
 // one.
 func InternalRanges(ctx context.Context) ([]string, error) {
 	return native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
-		if _, err := f.Call("lunarlight_egress_ranges", f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		var ranges []string
-		if err := f.TakeJSON(&ranges); err != nil {
-			return nil, err
-		}
-		return ranges, nil
+		return native.JSONOf[[]string](f, "lunarlight_egress_ranges")
 	})
 }
 
@@ -208,16 +198,6 @@ func (p Passed) MarshalJSON() ([]byte, error) { return json.Marshal(p.String()) 
 // LogValue is String.
 func (p Passed) LogValue() slog.Value { return slog.StringValue(p.String()) }
 
-// passedOf is what passed as the engine answers it, the URL plain or in
-// pieces, each secret by its place among secrets.
-func passedOf(f *native.Frame, secrets []secret.Secret) (Passed, error) {
-	var said passed
-	if err := f.TakeJSON(&said); err != nil {
-		return Passed{}, err
-	}
-	return said.read(secrets)
-}
-
 // passed is what passed as the engine writes it: a dial's host or a
 // handshake's URL, and the addresses, which are null, and never left out,
 // where the policy holds it to none.
@@ -233,10 +213,10 @@ func (said passed) read(secrets []secret.Secret) (Passed, error) {
 	if said.Addresses != nil {
 		passed.Addresses = *said.Addresses
 	}
+	if said.URL == nil && said.Host == "" {
+		return Passed{}, native.Fault("the engine passed a connection to nothing")
+	}
 	if said.URL == nil {
-		if said.Host == "" {
-			return Passed{}, native.Fault("the engine passed a connection to nothing")
-		}
 		return passed, nil
 	}
 	var plain string
@@ -323,42 +303,27 @@ func (h Handshake) LogValue() slog.Value { return slog.StringValue(h.String()) }
 // up answered by resolve in ctx.
 func (e *Egress) lookedUp(ctx context.Context, name string, request any, secrets []secret.Secret, resolve Resolver) (Passed, error) {
 	var failed error
-	ask := func(question []byte) ([]byte, error) {
-		var asked struct {
-			Port string `json:"port"`
-			Call string `json:"call"`
-			Host string `json:"host"`
-		}
-		if err := native.Unmarshal(question, &asked); err != nil {
-			return nil, err
-		}
-		if asked.Port != "resolver" || asked.Call != "addresses" {
-			return nil, native.Fault("the engine asked the resolver what it does not answer")
-		}
+	type named struct {
+		Host string `json:"host"`
+	}
+	ask := native.AnsweringPort("resolver", "addresses", func(asked named) (any, error) {
 		if resolve == nil {
-			return native.Marshal(map[string][]string{"ok": {}})
+			return map[string][]string{"ok": {}}, nil
 		}
 		addresses, err := resolve(ctx, asked.Host)
 		if err != nil {
 			failed = err
-			return native.Marshal(map[string]string{"error": "unresolved"})
+			return map[string]string{"error": "unresolved"}, nil
 		}
-		return native.Marshal(map[string][]string{"ok": append([]string{}, addresses...)})
-	}
-	passed, err := native.Run(ctx, component, func(f *native.Frame) (Passed, error) {
-		status, err := f.Call(name, f.Handle(e.handle), f.JSON(request), lend.Secrets(f, secrets), f.OutBuffer(), f.OutTask())
-		if err != nil {
-			return Passed{}, err
-		}
-		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
-			return Passed{}, err
-		}
-		return passedOf(f, secrets)
+		return map[string][]string{"ok": append([]string{}, addresses...)}, nil
+	})
+	said, err := native.Run(ctx, component, func(f *native.Frame) (passed, error) {
+		return native.JSONAsking[passed](f, ask, name, f.Handle(e.handle), f.JSON(request), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return Passed{}, refused(err, failed)
 	}
-	return passed, nil
+	return said.read(secrets)
 }
 
 // Dialing is the dial, as the policy lets it be made in ctx, with every
