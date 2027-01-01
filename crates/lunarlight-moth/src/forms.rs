@@ -232,7 +232,7 @@ fn problem_json(status: StatusCode, document: String) -> Response {
 
 /// How much an answer of `status` matters in the log: one of a fault of the
 /// application's is an error, and any other a request's own.
-fn level(status: StatusCode) -> Level {
+pub(crate) fn level(status: StatusCode) -> Level {
     if status.is_server_error() {
         Level::Error
     } else {
