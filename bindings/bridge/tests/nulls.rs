@@ -234,6 +234,12 @@ fn a_bound_of_what_is_read_is_never_null() {
         |options| hls::read(playlist, options, &[]).map(drop),
     );
     never_null(
+        "every address of a text",
+        &json!({}),
+        &["address", "imported", "limits"],
+        |options| hls::every(playlist, options, &[]).map(drop),
+    );
+    never_null(
         "a playlist's limits",
         &json!({}),
         &["bytes", "lines", "expanded"],
