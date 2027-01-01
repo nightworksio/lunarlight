@@ -55,6 +55,10 @@ public struct Check: Sendable, Redacting {
     public var location: Location?
     /// What it saw, in the order it is shown in.
     public var evidence: [Evidence] = []
+    /// The JSON text of the messages its sentences are said by, each an `id`
+    /// and its `arguments` under `title`, `what`, `means` or `todo`. The JSON
+    /// of a report writes them, for a reader that has their catalog.
+    public var said: String?
 
     public init(
         _ id: String, title: String, status: Status, what: String, means: String? = nil, todo: String? = nil,
@@ -79,6 +83,7 @@ public struct Check: Sendable, Redacting {
         ]
         if let means { written.append(JSON.Member("means", .text(means))) }
         if let todo { written.append(JSON.Member("todo", .text(todo))) }
+        if let said { written.append(JSON.Member("said", .text(said))) }
         if let location {
             let place: JSON = [
                 "file": .text(location.file), "line": .whole(location.line ?? 0),
@@ -114,7 +119,8 @@ public struct Report: Sendable, CustomStringConvertible {
     /// SARIF renderings write as the application wrote it.
     ///
     /// - Throws: ``EngineError`` of kind `request` for an extension that is
-    ///   not one JSON object with each key once.
+    ///   not one JSON object with each key once, and for a check said by no
+    ///   message for a sentence it has.
     public init(_ name: String, _ checks: [Check], extension application: String? = nil) throws {
         var secrets: [Secret] = []
         let listed = checks.map { $0.written(into: &secrets) }
