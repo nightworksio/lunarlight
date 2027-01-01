@@ -47,7 +47,12 @@ pub enum Reason {
     /// success, or a success that holds an error and no token.
     #[php(value = "refused")]
     Refused,
-    /// The service asked to be asked again later: `429` or `503`.
+    /// The service's rate limit was reached, and it takes no more requests
+    /// for a while: `429`.
+    #[php(value = "rate_limited")]
+    RateLimited,
+    /// The service cannot answer now, and asked to be asked again later:
+    /// `503`.
     #[php(value = "busy")]
     Busy,
     /// The answer is longer than is read, or was dropped for being so.
@@ -140,8 +145,9 @@ impl OAuthError {
         self.refusal.as_ref()?.number().map(whole)
     }
 
-    /// How many milliseconds a busy service asked to be left alone, by its
-    /// `Retry-After`, where it said.
+    /// How many milliseconds a service that is busy, or whose rate limit
+    /// was reached, asked to be left alone, by its `Retry-After`, where it
+    /// said.
     #[php(getter)]
     pub fn get_retry_after(&self) -> Option<i64> {
         self.refusal.as_ref()?.retry_after().map(ms)
