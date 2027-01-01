@@ -1,14 +1,11 @@
-//! One WebSocket, over a connection of this crate's own, its frames read
-//! and written by `lunarlight_socket::frame`.
+//! One WebSocket, over a connection of this crate's own: its handshake, and the
+//! loop around `lunarlight_socket`'s [`Session`], which holds the protocol.
 //!
-//! Every write goes through one queue of whole frames, each written from
-//! where the last write stopped: a send or a receive given up on halfway
-//! leaves the rest of its frame to the next, so no frame is ever cut into
-//! by another. Every frame waiting there is wiped once it is written.
+//! Every write goes through the session's queue of whole frames, each written
+//! from where the last write stopped: a send or a receive given up on halfway
+//! leaves the rest of its frame to the next, so no frame is ever cut into by
+//! another.
 
-use std::collections::VecDeque;
-use std::fmt;
-use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -18,8 +15,7 @@ use lunarlight_http::UnansweredKind;
 use lunarlight_native::{Carrying, Head};
 use lunarlight_rand::Random;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::frame::{Arrived, Fault, Frames, Opcode, closing, frame};
-use lunarlight_socket::{Dial, Handshake, Place, Received, SocketError, WebSocket};
+use lunarlight_socket::{Dial, Handshake, Place, Received, Session, SocketError, Step, WebSocket};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use zeroize::Zeroizing;
 
@@ -34,27 +30,10 @@ const ACCEPTED: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 /// Where the random bytes a socket masks its frames with come from.
 pub(crate) type Draws = Arc<dyn Random + Send>;
 
-/// What a receive came to that is answered once what it queued is written,
-/// so that a receive given up on while writing it loses nothing.
-#[derive(Clone)]
-enum Pending {
-    Received(Received),
-    Fault(Fault),
-}
-
-/// A WebSocket over tokio.
+/// A WebSocket over tokio: the loop around a client's session.
 pub(crate) struct NativeSocket {
     wire: Wire,
-    frames: Frames,
-    outbox: VecDeque<Zeroizing<Vec<u8>>>,
-    sent: usize,
-    pending: Option<Pending>,
-    draws: Draws,
-    place: SecretText,
-    /// A close was sent, so nothing more is.
-    closed: bool,
-    /// Nothing more is received.
-    over: bool,
+    session: Session,
 }
 
 /// The answer a server that read `key` as a WebSocket's gives in
@@ -182,176 +161,67 @@ pub(crate) async fn open(
     if let Some(why) = unaccepted(&answer, &key, handshake) {
         return Err(broken(why.to_owned()));
     }
+    let place = handshake.url.clone();
     Ok(NativeSocket {
         wire,
-        frames: Frames::new(handshake.most),
-        outbox: VecDeque::new(),
-        sent: 0,
-        pending: None,
-        draws,
-        place: handshake.url.clone(),
-        closed: false,
-        over: false,
+        session: Session::client(handshake.most, place, draws),
     })
 }
 
 impl NativeSocket {
-    fn failed(&self, why: impl fmt::Display) -> SocketError {
-        SocketError::new(UnansweredKind::Broken, &self.place, why.to_string())
-    }
-
-    /// Nothing where a frame may be sent.
-    fn open(&self) -> Result<(), SocketError> {
-        if self.closed {
-            Err(self.failed("it is closed"))
-        } else {
-            Ok(())
+    /// Writes every frame the session holds, each from where the last write
+    /// stopped.
+    async fn drain(&mut self) -> Result<(), SocketError> {
+        while let Some(rest) = self.session.unwritten() {
+            let written = self.wire.write(rest).await;
+            let count = written.map_err(|error| self.session.unwritable(error))?;
+            self.session.written(count)?;
         }
-    }
-
-    /// `payload` queued as one whole frame, masked with a key drawn for it
-    /// alone.
-    fn queue(&mut self, opcode: Opcode, payload: &[u8]) -> Result<(), SocketError> {
-        let mut key = [0; 4];
-        self.draws.fill(&mut key).map_err(|why| self.failed(why))?;
-        // A payload of ours is never longer than a control frame takes: a
-        // pong carries a ping's, which was no longer.
-        let framed = frame(opcode, payload, key)
-            .ok_or_else(|| self.failed("a control frame is longer than 125 bytes"))?;
-        self.outbox.push_back(framed);
+        let flushed = self.wire.flush().await;
+        flushed.map_err(|error| self.session.unwritable(error))?;
+        self.session.flushed();
         Ok(())
-    }
-
-    /// Writes every frame queued, each from where the last write stopped,
-    /// and wipes each once it is written.
-    async fn drain(&mut self) -> io::Result<()> {
-        while let Some(front) = self.outbox.front() {
-            let rest = front.get(self.sent..).unwrap_or_default();
-            if rest.is_empty() {
-                self.outbox.pop_front();
-                self.sent = 0;
-                continue;
-            }
-            // A wire that takes nothing of what is left takes nothing more.
-            let written = self.wire.write(rest).await?;
-            let moved = Some(written).filter(|written| *written != 0);
-            let written = moved.ok_or(io::ErrorKind::WriteZero)?;
-            self.sent = self.sent.saturating_add(written);
-        }
-        self.wire.flush().await
-    }
-
-    /// Writes what the last receive queued, and answers `pending`, what it
-    /// came to, which is held until then.
-    async fn answered(&mut self, pending: Pending) -> Result<Received, SocketError> {
-        self.pending = Some(pending.clone());
-        let drained = self.drain().await;
-        self.pending = None;
-        match pending {
-            // A ping's answer that could not be written is a socket that
-            // broke.
-            Pending::Received(Received::Heard) => drained
-                .map(|()| Received::Heard)
-                .map_err(|error| self.failed(error)),
-            // How a close's echo went is nothing anyone can act on.
-            Pending::Received(received) => Ok(received),
-            Pending::Fault(fault) => Err(self.failed(fault)),
-        }
-    }
-
-    /// The close `code` queued, where none was sent, and nothing more sent
-    /// after it.
-    fn closing(&mut self, code: Option<u16>) -> Result<(), SocketError> {
-        if self.closed {
-            return Ok(());
-        }
-        self.closed = true;
-        self.queue(Opcode::Close, &code.map(closing).unwrap_or_default())
     }
 }
 
 impl WebSocket for NativeSocket {
     async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
-        self.open()?;
-        // The only place the secrets in `text` are written out, into
-        // buffers that are wiped.
-        let exposed = text.expose();
-        self.queue(Opcode::Text, exposed.as_bytes())?;
-        drop(exposed);
-        let drained = self.drain().await;
-        drained.map_err(|error| self.failed(error))
+        self.session.send(&text)?;
+        self.drain().await
     }
 
     async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
-        self.open()?;
-        let bytes = Zeroizing::new(bytes);
-        self.queue(Opcode::Binary, &bytes)?;
-        drop(bytes);
-        let drained = self.drain().await;
-        drained.map_err(|error| self.failed(error))
+        self.session.send_binary(bytes)?;
+        self.drain().await
     }
 
     async fn receive(&mut self) -> Result<Received, SocketError> {
-        if let Some(pending) = self.pending.take() {
-            return self.answered(pending).await;
-        }
-        if self.over {
-            return Ok(Received::Closed(None));
-        }
         loop {
-            let pending = match self.frames.arrived() {
-                Some(Ok(Arrived::Text(text))) => return Ok(Received::Text(text)),
-                Some(Ok(Arrived::Binary(bytes))) => return Ok(Received::Binary(bytes)),
-                // The answer to a ping is written now, not at the next
-                // receive, which a protocol may never make; nothing is read
-                // after a close, so none was sent before it.
-                Some(Ok(Arrived::Ping(payload))) => {
-                    self.queue(Opcode::Pong, &payload)?;
-                    Pending::Received(Received::Heard)
+            match self.session.step() {
+                Step::Done(received) => return received,
+                // What a write that failed means for the receive is the
+                // session's to say, at the next step.
+                Step::Write => {
+                    let _ = self.drain().await;
                 }
-                Some(Ok(Arrived::Close(code))) => {
-                    self.over = true;
-                    self.closing(code)?;
-                    Pending::Received(Received::Closed(code))
-                }
-                // A pong, and what else a later reading of RFC 6455 hands
-                // over, is something heard.
-                Some(Ok(_)) => return Ok(Received::Heard),
-                Some(Err(fault)) => {
-                    self.over = true;
-                    self.closing(Some(fault.code()))?;
-                    match fault {
-                        Fault::TooLong => Pending::Received(Received::Closed(Some(fault.code()))),
-                        fault => Pending::Fault(fault),
+                Step::Read => {
+                    let read = self.wire.read(self.session.space()).await;
+                    match read.map_err(|error| self.session.failed(error))? {
+                        0 => return Err(self.session.ended()),
+                        count => self.session.filled(count),
                     }
                 }
-                None => {
-                    let space = self.frames.space();
-                    let read = self.wire.read(space).await;
-                    let read = read.map_err(|error| self.failed(error))?;
-                    if read == 0 {
-                        self.over = true;
-                        self.closed = true;
-                        return Err(self.failed("it ended without a close"));
-                    }
-                    self.frames.filled(read);
-                    continue;
-                }
-            };
-            return self.answered(pending).await;
+            }
         }
     }
 
     async fn ping(&mut self) -> Result<bool, SocketError> {
-        self.open()?;
-        self.queue(Opcode::Ping, &[])?;
-        let drained = self.drain().await;
-        drained.map(|()| true).map_err(|error| self.failed(error))
+        self.session.ping()?;
+        self.drain().await.map(|()| true)
     }
 
     async fn close(&mut self, code: u16) {
-        self.over = true;
-        let _ = self.closing(Some(code));
+        self.session.close(code);
         let _ = self.drain().await;
     }
 }

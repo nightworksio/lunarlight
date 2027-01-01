@@ -143,7 +143,11 @@ async fn fragments_are_read_whole_and_a_ping_between_them_answered_with_its_payl
         socket.receive().await.unwrap(),
         Received::Closed(Some(1000))
     );
-    assert_eq!(socket.receive().await.unwrap(), Received::Closed(None));
+    assert_eq!(
+        socket.receive().await.unwrap(),
+        Received::Closed(Some(1000)),
+        "it is over, with the code it closed with"
+    );
     // A close after the close that was echoed sends nothing more.
     socket.close(1001).await;
     assert_eq!(
@@ -165,7 +169,10 @@ async fn a_frame_the_server_may_not_send_closes_with_its_code_and_says_why() {
         let broke = socket.receive().await.err().unwrap();
         assert_eq!(broke.unanswered(), UnansweredKind::Broken);
         assert!(broke.to_string().contains(why), "{broke}");
-        assert_eq!(socket.receive().await.unwrap(), Received::Closed(None));
+        assert_eq!(
+            socket.receive().await.unwrap(),
+            Received::Closed(Some(code))
+        );
         assert!(socket.send("after".into()).await.is_err());
         let code = code.to_be_bytes().to_vec();
         assert_eq!(in_time(served).await.unwrap(), [(0x88, code)]);
