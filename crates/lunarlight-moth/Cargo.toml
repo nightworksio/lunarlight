@@ -16,7 +16,7 @@ default = ["audit", "caching", "compression", "health", "idempotency", "limit", 
 # An `AuditError` of `lunarlight-audit`, the audit log, answered as a
 # problem document. On by default, as every part of an application is; an
 # application that keeps no log leaves out the log's crate.
-audit = ["dep:lunarlight-audit"]
+audit = ["dep:lunarlight-audit", "lunarlight-audit/problem"]
 # An answer that says how long it is kept and which version it is, and a
 # request answered only where its client holds another (RFC 9111, RFC 9110).
 # On by default, as every part of an application is; an application that
