@@ -466,7 +466,7 @@ func (w *Withholder) withheldLine(given string, vouchedFor func(name string) boo
 	name, separator, value := line[:at], line[at:at+1], line[at+1:]
 	// A name with nothing after it opens a block, and a value an earlier
 	// pass withheld has nothing left to take.
-	if trimmed(value) == "" || w.alreadyWithheld(value) {
+	if w.alreadyWithheld(value) {
 		return line
 	}
 	named := trimmed(name)
@@ -750,10 +750,42 @@ func (w *Withholder) withheldPiece(piece string) string {
 	return w.mark()
 }
 
-// alreadyWithheld answers whether what stands after a separator is the
-// front of the marker, left by an earlier pass.
+// alreadyWithheld answers whether value holds nothing left to withhold: it
+// is the marker, left by an earlier pass, or nothing at all.
+//
+// It is the whole marker and never a front of it: a project words its own,
+// and under a marker of `hidden`, `password: hid` holds a password. A marker
+// an excerpt cut short is written whole again.
 func (w *Withholder) alreadyWithheld(value string) bool {
-	return strings.HasPrefix(w.mark(), trimmed(value))
+	value = trimmed(value)
+	return value == "" || value == trimmed(w.mark())
+}
+
+// words are the words of line, where the marker is part of one word, white
+// space and all: read word by word, a marker of several words is withheld
+// in half, and grows on every pass.
+func (w *Withholder) words(line string) []string {
+	marker := trimmed(w.mark())
+	var found []string
+	start, at := 0, 0
+	for at < len(line) {
+		if strings.HasPrefix(line[at:], marker) {
+			at += len(marker)
+			continue
+		}
+		character, width := utf8.DecodeRuneInString(line[at:])
+		if isWhite(character) {
+			if start < at {
+				found = append(found, line[start:at])
+			}
+			start = at + width
+		}
+		at += width
+	}
+	if start < at {
+		found = append(found, line[start:])
+	}
+	return found
 }
 
 // withheldWithin is a line of prose, with any credential in it withheld. A
@@ -766,7 +798,7 @@ func (w *Withholder) alreadyWithheld(value string) bool {
 func (w *Withholder) withheldWithin(line string) string {
 	var safe []string
 	redactNext := false
-	for _, word := range words(line) {
+	for _, word := range w.words(line) {
 		if redactNext {
 			redactNext = false
 			if w.alreadyWithheld(word) {
@@ -824,7 +856,7 @@ func (w *Withholder) joined(word string) (string, bool) {
 	for _, at := range found {
 		if IsSecret(word[:at]) {
 			value := word[at+1:]
-			if value != "" && !w.alreadyWithheld(value) {
+			if !w.alreadyWithheld(value) {
 				return word[:at+1] + w.mark(), true
 			}
 			return "", false

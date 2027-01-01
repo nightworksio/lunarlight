@@ -112,3 +112,18 @@ func TestWhatTheRulesWithholdAStrictReadingWithholdsToo(t *testing.T) {
 		}
 	}
 }
+
+// A project words its own marker, and a front of one is a password somebody
+// has.
+func TestAFrontOfAProjectsOwnMarkerIsAValue(t *testing.T) {
+	hidden, _ := secret.NewWithholder("hidden")
+	for line, shown := range map[string]string{
+		"password: hid":      "password: hidden",
+		"refused: api_key=h": "refused: api_key=hidden",
+		"password: hidden":   "password: hidden",
+	} {
+		if got := hidden.Withheld(line); got != shown {
+			t.Errorf("%q is shown as %q, not %q", line, got, shown)
+		}
+	}
+}
