@@ -222,11 +222,11 @@ mod unix {
     //! The process's descriptors 0 and 1 kept aside, others in their place.
 
     use std::fs::File;
-    use std::io::{self, ErrorKind, PipeReader, Read, Write};
+    use std::io::{self, PipeReader, Read, Write};
     use std::os::fd::{AsFd, OwnedFd};
 
     use rustix::event::{PollFd, PollFlags, poll};
-    use rustix::io::{Errno, fcntl_dupfd_cloexec};
+    use rustix::io::{fcntl_dupfd_cloexec, retry_on_intr};
     use rustix::stdio::{dup2_stdin, dup2_stdout};
 
     use crate::error::ServeError;
@@ -240,28 +240,19 @@ mod unix {
 
     impl Read for Watched {
         fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
-            loop {
-                let mut watched = [
-                    PollFd::new(&self.stop, PollFlags::IN),
-                    PollFd::new(&self.from, PollFlags::IN),
-                ];
-                match poll(&mut watched, None) {
-                    Err(Errno::INTR) => continue,
-                    Err(error) => return Err(error.into()),
-                    Ok(_) => {}
-                }
-                let [stop, from] = watched.map(|watched| watched.revents());
-                // The stop is looked at first: what came with it is the next
-                // call's to read.
-                if !stop.is_empty() {
-                    return Ok(0);
-                }
-                if !from.is_empty() {
-                    return match self.from.read(into) {
-                        Err(error) if error.kind() == ErrorKind::Interrupted => continue,
-                        read => read,
-                    };
-                }
+            let mut watched = [
+                PollFd::new(&self.stop, PollFlags::IN),
+                PollFd::new(&self.from, PollFlags::IN),
+            ];
+            // It waits for as long as it takes, so one of the two has
+            // something once it is over. The stop is looked at first: what came
+            // with it is the next call's to read.
+            retry_on_intr(|| poll(&mut watched, None))?;
+            let [stop, _] = watched.map(|watched| watched.revents());
+            if stop.is_empty() {
+                self.from.read(into)
+            } else {
+                Ok(0)
             }
         }
     }
