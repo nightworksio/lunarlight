@@ -76,7 +76,8 @@ mod proxy;
 mod resolver;
 #[cfg(feature = "tls")]
 mod server;
-#[cfg(all(test, feature = "tls"))]
+#[cfg(feature = "tls")]
+#[cfg(test)]
 mod testing;
 #[cfg(feature = "tls")]
 mod tls;
