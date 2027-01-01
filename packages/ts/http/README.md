@@ -436,8 +436,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   A form past its limits is a `FormError` of the kind `too_long` or
   `too_many`.
 
-A URL to be read and written as a browser does is the platform's `URL`, which
-every runtime this runs in has; nothing here stands in for it.
+A URL to be read and written as a browser does is
+`@nightworksio/lunarlight-url`'s `Url`, which answers alike in every runtime.
 
 The answers are those of `vectors/http/date/`, `date-write/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
