@@ -77,6 +77,9 @@ What is here:
 - `Request`, `Response`, `Headers` and the `Http` port every client
   adapter is; `HttpError`, which means nothing answered, with an
   `UnansweredKind`, and an `UnconnectedKind` where no connection was made.
+- `ShownHeaders`: whose values of a received message are shown where it is
+  printed. An application adds a name or takes one away; a credential is
+  shown under none.
 - `Flow` and `Session`: a conversation of several requests, such as a
   listing read page by page, written as values and run over any `Http`.
 - Fields: `Authorization` and `Credential`, cookies and a `Jar`, `Link`,
