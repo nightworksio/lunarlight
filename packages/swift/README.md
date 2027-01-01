@@ -2,10 +2,15 @@
 
 The engines of Lunarlight for iOS 16, macOS 13 and Linux: one package for
 SwiftPM, with a module for each component, over the Rust crates built as a C
-library. It takes SwiftPM 6.2 or later. From 0.1.0 on:
+library. It takes SwiftPM 6.2 or later. Name the package, and the product of
+each module a target uses:
 
 ```swift
-.package(url: "https://github.com/nightworksio/lunarlight-swift", from: "0.1.0")
+.package(url: "https://github.com/nightworksio/lunarlight-swift", .upToNextMinor(from: "0.1.0"))
+```
+
+```swift
+.product(name: "LunarlightRedact", package: "lunarlight-swift")
 ```
 
 | Module | What it is |
