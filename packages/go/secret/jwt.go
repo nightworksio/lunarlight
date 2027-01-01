@@ -143,7 +143,7 @@ func signed(text string, at int) (int, bool) {
 
 // jwtIn is where the first JWT in text at or after start is.
 func jwtIn(text string, start int) (int, int, bool) {
-	for from := start; from <= len(text); {
+	for from := start; ; {
 		found := strings.Index(text[from:], opening)
 		if found < 0 {
 			return 0, 0, false
@@ -161,5 +161,4 @@ func jwtIn(text string, start int) (int, int, bool) {
 		// read once.
 		from = at + run(text, at)
 	}
-	return 0, 0, false
 }

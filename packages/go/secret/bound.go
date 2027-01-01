@@ -110,14 +110,7 @@ func unlisted(err error) error {
 func listed(ctx context.Context, hosts []string) ([]string, error) {
 	written := append([]string{}, hosts...)
 	read, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
-		if _, err := f.Call("lunarlight_secret_hosts", f.JSON(written), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		read := []string{}
-		if err := f.TakeJSON(&read); err != nil {
-			return nil, err
-		}
-		return read, nil
+		return native.JSONOf[[]string](f, "lunarlight_secret_hosts", f.JSON(written))
 	})
 	if err != nil {
 		return nil, unlisted(err)
@@ -137,10 +130,7 @@ func hostOf(ctx context.Context, text string) (string, bool, error) {
 		ok   bool
 	}
 	read, err := native.Run(ctx, component, func(f *native.Frame) (found, error) {
-		if _, err := f.Call("lunarlight_secret_host", f.Text(text), f.OutBuffer()); err != nil {
-			return found{}, err
-		}
-		host, ok, err := f.TakeOptional()
+		host, ok, err := f.OptionalOf("lunarlight_secret_host", f.Text(text))
 		return found{host: host, ok: ok}, err
 	})
 	if err != nil {
