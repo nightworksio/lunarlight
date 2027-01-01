@@ -11,75 +11,22 @@
 //! that no well-made call meets are each made once by
 //! `Lunarlight\Native\Tests\unmet`, in a build with debug assertions.
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_new)]
 use ext_php_rs::convert::IntoZval;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_call)]
 use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_call)]
 use ext_php_rs::types::ZendCallable;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_new)]
 use ext_php_rs::types::ZendObject;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_call)]
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ce;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_new)]
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_call)]
 /// What `method`, a static method written as `Class::method`, answers for
 /// `arguments`.
 ///
@@ -93,14 +40,7 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
     callable.try_call(arguments).map_err(|_| thrown())
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_new)]
 /// `new class(...arguments)`.
 ///
 /// # Errors
@@ -126,18 +66,7 @@ pub(crate) fn throw(object: Zval) -> PhpException {
     PhpException::new(String::new(), 0, ce::exception()).with_object(object)
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "codegen",
-    feature = "glob",
-    feature = "ical",
-    feature = "messageformat",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_thrown)]
 /// What a call left pending. The engine throws it as it is, so this one,
 /// which is thrown only where nothing is, says that something failed
 /// without saying what.
@@ -146,35 +75,7 @@ pub(crate) fn thrown() -> PhpException {
     PhpException::new("the call failed".to_owned(), 0, ce::error())
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "clock",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "named",
-    feature = "openid",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(failure_failed)]
 /// That the extension could not do `what`, and why: an `Error`, as PHP
 /// throws for what no caller can have caused. What fails is never answered
 /// as nothing, as zero or as the first day of 1970: such an answer is right
@@ -184,31 +85,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     PhpException::new(format!("{what}: {why}"), 0, ce::error())
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "cassette",
-    feature = "cbor",
-    feature = "clock",
-    feature = "codegen",
-    feature = "crypto",
-    feature = "glob",
-    feature = "http",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "locale",
-    feature = "messageformat",
-    feature = "named",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "statement",
-    feature = "toml",
-    feature = "trace",
-    feature = "units"
-))]
+#[cfg(failure_unmet)]
 /// `failed(what, why)`, of the two held as one, so a call passes it to
 /// `ok_or_else` or `map_err` by its name: the error of what no well-made
 /// call meets, made only where it is met.
@@ -226,28 +103,7 @@ pub(crate) fn no_case((what, name): (&str, &str)) -> PhpException {
     failed(what, format_args!("no case is {name:?}"))
 }
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "locale",
-    feature = "merge",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(failure_uncased)]
 /// That the crate refused for a reason PHP has no case for yet, named by
 /// `kind`: an `Error`, as `failed` makes one. The extension's cases are
 /// declared from the crate's own, so no build of its own crate makes one,
@@ -257,13 +113,7 @@ pub(crate) fn uncased(kind: impl std::fmt::Display) -> PhpException {
     failed("the crate refused for a reason PHP has no case for", kind)
 }
 
-#[cfg(any(
-    feature = "crypto",
-    feature = "ical",
-    feature = "mail",
-    feature = "toml",
-    feature = "webhook"
-))]
+#[cfg(failure_cased)]
 /// The case of PHP's enum that is the crate's, found by `name`, the name
 /// it has in every language. One PHP has no case for yet is an `Error`
 /// that names it, as `uncased` makes one.
@@ -271,41 +121,12 @@ pub(crate) fn cased<T: TryFrom<&'static str>>(name: &'static str) -> Result<T, P
     T::try_from(name).ok().ok_or(name).map_err(uncased)
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_call)]
 /// Why a class or a function of PHP's own is not there where the extension
 /// needs it, which no PHP the extension builds against lacks.
 const MISSING: &str = "PHP has no such class or function";
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "codegen",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "named",
-    feature = "openid",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "toml",
-    feature = "yaml"
-))]
+#[cfg(failure_type_error)]
 /// That `value` is not what a parameter takes, as PHP says it of a type.
 #[cold]
 pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
@@ -329,33 +150,7 @@ pub(crate) fn randomizer(
         .ok_or_else(|| type_error("a Random\\Randomizer was expected"))
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "clock",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "named",
-    feature = "openid",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "shown",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(failure_value_error)]
 /// That a value is of the type a parameter takes and not one it allows, as
 /// PHP says it of a `ValueError`: a name no case has, a number below zero.
 #[cold]

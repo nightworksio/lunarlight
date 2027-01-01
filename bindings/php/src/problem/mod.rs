@@ -10,23 +10,7 @@
 
 mod beside;
 mod code;
-#[cfg(any(
-    feature = "activitypub",
-    feature = "ci",
-    feature = "codeowners",
-    feature = "config",
-    feature = "gateway",
-    feature = "ical",
-    feature = "mail",
-    feature = "messageformat",
-    feature = "oauth",
-    feature = "openid",
-    feature = "redact",
-    feature = "statement",
-    feature = "token",
-    feature = "toml",
-    feature = "webpush"
-))]
+#[cfg(problem_made)]
 pub(crate) mod made;
 mod raised;
 mod retry;
@@ -86,27 +70,7 @@ const _: fn(&(dyn Refusal + 'static)) -> String = <dyn Refusal>::kind;
 const _: fn(&(dyn Explain + 'static), &Code) -> Result<Problem, PhpException> =
     <dyn Explain>::explain;
 
-#[cfg(any(
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "http",
-    feature = "ical",
-    feature = "ident",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "sse",
-    feature = "statement",
-    feature = "yaml"
-))]
+#[cfg(problem_explained)]
 /// `error` explained as its crate explains it, under `code`: what the
 /// error of a component whose crate explains its errors answers when PHP
 /// asks it to explain itself.

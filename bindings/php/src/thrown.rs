@@ -31,96 +31,15 @@ use lunarlight_said::Said;
 
 use crate::property;
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(thrown_unmade)]
 mod unmade;
-#[cfg(any(
-    feature = "backoff",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(thrown_made_by_factories)]
 pub(crate) use unmade::made_by_factories;
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(thrown_unmade)]
 pub(crate) use unmade::thrown_by_factories;
 // What reads an object only the extension makes: `schedule`, `yaml`, and
 // `secret` with every component that turns it on.
-#[cfg(any(
-    feature = "activitypub",
-    feature = "config",
-    feature = "gateway",
-    feature = "ical",
-    feature = "mail",
-    feature = "oauth",
-    feature = "schedule",
-    feature = "token",
-    feature = "toml",
-    feature = "webpush",
-    feature = "yaml"
-))]
+#[cfg(thrown_never_made)]
 pub(crate) use unmade::never_made;
 // What tells that an object only the extension makes was not made by it:
 // `yaml`, `secret` with every component that turns it on, and the
@@ -152,29 +71,11 @@ pub(crate) use unmade::unmade_object;
 
 mod saying;
 pub(crate) use saying::saying;
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "openid",
-    feature = "redact"
-))]
+#[cfg(thrown_constructed)]
 mod constructed;
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "openid",
-    feature = "redact"
-))]
+#[cfg(thrown_constructed)]
 pub(crate) use constructed::construct;
-#[cfg(all(
-    debug_assertions,
-    any(
-        feature = "locale",
-        feature = "messageformat",
-        feature = "openid",
-        feature = "redact"
-    )
-))]
+#[cfg(all(debug_assertions, thrown_constructed))]
 pub(crate) use constructed::no_object;
 
 /// An exception: its fields, its message, what it said in no language,
@@ -200,33 +101,7 @@ impl<T: RegisteredClass> Made<T> {
     }
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(thrown_made)]
 impl<T: RegisteredClass> Made<T> {
     /// The exception, as an object of its class.
     ///

@@ -245,27 +245,7 @@ pub(crate) fn unexplained(code: &str) -> PhpException {
     ))
 }
 
-#[cfg(any(
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "http",
-    feature = "ical",
-    feature = "ident",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "openid",
-    feature = "redact",
-    feature = "schedule",
-    feature = "sse",
-    feature = "statement",
-    feature = "yaml"
-))]
+#[cfg(problem_explained)]
 impl Code {
     /// The crate's code this is.
     pub(crate) const fn held(&self) -> lunarlight_problem::Code {

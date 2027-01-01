@@ -60,12 +60,7 @@ impl Refusal for lunarlight_webpush::Error {
 /// reason, saying what it says. One of a kind PHP has no case for yet is an
 /// `Error` that names it, which no build of the extension's own crate
 /// makes.
-#[cfg(any(
-    feature = "codeowners",
-    feature = "csv",
-    feature = "ical",
-    feature = "merge"
-))]
+#[cfg(refused_by_name)]
 pub(crate) fn refused<T: RegisteredClass, R: TryFrom<&'static str>>(
     error: &impl Refusal,
     held: impl FnOnce(R) -> T,

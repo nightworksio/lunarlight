@@ -2,53 +2,10 @@
 //! such as a limit on what is read, and a count or an instant an engine
 //! answers.
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "http",
-    feature = "ical",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "named",
-    feature = "problem",
-    feature = "secret",
-    feature = "shown",
-    feature = "sse",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(number_count)]
 use crate::failure;
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "http",
-    feature = "ical",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "named",
-    feature = "problem",
-    feature = "redact",
-    feature = "secret",
-    feature = "shown",
-    feature = "sse",
-    feature = "toml",
-    feature = "yaml"
-))]
+#[cfg(number_whole)]
 /// `count` as PHP's integer. A count of what PHP holds, a string's bytes or
 /// a bound PHP set, and an instant an engine holds to its bound, are never
 /// past what one holds; past it, it is the most one holds.
@@ -64,27 +21,7 @@ pub(crate) fn ms(wait: std::time::Duration) -> i64 {
     whole(wait.as_millis())
 }
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "http",
-    feature = "ical",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "named",
-    feature = "problem",
-    feature = "secret",
-    feature = "shown",
-    feature = "sse",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(number_count)]
 /// `given`, a count of `what` PHP set, such as a limit on what is read, as
 /// the count it is.
 ///
@@ -100,27 +37,7 @@ pub(crate) fn count<T: TryFrom<i64>>(
     counted.ok_or((what, given)).map_err(below)
 }
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "http",
-    feature = "ical",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "named",
-    feature = "problem",
-    feature = "secret",
-    feature = "shown",
-    feature = "sse",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(number_count)]
 /// The `ValueError` of a count of `what` PHP set below zero, `given`. It is
 /// cold and passed to the call by its name, so a count that holds makes
 /// nothing of it.
@@ -136,22 +53,7 @@ pub(crate) fn held(given: i64) -> u32 {
     u32::try_from(given.max(0)).unwrap_or(u32::MAX)
 }
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "http",
-    feature = "ical",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "sse",
-    feature = "toml",
-    feature = "yaml"
-))]
+#[cfg(number_limit)]
 /// `given`, a limit on what is read that PHP set, as the count it is: every
 /// limit is refused below zero in the same words.
 ///

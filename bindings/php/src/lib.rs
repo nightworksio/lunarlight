@@ -36,38 +36,13 @@
 
 #[cfg(feature = "activitypub")]
 mod activitypub;
-#[cfg(any(
-    feature = "codegen",
-    feature = "glob",
-    feature = "ical",
-    feature = "secret"
-))]
+#[cfg(asked)]
 mod asked;
-#[cfg(any(
-    feature = "activitypub",
-    feature = "oauth",
-    feature = "token",
-    feature = "webpush"
-))]
+#[cfg(signed_at)]
 mod at;
 #[cfg(feature = "backoff")]
 mod backoff;
-#[cfg(any(
-    feature = "cbor",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "named",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(cases)]
 mod cases;
 #[cfg(feature = "cassette")]
 mod cassette;
@@ -91,75 +66,17 @@ mod crawl;
 mod crypto;
 #[cfg(feature = "csv")]
 mod csv;
-#[cfg(any(feature = "crypto", feature = "redact", feature = "statement"))]
+#[cfg(decoded)]
 mod decoded;
 #[cfg(feature = "doctor")]
 mod doctor;
 #[cfg(feature = "egress")]
 mod egress;
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(thrown)]
 mod entries;
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "schedule",
-    feature = "secret",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(enumeration)]
 mod enumeration;
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "clock",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "named",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret",
-    feature = "shown",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(failure)]
 mod failure;
 mod fault;
 #[cfg(feature = "gateway")]
@@ -172,55 +89,9 @@ mod http;
 mod ical;
 #[cfg(feature = "ident")]
 mod ident;
-#[cfg(any(
-    feature = "activitypub",
-    feature = "backoff",
-    feature = "cassette",
-    feature = "cbor",
-    feature = "ci",
-    feature = "clock",
-    feature = "cloudevents",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "config",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "doctor",
-    feature = "egress",
-    feature = "gateway",
-    feature = "glob",
-    feature = "http",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "mail",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "named",
-    feature = "oauth",
-    feature = "openid",
-    feature = "problem",
-    feature = "prose",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "shown",
-    feature = "socket",
-    feature = "sse",
-    feature = "statement",
-    feature = "token",
-    feature = "toml",
-    feature = "trace",
-    feature = "units",
-    feature = "webpush",
-    feature = "yaml"
-))]
+#[cfg(identity)]
 mod identity;
-#[cfg(any(feature = "messageformat", feature = "secret", feature = "webhook"))]
+#[cfg(interface)]
 mod interface;
 #[cfg(feature = "ip")]
 mod ip;
@@ -246,16 +117,7 @@ mod number;
 mod oauth;
 #[cfg(feature = "openid")]
 mod openid;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "named",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webpush"
-))]
+#[cfg(php)]
 mod php;
 #[cfg(feature = "problem")]
 mod problem;
@@ -264,15 +126,9 @@ mod property;
 mod prose;
 #[cfg(feature = "redact")]
 mod redact;
-#[cfg(any(
-    feature = "codeowners",
-    feature = "csv",
-    feature = "ical",
-    feature = "merge",
-    feature = "webpush"
-))]
+#[cfg(refused)]
 mod refused;
-#[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
+#[cfg(says)]
 mod says;
 #[cfg(feature = "schedule")]
 mod schedule;
@@ -286,40 +142,11 @@ mod socket;
 mod sse;
 #[cfg(feature = "statement")]
 mod statement;
-#[cfg(any(feature = "config", feature = "oauth", feature = "toml"))]
+#[cfg(steps)]
 mod steps;
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(thrown)]
 mod thrown;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "openid",
-    feature = "schedule",
-    feature = "secret"
-))]
+#[cfg(failure_new)]
 mod time;
 #[cfg(feature = "token")]
 mod token;
