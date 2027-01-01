@@ -24,10 +24,12 @@ pub enum AnswerKind {
     /// The message is larger than the push service takes, `413`.
     #[php(value = "too_large")]
     TooLarge,
-    /// The push service asks the sender to slow down, `429`.
+    /// The push service asks the sender to slow down, `429` or a `403`
+    /// that asks for a wait or says no push is left.
     #[php(value = "rate_limited")]
     RateLimited,
-    /// The push service refused the VAPID authorization, `401` or `403`.
+    /// The push service refused the VAPID authorization, `401` or any
+    /// other `403`.
     #[php(value = "unauthorized")]
     Unauthorized,
     /// Any other status.
