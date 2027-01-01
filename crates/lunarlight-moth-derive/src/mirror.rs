@@ -142,9 +142,10 @@ fn texts(meta: &ParseNestedMeta<'_>) -> syn::Result<[Option<LitStr>; 2]> {
         } else if side.path.is_ident("deserialize") {
             read = Some(text);
         } else {
-            return Err(
-                side.error("serde takes `serialize = \"…\"` and `deserialize = \"…\"` here")
-            );
+            return Err(Error::new_spanned(
+                &side.path,
+                "serde takes `serialize = \"…\"` and `deserialize = \"…\"` here",
+            ));
         }
         Ok(())
     })?;
