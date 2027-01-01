@@ -14,6 +14,8 @@
  *   is what an answer, a delivery or a record is. {@link parseFrame} reads a text so within its
  *   reader's own limits and refuses it in the reader's own words, which is how a message of a
  *   connection is read, and {@link asString} is what a node says where it is a string.
+ * - {@link itemised} reads a stranger's list item by item, each as an {@link Item} of its own, so
+ *   that one nested too deep, or that is no JSON inside, costs no other.
  * - {@link read} and {@link Document.value} give what a text says, as a {@link Json}, and refuse
  *   one with a key twice as `repeated`.
  * - {@link Document.canonical} writes a document's value as RFC 8785 writes it, as the Rust
@@ -62,6 +64,7 @@ export type { Integers } from './canonical.ts';
 export type { Step } from './edit.ts';
 export { Edits, Replacement } from './edits.ts';
 export { JsonError, type Reason } from './error.ts';
+export { Item, Itemised, type Toward, itemised } from './itemised.ts';
 export { type Indent, type LineEnd, MOST_INDENT, NewValue } from './new.ts';
 export {
     BYTES,

@@ -42,6 +42,10 @@ settings.text(); // "editor" made, then filled, each line indented by four as "t
   reader's own bytes and depth, and throws what the reader makes of why it
   is none, as the crate's `parse_frame` does. `asString` is what a node
   says where it is a string, the crate's `Node::as_str`.
+- `itemised` reads a list of many people's things item by item, as the
+  crate's `Itemised` does: `outer()` is the text with each item only named,
+  and `item(node)` the one a value of it stands for, whose `read()` throws
+  for that item alone.
 - `Document.value` and `read` give what the text says: `null`, a bool, a
   string, a `JsonNumber` as it is written, a list, or a `JsonObject`. They
   refuse a text with a key written twice, `repeated`: some readers take the
