@@ -109,8 +109,11 @@ fn github_refuses_what_github_does_not_read() {
         ("\\#x", Reason::EscapedComment),
         ("a[bc]", Reason::Class),
         ("[", Reason::Class),
-        ("a\\ b", Reason::Escape),
+        ("a\\ [b]", Reason::Class),
         ("a\\*", Reason::Escape),
+        ("a\\b", Reason::Escape),
+        ("a\\\\\\", Reason::Escape),
+        ("a\\\u{a0}b", Reason::Escape),
         ("/", Reason::NoPath),
         ("a//b", Reason::NoPath),
         ("//", Reason::NoPath),
@@ -240,6 +243,30 @@ fn github_owns_each_path_of_its_own_example_by_the_last_line_matching_it() {
 fn github_reads_spaces_tabs_and_a_carriage_return_between_its_words() {
     let read = read(Forge::GitHub, "  src/\t @jo \t@acme/payments\r\n");
     assert_eq!(owners(&read, &["src/Money.php"]), ["@acme/payments", "@jo"]);
+}
+
+#[test]
+fn github_reads_an_escape_before_what_would_mean_something_else() {
+    for (pattern, path) in [
+        ("my\\ file.md", "docs/my file.md"),
+        ("a\\\tb", "a\tb"),
+        ("/notes\\#", "notes#"),
+        ("a\\[b\\]", "a[b]"),
+        ("a\\\\b", "a\\b"),
+        ("/my\\ docs/", "my docs/a"),
+    ] {
+        assert!(takes(pattern, path), "{pattern} {path}");
+        assert!(!takes(pattern, pattern), "{pattern}");
+    }
+    for (line, parted) in [
+        ("a\\ b @c", ("a\\ b", " @c")),
+        ("a\\\\ b", ("a\\\\", " b")),
+        ("a\\ ", ("a\\ ", "")),
+        ("a", ("a", "")),
+        ("", ("", "")),
+    ] {
+        assert_eq!(split(line), parted, "{line}");
+    }
 }
 
 #[test]

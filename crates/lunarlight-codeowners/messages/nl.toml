@@ -88,9 +88,9 @@ state = "reviewed"
 source = "1d17c96591bfa53a"
 
 [reason.escape]
-message = "GitHub leest geen `\\\\` in een patroon"
+message = "GitHub leest `\\\\` in een patroon alleen voor een spatie, een tab, `\\\\`, `#`, `[` of `]`"
 state = "reviewed"
-source = "c128a8acbf916603"
+source = "faf7017a530b158e"
 
 [reason.no_path]
 message = "het patroon noemt geen pad, of bevat `//`"
