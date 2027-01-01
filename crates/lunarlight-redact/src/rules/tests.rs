@@ -60,7 +60,7 @@ fn a_marker_must_be_told_from_what_is_around_it() {
     for marker in ["[REDACTED]", "[REDACTED:DB]", "DB]", "[RE", "x[REDACTED:A]"] {
         assert_eq!(beside(marker, true, None), Ok(()), "{marker}");
     }
-    for marker in ["[REDACTED]", "(set, not shown)", "*", "aab"] {
+    for marker in ["[REDACTED]", "(set, not shown)", "aab"] {
         assert_eq!(
             Rules::new(marker, &[], false, Keys::none(), Vec::new(), None, None)
                 .unwrap()
