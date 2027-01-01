@@ -200,6 +200,8 @@ impl Unused {
 #[php(no_constructor, modifier = thrown_by_factories)]
 #[derive(Default)]
 pub struct Strayed {
+    /// The crate's name of it.
+    kind: &'static str,
     unmatched: Vec<String>,
     unused: Vec<Unused>,
     /// What the crate says strayed, which explains itself.
