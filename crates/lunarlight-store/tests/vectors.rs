@@ -422,7 +422,7 @@ mod runner {
         struct Raced {
             kv: MemoryKv,
             together: usize,
-            raced: Mutex<VecDeque<Json>>,
+            others: Mutex<VecDeque<Json>>,
         }
 
         impl Raced {
@@ -451,14 +451,17 @@ mod runner {
                 _: Vec<u8>,
                 _: Option<Versionstamp>,
             ) -> Result<Option<Versionstamp>, StoreError> {
+                lunarlight_testkit::a_turn().await;
                 panic!("a record was written alone")
             }
 
             async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, StoreError> {
+                lunarlight_testkit::a_turn().await;
                 panic!("a record was deleted alone")
             }
 
             async fn list(&self, _: &[String]) -> Result<Vec<Pair>, StoreError> {
+                lunarlight_testkit::a_turn().await;
                 panic!("the store was listed")
             }
 
@@ -467,7 +470,7 @@ mod runner {
             }
 
             async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
-                if let Some(pair) = self.raced.lock().unwrap().pop_front() {
+                if let Some(pair) = self.others.lock().unwrap().pop_front() {
                     self.put(&pair);
                 }
                 self.kv.write_together(writes).await
@@ -490,7 +493,7 @@ mod runner {
             let kv = Raced {
                 kv: MemoryKv::new(),
                 together: usize::try_from(number(input, "together")).unwrap(),
-                raced: Mutex::new(raced.iter().cloned().collect()),
+                others: Mutex::new(raced.iter().cloned().collect()),
             };
             for pair in input["held"].as_array().unwrap() {
                 kv.put(pair);
@@ -509,7 +512,7 @@ mod runner {
             let others = Raced {
                 kv: MemoryKv::new(),
                 together: 0,
-                raced: Mutex::default(),
+                others: Mutex::default(),
             };
             let tried = raced.iter().take(asked);
             for pair in input["held"].as_array().unwrap().iter().chain(tried) {
