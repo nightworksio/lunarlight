@@ -3,6 +3,7 @@ package io.nightworks.lunarlight.vectors;
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.cloudevents.Data;
 import io.nightworks.lunarlight.cloudevents.Event;
+import io.nightworks.lunarlight.cloudevents.Judged;
 import io.nightworks.lunarlight.cloudevents.Limits;
 import io.nightworks.lunarlight.cloudevents.Message;
 import io.nightworks.lunarlight.internal.Json;
@@ -45,6 +46,8 @@ final class Events {
                 return shown(Message.readEvent(one.body("document"), limits(one)));
             case "json/batch":
                 return shown(Message.readBatch(one.body("document"), limits(one)));
+            case "json/each":
+                return judged(Message.readEachOfBatch(one.body("document"), limits(one)));
             case "json/write":
                 return Message.structured(event(Json.object(one.input.get("event")))).text();
             case "http/read":
@@ -126,6 +129,22 @@ final class Events {
             return Data.text(Json.text(given.get("text")));
         }
         return Data.bytes(Base64.getDecoder().decode(Json.text(given.get("base64"))));
+    }
+
+    private static List<Object> judged(List<Judged> events) {
+        List<Object> all = new ArrayList<>();
+        for (Judged one : events) {
+            Event event = one.event();
+            LunarlightException refusal = one.refusal();
+            if (event != null) {
+                all.add(Vectors.field("ok", shown(event)));
+            } else if (refusal != null) {
+                Map<String, @Nullable Object> told = Vectors.field("error", refusal.kind());
+                told.putAll(about(refusal));
+                all.add(told);
+            }
+        }
+        return all;
     }
 
     private static List<Object> shown(List<Event> events) {

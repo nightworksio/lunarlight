@@ -118,6 +118,8 @@ class PrintsTest {
         prints(
                 "STRUCTURED [" + event + "]",
                 Message.read(headers, message.body(), Limits.DEFAULT));
+        byte[] batch = Message.batched(Collections.singletonList(event)).body();
+        prints("[" + event + "]", Message.readEachOfBatch(batch, Limits.DEFAULT));
     }
 
     @Test

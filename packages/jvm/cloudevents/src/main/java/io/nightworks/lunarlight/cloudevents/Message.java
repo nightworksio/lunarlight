@@ -137,6 +137,27 @@ public final class Message {
         return document(BATCH_JSON, document, limits);
     }
 
+    /**
+     * What is answered for each event of a JSON list of them, in their order, so that one that is
+     * none costs no other.
+     *
+     * @throws io.nightworks.lunarlight.LunarlightException where there is no batch to read events
+     *     from, as the document is too large, no JSON around its events or no list, or has more
+     *     events than the limits allow
+     */
+    public static List<Judged> readEachOfBatch(byte[] document, Limits limits) {
+        Given.here(document, "document");
+        Given.here(limits, LIMITS);
+        Object read =
+                PackageEngine.ENGINE.run(
+                        frame ->
+                                frame.call("lunarlight_cloudevents_each")
+                                        .bytes(document)
+                                        .json(limits.written())
+                                        .read());
+        return Answer.of(read).read("events", Judged::read);
+    }
+
     /** Each header, by its name in lower case. */
     public Map<String, String> headers() {
         return headers;

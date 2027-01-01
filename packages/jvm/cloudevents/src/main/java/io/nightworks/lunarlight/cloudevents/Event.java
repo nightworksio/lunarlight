@@ -40,7 +40,11 @@ public final class Event {
     }
 
     static List<Event> read(@Nullable Object events) {
-        return Json.each(events, event -> new Event(Answer.of(event)));
+        return Json.each(events, Event::one);
+    }
+
+    static Event one(@Nullable Object event) {
+        return new Event(Answer.of(event));
     }
 
     Map<String, @Nullable Object> parts() {
