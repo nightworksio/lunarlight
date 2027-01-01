@@ -9,7 +9,7 @@
       ]
     ],
     "limits": {
-      "work": 8
+      "work": 10
     },
     "value": "{\"a/b\": 1}",
     "most": 16

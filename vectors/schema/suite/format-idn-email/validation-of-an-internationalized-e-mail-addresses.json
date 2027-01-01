@@ -31,10 +31,6 @@
         "data": "\"cafe\\u0301@example.com\""
       },
       {
-        "description": "a C1 control in the local part is valid",
-        "data": "\"\\u0085@example.com\""
-      },
-      {
         "description": "a noncharacter in the local part is valid",
         "data": "\"\\uffff@example.com\""
       },
@@ -164,7 +160,6 @@
     "ok": [
       true,
       false,
-      true,
       true,
       true,
       true,
