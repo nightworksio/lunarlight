@@ -31,7 +31,9 @@ function alarmed(...lines: string[]): [Event, Alarm] {
             'END:VCALENDAR',
             '',
         ].join('\r\n'),
-    ).events();
+    )
+        .events()
+        .strict();
     const alarm = event?.alarms()[0];
     if (event === undefined || alarm === undefined) {
         throw new Error('the event holds no alarm');
