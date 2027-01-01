@@ -174,6 +174,7 @@
 //! handed the last of their instants; one due with its schedule or its moment
 //! runs once, for that. A run that fails is not run again for its wake, and a
 //! wake of a component with no cron trigger is never run.
+//! Work left through a `Leave` wakes one alike.
 //!
 //! A queue is the table `lunarlight_queue`, which each tick polls a batch
 //! at a time, again while a whole batch was due, as many rounds as
