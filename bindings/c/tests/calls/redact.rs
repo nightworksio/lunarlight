@@ -13,18 +13,21 @@ use lunarlight_c::redact::learned::{
 };
 use lunarlight_c::redact::{
     lunarlight_alike_new, lunarlight_redact_check_shape, lunarlight_redact_refused,
-    lunarlight_redact_spelled, lunarlight_redact_standard, lunarlight_redactor_new,
-    lunarlight_redactor_stream, lunarlight_redactor_text, lunarlight_redactor_texts,
-    lunarlight_stream_finish, lunarlight_stream_push,
+    lunarlight_redact_spelled, lunarlight_redact_spellings, lunarlight_redact_standard,
+    lunarlight_redactor_new, lunarlight_redactor_stream, lunarlight_redactor_text,
+    lunarlight_redactor_texts, lunarlight_stream_finish, lunarlight_stream_push,
 };
-use lunarlight_c::secret::LunarlightSecrets;
+use lunarlight_c::secret::{
+    LunarlightSecrets, lunarlight_secret_list_free, lunarlight_secret_list_len,
+    lunarlight_secret_list_secret,
+};
 use serde_json::{Value, json};
 
 use super::surface::redact::{
     Alike, Gate, Learned, Redactor, Told, holds, is_reference, spellings,
 };
 use super::surface::secret::Secret;
-use super::surface::{self, called, checked};
+use super::surface::{self, Owned, called, checked};
 use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
 
 /// No secrets at all.
@@ -134,6 +137,26 @@ fn the_shapes_that_ship_and_the_spellings_are_the_bridge_s() {
     let keys = r#"[{ "set": "credentials" }]"#;
     for (keys, name) in [(keys, "DB_PASSWORD"), (keys, "count"), ("{", "password")] {
         assert_eq!(holds(keys, name), bridge::holds(keys, name));
+    }
+}
+
+#[test]
+fn a_list_hands_over_each_secret_it_holds_and_none_past_its_end() {
+    let value = Secret::new(b"hunt er", None);
+    let made =
+        called(|out, failure| lunarlight_redact_spellings(value.0.lent(), false, out, failure));
+    let list = Owned::new(made.unwrap(), lunarlight_secret_list_free);
+    let count = called(|out, failure| lunarlight_secret_list_len(list.lent(), out, failure));
+    let count = count.unwrap();
+    let at = |place| {
+        called(|out, failure| lunarlight_secret_list_secret(list.lent(), place, out, failure))
+            .map(Secret::handed)
+    };
+    assert!(count > 1 && at(0).is_ok() && at(count - 1).is_ok());
+    for past in [count, usize::MAX] {
+        let refused = at(past).err().unwrap();
+        let why = format!("the list holds no secret at {past}");
+        assert_eq!(said(&refused), ("request", why.as_str()));
     }
 }
 
