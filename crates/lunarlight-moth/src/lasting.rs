@@ -3,15 +3,15 @@
 use std::fmt;
 #[cfg(any(feature = "idempotency", test))]
 use std::future::poll_fn;
-use std::sync::Arc;
 #[cfg(any(feature = "idempotency", test))]
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 #[cfg(any(feature = "idempotency", test))]
 use std::task::{Poll, Waker};
 
 use lunarlight_port::Boxed;
 
 /// What a host does with a future that lasts as long as work does: wait for it.
+#[cfg(any(feature = "idempotency", test))]
 type Wait = Arc<dyn Fn(Boxed<'static, ()>) + Send + Sync>;
 
 /// What a host whose platform cuts a request's work as its client goes away puts
@@ -28,6 +28,8 @@ type Wait = Arc<dyn Fn(Boxed<'static, ()>) + Send + Sync>;
 ///
 /// The future does none of the work, so a host that lets go of the answer itself needs
 /// none of this, nor does one that holds its answers whatever becomes of their clients.
+/// An application built without the `idempotency` feature has no such work, so there
+/// nothing is called.
 ///
 /// ```
 /// use std::sync::{Arc, Mutex};
@@ -46,13 +48,20 @@ type Wait = Arc<dyn Fn(Boxed<'static, ()>) + Send + Sync>;
 /// # drop(request);
 /// ```
 #[derive(Clone)]
-pub struct Lasting(Wait);
+pub struct Lasting(#[cfg(any(feature = "idempotency", test))] Wait);
 
 impl Lasting {
     /// What has `wait` wait for each future it is handed.
     #[must_use]
     pub fn new(wait: impl Fn(Boxed<'static, ()>) + Send + Sync + 'static) -> Self {
-        Self(Arc::new(wait))
+        #[cfg(any(feature = "idempotency", test))]
+        let made = Self(Arc::new(wait));
+        #[cfg(not(any(feature = "idempotency", test)))]
+        let made = {
+            drop(wait);
+            Self()
+        };
+        made
     }
 
     /// Has the host wait until what this answers is dropped.
