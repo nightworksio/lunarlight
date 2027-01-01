@@ -147,7 +147,7 @@ fn a_replay_answers_and_says_what_strayed_as_the_bridge_s() {
 #[test]
 fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
     let told = Told::new();
-    told.set(1_798_761_600_000.0);
+    told.set(1_798_761_600_000.0).unwrap();
     let recorder = Recorder::new(r#"{ "naming": true }"#, &[], &told).unwrap();
     let token = Secret::new(TOKEN, Some("API_TOKEN"));
     let signed = json!({

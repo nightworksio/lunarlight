@@ -318,7 +318,7 @@ fn values_held_alike_are_compared_by_their_shape() {
 #[test]
 fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out() {
     let told = Told::new();
-    told.set(1_000.0);
+    told.set(1_000.0).unwrap();
     assert_eq!(told.now().to_bits(), 1_000.0_f64.to_bits());
     let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4, &[])
         .unwrap()
@@ -344,7 +344,7 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
     )
     .unwrap();
     assert_eq!(said["text"], "[GONE] [GONE] [GONE]");
-    told.set(10_000.0);
+    told.set(10_000.0).unwrap();
     let said: Value = serde_json::from_str(&learned.redactor().unwrap().text("swordfish")).unwrap();
     assert_eq!(
         said["text"], "swordfish",
@@ -358,9 +358,9 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
     let text = |learned: &Learned| -> Value {
         serde_json::from_str(&learned.redactor().unwrap().text("hunter3 tok_ghijkl")).unwrap()
     };
-    told.set(11_000.0);
+    told.set(11_000.0).unwrap();
     assert_eq!(text(&learned)["text"], "[GONE] [GONE]");
-    told.set(11_001.0);
+    told.set(11_001.0).unwrap();
     assert_eq!(text(&learned)["text"], "hunter3 tok_ghijkl");
     let gate = learned.gate().unwrap();
     assert!(gate.finds(b"a tok_abcdef") && !gate.finds(b"abc"));
@@ -483,7 +483,10 @@ fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
     let learned = Learned::new("{}", 4, &[]).unwrap();
     for refused in [
         learned.margin(f64::NAN).err(),
+        learned.margin(-1.0).err(),
         learned.retained(f64::NAN).err(),
+        learned.retained(-1.0).err(),
+        Told::new().set(1e15).err(),
         learned.crowded_past(0).err(),
     ] {
         assert_eq!(refused.unwrap().kind, "request");

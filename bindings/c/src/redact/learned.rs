@@ -344,7 +344,9 @@ pub extern "C" fn lunarlight_told_new(
     })
 }
 
-/// Tells `told` the time, `millis` milliseconds after the Unix epoch.
+/// Tells `told` the time, `millis` milliseconds after the Unix epoch, or that
+/// there is none to tell, `NaN`. A time before the year -9999 or past the year
+/// 9999 is refused, and `told` then tells none, at which no value is let go.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_told_set(
     told: Option<&LunarlightTold>,
@@ -352,7 +354,7 @@ pub extern "C" fn lunarlight_told_set(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        held(told, "the clock")?.0.set(millis);
+        held(told, "the clock")?.0.set(millis)?;
         Ok(LunarlightStatus::Done)
     })
 }
