@@ -255,8 +255,7 @@ impl IcalError {
     pub(super) fn listed(unread: &[Error]) -> Result<Zval, PhpException> {
         let mut list = ZendHashTable::new();
         for error in unread {
-            let kind = error.kind();
-            let reason = Reason::try_from(kind).map_err(|()| failure::uncased(kind))?;
+            let reason = failure::cased(error.kind())?;
             let fields = Self {
                 reason,
                 refusal: Some(*error),

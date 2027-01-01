@@ -259,6 +259,7 @@ pub(crate) fn uncased(kind: impl std::fmt::Display) -> PhpException {
 
 #[cfg(any(
     feature = "crypto",
+    feature = "ical",
     feature = "mail",
     feature = "toml",
     feature = "webhook"
