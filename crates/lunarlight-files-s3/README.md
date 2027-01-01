@@ -19,13 +19,14 @@ reached on this machine alone; `S3Objects::in_private_network` reaches
 one of a private network, such as `http://minio:9000`, as the caller's
 own choice.
 
-Each request is signed with what a `lunarlight_aws::Provide` answers as
-it is sent: long-lived `Credentials` as they are, or a role's
-temporary credentials, which the endpoint of an ECS task or an EKS pod
-or STS for a token of a web identity answers, held in a
-`lunarlight_aws::Kept` until they near their expiry. So a process that
-runs for days keeps one bucket as its keys rotate, on Lambda and
-anywhere else.
+Each request is signed with what a `lunarlight_aws::Provide` answers as it
+is sent: long-lived `Credentials` as they are, or a role's temporary
+credentials, which the endpoint of an ECS task or an EKS pod or STS for a
+token of a web identity answers, held in a `lunarlight_aws::Kept` until they
+near their expiry.
+
+So a process that runs for days keeps one bucket as its keys rotate, on
+Lambda and anywhere else.
 
 ```rust
 use lunarlight_files::{Below, Files, Kept};
