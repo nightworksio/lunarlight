@@ -67,10 +67,19 @@ mod ports {
             .collect()
     }
 
+    /// What the name of a fake begins with: it does what the port says in
+    /// memory, answers a script, or stands still until a test moves it.
+    const FAKES: [&str; 3] = ["Fake", "Scripted", "Stopped"];
+
     fn faked(port: &str, fakes: &str) -> bool {
-        ["Fake", "Scripted"]
-            .iter()
-            .any(|kind| fakes.contains(&format!("\nimpl {port} for {kind}")))
+        let named = |kind: &str| {
+            let implemented = format!("\nimpl {port} for {kind}");
+            fakes
+                .split(&implemented)
+                .skip(1)
+                .any(|rest| rest.starts_with(|next: char| next.is_ascii_uppercase()))
+        };
+        FAKES.into_iter().any(named)
     }
 
     #[test]
@@ -120,5 +129,6 @@ mod ports {
         assert_eq!(ports(source), ["Clock", "Timer", "Secrets", "Stream"]);
         assert!(faked("Clock", "\nimpl Clock for StoppedClock {"));
         assert!(!faked("Clock", "\nimpl Clock for Stopped {"));
+        assert!(!faked("Clock", "\nimpl Clock for Ticking {"));
     }
 }

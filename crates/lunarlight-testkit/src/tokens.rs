@@ -1,12 +1,12 @@
 //! The tokens a forge's API is lent, as a test says.
 
-use std::collections::VecDeque;
 use std::sync::Arc;
 
 use lunarlight_forge::{Error, Lent, Tokens};
 
 use crate::awaited::awaited;
 use crate::held::Held;
+use crate::in_turn::InTurn;
 
 /// A [`Tokens`] source that answers each ask with the next answer it was
 /// given, and with the last one again once each was: a token that ends,
@@ -15,27 +15,13 @@ use crate::held::Held;
 ///
 /// Its `Debug` shows how often it was asked, and no token.
 #[derive(Debug, Clone)]
-pub struct FakeTokens(Arc<Held<Lending>>);
-
-/// What a source answers, and how often it was asked.
-struct Lending {
-    /// The answers not yet given, in order.
-    next: VecDeque<Result<Lent, Error>>,
-    /// The answer given last, or the first where none was.
-    last: Result<Lent, Error>,
-    asked: usize,
-}
+pub struct FakeTokens(Arc<Held<InTurn<Result<Lent, Error>>>>);
 
 impl FakeTokens {
     /// A source whose first answer is `answer`.
     #[must_use]
     pub fn new(answer: Result<Lent, Error>) -> Self {
-        let lending = Lending {
-            next: VecDeque::from([answer.clone()]),
-            last: answer,
-            asked: 0,
-        };
-        Self(Arc::new(Held::from(lending)))
+        Self(Arc::new(Held::from(InTurn::of(answer))))
     }
 
     /// A source that lends `lent` first.
@@ -47,30 +33,20 @@ impl FakeTokens {
     /// The same source, answering `answer` once those before it were.
     #[must_use]
     pub fn then(self, answer: Result<Lent, Error>) -> Self {
-        self.0.lock().next.push_back(answer);
+        self.0.lock().push(answer);
         self
     }
 
     /// How often it was asked for a token.
     #[must_use]
     pub fn asked(&self) -> usize {
-        self.0.lock().asked
-    }
-
-    fn token_now(&self) -> Result<Lent, Error> {
-        let mut lending = self.0.lock();
-        // No test asks `usize::MAX` times.
-        lending.asked = lending.asked.saturating_add(1);
-        if let Some(next) = lending.next.pop_front() {
-            lending.last = next;
-        }
-        lending.last.clone()
+        self.0.lock().asked()
     }
 }
 
 impl Tokens for FakeTokens {
     async fn token(&self) -> Result<Lent, Error> {
-        awaited(|| self.token_now()).await
+        awaited(|| self.0.lock().next()).await
     }
 }
 

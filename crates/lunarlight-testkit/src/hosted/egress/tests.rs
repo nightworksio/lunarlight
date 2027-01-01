@@ -2,10 +2,11 @@ use std::future::ready;
 use std::sync::Mutex;
 use std::task::Poll;
 
-use lunarlight_http::{BodyPieces, Headers, Streamed, UnansweredKind};
+use lunarlight_http::{Headers, Streamed, UnansweredKind};
 use lunarlight_port::poll_once;
 
 use super::*;
+use crate::FakePieces;
 
 /// The service the suite is run against, which nothing serves.
 const SERVICE: &str = "http://service.test";
@@ -256,30 +257,6 @@ struct Dripping {
     parted: bool,
 }
 
-/// Pieces of one byte, `left` of them, and then the end, or silence.
-struct Drops {
-    left: usize,
-    silent: bool,
-    url: SecretText,
-}
-
-impl BodyPieces for Drops {
-    fn piece(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, HttpError>> + Send {
-        ready(match (self.left.checked_sub(1), self.silent) {
-            (Some(left), _) => {
-                self.left = left;
-                Ok(Some(b"a".to_vec()))
-            }
-            (None, false) => Ok(None),
-            (None, true) => Err(HttpError::new(
-                UnansweredKind::TimedOut,
-                &self.url,
-                Policy::IDLE_PASSED,
-            )),
-        })
-    }
-}
-
 impl StreamedHttp for Dripping {
     fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
         ready(self.dripped(request))
@@ -294,13 +271,14 @@ impl Dripping {
             let whole = Response::new(200, Headers::new(), "a".repeat(40));
             return Ok(Streamed::from(whole.within(request.reads())));
         }
-        let (left, silent) = match url.rsplit('/').next() {
-            Some("trickling") => (40, false),
-            Some("stalled") => (1, true),
-            _ => return Err(HttpError::new(UnansweredKind::Broken, &request.url, "no")),
+        let failed = |kind, said| HttpError::new(kind, &request.url, said);
+        let pieces = match url.rsplit('/').next() {
+            Some("trickling") => FakePieces::of(["a"; 40]),
+            Some("stalled") => FakePieces::of(["a"])
+                .breaking(failed(UnansweredKind::TimedOut, Policy::IDLE_PASSED)),
+            _ => return Err(failed(UnansweredKind::Broken, "no")),
         };
-        let url = request.url;
-        Ok(Streamed::new(head, Drops { left, silent, url }))
+        Ok(Streamed::new(head, pieces))
     }
 }
 
