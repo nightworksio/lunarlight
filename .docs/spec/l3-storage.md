@@ -890,6 +890,10 @@ under one prefix, at the instant the host's clock reads.
 - A call that writes is one commit, which the forge takes only where the
   branch holds what the call read; it reads again up to `MOST_TRIES` times.
   A move of a directory or of an executable file is `Unsupported`.
+- `CommitFiles` reads the files of one commit, by its whole id, with the
+  branch's batched reading and no head asked for. It is no `Files` and has
+  no call that writes. A commit that is not there is `Absent`, which a call
+  that finds nothing asks the forge once.
 - A directory holds a marker file, `MARKER`, made with it or in the commit
   that takes a file out of it, so it outlives its files. No listing names
   a marker, and no link or submodule is followed, replaced or removed.

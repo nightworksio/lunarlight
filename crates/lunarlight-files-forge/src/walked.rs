@@ -28,7 +28,7 @@ pub(crate) enum Tree {
 /// Whether `text` is a commit's id as git writes one: forty hexadecimal
 /// digits, or sixty-four, in lower case. A cursor's pin is a stranger's
 /// text, and nothing else is asked of a forge as a commit.
-fn commit(text: &str) -> bool {
+pub(crate) fn commit(text: &str) -> bool {
     let digit = |byte: u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte);
     matches!(text.len(), 40 | 64) && text.bytes().all(digit)
 }
