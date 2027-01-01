@@ -138,9 +138,10 @@ impl<T: Zeroize> Secret<T> {
     /// sends, such as a dry run or a preview: its value is [`STAND_IN`],
     /// so a header written from it is held and sent as one written from the
     /// real secret would be, where an empty value would leave a header that
-    /// cannot be written (`Bearer ` and nothing). It is shown by its name,
-    /// as the real secret is, so what the dry run shows is what a real run
-    /// would.
+    /// cannot be written (`Bearer ` and nothing).
+    ///
+    /// It is shown by its name, as the real secret is, so what the dry run
+    /// shows is what a real run would.
     #[must_use]
     pub fn stand_in(name: impl Into<String>) -> Self
     where
@@ -222,8 +223,10 @@ impl<T: Zeroize> Secret<T> {
     /// written into. It keeps this secret's name, so whatever shows the
     /// value names the secret it came from, and the hosts this secret is
     /// bound to, so what is made from a bound secret goes where the secret
-    /// may and nowhere else. When this secret expires is not kept: what is
-    /// made from it is good for as long as its own maker says.
+    /// may and nowhere else.
+    ///
+    /// When this secret expires is not kept: what is made from it is good for
+    /// as long as its own maker says.
     #[must_use]
     pub fn derived<U: Zeroize>(&self, value: impl Into<U>) -> Secret<U> {
         Secret {
@@ -300,10 +303,9 @@ impl<T: Zeroize> Secret<T> {
     }
 }
 
-/// Equal by the name, the expiry, the hosts it is bound to and the whole
-/// value. Every byte of the
-/// value is compared whatever the first difference, so the time taken says
-/// nothing of where two values differ.
+/// Equal by the name, the expiry, the hosts it is bound to and the whole value.
+/// Every byte of the value is compared whatever the first difference, so the
+/// time taken says nothing of where two values differ.
 impl<T: Zeroize + AsRef<[u8]>> PartialEq for Secret<T> {
     fn eq(&self, other: &Self) -> bool {
         self.name == other.name
@@ -336,11 +338,12 @@ impl<T: Zeroize + AsRef<[u8]>> Secret<T> {
 /// Every byte presented is compared with a byte held, the held ones taken
 /// in turn by their place modulo the held length, whatever the first
 /// difference. An empty held value is read as one zero byte, so that every
-/// byte presented is compared with something there too. So the time taken
-/// follows the length presented, which its sender knows already, and tells
-/// neither where the two differ, nor how long the held one is, nor whether
-/// it is empty. [`Secret::matches`] and the equality of two secrets compare
-/// their values with it.
+/// byte presented is compared with something there too.
+///
+/// So the time taken follows the length presented, which its sender knows
+/// already, and tells neither where the two differ, nor how long the held one
+/// is, nor whether it is empty. [`Secret::matches`] and the equality of two
+/// secrets compare their values with it.
 ///
 /// Each byte and the two lengths are compared through `subtle`, whose
 /// answer is a `Choice` the compiler is kept from reading early, so no

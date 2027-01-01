@@ -1,13 +1,16 @@
-//! The constants the twins in other languages hold themselves to, written
-//! into `tables.json` for their tests to read: the marker and what every
-//! redaction opens with, the value a stand-in holds, the words a setting's name is withheld by, the
-//! headers whose value is a credential, the shortest key a path carries,
-//! the prefixes of vendors' keys and the pattern each vendor's keys are
-//! written in, and the one rule a JWT is told by, with the pieces its near misses are
-//! made of. With them go the classes of
-//! characters a word is read by, as `lunarlight-unicode`'s tables have them
-//! at its one version: each twin reads a copy of those tables, and its tests
-//! hold every code point of the copy to these.
+//! The constants the twins in other languages hold themselves to, written into
+//! `tables.json` for their tests to read.
+//!
+//! They are the marker and what every redaction opens with, the value a
+//! stand-in holds, the words a setting's name is withheld by, the headers whose
+//! value is a credential, the shortest key a path carries, the prefixes of
+//! vendors' keys and the pattern each vendor's keys are written in, and the one
+//! rule a JWT is told by, with the pieces its near misses are made of.
+//!
+//! With them go the classes of characters a word is read by, as
+//! `lunarlight-unicode`'s tables have them at its one version: each twin reads
+//! a copy of those tables, and its tests hold every code point of the copy to
+//! these.
 
 use std::collections::BTreeMap;
 
