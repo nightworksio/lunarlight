@@ -314,21 +314,21 @@ pub fn without_secrets<'s, S: AsRef<str>>(
         let found = secrets
             .iter()
             .enumerate()
-            .find(|(_, secret)| rest.starts_with(secret.expose().as_str()));
+            .find_map(|(rank, secret)| {
+                let after = rest.strip_prefix(secret.expose().as_str())?;
+                Some((after.len(), rank, *secret))
+            });
         open = match (open, found) {
             (None, None) => {
                 said.push(character);
                 None
             }
             (Some(run), None) => Some(run),
-            (None, Some((rank, secret))) => {
-                Some((rest.len() - secret.expose().len(), rank, *secret))
-            }
-            (Some((after, open_rank, open_secret)), Some((rank, secret))) => {
-                let after = after.min(rest.len() - secret.expose().len());
+            (None, Some(run)) => Some(run),
+            (Some((open_after, open_rank, open_secret)), Some((after, rank, secret))) => {
                 let (rank, secret) =
-                    min_by_key((open_rank, open_secret), (rank, *secret), |&(rank, _)| rank);
-                Some((after, rank, secret))
+                    min_by_key((open_rank, open_secret), (rank, secret), |&(rank, _)| rank);
+                Some((open_after.min(after), rank, secret))
             }
         };
     }
