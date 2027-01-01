@@ -8,7 +8,8 @@
 // it answers kept, as each call is an application of its own. Each event is handed on with
 // `given`, what the runtime has beside it: `waitUntil(promise)`, which keeps it
 // going until the work after an answer is done, `wake(job, at)`, where a job an
-// answer or a job woke is left, and `client`, who sent the request.
+// answer or a job woke is left, and `client`, who sent the request. Where `wake`
+// answers a promise, the event is answered once it settled.
 //
 // Two more members of `ports` say how a runtime that does more than Fetch asks
 // serves it: `packs: true`, where it packs what it sends by the client's
@@ -22,8 +23,25 @@ export const logged = (work) => {
   work.catch((error) => console.error("lunarlight-moth-fetch: the work after an answer threw", error));
 };
 
-// `given`, with a `waitUntil` that writes what the work threw where it has none.
-const completed = (given = {}) => ({ waitUntil: logged, ...given });
+// What `event` answers, handed `given`, with a `waitUntil` that writes what the work
+// threw where it has none.
+//
+// A job it leaves with `wake` is kept before the answer is sent, so that a client that
+// was answered has its job run. One that could not be kept is written, and the event
+// answered all the same, as what it did is done. A `wake` that throws as it is called
+// leaves the job to the application's host, which waits for its instant itself.
+const handed = async (given = {}, event) => {
+  const keeping = [];
+  const wake = (job, at) => {
+    const kept = Promise.resolve(given.wake(job, at));
+    keeping.push(
+      kept.catch((error) => console.error(`lunarlight-moth-fetch: the job \`${job}\` could not be left to run later`, error)),
+    );
+  };
+  const answer = await event({ waitUntil: logged, ...given, wake: given.wake && wake });
+  await Promise.all(keeping);
+  return answer;
+};
 
 // An application of the glue `app`, built with `ports` by the first event it is
 // handed, and started once for every event after.
@@ -31,10 +49,10 @@ export const host = (app, ports) => {
   const moth = new app.Moth(ports);
   return {
     // The answer to `request`, a `Request` of Fetch.
-    fetch: (request, given) => moth.fetch(request, completed(given)),
+    fetch: (request, given) => handed(given, (given) => moth.fetch(request, given)),
     // The job `job` run for the instant `at`, in milliseconds since the epoch, or
     // for now.
-    run: (job, at, given) => moth.run(job, at, completed(given)),
+    run: (job, at, given) => handed(given, (given) => moth.run(job, at, given)),
     // Each job, `{ name, every }`, `every` its period in milliseconds where it
     // has one.
     jobs: () => moth.jobs(),
