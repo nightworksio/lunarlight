@@ -35,9 +35,11 @@ how the extension, the module and the packages carry them.
 | `webpush` · `toml` · `activitypub` · `gateway` · `mail` · `oauth` | extension | package |
 | `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` · `shown` · `backoff` · `glob` · `ip` · `units` · `json` · `sse` · `problem` · `csv` · `yaml` · `schedule` · `codegen` · `crypto` · `crypto-rustcrypto` · `crawl` · `jsonld` · `http` · `ident` · `trace` · `socket` · `merge` · `prose` · `cloudevents` · `cassette` · `doctor` · `ical` · `config` · `ci` | extension | package |
 | `codeowners` · `egress` · `egress-tokio` (its WebSocket) | extension | |
-| `forge` (+ its six families of calls) · `said` · `textmark` · `version` · `lines` · `pace` · `calendar` · `schema` · `url` · `idna` · `hls` · `mcp` · `browser` · `shortcuts` · `parts` · `xml` (its HTML reader) · `bytes` · `unicode` · `encoding` and `shared` (which the other packages share) | | package |
+| `forge` (+ its six families of calls) · `said` · `textmark` · `version` · `lines` · `pace` · `calendar` · `schema` · `url` · `idna` · `hls` · `mcp` · `browser` · `shortcuts` · `parts` · `xml` (its HTML reader) · `bytes` · `unicode` · `encoding` | | package |
 
-No other component has a PHP class or a TypeScript package.
+No other component has a PHP class or a TypeScript package. What the
+TypeScript packages share is a package of its own,
+`@nightworksio/lunarlight-shared`, which they bring along.
 [SPEC.md](../SPEC.md) 2.3 says why each row is as it is.
 
 ## Everything, or only what you need
