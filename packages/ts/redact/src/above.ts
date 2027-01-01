@@ -73,10 +73,9 @@ export interface Above {
  */
 export function aboveHeld(text: Uint8Array, floor: number, next: number, looked: Looked): Above {
     const at = firstOf(looked.above, ([end]) => end >= next);
-    const [end, kept] = looked.above[at] ?? [];
-    let whole = end === next ? kept : undefined;
-    if (whole === undefined) {
-        whole = above(text, 0, next);
+    const kept = looked.above[at];
+    const whole = kept?.[0] === next ? kept[1] : above(text, 0, next);
+    if (whole !== kept?.[1]) {
         looked.above.splice(at, 0, [next, whole]);
     }
     return whole.start >= floor ? whole : above(text, floor, next);

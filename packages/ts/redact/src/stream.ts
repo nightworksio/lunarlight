@@ -156,12 +156,11 @@ export class Stream implements Public {
         this.#buffer.copyWithin(0, length, this.#length);
         this.#length -= length;
         this.#looked.forget(length);
-        // What is left of a line that is cut is a line too long while it is longer than the
-        // longest.
+        // A line that has ended is let go of whole.
         this.#long = {
             lines: this.#long.lines
-                .filter(([start, end]) => end - Math.max(start, length) > this.#longest)
-                .map(([start, end]): Range => [Math.max(start - length, 0), end - length]),
+                .filter(([start]) => start >= length)
+                .map(([start, end]): Range => [start - length, end - length]),
             from: Math.max(this.#long.from - length, 0),
         };
         this.#unbroken = Math.max(this.#unbroken - length, 0);
@@ -191,9 +190,7 @@ export class Stream implements Public {
                 this.#rules.mark(OVERLONG, marker, this.report);
             }
             // The readings after the first read it too: a value that goes on goes on past it.
-            if (marker.length > 0) {
-                out.push(this.#readAgain(joined(marker)));
-            }
+            out.push(this.#readAgain(joined(marker)));
         }
         this.#overlong = true;
         this.#covered = Math.max(this.#covered, line);
@@ -225,18 +222,18 @@ export class Stream implements Public {
                 if (end - start > this.#longest) {
                     this.#long.lines.push([start, end]);
                 }
-                this.#long.from = end + 1;
             } else {
                 last = [start, end];
             }
         }
+        this.#long.from = last[0];
         const unread = [...this.#long.lines];
         if (last[1] - last[0] > this.#longest) {
             unread.push(last);
         }
-        // The first line may be one of the others.
+        // The first line may be one of the others, and says nothing more then.
         const first: Range = [0, lineEnd(this.#held, 0)];
-        return this.#overlong && unread[0]?.[0] !== 0 ? [first, ...unread] : unread;
+        return this.#overlong ? [first, ...unread] : unread;
     }
 
     /**
@@ -350,20 +347,19 @@ export class Stream implements Public {
      * alone are looked for, nothing is read by its line.
      */
     #readAgain(written: Uint8Array, places?: Places): Uint8Array {
-        // What the first reading wrote is new to the second.
-        let isNew = true;
         let text = written;
-        let before = '';
+        // What the last reading went on from, where it changed nothing. What the first reading wrote
+        // is new to the second.
+        let before: string | undefined;
         let after: Carried = {};
         for (const [index, carried] of this.#again.entries()) {
             const from = JSON.stringify(carried);
-            if (!isNew && from === before) {
+            if (from === before) {
                 this.#again[index] = { ...after };
                 continue;
             }
-            before = from;
             const read = this.#rules.reading(text, index + 1, carried, this.report, places);
-            isNew = read !== undefined;
+            before = read === undefined ? from : undefined;
             text = read ?? text;
             after = carried;
         }
