@@ -34,9 +34,11 @@ final class GlobClassesTest extends TestCase
     {
         self::assertSame(
             [
-                'MOST_BYTES' => Limits::MOST_BYTES,
-                'MOST_PRODUCT' => Limits::MOST_PRODUCT,
-                'MOST_SLOT' => Limits::MOST_SLOT,
+                'LIMITS' => [
+                    'bytes' => Limits::MOST_BYTES,
+                    'product' => Limits::MOST_PRODUCT,
+                    'slot' => Limits::MOST_SLOT,
+                ],
             ],
             array_diff_key(Tables::of('glob'), ['KINDS' => true]),
         );

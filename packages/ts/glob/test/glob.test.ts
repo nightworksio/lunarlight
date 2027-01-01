@@ -32,8 +32,8 @@ function within(glob: string, path: string): boolean {
 }
 
 test("the bounds and each kind's words are the Rust crate's", () => {
-    const { KINDS: kinds, ...bounds } = tables('glob');
-    expect(bounds).toEqual({ MOST_BYTES, MOST_PRODUCT, MOST_SLOT });
+    const { KINDS: kinds, LIMITS: limits } = tables('glob');
+    expect(limits).toEqual({ bytes: MOST_BYTES, product: MOST_PRODUCT, slot: MOST_SLOT });
     const made = (kind: Kind) => {
         if (kind === 'too_long') {
             return new GlobError(kind, 5000, 4096);
