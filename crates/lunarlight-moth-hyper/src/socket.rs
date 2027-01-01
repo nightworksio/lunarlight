@@ -11,6 +11,7 @@
 //! [`close::GOING_AWAY`], which the work hears as its next receive.
 
 use std::convert::Infallible;
+use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -78,6 +79,8 @@ async fn run<S>(
         told,
         message,
         began: None,
+        stopped: None,
+        heard: Instant::now(),
     };
     let socket = Arc::new(Mutex::new(socket));
     let (held, let_go) = oneshot::channel();
@@ -93,7 +96,18 @@ async fn run<S>(
     socket.lock().await.finished().await;
 }
 
+/// Done once `left` passed, and what the connection has for whoever waits beside
+/// it was seen first: a time that passed while nobody waited is no reason to pass
+/// over bytes that came meanwhile.
+async fn passed(left: Duration) {
+    tokio::time::sleep(left).await;
+    tokio::task::yield_now().await;
+}
+
 /// The connection a socket is served over: the loop around a server's session.
+///
+/// Its work may give up on any call and make it again, so no time a client has
+/// is counted by the call: when each began is kept here.
 struct ServedSocket<S> {
     io: S,
     session: Session,
@@ -103,6 +117,10 @@ struct ServedSocket<S> {
     message: Duration,
     /// When it began to write what it has not written yet.
     began: Option<Instant>,
+    /// When a write first saw the process stop.
+    stopped: Option<Instant>,
+    /// When its client was last heard, or pinged for its silence.
+    heard: Instant,
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
@@ -115,27 +133,36 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
     }
 
     /// Writes what the session holds, in the time a message has from its first
-    /// byte, however often the write is given up on and gone on with. Once the
-    /// process stops it has [`CLOSING`] and no more. What is not written by then
-    /// is cut off, and the socket with it.
+    /// byte, however often the write is given up on and gone on with. Once a
+    /// write saw the process stop, each has until [`CLOSING`] after that and no
+    /// longer. What is not written by then is cut off, and the socket with it.
     async fn drain(&mut self) -> Result<(), SocketError> {
         let began = *self.began.get_or_insert_with(Instant::now);
-        let left = self.message.saturating_sub(began.elapsed());
-        let stop = stopped(self.told.clone());
-        let late = async {
-            match first(stop, tokio::time::sleep(left)).await {
-                Raced::One(()) => {
-                    tokio::time::sleep(CLOSING).await;
-                    STOPPED
+        loop {
+            let left = self.message.saturating_sub(began.elapsed());
+            let left = self.stopped.map_or(left, |stopped| {
+                left.min(CLOSING.saturating_sub(stopped.elapsed()))
+            });
+            let (told, heard) = (self.told.clone(), self.stopped.is_some());
+            let stop = async {
+                if heard {
+                    pending::<()>().await;
                 }
-                Raced::Other(()) => SLOW,
+                stopped(told).await;
+            };
+            let waited = first(self.write(), first(stop, passed(left))).await;
+            match waited {
+                Raced::One(written) => {
+                    self.began = None;
+                    return written;
+                }
+                Raced::Other(Raced::One(())) => self.stopped = Some(Instant::now()),
+                Raced::Other(Raced::Other(())) => {
+                    self.began = None;
+                    let slow = began.elapsed() >= self.message;
+                    return Err(self.session.unwritable(if slow { SLOW } else { STOPPED }));
+                }
             }
-        };
-        let written = first(self.write(), late).await;
-        self.began = None;
-        match written {
-            Raced::One(written) => written,
-            Raced::Other(why) => Err(self.session.unwritable(why)),
         }
     }
 
@@ -166,6 +193,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
             0 => Err(self.session.ended()),
             count => {
                 self.session.filled(count);
+                self.heard = Instant::now();
                 Ok(())
             }
         }
@@ -185,13 +213,15 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
                 }
                 Step::Read => {
                     let stop = stopped(self.told.clone());
-                    let heard = first(self.read(), tokio::time::sleep(PING));
+                    let silence = passed(PING.saturating_sub(self.heard.elapsed()));
+                    let heard = first(self.read(), silence);
                     let waited = first(stop, heard).await;
                     match waited {
                         Raced::One(()) => self.closing(close::GOING_AWAY).await,
                         Raced::Other(Raced::One(read)) => read?,
                         Raced::Other(Raced::Other(())) => {
                             self.session.silent()?;
+                            self.heard = Instant::now();
                             self.drain().await?;
                         }
                     }
