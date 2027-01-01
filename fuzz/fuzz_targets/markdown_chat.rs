@@ -41,6 +41,7 @@ fuzz_target!(|data: &[u8]| {
                         | Kind::TooDeep { .. }
                         | Kind::OpenBlock
                         | Kind::LooseUnderline
+                        | Kind::UnclearTitle
                 ),
                 "{error:?}"
             );

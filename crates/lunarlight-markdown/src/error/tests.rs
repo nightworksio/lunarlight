@@ -25,6 +25,11 @@ fn each_kind_has_a_name_and_a_message() {
             "a line that opens a container straight after a table may be read as its row",
         ),
         (
+            Kind::UnclearTitle,
+            "unclear_title",
+            "whether a text after a link's address is its title cannot be told here",
+        ),
+        (
             Kind::FrontMatter,
             "front_matter",
             "the front matter is not written in its language",

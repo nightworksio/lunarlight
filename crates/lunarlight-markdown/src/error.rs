@@ -58,6 +58,18 @@ pub enum Kind {
     /// process on what it built. A blank line after the table makes it
     /// Markdown the parser reads.
     UnendedTable,
+    /// What may be the title of a link or an image has a space or a tab
+    /// before one of its line ends, which the parser stops the process on,
+    /// and whether it is a title cannot be told without that parse: it is
+    /// in an image's description, which is read as text alone, or after
+    /// one of two brackets that may each end it, or in square brackets
+    /// around more than 999 bytes, which are a label only without the
+    /// blank. Every other such title is read. With GitHub's additions, what
+    /// may be an image's title over more than one line with an email
+    /// address in it is refused too, as the parser stops on that as well.
+    /// [`Error::at`] is the bracket before the title, or the one that opens
+    /// the label.
+    UnclearTitle,
     /// The front matter is not written in its language: YAML between `---`
     /// lines, TOML between `+++` lines.
     FrontMatter,
@@ -113,6 +125,7 @@ impl Kind {
             Self::OpenBlock => "open_block",
             Self::LooseUnderline => "loose_underline",
             Self::UnendedTable => "unended_table",
+            Self::UnclearTitle => "unclear_title",
             Self::FrontMatter => "front_matter",
             #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.name(),
@@ -136,6 +149,7 @@ impl Kind {
             Self::OpenBlock => messages::kind_open_block(),
             Self::LooseUnderline => messages::kind_loose_underline(),
             Self::UnendedTable => messages::kind_unended_table(),
+            Self::UnclearTitle => messages::kind_unclear_title(),
             Self::FrontMatter => messages::kind_front_matter(),
             #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.message(),

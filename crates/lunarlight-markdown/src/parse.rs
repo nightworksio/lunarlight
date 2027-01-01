@@ -3,9 +3,9 @@
 use std::borrow::Cow;
 
 use markdown::mdast::Node;
-use markdown::to_mdast;
 
 use crate::front::{self, FrontMatter};
+use crate::titles::Titles;
 use crate::{Error, Kind, Options, guard, tree};
 
 /// A document's tree, and where its front matter is.
@@ -55,16 +55,25 @@ impl Document {
 /// link's bracket cross is refused as [`Kind::Crossing`], and one with a
 /// JSX element still open where a heading ends as [`Kind::Syntax`].
 ///
+/// One such document is read: a link's or an image's title with a space or
+/// a tab before one of its line ends. They are left out of the title, as
+/// the parser leaves them out of a definition's. Where it cannot be told
+/// whether that is a title, as within an image's description, the document
+/// is refused as [`Kind::UnclearTitle`]. So is one with what may be an
+/// image's title over more than one line with an email address in it, with
+/// GitHub's additions.
+///
 /// # Errors
 ///
 /// [`Kind::TooLarge`] for a text longer than the limits allow, before
 /// anything else is read. [`Kind::TooDeep`] for a line that opens more
 /// containers than the depth, or a tree deeper than it.
-/// [`Kind::OpenBlock`], [`Kind::LooseUnderline`], [`Kind::UnendedTable`]
-/// and [`Kind::Crossing`] as above, and [`Kind::Syntax`] for MDX the parser
-/// refuses, and, where a panic unwinds, for any text the parser panics on
-/// that no guard knows yet. Every other text is Markdown: without MDX, only the three
-/// shapes the parser stops on are refused for what is written in them.
+/// [`Kind::OpenBlock`], [`Kind::LooseUnderline`], [`Kind::UnendedTable`],
+/// [`Kind::UnclearTitle`] and [`Kind::Crossing`] as above, and
+/// [`Kind::Syntax`] for MDX the parser refuses, and, where a panic unwinds,
+/// for any text the parser panics on that no guard knows yet. Every other
+/// text is Markdown: without MDX, only the four shapes the parser stops on
+/// are refused for what is written in them.
 pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
     parse_as(text, options, &|| options.parser())
 }
@@ -99,10 +108,24 @@ pub(crate) fn parse_as(
         None => Cow::Borrowed(text),
     };
     guard::markers(&read, options)?;
-    guard::stops(&read, parser)?;
-    guard::jsx(&read, options)?;
-    let root = guard::mdast(text, || to_mdast(&read, &parser()))?;
-    let tree = tree::bounded(root, text, limits.most_depth())?;
+    // No text handed on from here holds a title the parser stops on.
+    let titles = Titles::find(&read, parser, options)?;
+    let cut = titles.cut();
+    let root = guard::stops(cut.text(), parser)
+        .and_then(|()| guard::jsx(cut.text(), options))
+        .and_then(|()| guard::read(cut.text(), parser, options))
+        .map_err(|error| cut.error(error, text))?;
+    let told = titles.told(&root, &cut)?;
+    let (mut tree, cut) = match told {
+        None => (root, cut),
+        Some(told) => {
+            tree::release(root);
+            let root = guard::parsed(told.text(), parser, options)
+                .map_err(|error| told.error(error, text))?;
+            (root, told)
+        }
+    };
+    cut.restore(&mut tree);
     Ok(Document { tree, front_matter })
 }
 

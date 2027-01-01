@@ -34,6 +34,11 @@ impl Explain for Error {
                 said::unread(),
                 messages::explained_todo_unended_table(),
             ),
+            Kind::UnclearTitle => (
+                messages::explained_what_document(),
+                said::unread(),
+                messages::explained_todo_unclear_title(),
+            ),
             Kind::FrontMatter => (
                 messages::explained_what_front_matter(),
                 said::unread(),
@@ -207,6 +212,15 @@ mod tests {
             assert_eq!(problem.means(), means, "{error}");
             assert!(problem.todo().starts_with(todo), "{error}");
         }
+    }
+
+    #[test]
+    fn a_title_no_one_can_tell_is_to_be_written_on_one_line() {
+        let problem = error("![[a](b \"c \nd\")](e)", &Options::new()).explain(NO_PAGE);
+        assert_eq!(problem.what(), "The document cannot be read.");
+        assert_eq!(problem.means(), UNREAD);
+        let todo = "Write the title after that place on one line";
+        assert!(problem.todo().starts_with(todo));
     }
 
     #[test]

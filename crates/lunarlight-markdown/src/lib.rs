@@ -116,6 +116,8 @@ mod parse;
 #[cfg(feature = "problem")]
 mod problem;
 #[cfg(feature = "parse")]
+mod titles;
+#[cfg(feature = "parse")]
 mod tree;
 
 pub use error::{Error, Kind};

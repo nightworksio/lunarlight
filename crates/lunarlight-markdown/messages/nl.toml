@@ -23,6 +23,11 @@ message = "een regel die direct na een tabel een ander blok opent, kan als rij e
 state = "reviewed"
 source = "d187b820be0b2c13"
 
+[kind.unclear_title]
+message = "of een tekst na het adres van een link de titel ervan is, valt hier niet te zeggen"
+state = "draft"
+source = "5ad4ad63b6a0eb1a"
+
 [kind.front_matter]
 message = "de front matter is niet in de eigen taal ervan geschreven"
 state = "reviewed"
@@ -177,6 +182,11 @@ source = "61ce09c3d69c59f5"
 message = "Zet een lege regel tussen de tabel en het citaat, het lijstitem of de voetnoot op die regel."
 state = "reviewed"
 source = "72233f0ff8abdd0c"
+
+[explained.todo.unclear_title]
+message = "Schrijf de titel na die plek op één regel, of haal de link uit de beschrijving van de afbeelding."
+state = "draft"
+source = "911362a23de6fcd7"
 
 [explained.todo.front_matter]
 message = "Controleer de front matter op die regel, of vraag om een exemplaar dat heel is."
