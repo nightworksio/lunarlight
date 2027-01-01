@@ -13,12 +13,19 @@
 //
 // A text whose placeholders none of these reads is written around the ranges its caller says to
 // keep, and a message of any of them around those its caller found in its texts.
-import { holdsControl, lossy, points, utf8, wholeWithin } from '@nightworksio/lunarlight-shared';
+import {
+    holdsControl,
+    lossy,
+    points,
+    utf8,
+    wellFormed,
+    wholeWithin,
+} from '@nightworksio/lunarlight-shared';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import type { Message as Told, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
 import { isAlphabetic, isAlphanumeric } from '@nightworksio/lunarlight-unicode';
 
-import { isBlank, item, whole } from './chars.ts';
+import { isBlank, item } from './chars.ts';
 import { type Tag, tagged } from './marks.ts';
 import { type Syntax, Message, treeOf } from './message.ts';
 import * as messages from './messages.ts';
@@ -243,7 +250,7 @@ export class Pseudo {
         if (!wholeWithin(share, 0, MOST_SHARE)) {
             throw new PseudoRefused('share_out_of_bounds');
         }
-        const brackets: readonly [string, string] = [whole(open), whole(close)];
+        const brackets: readonly [string, string] = [wellFormed(open), wellFormed(close)];
         for (const bracket of brackets) {
             if (utf8(bracket).length > MOST_BRACKET_BYTES) {
                 throw new PseudoRefused('bracket_too_long');
@@ -332,7 +339,7 @@ export class Pseudo {
         syntax: Syntax = 'mf2',
     ): string {
         const tree = treeOf(Message.parse(text, syntax));
-        placed(whole(text), keep);
+        placed(wellFormed(text), keep);
         const writer = new Writer(this, tree.mf2, utf8(text), keep);
         writer.message(tree.pattern);
         return bounded(writer.written);
@@ -389,7 +396,7 @@ export class Pseudo {
      * then for a message that would be written longer
      */
     laravelKeeping(text: string, keep: readonly (readonly [start: number, end: number])[]): string {
-        const source = bounded(whole(text));
+        const source = bounded(wellFormed(text));
         placed(source, keep);
         // Where each segment starts in the bytes of the source, after the `|` before it.
         let start = 0;
@@ -428,7 +435,7 @@ export class Pseudo {
      * then for a text that would be written longer than that
      */
     keeping(text: string, keep: readonly (readonly [start: number, end: number])[]): string {
-        const source = bounded(whole(text));
+        const source = bounded(wellFormed(text));
         const kept = placed(source, keep);
         // What is between two ranges, as the texts of a pattern are between its values.
         const starts = [0, ...kept.map(([, end]) => end)];
