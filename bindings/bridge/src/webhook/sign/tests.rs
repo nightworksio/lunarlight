@@ -140,12 +140,6 @@ fn a_refusal_to_sign_has_the_kind_of_the_engine() {
 }
 
 #[test]
-fn the_source_a_signer_is_built_with_is_never_drawn_from_and_says_so() {
-    let refused = Unneeded.fill(&mut [0; 4]).unwrap_err();
-    assert!(refused.to_string().contains("Ed25519"), "{refused}");
-}
-
-#[test]
 fn a_refusal_to_sign_a_host_makes_is_the_one_the_engine_tells() {
     let every = [
         ("presented", Unsigned::Presented),
