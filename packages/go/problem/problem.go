@@ -271,11 +271,7 @@ type Documented struct {
 // [ErrTooMany], [ErrTooLong], [ErrTooDeep] or [ErrJSON].
 func Document(ctx context.Context, p Problem) (Documented, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (Documented, error) {
-		var documented Documented
-		if _, err := f.Call("lunarlight_problem_document", f.JSON(p.written()), f.OutBuffer()); err != nil {
-			return documented, err
-		}
-		return documented, f.TakeJSON(&documented)
+		return native.JSONOf[Documented](f, "lunarlight_problem_document", f.JSON(p.written()))
 	})
 }
 
@@ -296,29 +292,27 @@ func Folded(ctx context.Context, problems []Problem) ([]Said, error) {
 	for _, one := range problems {
 		written = append(written, one.written())
 	}
-	return native.Run(ctx, component, func(f *native.Frame) ([]Said, error) {
-		if _, err := f.Call("lunarlight_problem_folded", f.JSON(written), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		var said []struct {
-			Code  string  `json:"code"`
-			What  string  `json:"what"`
-			Times int     `json:"times"`
-			Said  *string `json:"said"`
-		}
-		if err := f.TakeJSON(&said); err != nil {
-			return nil, err
-		}
-		folded := make([]Said, 0, len(said))
-		for _, one := range said {
-			made := Said{Code: one.Code, What: one.What, Times: one.Times}
-			if one.Said != nil {
-				made.Said = *one.Said
-			}
-			folded = append(folded, made)
-		}
-		return folded, nil
+	type folded struct {
+		Code  string  `json:"code"`
+		What  string  `json:"what"`
+		Times int     `json:"times"`
+		Said  *string `json:"said"`
+	}
+	read, err := native.Run(ctx, component, func(f *native.Frame) ([]folded, error) {
+		return native.JSONOf[[]folded](f, "lunarlight_problem_folded", f.JSON(written))
 	})
+	if err != nil {
+		return nil, err
+	}
+	said := make([]Said, 0, len(read))
+	for _, one := range read {
+		made := Said{Code: one.Code, What: one.What, Times: one.Times}
+		if one.Said != nil {
+			made.Said = *one.Said
+		}
+		said = append(said, made)
+	}
+	return said, nil
 }
 
 // Explained answers whether what declared declares about a code, without
@@ -327,10 +321,7 @@ func Folded(ctx context.Context, problems []Problem) ([]Said, error) {
 // [lunarlight.Request].
 func Explained(ctx context.Context, declared Declared) (bool, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call("lunarlight_problem_explained", f.JSON(declared.written()), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+		return f.BoolOf("lunarlight_problem_explained", f.JSON(declared.written()))
 	})
 }
 
@@ -384,24 +375,19 @@ func (r Retry) After(ctx context.Context, attempt uint32, draw *uint64) (Wait, e
 	if draw != nil {
 		request["draw"] = *draw
 	}
-	return native.Run(ctx, component, func(f *native.Frame) (Wait, error) {
-		if _, err := f.Call("lunarlight_problem_retry", f.JSON(request), f.OutBuffer()); err != nil {
-			return Wait{}, err
-		}
-		var said struct {
-			WaitMillis *uint64 `json:"wait_ms"`
-			Said       *string `json:"said"`
-		}
-		if err := f.TakeJSON(&said); err != nil {
-			return Wait{}, err
-		}
-		var wait Wait
-		if said.WaitMillis != nil {
-			wait.Again, wait.Millis = true, *said.WaitMillis
-		}
-		if said.Said != nil {
-			wait.Said = *said.Said
-		}
-		return wait, nil
+	type waited struct {
+		Millis *uint64 `json:"wait_ms"`
+		Said   *string `json:"said"`
+	}
+	said, err := native.Run(ctx, component, func(f *native.Frame) (waited, error) {
+		return native.JSONOf[waited](f, "lunarlight_problem_retry", f.JSON(request))
 	})
+	var wait Wait
+	if said.Millis != nil {
+		wait.Again, wait.Millis = true, *said.Millis
+	}
+	if said.Said != nil {
+		wait.Said = *said.Said
+	}
+	return wait, err
 }
