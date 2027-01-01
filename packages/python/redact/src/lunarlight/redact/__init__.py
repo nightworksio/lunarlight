@@ -491,7 +491,7 @@ class Redactor:
         :raises TooMany: where it holds more than :data:`MOST_VALUES` values.
         """
         try:
-            answer = json.loads(self._native.value(json.dumps(value, allow_nan=False)))
+            answer = json.loads(self._native.value(json.dumps(value)))
         except Failure as failure:
             raise _raised(failure) from None
         _counted(report, answer["report"])
@@ -641,7 +641,7 @@ class Alike:
     def difference(self, held: Any, taken: Any) -> list[str] | None:
         """The JSON Pointers of the first difference of ``taken`` from
         ``held``, or ``None`` where they are alike."""
-        return self.difference_json(json.dumps(held, allow_nan=False), json.dumps(taken, allow_nan=False))
+        return self.difference_json(json.dumps(held), json.dumps(taken))
 
     def difference_json(self, held: str, taken: str) -> list[str] | None:
         """:meth:`difference` of two values written as JSON."""
