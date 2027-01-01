@@ -1,5 +1,5 @@
 use lunarlight_http::{Credential, Method};
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
 use super::*;
 
@@ -10,7 +10,7 @@ fn a_secret_carried_by_many_requests_is_kept_once() {
     let http = ScriptedHttp::default()
         .answering(Method::Get, NOTES, Response::new(200, Headers::new(), ""))
         .answering(Method::Get, NOTES, Response::new(200, Headers::new(), ""));
-    let recorder = Recorder::new(&http, FakeClock::default());
+    let recorder = Recorder::new(&http, StoppedClock::default());
     let token = Credential::new(Secret::named("API_TOKEN", "hunter2-hunter2")).unwrap();
     for _ in 0..2 {
         let asking = Request::new(Method::Get, NOTES.into()).bearer(&token);

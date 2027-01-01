@@ -85,7 +85,7 @@ mod tests {
     }
 
     /// A clock set to `then` while the answer is waited for.
-    struct Moved<'c>(&'c ScriptedHttp, &'c FakeClock, jiff::Timestamp);
+    struct Moved<'c>(&'c ScriptedHttp, &'c StoppedClock, jiff::Timestamp);
 
     impl Http for Moved<'_> {
         async fn send(&self, request: Request) -> Result<Response, HttpError> {
