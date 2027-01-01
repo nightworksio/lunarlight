@@ -312,3 +312,18 @@ jobs:
           sudo apt-get update || echo "::warning::apt-get update failed for an archive; faketime is installed from the lists that were read"
           sudo apt-get install --yes --no-install-recommends faketime
       - run: .github/scripts/tuf-suite.sh
+
+  # Files and claims on the formats an external drive has, exFAT and FAT32,
+  # each on an image of a few megabytes that disks.sh mounts and takes away.
+  # Nothing is cached: the crates build on a handful of others.
+  disks:
+    if: ${{ contains(fromJSON(inputs.suites), 'disks') }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: .github/scripts/disks.sh

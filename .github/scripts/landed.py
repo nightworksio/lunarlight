@@ -57,7 +57,7 @@ JOBS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
         (r"rust / vectors", ("vectors",)),
         (r"ts / (test|mutants|mutants shard .+)|temporal", ("ts",)),
         (r"standalone(-mutants)? .+", ("standalone",)),
-        (r"adapters / (?P<adapter>contract-clients|deno-kv|dynamodb|jvm|postgres|spin|tuf|wasmtime|workerd)",
+        (r"adapters / (?P<adapter>contract-clients|deno-kv|disks|dynamodb|jvm|postgres|spin|tuf|wasmtime|workerd)",
          ("{adapter}",)),
     ],
     "php.yml": [
