@@ -17,8 +17,8 @@ use hyper::header::{ACCEPT, HOST, HeaderValue};
 use hyper::{Request as HyperRequest, Uri};
 use hyper_util::rt::TokioIo;
 use lunarlight_egress::Policy;
-use lunarlight_http::UnansweredKind;
-use lunarlight_native::{Accepting, BuildError, Proxied, secure};
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
+use lunarlight_native::{Accepting, BuildError, Proxied, secure, unconnected};
 use rustls::ClientConfig;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_rustls::TlsConnector;
@@ -70,7 +70,7 @@ impl Tunnels {
         let secured = url.scheme() == "https";
         if self.pinned && !secured {
             let why = "a client that pins certificates sends nothing in the clear";
-            return Err((UnansweredKind::Refused, why.to_owned()));
+            return Err(Failure::Ended(UnansweredKind::Refused, why.to_owned()));
         }
         // A URL a proxy carries is an `http` or an `https` one, which has
         // both; an IPv6 address is in brackets, as `CONNECT` and `Host`
@@ -108,9 +108,9 @@ impl Tunnels {
         match opened.await {
             Ok(Ok(Opened::Plain(link))) => over(link, request, self.idle).await,
             Ok(Ok(Opened::Tls(tls))) => over(tls, request, self.idle).await,
-            Ok(Err(why)) => Err((UnansweredKind::Unconnected, why.to_string())),
-            Err(_) => Err((
-                UnansweredKind::Unconnected,
+            Ok(Err(why)) => Err(Failure::Unconnected(unconnected(&why), why.to_string())),
+            Err(_) => Err(Failure::Unconnected(
+                UnconnectedKind::TimedOut,
                 format!(
                     "it was not connected to in the time it was given, {} ms",
                     given.as_millis()
@@ -144,7 +144,7 @@ async fn headed<S: AsyncRead + AsyncWrite + Send + Unpin + 'static>(
     stream: S,
     request: HyperRequest<reqwest::Body>,
 ) -> Result<reqwest::Response, Failure> {
-    let broken = |error: hyper::Error| (UnansweredKind::Broken, error.to_string());
+    let broken = |error: hyper::Error| Failure::Ended(UnansweredKind::Broken, error.to_string());
     let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
         .await
         .map_err(broken)?;

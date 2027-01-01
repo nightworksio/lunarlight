@@ -3,8 +3,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use lunarlight_egress::Timeout;
-use lunarlight_http::{Credential, Method};
+use lunarlight_http::{Credential, Method, UnconnectedKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::SilentHost;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -323,6 +322,78 @@ async fn a_body_is_measured_whole_and_not_by_its_parts() {
     assert_eq!(in_parts(11, parts(), pause).await.0, None);
 }
 
+/// A body is handed over as it arrives: each part while the server still
+/// holds the next, which it sends once it is told the one before was read.
+#[tokio::test]
+async fn a_streamed_body_is_handed_over_before_it_has_ended() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (next, mut told) = tokio::sync::mpsc::channel::<()>(1);
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        stream.read_buf(&mut Vec::new()).await.unwrap();
+        stream.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+        for part in [b"ab", b"cd", b"ef"] {
+            told.recv().await.unwrap();
+            stream.write_all(part).await.unwrap();
+        }
+    });
+    let url = format!("http://127.0.0.1:{port}/");
+    let mut streamed = internal().stream(get(&url)).await.unwrap();
+    assert_eq!(streamed.head().status, 200);
+    for part in [b"ab", b"cd", b"ef"] {
+        // A piece given up on before it comes is the next one's.
+        let early = tokio::time::timeout(Duration::from_millis(20), streamed.piece()).await;
+        assert!(early.is_err(), "nothing was sent yet");
+        next.send(()).await.unwrap();
+        assert_eq!(streamed.piece().await, Ok(Some(part.to_vec())));
+    }
+    server.await.unwrap();
+    assert_eq!(streamed.piece().await, Ok(None));
+    assert_eq!(streamed.read(), 6);
+}
+
+/// A streamed body held to its request's most is given up on, and the server
+/// hears of it.
+#[tokio::test]
+async fn a_streamed_body_past_the_most_that_is_read_is_given_up_on() {
+    let unsaid = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nabcd".to_owned();
+    let (port, server) = serve(vec![answer("200 OK", "", "abcd"), unsaid]).await;
+    for _ in 0..2 {
+        let request = get(&format!("http://127.0.0.1:{port}/")).at_most(3);
+        let mut streamed = internal().stream(request).await.unwrap();
+        assert_eq!(streamed.piece().await.unwrap_err().kind(), "too_long");
+    }
+    server.await.unwrap();
+}
+
+/// A tunnel's request has its total to the end of its body, and a body that
+/// always has more ready is no exception.
+#[tokio::test]
+async fn a_part_ready_past_a_tunnel_s_total_is_not_read() {
+    let now = Instant::now();
+    let later = now + Duration::from_secs(3600);
+    for (until, read) in [(None, true), (Some(later), true), (Some(now), false)] {
+        let mut arriving = Arriving {
+            response: reqwest::Response::from(hyper::Response::new("abcd")),
+            idle: Duration::from_secs(5),
+            until,
+            url: SecretText::plain("https://service.example/"),
+        };
+        match arriving.piece().await {
+            Ok(piece) => {
+                assert!(read, "{until:?}");
+                assert_eq!(piece, Some(b"abcd".to_vec()));
+            }
+            Err(passed) => {
+                assert!(!read, "{passed}");
+                assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+                assert_eq!(passed.reason(), Policy::TOTAL_PASSED);
+            }
+        }
+    }
+}
+
 /// 64 MiB, far more than the buffers between the two hold, so the server can
 /// send it all only to a client that goes on reading.
 #[tokio::test]
@@ -409,7 +480,7 @@ async fn a_held_request_s_connection_is_given_the_time_its_lookup_left() {
     };
     let sent = tokio::time::timeout(Duration::from_secs(5), client.send(left)).await;
     let unopened = sent.unwrap().unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(unopened.unconnected(), Some(UnconnectedKind::TimedOut));
     // An answer that takes longer than that, once connected, is read whole.
     let pause = Duration::from_millis(150);
     let url = format!(
@@ -439,7 +510,7 @@ async fn a_held_request_s_connection_is_given_no_more_than_the_policy_s_connect(
     };
     let sent = tokio::time::timeout(Duration::from_secs(5), client.send(longer)).await;
     let unopened = sent.unwrap().unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(unopened.unconnected(), Some(UnconnectedKind::TimedOut));
 }
 
 /// A host that answers with a head that says no length, then with `parts`

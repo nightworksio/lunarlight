@@ -113,7 +113,7 @@ async fn an_unheld_request_s_shorter_connect_holds() {
     };
     let sent = tokio::time::timeout(Duration::from_secs(5), client.send(brief)).await;
     let unopened = sent.unwrap().unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(unopened.unconnected(), Some(UnconnectedKind::TimedOut));
 }
 
 #[tokio::test]
@@ -183,7 +183,7 @@ async fn a_connect_under_a_millisecond_is_given_up_on_at_once() {
     // outer one, which is no answer at all.
     let sent = tokio::time::timeout(Duration::from_secs(5), client.send(under)).await;
     let unopened = sent.unwrap().unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(unopened.unconnected(), Some(UnconnectedKind::TimedOut));
     assert_eq!(client.shorter_kept(), [Duration::ZERO]);
 }
 
