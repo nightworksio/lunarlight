@@ -280,15 +280,18 @@ pub use expand::{Expansion, MOST_OCCURRENCES, Occurrence, Window};
 pub use freebusy::FreeBusy;
 pub use limits::Limits;
 pub use line::{MOST_LINE_OCTETS, fold};
-/// Where a refusal is: the first byte of its content line, and the line
-/// that starts on.
-pub use lunarlight_lines::Place;
 pub use rule::{ByDay, Frequency, Rule};
 pub use text::{escaped, unescaped};
 pub use tree::{Component, Param, Property};
 pub use value::{Duration, MOST_ZONE_NAME_BYTES, Period, When};
 pub use vtimezone::time_zone;
 pub use write::MOST_VALUES_OF_A_PROPERTY;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+/// Where a refusal is: the first byte of its content line, and the line
+/// that starts on.
+pub use lunarlight_lines::Place;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
