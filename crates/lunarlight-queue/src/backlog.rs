@@ -150,8 +150,8 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// When the store fails, as [`StoreError`] says, or holds what this
-        /// queue did not write.
+        /// When the store fails, as [`StoreError`] says. What it holds that
+        /// this queue did not write is set aside, and holds up no message.
         fn claim(
             &self,
             queue: &QueueName,

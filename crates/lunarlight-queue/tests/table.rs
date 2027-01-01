@@ -164,6 +164,40 @@ mod table {
     }
 
     #[tokio::test]
+    async fn a_row_no_queue_wrote_holds_up_no_message_and_is_set_aside() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let queue = table(&sqlite, &StoppedClock::default());
+        queue.lay_out().await.unwrap();
+        // One of no message's id, and one whose count of tries is none.
+        let odd = ["X'FF', '{}', 'waiting', 0", "'odd', '{}', 'waiting', -5"];
+        let odd = odd.map(|row| {
+            let text = format!(
+                "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES ('jobs', {row}, 0, 0)"
+            );
+            Statement::change(text, Vec::new())
+        });
+        sqlite.transaction(odd.to_vec()).await.unwrap();
+        send(&queue, &[("a", 1)]).await;
+        let log = Log::default();
+        let queues = consuming(&log, steady(3), DONE);
+        assert_eq!(queue.poll(&queues).await.unwrap(), polled(1, 0, 0));
+        // Neither is claimed again, and the one with an id is told of.
+        assert!(queue.claim(&jobs()).await.unwrap().is_empty());
+        let letters = queue.aside(&jobs(), 10).await.unwrap();
+        let told = letters
+            .iter()
+            .map(|one| (one.id().as_str(), one.aside().kind()));
+        let told: Vec<_> = told.collect();
+        assert_eq!(told, [("odd", AsideKind::Unreadable)]);
+        assert!(queue.discard(&jobs(), &id("odd")).await.unwrap());
+        let held = "SELECT COUNT(*) FROM lunarlight_queue WHERE state = 'aside'";
+        let held = sqlite
+            .transaction(vec![Statement::query(held, Vec::new())])
+            .await;
+        assert_eq!(held.unwrap()[0].rows, [[Value::Integer(1)]]);
+    }
+
+    #[tokio::test]
     async fn two_consumers_racing_never_take_one_message() {
         let sqlite = Sqlite::in_memory().unwrap();
         let clock = StoppedClock::default();

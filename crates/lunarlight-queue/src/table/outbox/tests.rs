@@ -13,6 +13,7 @@ const CLAIM: &str = "UPDATE lunarlight_outbox SET attempts = attempts + 1, claim
 const SENT: &str = "DELETE FROM lunarlight_outbox WHERE place = ?1 AND claims = ?2 AND attempts = ?3 AND aside IS NULL";
 const AGAIN: &str = "UPDATE lunarlight_outbox SET due_at = ?4 WHERE place = ?1 AND claims = ?2 AND attempts = ?3 AND aside IS NULL";
 const ASIDE: &str = "UPDATE lunarlight_outbox SET aside = ?4, reason = ?5 WHERE place = ?1 AND claims = ?2 AND attempts = ?3 AND aside IS NULL";
+const PUT_BY: &str = "UPDATE lunarlight_outbox SET aside = ?2, reason = ?3 WHERE place = ?1 AND due_at = ?4 AND aside IS NULL";
 const LISTED: &str = "SELECT id, body, attempts, aside, reason FROM lunarlight_outbox WHERE queue = ?1 AND aside IS NOT NULL ORDER BY place LIMIT ?2";
 const REVIVED: &str = "UPDATE lunarlight_outbox SET attempts = 0, due_at = ?3, aside = NULL, reason = NULL WHERE queue = ?1 AND id = ?2 AND aside IS NOT NULL";
 const DISCARDED: &str =
@@ -269,26 +270,39 @@ fn a_run_counts_every_pass_and_a_whole_batch_leaves_more() {
 }
 
 #[test]
-fn a_row_the_outbox_did_not_write_is_refused() {
-    let refused = |row: Vec<Value>| {
-        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(vec![row]))]);
-        let error = now(outbox(&sql).relay(&Kept::default())).unwrap_err();
+fn a_row_the_outbox_did_not_write_is_set_aside_and_holds_up_no_other() {
+    let odd = vec![
+        row(1, "Mail", "a", 1),
+        row(2, "mail", "a b", 1),
+        row(3, "mail", "a", -1),
+        vec![Value::Integer(4), "mail".into()],
+    ];
+    for failed in [false, true] {
+        let mut rows = odd.clone();
+        rows.insert(1, row(5, "mail", "b", 1));
+        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(rows))]);
+        let texts = [PUT_BY; 4];
+        let sql = if failed {
+            sql.failing(texts, StoreError::unavailable("no answer"))
+        } else {
+            sql.answering(texts.map(|text| (text, Answer::changed(1))))
+        };
+        let sql = sql.answering([(SENT, Answer::changed(1))]);
+        let sender = Kept::default();
+        let relayed = now(outbox(&sql).relay(&sender)).unwrap();
+        assert_eq!((relayed.sent, relayed.aside), (1, 0));
+        assert_eq!(sender.sent().len(), 1);
+        let put_by = |place: i64| {
+            let params = vec![
+                Value::Integer(place),
+                "unreadable".into(),
+                UNREADABLE.into(),
+                Value::Integer(1_060_000),
+            ];
+            Statement::change(PUT_BY, params)
+        };
+        assert_eq!(sql.sent()[1], [1, 2, 3, 4].map(put_by));
         sql.finish().unwrap();
-        error.reason().to_owned()
-    };
-    for (row, what) in [
-        (row(1, "Mail", "a", 1), "a queue's name"),
-        (row(1, "mail", "a b", 1), "a message's id"),
-        (row(1, "mail", "a", -1), "a count of tries"),
-        (
-            vec![Value::Null],
-            "a place, a queue, an id, a body, a count of tries and a claim's number",
-        ),
-    ] {
-        assert_eq!(
-            refused(row),
-            format!("a row of lunarlight_outbox is not {what}")
-        );
     }
 }
 

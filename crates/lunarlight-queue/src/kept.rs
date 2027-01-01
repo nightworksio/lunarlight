@@ -97,7 +97,7 @@ use crate::consumer::Delivery;
 use crate::message::DeadLetter;
 use crate::name::{MessageId, QueueName};
 use crate::sender::{Outgoing, Sender, SenderError};
-use crate::table::{NoVisibility, later, millis};
+use crate::table::{NoVisibility, UNREADABLE, later, millis};
 use crate::tries::{Aside, AsideKind, Verdict};
 
 mod unkept;
@@ -141,10 +141,6 @@ const TRIED: u32 = 3;
 
 /// How many keys are read at a time.
 const PAGE: usize = 100;
-
-/// Why a value among a queue's messages that is no message is listed as one
-/// set aside.
-const UNREADABLE: &str = "the value kept under this id is no message this queue wrote";
 
 /// A message read from the store: its id, what is kept of it, and the version
 /// it was read at.
