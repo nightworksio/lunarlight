@@ -177,7 +177,8 @@ def wait(given) -> dict:
     waited = min(first << min(failures, cap.bit_length() + 1), cap)
     if jitter and draw is not None:
         half = waited // 2
-        waited = half + half * whole(draw) // DRAWS
+        # A wait of some time is at least a millisecond, however it is moved.
+        waited = max(half + half * whole(draw) // DRAWS, min(waited, 1))
     return {"wait_ms": waited}
 
 
@@ -265,12 +266,15 @@ class Stepping:
 
     def opened(self, now: int, pause_ms: int, trial_settled: bool) -> None:
         breaker = self.breaker
-        until = min(now + pause_ms, MOST_INSTANT)
         if trial_settled or breaker["open_until_ms"] is None:
             breaker["trial_until_ms"] = None
-        was = breaker["open_until_ms"]
-        breaker["open_until_ms"] = until if was is None else max(was, until)
+        self.extended(now, pause_ms)
         breaker["trips"] = min(breaker["trips"] + 1, MOST_COUNT)
+
+    def extended(self, now: int, pause_ms: int) -> None:
+        until = min(now + pause_ms, MOST_INSTANT)
+        was = self.breaker["open_until_ms"]
+        self.breaker["open_until_ms"] = until if was is None else max(was, until)
 
     def admit(self, now: int) -> tuple:
         """The kind of the admission at `now`, and until when it holds. An
@@ -309,6 +313,12 @@ class Stepping:
                     self.breaker["trial_until_ms"] = None
                 return
             limit = max(self.pause["first_ms"], self.pause["longest_ms"])
+            if self.breaker["open_until_ms"] is not None and not is_trial:
+                # A late one counts no opening, and extends the pause it
+                # is in where it names a later end.
+                if named is not None:
+                    self.extended(now, min(whole(named), limit))
+                return
             pause_ms = self.paused(self.breaker["trips"], draw) if named is None else min(whole(named), limit)
             self.opened(now, pause_ms, is_trial)
         elif outcome == "failed":
