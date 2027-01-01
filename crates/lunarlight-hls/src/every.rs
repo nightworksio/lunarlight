@@ -37,6 +37,7 @@
 //! an address after it, and one that does not reads a part of a line that
 //! was no address to it.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::ops::Range;
 
@@ -340,8 +341,8 @@ impl Finder<'_, '_> {
             line: found.line,
             span,
             role: found.role,
-            tag: found.tag,
-            attribute: found.attribute,
+            tag: found.tag.map(Cow::Owned),
+            attribute: found.attribute.map(Cow::Owned),
             unquoted,
             reference,
             resolved,
