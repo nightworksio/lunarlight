@@ -28,6 +28,9 @@ crates.io is approved once, for [all its jobs](#one-approval-for-cratesio).
 Each environment takes the tag rule `v*` alone, under "Deployment branches
 and tags". A secret is given to the one step that uses it.
 
+[The settings a release rests on](#the-settings-a-release-rests-on) are asked of
+GitHub every week.
+
 To see what a release would publish, start `release.yml` by hand with no
 tag. `crates-verify` lists the crates in the order they go and builds each
 from its package; `npm-package`, `wasm`, `packagist-package`, `go-module`,
@@ -112,11 +115,11 @@ three pending publishers at a time, and nothing here has run for real before. So
 1. Start the train with `version` set to `0.1.0-rc.1`, and merge its pull
    request by `land.py`. Its notes say "Initial release".
 2. Approve each environment as the run asks for it: `npm`, `packagist`, `swift`
-   and the 13 of PyPI, then `crates`, then `go`.
+   and the 20 of PyPI, then `crates`, then `go`.
 3. **npm.** Approve what is staged, after comparing each integrity.
 4. **PyPI.** Three pending publishers are set, for `native`, `cassette` and
    `cloudevents`. Where those jobs passed, add the next three and press "Re-run
-   failed jobs": five rounds in all, over two days where an organisation owns
+   failed jobs": seven rounds in all, over two days where an organisation owns
    the projects, as PyPI makes ten new ones of those a day.
 5. **Packagist.** Submit both repositories (below).
 6. **crates.io** takes five new crates at once and one more each ten minutes
@@ -381,18 +384,48 @@ Set up the environment `publish` for the branch `main` alone, with the owner as
 its reviewer, and give it a token that may write packages:
 `gh secret set PACKAGES_PUBLISH_TOKEN --env publish -R nightworksio/lunarlight`.
 
+## The settings a release rests on
+
+`release.yml` runs from the tag it releases, so its jobs run that tag's own
+scripts with the registries' secrets. What keeps those secrets is who may make
+such a tag and who approves the environment, which are settings and no file.
+
+`settings.py` asks GitHub for each, every week in `pins.yml`, and the run is red
+while one is missing:
+
+| Setting | What it is |
+|---|---|
+| Each environment a workflow names | is there: GitHub makes a missing one, with no rule, for the first job that asks for it |
+| Its required reviewers | the owner; none for `crates-more`, [whose jobs ask another way](#one-approval-for-cratesio) |
+| Its deployment branches and tags | the tag rule `v*` alone; the branch `main` alone for `publish` |
+| Administrators may bypass | off for `crates` and `crates-more` |
+| A ruleset on the tags `v*`, `check-v*`, `auth-v*` and `web-v*` | restricts who makes, moves and deletes them |
+| The rules of `main` | signed commits, no deletion and no force push |
+
+GitHub tells only an administrator the rest, so look at it by hand before a
+release: who may bypass each ruleset (the owner, and the train's App for `v*`),
+and that no environment or repository holds a secret nothing uses.
+
+An approval holds off whoever is not its reviewer. With one person who both
+starts a release and approves it, it is a second look and no second person.
+
 ## The owner's checklist
 
 Set already: a ruleset lets the owner and the train's App alone make `v*` tags,
-and every registry's environment waits for the owner's approval. `crates-more`
-is the one that does not.
+and every registry's environment that is there waits for the owner's approval.
+`crates-more` is the one that does not.
 
 Before `0.1.0-rc.1`:
 
 - [ ] The train's App, with contents and pull requests write, its id in the
       variable `TRAIN_APP_ID` and its key in the secret `TRAIN_APP_KEY`. Without
       it the ruleset refuses the tag.
-- [ ] Each environment of [the table](#what-goes-where), with the tag rule `v*`.
+- [ ] Each environment of [the table](#what-goes-where), with the tag rule `v*`
+      and the owner as its reviewer, one of PyPI's for each package of its
+      matrix.
+- [ ] A ruleset on the tags `check-v*`, which `check-release.yml` releases from.
+- [ ] `python3 .github/scripts/settings.py`, run from a clone with
+      `GITHUB_REPOSITORY=nightworksio/lunarlight`, names nothing.
 - [ ] crates.io: `crates-more` [as set out](#setting-up-cratesio), and a token in
       each environment, made the day the train leaves: both for `lunarlight*`
       and three days, and `crates-more`'s with `publish-new` alone.
@@ -411,7 +444,7 @@ For `0.1.0-rc.1`:
 - [ ] The train, with `version` set to `0.1.0-rc.1`.
 - [ ] The approval of each environment, once for `crates`.
 - [ ] npm's staged versions compared and approved.
-- [ ] PyPI's other ten pending publishers, three at a time.
+- [ ] PyPI's other seventeen pending publishers, three at a time.
 - [ ] Packagist's two submissions.
 - [ ] An install from each registry.
 

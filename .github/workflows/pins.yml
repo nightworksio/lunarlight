@@ -5,6 +5,9 @@
 # made from. A run is red while any of them has a newer release, or a data
 # file is of another Unicode than the script beside it reads at. A Unicode
 # later than that is a notice on the run, and fails nothing.
+#
+# Beside them, the repository's settings that guard a release's secrets, which
+# no file holds (settings.py): a run is red while one of them is missing.
 name: pins
 
 on:
@@ -30,3 +33,17 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/pins.py
+
+  settings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/settings.py
