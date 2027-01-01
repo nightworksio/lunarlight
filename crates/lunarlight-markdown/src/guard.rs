@@ -163,8 +163,22 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
 /// The tree of `text` read with what `parser` builds, held to the depth
 /// `options` allow, or why it was refused. A text the parser would stop
 /// the process on is refused first, as [`stops`] refuses it.
-fn parsed(text: &str, parser: &dyn Fn() -> ParseOptions, options: &Options) -> Result<Node, Error> {
+pub(crate) fn parsed(
+    text: &str,
+    parser: &dyn Fn() -> ParseOptions,
+    options: &Options,
+) -> Result<Node, Error> {
     stops(text, parser)?;
+    read(text, parser, options)
+}
+
+/// The tree of `text` as [`parsed`] reads it, for a text that is known to
+/// pass [`stops`].
+pub(crate) fn read(
+    text: &str,
+    parser: &dyn Fn() -> ParseOptions,
+    options: &Options,
+) -> Result<Node, Error> {
     let root = mdast(text, || to_mdast(text, &parser()))?;
     tree::bounded(root, text, options.limits.most_depth())
 }
@@ -203,6 +217,32 @@ fn caught<T>(read: impl FnOnce() -> T) -> Option<T> {
 #[cfg(not(panic = "unwind"))]
 fn caught<T>(read: impl FnOnce() -> T) -> Option<T> {
     Some(read())
+}
+
+/// The options of `parser` with nothing in text read, for a parse that
+/// shows where each block is. What is in text changes no block, and the
+/// parser stops on nothing of it that it does not read.
+pub(crate) fn without_text(mut parser: ParseOptions) -> ParseOptions {
+    let constructs = &mut parser.constructs;
+    for read in [
+        &mut constructs.attention,
+        &mut constructs.character_escape,
+        &mut constructs.character_reference,
+        &mut constructs.code_text,
+        &mut constructs.gfm_autolink_literal,
+        &mut constructs.gfm_label_start_footnote,
+        &mut constructs.gfm_strikethrough,
+        &mut constructs.hard_break_escape,
+        &mut constructs.hard_break_trailing,
+        &mut constructs.label_end,
+        &mut constructs.label_start_image,
+        &mut constructs.label_start_link,
+        &mut constructs.mdx_expression_text,
+        &mut constructs.mdx_jsx_text,
+    ] {
+        *read = false;
+    }
+    parser
 }
 
 /// A JSX element written within a paragraph, a heading or a table cell.

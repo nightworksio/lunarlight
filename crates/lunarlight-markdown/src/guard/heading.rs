@@ -33,7 +33,7 @@ use std::ops::Range;
 use lunarlight_lines::Ends;
 use markdown::mdast::Node;
 
-use super::parsed;
+use super::{parsed, without_text};
 use crate::line::{closing, ruled};
 use crate::tree::{self, span};
 use crate::{Error, Options};
@@ -58,29 +58,7 @@ pub(super) fn closings(text: &str, options: &Options) -> Result<Vec<Range<usize>
     if !could_end(text) {
         return Ok(Vec::new());
     }
-    let blocks = || {
-        let mut parser = options.parser();
-        let constructs = &mut parser.constructs;
-        for read in [
-            &mut constructs.attention,
-            &mut constructs.character_escape,
-            &mut constructs.character_reference,
-            &mut constructs.code_text,
-            &mut constructs.gfm_autolink_literal,
-            &mut constructs.gfm_label_start_footnote,
-            &mut constructs.gfm_strikethrough,
-            &mut constructs.hard_break_escape,
-            &mut constructs.hard_break_trailing,
-            &mut constructs.label_end,
-            &mut constructs.label_start_image,
-            &mut constructs.label_start_link,
-            &mut constructs.mdx_expression_text,
-            &mut constructs.mdx_jsx_text,
-        ] {
-            *read = false;
-        }
-        parser
-    };
+    let blocks = || without_text(options.parser());
     let root = parsed(text, &blocks, options)?;
     let mut closed = Vec::new();
     let mut underlined = Vec::new();
