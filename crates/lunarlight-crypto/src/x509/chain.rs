@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 
 use super::constraints::constrained;
-use super::{Certificate, ChainError, MOST_CHAIN, RevocationList, Signed};
+use super::{BasicConstraints, Certificate, ChainError, MOST_CHAIN, RevocationList, Signed};
 use crate::algorithm::{Algorithm, KeyKind};
 use crate::port::Verifier;
 use crate::public::PublicKey;
@@ -231,6 +231,11 @@ impl<'a> Check<'a> {
                     refused = ChainError::RootOutOfDate;
                     continue;
                 }
+                // Another issue of the root may allow a longer path.
+                if !within_path(chain, root) {
+                    refused = ChainError::PathTooLong;
+                    continue;
+                }
                 // Another issue of the root may constrain nothing.
                 if let Err(outside) = constrained(chain, root) {
                     refused = outside;
@@ -288,4 +293,18 @@ impl<'a> Check<'a> {
         }
         Ok(())
     }
+}
+
+/// Whether no more authorities stand between `root` and the key's own
+/// certificate, the first of `chain`, than the root allows, where it limits
+/// them. One issued under its own name, as an issue of the root itself is,
+/// does not count (RFC 5280, section 6.1.4).
+fn within_path(chain: &[Certificate], root: &Certificate) -> bool {
+    let longest = root.constraints.and_then(BasicConstraints::longest_path);
+    let between = chain
+        .iter()
+        .skip(1)
+        .filter(|held| held.issuer.der != held.subject.der)
+        .count();
+    longest.is_none_or(|longest| usize::try_from(longest).map_or(true, |most| between <= most))
 }

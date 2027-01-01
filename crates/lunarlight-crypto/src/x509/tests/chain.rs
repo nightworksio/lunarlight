@@ -115,6 +115,35 @@ fn an_authority_whose_key_may_not_sign_certificates_signs_none() {
 }
 
 #[test]
+fn a_root_is_held_to_the_length_of_path_it_allows() {
+    let root = Authority::root("root", 1);
+    let limited = |longest| Authority {
+        certificate: Draft::new("root", &root.key, "root")
+            .with(vec![authority(longest)])
+            .certificate(&root.key),
+        ..Authority::root("root", 1)
+    };
+    let below = root.below("below", 2, vec![authority(None)]);
+    let chain = [below.certify(Vec::new()), below.certificate];
+    assert_eq!(
+        checked(&chain, &[&limited(Some(0))]),
+        Err(ChainError::PathTooLong)
+    );
+    assert_eq!(checked(&chain, &[&limited(Some(1))]), Ok(()));
+    assert_eq!(checked(&chain, &[&limited(None)]), Ok(()));
+    // Another issue of the root that allows it is enough, in either place.
+    for pair in [[Some(0), Some(1)], [Some(1), Some(0)]] {
+        let roots = pair.map(limited);
+        assert_eq!(checked(&chain, &[&roots[0], &roots[1]]), Ok(()));
+    }
+    // An issue of the root at the chain's end is the root, and no authority
+    // between.
+    let own = root.certify(Vec::new());
+    let ended = [own, limited(Some(0)).certificate];
+    assert_eq!(checked(&ended, &[&limited(Some(0))]), Ok(()));
+}
+
+#[test]
 fn an_authority_held_to_no_authorities_below_it_signs_no_authority() {
     let root = Authority::root("root", 1);
     let narrow = root.below("narrow", 2, vec![authority(Some(0))]);

@@ -241,7 +241,8 @@
 //!   `critical_extension`, `out_of_date`, then, link by link from the key's
 //!   own up, `unlinked`, `not_an_authority`, `path_too_long`,
 //!   `unaccepted_algorithm` and `unsigned`, then `no_root` and
-//!   `root_out_of_date` (the root that signed it does not hold), and
+//!   `root_out_of_date` (the root that signed it does not hold),
+//!   `path_too_long` (that root allows a shorter path), and
 //!   last, each authority's name constraints asked of what is below it,
 //!   the lowest
 //!   first, `unreadable_constraints`, `uncompared_name` and
