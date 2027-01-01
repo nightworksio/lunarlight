@@ -449,6 +449,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/webpush/message.rs", 300),
     ("bindings/php/src/webpush/mod.rs", 150),
     ("bindings/php/src/webpush/send.rs", 200),
+    ("bindings/php/src/webpush/service.rs", 50),
     ("bindings/php/src/yaml/edit.rs", 300),
     ("bindings/php/src/yaml/error.rs", 300),
     ("bindings/php/src/yaml/mod.rs", 200),
