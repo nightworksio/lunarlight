@@ -239,6 +239,9 @@ func answer(name string, given map[string]any) (any, error) {
 		if strings.HasPrefix(name, "hash/read/") {
 			return token.HashHolds(context.Background(), held, text(given, "written"))
 		}
+		if strings.HasPrefix(name, "hash/hex/") {
+			return token.HashHexHolds(context.Background(), held, text(given, "hex"))
+		}
 		return token.HashOf(context.Background(), held)
 	case "random":
 		drawn, err := hex.DecodeString(text(given, "drawn"))
