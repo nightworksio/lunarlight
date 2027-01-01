@@ -119,8 +119,8 @@ impl Problem {
         means: impl Into<String>,
         todo: impl Into<String>,
     ) -> Self {
-        let [what, means, todo] =
-            [what.into(), means.into(), todo.into()].map(|text| withheld::withheld_text(&text));
+        let [what, means, todo] = [what.into(), means.into(), todo.into()]
+            .map(|text| withheld::Quoted::new(text).to_string());
         Self::made(code, what, means, todo)
     }
 
