@@ -631,6 +631,16 @@ mod once {
     }
 
     #[test]
+    fn a_key_another_took_away_leaves_its_room() {
+        let clock = StoppedClock::at(start());
+        let once = once(Emptied(FakeKv::default()), &clock);
+        let bounds = OnceBounds::new().attempts(NonZeroUsize::MIN);
+        claimed(done(once.begin_within("account-7", "a", PAY, bounds)).unwrap());
+        clock.advance(DAY);
+        claimed(done(once.begin_within("account-7", "b", PAY, bounds)).unwrap());
+    }
+
+    #[test]
     fn a_sweep_takes_away_what_ended_a_page_at_a_time() {
         let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let once = once(&kv, &clock);

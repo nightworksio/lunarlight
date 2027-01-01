@@ -172,6 +172,10 @@ impl Kv for Apart {
     fn one_wins(&self) -> bool {
         false
     }
+
+    fn keeps(&self, key: &[String]) -> Result<(), StoreError> {
+        Err(StoreError::refused(format!("keeps {key:?}")))
+    }
 }
 
 #[test]
@@ -186,6 +190,8 @@ fn a_current_store_whose_type_is_forgotten_is_asked_as_it_answers() {
     assert_eq!(noted.asked(), [r#"keys ["notes"]"#, r#"page ["notes"]"#]);
     assert!(!kv.one_wins());
     assert!(CurrentKv::new(Noted::default()).one_wins());
+    let unkept = StoreError::refused(r#"keeps ["notes"]"#);
+    assert_eq!(kv.keeps(&prefix), Err(unkept));
     assert_eq!(format!("{kv:?}"), "CurrentKv { .. }");
 }
 

@@ -104,4 +104,12 @@ mod tests {
         drop(ended);
         assert!(!runs.runs("ended") && !runs.broke("ended"));
     }
+
+    #[test]
+    fn two_runs_are_one_where_their_attempt_is() {
+        let (here, there) = (Runs::default(), Runs::default());
+        let run = here.begun("a");
+        assert!(run == there.begun("a"));
+        assert!(run != there.begun("b"));
+    }
 }
