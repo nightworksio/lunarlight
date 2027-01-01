@@ -43,7 +43,7 @@
 //! And gzip is written here, one member of the crate's own deflate:
 //!
 //! - [`write()`] packs bytes that are there, and a [`Packer`] those of a
-//!   stream, a piece at a time, holding at most 64 KiB of them. The pieces
+//!   stream, a piece at a time, holding at most 96 KiB of them. The pieces
 //!   are the gzip of the whole, wherever they were cut.
 //! - The same bytes are the same gzip on every host and at every time: the
 //!   header says no time, no name and no system.

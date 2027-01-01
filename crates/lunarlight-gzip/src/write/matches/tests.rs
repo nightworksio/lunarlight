@@ -1,5 +1,10 @@
 use super::*;
 
+/// The tokens of a window nothing was found in before.
+fn tokens(bytes: &[u8], from: usize) -> Vec<Token> {
+    Places::new().tokens(bytes, from)
+}
+
 /// `bytes` as literals.
 fn literals(bytes: &[u8]) -> Vec<Token> {
     bytes.iter().copied().map(Token::Literal).collect()
@@ -71,7 +76,7 @@ fn as_many_places_are_tried_as_are_said() {
 
 #[test]
 fn a_place_is_found_by_its_three_bytes() {
-    let hash = |bytes: &[u8]| Places::new(bytes).hash(0);
+    let hash = |bytes: &[u8]| hash(bytes, 0);
     assert_eq!(hash(b"\x01\x02\x03"), Some((1 << 10) | (2 << 5) | 3));
     assert_eq!(hash(b"\x00\xE1\x21"), Some((0xE1 << 5) ^ 0x21));
     // A bit two of the bytes have is in neither.
@@ -81,4 +86,34 @@ fn a_place_is_found_by_its_three_bytes() {
     assert_eq!(hash(b"\xFF\x00\x00"), Some(0x7C00 | 0b111));
     assert_eq!(hash(b"\xFF\x00\x01"), Some(0x7C00 | 0b110));
     assert_eq!(hash(b"ab"), None);
+}
+
+#[test]
+fn places_kept_from_one_block_to_the_next_find_what_new_ones_would() {
+    // Bytes of four values, so that matches are found at every length, in
+    // blocks of a few bytes and of many, with a window that is cut to what a
+    // match reaches now and then, as a packer cuts it.
+    let mut chance = lunarlight_testkit::Seeded::new(11);
+    let mut window = Vec::new();
+    let mut kept = Places::new();
+    let mut matches = 0;
+    for block in 0..400 {
+        let from = window.len();
+        let most = if block % 9 == 0 { 2_000 } else { 6 };
+        for _ in 0..=chance.below(most) {
+            window.push(b"abcd"[chance.below(4)]);
+        }
+        let found = kept.tokens(&window, from);
+        assert_eq!(found, tokens(&window, from), "block {block}");
+        matches += found
+            .iter()
+            .filter(|token| matches!(token, Token::Match { .. }))
+            .count();
+        if window.len() > 3_000 {
+            let forgotten = window.len() - 1_000;
+            window.drain(..forgotten);
+            kept.forget(forgotten);
+        }
+    }
+    assert!(matches > 1_000, "{matches} matches were found");
 }
