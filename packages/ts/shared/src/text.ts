@@ -157,7 +157,7 @@ export function isWhite(character: string): boolean {
  * Whether `code`, a byte of UTF-8 or a code unit of UTF-16, is an ASCII digit, as Rust's
  * `u8::is_ascii_digit` says: none past the text is one.
  */
-export function isDigit(code: number | undefined): code is number {
+export function isDigit(code: number | undefined): boolean {
     return code !== undefined && code >= 0x30 && code <= 0x39;
 }
 
