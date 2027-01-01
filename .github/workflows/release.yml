@@ -446,10 +446,12 @@ jobs:
           path: ${{ runner.temp }}/npm/*.tgz
           if-no-files-found: error
 
-  # npm, each package once, with the provenance of this run (npm.py
-  # publish). A package npm holds is published by trusted publishing; one it
-  # does not hold yet needs NPM_TOKEN, a secret of the environment npm that
-  # is set for a release that brings one. Nothing is published before 0.1.0.
+  # npm, each package staged once, with the provenance of this run (npm.py
+  # publish): it is there once the owner approves it with a second factor, on
+  # npmjs.com. A package npm holds is staged by trusted publishing; one it
+  # does not hold yet needs NPM_TOKEN, a token that may only stage, a secret
+  # of the environment npm that is set for a release that brings one. Nothing
+  # is staged before 0.1.0.
   npm-publish:
     if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' npm ') && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, built, npm-package]
@@ -472,7 +474,8 @@ jobs:
           pattern: npm-*
           path: ${{ runner.temp }}/npm
           merge-multiple: true
-      # The npm that Node 24 carries, which publishes by trusted publishing.
+      # The npm that Node 24 carries, which stages a version (npm.py holds it
+      # to 11.15.0) by trusted publishing.
       - if: steps.gate.outputs.publish == 'yes'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
