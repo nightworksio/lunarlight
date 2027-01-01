@@ -3,9 +3,9 @@
 // code for the refusal, and the rest only as an excerpt with every credential withheld: a
 // provider's message may repeat an address, a header or a key it was sent.
 
-import { utf8 } from '@nightworksio/lunarlight-shared';
+import { thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 import {
-    type CallError,
+    CallError,
     type HttpResponse,
     headerOf,
     jsonBodyOf,
@@ -117,7 +117,7 @@ export function refusal(
         jsonBodyOf(response);
     } catch (error) {
         // A refusal is never JSON a call reads, so its body is quoted as the excerpt.
-        said = (error as CallError).answered;
+        said = thrownAs(error, CallError).answered;
     }
     const wait =
         kind === 'rate_limited' || kind === 'provider_down' || kind === 'transient'
