@@ -683,15 +683,27 @@ request opens. The other values are in [L1 values](l1.md).
   125 bytes; `sendable` and `closing` say which codes a close carries.
   Every buffer that held a message is wiped as it is done with, a growing
   one included, and a frame written is wiped when dropped.
+- `Session` is one side of a WebSocket after its handshake, `client` or
+  `server`, sans-io. What is sent is queued whole, `unwritten()` is what the
+  connection takes next, and `step()` says what a receive does: write, read, or
+  answer. It answers a ping before it is received, echoes a close, closes a
+  broken frame with its code, and sends nothing after a close. Every receive
+  after the end answers the code the socket closed with first.
+- Any wait around a `Session` may be given up on. A client finishes the frame it
+  gave up sending; a server is `torn` by it and lets the connection go, as a
+  client that takes nothing would hold it. Time is the adapter's: `silent()`
+  pings a side that says nothing, and fails where it said nothing since.
+  `egress-tokio` and `moth-hyper` are the loops around it, and
+  `vectors/socket/session/` holds its steps.
 - What each refusal says is a message of the crate's catalog, and what is wrong
   with a frame that breaks the protocol, `frame::Broken`, one within it.
 - The TypeScript package carries the values: `Frames` (a client's reader
   and, with `Frames.fromClient`, a server's), `frame`, `unmasked`,
   `sendable`, `closing`, `Handshake`, `Place` and `Dial`. A Worker's
   `WebSocket` is the host's, so it carries no port. Every language
-  answers `vectors/socket/`: frames read whole, a byte at a time and cut
-  in two, frames written, close codes, places, dials and what a
-  handshake cannot send.
+  answers `vectors/socket/` but its `session/`: frames read whole, a byte
+  at a time and cut in two, frames written, close codes, places, dials
+  and what a handshake cannot send.
 - The extension carries the same values under `Lunarlight\Socket\`, the
   writers as `Frame::masked()` and `Frame::unmasked()` and the close codes
   as `Close::sendable()` and `Close::payload()`, and `Received`, what its

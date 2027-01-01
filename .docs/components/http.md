@@ -335,6 +335,10 @@ let stream = secured(&dialer, "mail.example").await?;
 `lunarlight-egress-tokio` and `-workers` are its adapters, held to the
 egress policy. What fails is a `SocketError`, with how far the connection got.
 
+Where you hold the bytes of a WebSocket yourself, `Session` is one side of it
+after the handshake, a client's or a server's. It queues what is sent, answers
+pings and closes, and says at each `step()` whether to write or to read.
+
 PHP and TypeScript carry its values: a `Handshake`, a `Dial`, a `Place`
 and the frames. A handshake's URL and headers are secrets, and a dump
 shows neither:

@@ -12,7 +12,8 @@
 //! page's script cannot write bytes a proxy between them reads as a request
 //! of its own (RFC 6455 §10.3). A client reads with [`Frames::new`] and
 //! writes with [`frame`]; a server reads with [`Frames::from_client`] and
-//! writes with [`unmasked`].
+//! writes with [`unmasked`]. A [`Session`](crate::Session) holds both for its
+//! side, with what each answers the other.
 //!
 //! Every buffer here that held a message is wiped when it is done with, and
 //! a frame written is handed over in a buffer that is wiped when it is
@@ -124,7 +125,7 @@ pub fn closing(code: u16) -> Vec<u8> {
 /// Nothing where a control frame's payload is longer than [`CONTROL`].
 #[must_use]
 pub fn frame(opcode: Opcode, payload: &[u8], key: [u8; 4]) -> Option<Zeroizing<Vec<u8>>> {
-    written(opcode, payload, Some(key))
+    fits(opcode, payload).then(|| framed(opcode, payload, Some(key)))
 }
 
 /// `payload` as one whole frame a server sends, which it masks with no key
@@ -133,15 +134,20 @@ pub fn frame(opcode: Opcode, payload: &[u8], key: [u8; 4]) -> Option<Zeroizing<V
 /// Nothing where a control frame's payload is longer than [`CONTROL`].
 #[must_use]
 pub fn unmasked(opcode: Opcode, payload: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
-    written(opcode, payload, None)
+    fits(opcode, payload).then(|| framed(opcode, payload, None))
+}
+
+/// Whether a frame of `opcode` may carry `payload`: a control frame carries no
+/// more than [`CONTROL`].
+const fn fits(opcode: Opcode, payload: &[u8]) -> bool {
+    !opcode.controls() || payload.len() <= CONTROL
 }
 
 /// `payload` as one whole frame, masked with `key` where there is one, its
-/// length written in as few bytes as hold it.
-fn written(opcode: Opcode, payload: &[u8], key: Option<[u8; 4]>) -> Option<Zeroizing<Vec<u8>>> {
-    if opcode.controls() && payload.len() > CONTROL {
-        return None;
-    }
+/// length written in as few bytes as hold it. A control frame's payload is its
+/// caller's to hold to [`CONTROL`]: an answer carries no more than what it
+/// answers did.
+pub(crate) fn framed(opcode: Opcode, payload: &[u8], key: Option<[u8; 4]>) -> Zeroizing<Vec<u8>> {
     let length = payload.len();
     let masked = if key.is_some() { MASKED } else { 0 };
     let mut framed = Zeroizing::new(Vec::with_capacity(length.saturating_add(HEAD)));
@@ -172,7 +178,7 @@ fn written(opcode: Opcode, payload: &[u8], key: Option<[u8; 4]>) -> Option<Zeroi
         }
         None => framed.extend_from_slice(payload),
     }
-    Some(framed)
+    framed
 }
 
 /// What arrived, whole.

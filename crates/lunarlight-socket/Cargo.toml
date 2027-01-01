@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-socket"
-description = "The ports a connection is made through: a stream that can turn to TLS, and a WebSocket"
+description = "The ports a connection is made through, a stream that can turn to TLS and a WebSocket, and a WebSocket's protocol over bytes of its caller's"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -25,6 +25,8 @@ lunarlight-bytes.workspace = true
 lunarlight-http.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# The keys a client masks its frames with.
+lunarlight-rand.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
@@ -36,7 +38,7 @@ zeroize.workspace = true
 # written as hex; the constants the twins read, kept in `tables.json`; and a
 # socket that answers as scripted, held in a future that may move to another
 # thread.
-lunarlight-testkit = { workspace = true, features = ["socket", "tables", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["rand", "socket", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
