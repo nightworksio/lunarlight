@@ -275,7 +275,8 @@ impl Session {
         if self.options.compacts
             && self.live.held() > self.live.size().saturating_mul(COMPACTS_PAST)
         {
-            self.compact();
+            // What was edited is, whether or not it is held anew.
+            self.compact().ok();
         }
         Ok(())
     }
@@ -283,7 +284,13 @@ impl Session {
     /// Reads the text as the edits have left it again, with where each of
     /// its bytes was in the text as it was given, and lets go of what was
     /// held, which is wiped.
-    fn compact(&mut self) {
+    ///
+    /// # Errors
+    ///
+    /// As the text is read. Each edit was held to the limits, so the text is
+    /// within them; were it not, the session goes on as it was, holding what
+    /// it holds.
+    fn compact(&mut self) -> Result<(), Error> {
         let mut text = Zeroizing::new(String::with_capacity(self.live.size()));
         let mut runs: Vec<(usize, Option<usize>)> = Vec::new();
         self.parts(|part, at| {
@@ -300,18 +307,14 @@ impl Session {
                 runs.push((start, at));
             }
         });
-        // Each edit was held to the limits, so the text is within them; were
-        // it not, the session goes on as it was, holding what it holds.
-        let Ok(document) = parse(&text, &self.options) else {
-            return;
-        };
-        let live = Live::new(&document, &self.options);
+        let live = Live::new(&parse(&text, &self.options)?, &self.options);
         let given = match self.given.take() {
             Some(given) => given.text,
             None => Zeroizing::new(self.live.given().to_owned()),
         };
         self.live = live;
         self.given = Some(Given { text: given, runs });
+        Ok(())
     }
 }
 
