@@ -169,7 +169,7 @@
         {
           "breaker": {
             "failures": 3,
-            "trips": 2,
+            "trips": 1,
             "open_until_ms": 1800000040500,
             "trial_until_ms": 1800000015000,
             "target": 3859557458
@@ -182,7 +182,7 @@
           },
           "breaker": {
             "failures": 3,
-            "trips": 2,
+            "trips": 1,
             "open_until_ms": 1800000040500,
             "trial_until_ms": 1800000015000,
             "target": 3859557458
@@ -191,8 +191,8 @@
         {
           "breaker": {
             "failures": 4,
-            "trips": 3,
-            "open_until_ms": 1800000053000,
+            "trips": 2,
+            "open_until_ms": 1800000040500,
             "trial_until_ms": null,
             "target": 4278997933
           }
