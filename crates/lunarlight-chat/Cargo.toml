@@ -37,6 +37,9 @@ lunarlight-json.workspace = true
 # Where a grapheme ends, so a title or a fallback is never shortened
 # inside one.
 lunarlight-lines.workspace = true
+# Whether a status's language is written as a language tag is, for a server
+# whose list of them is its own.
+lunarlight-locale.workspace = true
 # Each vendor's markup, the text written in it inert, and cut into the
 # messages that fit.
 lunarlight-markdown = { workspace = true, features = ["parse"] }

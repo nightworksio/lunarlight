@@ -29,7 +29,7 @@ pub(crate) const fn reason_bad_place() -> Message<'static> {
 
 /// It is said of a post to a chat, and the vendor is the one that runs the chat.
 pub(crate) const fn reason_bad_language() -> Message<'static> {
-    Message::plain("chat.reason.bad_language", "the language is not one Mastodon lists")
+    Message::plain("chat.reason.bad_language", "the language is not one Mastodon lists, or is no language tag")
 }
 
 /// It is said of a post to a chat, and the vendor is the one that runs the chat.

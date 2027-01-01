@@ -233,9 +233,10 @@ others are in [L2 engines](l2.md).
   reply by `status_written`, under the caller's own `Idempotency-Key`, and
   edited by `status_rewritten`, one status and never cut. Its language,
   warning and visibility are its own `Statuses`: a language is one Mastodon
-  lists (`MASTODON_LANGUAGES`, `zh-TW` among them), a warning is kept as it
-  is by `warning_written`, and an edit without one says nothing of it. A
-  link that reads as a post's marker is rewritten, but for the one the text
+  lists (`MASTODON_LANGUAGES`, `zh-TW` among them), or any language tag by
+  name (`language_unlisted`) for a server with a list of its own; a warning
+  is kept as it is by `warning_written`, and an edit without one says
+  nothing of it. A link that reads as a post's marker is rewritten, but for the one the text
   ends with where the caller vouches for that one by name
   (`vouching_for_its_last_link`); a text that ends with none is then
   refused.

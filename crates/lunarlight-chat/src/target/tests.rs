@@ -252,6 +252,22 @@ fn a_status_is_written_as_the_caller_says() {
 }
 
 #[test]
+fn a_language_mastodon_does_not_list_is_taken_by_name_as_it_is_written() {
+    let longest = format!("nl-x-{}", ["abcdefgh"; 13].join("-"));
+    let longest = format!("{longest}-abcdef");
+    assert_eq!(longest.len(), lunarlight_locale::Tag::MOST_BYTES);
+    for code in ["nld", "zh-hant-TW", "en-GB", "tok", "x-ours", &longest] {
+        let statuses = Statuses::new().language_unlisted(code).unwrap();
+        assert_eq!(statuses.language_code(), Some(code));
+    }
+    let longer = format!("{longest}g");
+    for code in ["", "e", "zh_TW", "nl--be", "nl\n", "nl-", &longer] {
+        let refused = Statuses::new().language_unlisted(code).unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadLanguage, "{code}");
+    }
+}
+
+#[test]
 fn an_ntfy_topic_is_named_as_ntfy_names_one_and_its_token_is_optional() {
     for topic in ["a", "alerts_2-x", &"t".repeat(MOST_NTFY_TOPIC_BYTES)] {
         let target = Target::ntfy("https://ntfy.sh", secret(topic), None).unwrap();

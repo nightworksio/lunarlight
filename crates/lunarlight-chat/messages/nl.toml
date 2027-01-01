@@ -23,9 +23,9 @@ state = "draft"
 source = "251053f19b32cdf6"
 
 [reason.bad_language]
-message = "de taal staat niet in de lijst van Mastodon"
+message = "de taal staat niet in de lijst van Mastodon, of is geen taalcode"
 state = "reviewed"
-source = "e6c73f1c9fb3526a"
+source = "fe052f7af44ec011"
 
 [reason.bad_priority]
 message = "de prioriteit is er geen die de leverancier aanneemt"
