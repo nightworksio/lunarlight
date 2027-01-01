@@ -1,5 +1,7 @@
 //! How a vendor proves that a delivery is its own, as data.
 
+use std::cmp::Ordering;
+
 use jiff::SignedDuration;
 
 /// How one vendor proves that a delivery is its own.
@@ -40,7 +42,7 @@ pub const MOST_TOLERANCE: SignedDuration = SignedDuration::from_mins(20);
 
 /// What the signatures of a stamped scheme are named, where nothing else is
 /// asked: the name most of the vendors that stamp a delivery use.
-pub(crate) const STAMP_LABEL: &str = "v1";
+pub const STAMP_LABEL: &str = "v1";
 
 /// Whether `label` can name the signatures of a stamped delivery. An empty
 /// one would take an entry with no name for a signature, `t` would take the
@@ -165,6 +167,22 @@ impl<'a> Scheme<'a> {
         Self { time, ..self }
     }
 
+    /// The same as [`tolerance`](Self::tolerance), of a number of seconds as
+    /// a language with one kind of number hands one over.
+    ///
+    /// Its fraction is dropped. One past what a duration holds is the longest
+    /// or the shortest there is, so it is held to the nearer end of the bound
+    /// however far it is past it, and what is no number is held to the bound.
+    #[must_use]
+    pub fn tolerance_in_seconds(self, seconds: f64) -> Self {
+        self.tolerance(SignedDuration::try_from_secs_f64(seconds).unwrap_or(
+            match seconds.partial_cmp(&0.0) {
+                Some(Ordering::Less) => SignedDuration::MIN,
+                _ => SignedDuration::MAX,
+            },
+        ))
+    }
+
     /// The same scheme, refusing a delivery that carries more than `most`
     /// signatures as malformed, before any is checked.
     ///
@@ -187,6 +205,17 @@ impl<'a> Scheme<'a> {
             most_signatures: Some(most),
             ..self
         }
+    }
+
+    /// The same as [`most_signatures`](Self::most_signatures), of a number as
+    /// a language with one kind of number hands one over: its fraction is
+    /// dropped, and one below one, or that is no number, is one.
+    #[must_use]
+    pub fn most_signatures_of(self, most: f64) -> Self {
+        let whole = (1..=MOST_SIGNATURES)
+            .rev()
+            .find(|&count| u32::try_from(count).is_ok_and(|count| most >= f64::from(count)));
+        self.most_signatures(whole.unwrap_or_default())
     }
 
     /// The name of the scheme: the vendor's, or the header of one made here.
@@ -362,5 +391,41 @@ mod tests {
         assert_eq!(bound(MOST_SIGNATURES), Some(16));
         assert_eq!(bound(17), Some(16));
         assert_eq!(bound(usize::MAX), Some(16));
+    }
+
+    #[test]
+    fn a_number_with_a_fraction_bounds_a_scheme_as_a_whole_one_does() {
+        let stamped = Scheme::stamped("x-stamped");
+        let set = |given: f64| tolerance(stamped.tolerance_in_seconds(given));
+        for (given, taken) in [
+            (600.0, 600),
+            (1.9, 1),
+            (0.0, 0),
+            (-0.5, 0),
+            (-1.0, 0),
+            (1_200.9, 1_200),
+            (1_201.0, 1_200),
+            (1e300, 1_200),
+            (-1e300, 0),
+            (f64::INFINITY, 1_200),
+            (f64::NEG_INFINITY, 0),
+            (f64::NAN, 1_200),
+        ] {
+            assert_eq!(set(given), Some(taken), "{given}");
+        }
+        let bound = |most: f64| stamped.most_signatures_of(most).most_signatures;
+        for (given, taken) in [
+            (4.0, 4),
+            (4.9, 4),
+            (1.0, 1),
+            (0.9, 1),
+            (-3.0, 1),
+            (16.0, 16),
+            (17.0, 16),
+            (1e300, 16),
+            (f64::NAN, 1),
+        ] {
+            assert_eq!(bound(given), Some(taken), "{given}");
+        }
     }
 }
