@@ -1,30 +1,31 @@
 //! Requests sent through the host's `wasi:http`.
 
 use std::fmt;
-use std::future::{Future, poll_fn};
-use std::task::Poll;
+use std::future::ready;
 use std::time::Duration;
 
 use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept};
 use lunarlight_http::{
-    Capped, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
+    BodyPieces, Headers, Http, HttpError, Method, Request, Response, Streamed, StreamedHttp,
+    UnansweredKind, UnconnectedKind,
 };
+use lunarlight_secret::SecretText;
 use wasip2::clocks::monotonic_clock::subscribe_duration;
 use wasip2::http::outgoing_handler::handle;
 use wasip2::http::types::{
-    self, ErrorCode, Fields, IncomingResponse, OutgoingBody, OutgoingRequest, RequestOptions,
-    Scheme, http_error_code,
+    self, ErrorCode, Fields, IncomingBody, IncomingResponse, OutgoingBody, OutgoingRequest,
+    RequestOptions, Scheme, http_error_code,
 };
 use wasip2::io::poll::{Pollable, poll};
-use wasip2::io::streams::StreamError;
+use wasip2::io::streams::{InputStream, StreamError};
 
 use crate::asked::{Asked, nanoseconds};
-use crate::error::unanswered;
+use crate::error::{unanswered, unconnected};
 
 /// The most of a body that is asked of the host at once: 64 KiB.
 const PART: u64 = 65_536;
 
-/// [`Http`] over the `wasi:http` of the host this runs on.
+/// [`Http`] and [`StreamedHttp`] over the `wasi:http` of the host this runs on.
 ///
 /// It is made by [`client`] alone, behind the policy: the host connects
 /// wherever a URL leads, and there is nothing on a request it could be held to.
@@ -53,36 +54,57 @@ pub fn client(policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, Unkept> {
     Egress::hosted(http, policy)
 }
 
+/// The whole of what is streamed, so that one path sends both.
 impl Http for WasiHttp {
-    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        poll_fn(move |_| {
-            Poll::Ready(Asked::of(&request).and_then(|asked| {
-                self.exchange(&request, &asked)
-                    .map_err(|Failed(unanswered, why)| {
-                        HttpError::new(unanswered, &request.url, why)
-                    })
-            }))
-        })
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.stream(request).await?.whole().await
+    }
+}
+
+impl StreamedHttp for WasiHttp {
+    fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
+        ready(Asked::of(&request).and_then(|asked| {
+            self.exchange(&request, &asked)
+                .map_err(|failed| failed.of(&request.url))
+        }))
     }
 }
 
 /// How far a request got, and why no further.
-struct Failed(UnansweredKind, String);
+enum Failed {
+    /// No connection was made, for why.
+    Unconnected(UnconnectedKind, String),
+    /// It ended otherwise.
+    Ended(UnansweredKind, String),
+}
 
 impl Failed {
     fn refused(why: impl fmt::Display) -> Self {
-        Self(UnansweredKind::Refused, why.to_string())
+        Self::Ended(UnansweredKind::Refused, why.to_string())
     }
 
     /// Timed out, for the reason the policy gives.
     fn timed_out(why: &str) -> Self {
-        Self(UnansweredKind::TimedOut, why.to_owned())
+        Self::Ended(UnansweredKind::TimedOut, why.to_owned())
+    }
+
+    /// The error of the request to `url` that failed so.
+    fn of(self, url: &SecretText) -> HttpError {
+        match self {
+            Self::Unconnected(why, reason) => HttpError::unconnecting(url, why, reason),
+            Self::Ended(unanswered, reason) => HttpError::new(unanswered, url, reason),
+        }
     }
 }
 
 impl From<ErrorCode> for Failed {
     fn from(error: ErrorCode) -> Self {
-        Self(unanswered(&error), error.to_string())
+        match unanswered(&error) {
+            UnansweredKind::Unconnected => {
+                Self::Unconnected(unconnected(&error), error.to_string())
+            }
+            ended => Self::Ended(ended, error.to_string()),
+        }
     }
 }
 
@@ -127,8 +149,9 @@ impl Deadline {
 }
 
 impl WasiHttp {
-    /// What the host answers `request`, which is `asked`, with.
-    fn exchange(&self, request: &Request, asked: &Asked) -> Result<Response, Failed> {
+    /// What the host answers `request`, which is `asked`, with, its body still
+    /// to be read.
+    fn exchange(&self, request: &Request, asked: &Asked) -> Result<Streamed, Failed> {
         let outgoing = outgoing(request.method, asked)?;
         let unsent = |()| Failed::refused("the host gave it no body");
         let body = outgoing.body().map_err(unsent)?;
@@ -147,7 +170,7 @@ impl WasiHttp {
         write(body, &request.body, &deadline)?;
         deadline.wait(&coming.subscribe())?;
         match coming.get() {
-            Some(Ok(response)) => read(&response?, request, &deadline),
+            Some(Ok(response)) => read(response?, request, deadline),
             _ => Err(ErrorCode::HttpResponseIncomplete.into()),
         }
     }
@@ -222,70 +245,80 @@ fn write(body: OutgoingBody, mut bytes: &[u8], deadline: &Deadline) -> Result<()
     Ok(())
 }
 
-/// `response` with its body, which is absent where it is longer than the
-/// request reads, and read no further than that. The answer to a `HEAD` has
-/// none to read, whatever length it names.
+/// `response` with its body still to be read, by `deadline`. The answer to a
+/// `HEAD` has none to read, whatever length it names.
 fn read(
-    response: &IncomingResponse,
+    response: IncomingResponse,
     request: &Request,
-    deadline: &Deadline,
-) -> Result<Response, Failed> {
+    deadline: Deadline,
+) -> Result<Streamed, Failed> {
     // A value's bytes are read a character for each, as Fetch reads them,
     // so a byte past ASCII is read as every client reads it.
     let headers = Headers::received_bytes(response.headers().entries());
-    let mut answer = Response::new(response.status(), headers, Vec::new()).within(request.reads());
-    if request.method.answered_with_body() {
-        let announced = answer.announced_length();
-        answer.body = body(response, request.reads(), announced, deadline)?;
-    }
-    Ok(answer)
-}
-
-/// The body of `response`, or nothing where it is longer than `most`: not
-/// read at all where `announced` says so, so that a body that then breaks
-/// off or stalls is still too long rather than a failure.
-fn body(
-    response: &IncomingResponse,
-    most: usize,
-    announced: Option<u64>,
-    deadline: &Deadline,
-) -> Result<Option<Vec<u8>>, Failed> {
-    let mut body = Capped::new(most);
-    if body.announced(announced).is_err() {
-        return Ok(None);
+    let head = Response::new(response.status(), headers, Vec::new()).within(request.reads());
+    if !request.method.answered_with_body() {
+        return Ok(Streamed::bare(head));
     }
     let unread = |()| ErrorCode::HttpResponseIncomplete;
-    let incoming = response.consume().map_err(unread)?;
-    let stream = incoming.stream().map_err(unread)?;
-    let ready = stream.subscribe();
-    // The idle runs from the last byte that came, so a stream that says it
-    // is ready and hands over nothing is waited on no longer than that.
-    let mut quiet = deadline.quiet();
-    loop {
-        // The moment and the idle end the loop by themselves too, as they
-        // end the one that writes.
-        if deadline.total.as_ref().is_some_and(Pollable::ready) {
-            return Err(Failed::timed_out(Policy::TOTAL_PASSED));
-        }
-        if quiet.ready() {
-            return Err(Failed::timed_out(Policy::IDLE_PASSED));
-        }
-        deadline.wait_within(&ready, &quiet)?;
-        match stream.read(PART) {
-            Ok(part) => {
-                if !part.is_empty() {
-                    quiet = deadline.quiet();
-                }
-                if body.push(&part).is_err() {
-                    break;
-                }
+    let body = response.consume().map_err(unread)?;
+    let stream = body.stream().map_err(unread)?;
+    Ok(Streamed::new(
+        head,
+        Arriving {
+            ready: stream.subscribe(),
+            stream,
+            _body: body,
+            _response: response,
+            deadline,
+            url: request.url.clone(),
+        },
+    ))
+}
+
+/// A body as the host hands it over. What the host made of what is dropped
+/// before it, so the fields are in that order: a stream's pollable, the
+/// stream, the body and the response.
+struct Arriving {
+    ready: Pollable,
+    stream: InputStream,
+    _body: IncomingBody,
+    _response: IncomingResponse,
+    deadline: Deadline,
+    url: SecretText,
+}
+
+impl Arriving {
+    /// The next part of the body. The idle runs from when it is asked for, so
+    /// a stream that says it is ready and hands over nothing is waited on no
+    /// longer than that.
+    fn part(&self) -> Result<Option<Vec<u8>>, Failed> {
+        let quiet = self.deadline.quiet();
+        loop {
+            // The moment and the idle end the loop by themselves too, as they
+            // end the one that writes.
+            if self.deadline.total.as_ref().is_some_and(Pollable::ready) {
+                return Err(Failed::timed_out(Policy::TOTAL_PASSED));
             }
-            Err(StreamError::Closed) => break,
-            Err(StreamError::LastOperationFailed(error)) => {
-                let error = http_error_code(&error);
-                return Err(error.unwrap_or(ErrorCode::HttpResponseIncomplete).into());
+            if quiet.ready() {
+                return Err(Failed::timed_out(Policy::IDLE_PASSED));
+            }
+            self.deadline.wait_within(&self.ready, &quiet)?;
+            match self.stream.read(PART) {
+                Ok(part) if part.is_empty() => {}
+                Ok(part) => return Ok(Some(part)),
+                Err(StreamError::Closed) => return Ok(None),
+                Err(StreamError::LastOperationFailed(error)) => {
+                    let error = http_error_code(&error);
+                    return Err(error.unwrap_or(ErrorCode::HttpResponseIncomplete).into());
+                }
             }
         }
     }
-    Ok(body.finish())
+}
+
+impl BodyPieces for Arriving {
+    fn piece(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, HttpError>> + Send {
+        let part = self.part();
+        ready(part.map_err(|failed| failed.of(&self.url)))
+    }
 }

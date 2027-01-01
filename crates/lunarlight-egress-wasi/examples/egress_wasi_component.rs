@@ -24,7 +24,8 @@ mod component {
     struct Component;
 
     impl Guest for Component {
-        /// Runs the suite against the service the query names, and this
+        /// Runs the suite against the service the query names, once with
+        /// whole bodies and once with streamed ones, and this
         /// host's own case past it, and answers what failed.
         fn handle(request: IncomingRequest, out: ResponseOutparam) {
             let path = request.path_with_query().unwrap_or_default();
@@ -35,8 +36,14 @@ mod component {
                     hosted::egress_conformance(lunarlight_egress_wasi::client, service, reads)
                         .await;
                 let suite = (suite != hosted::CONFORMS).then_some(suite);
+                let streamed =
+                    hosted::streamed_conformance(lunarlight_egress_wasi::client, service, reads)
+                        .await;
+                let streamed =
+                    (streamed != hosted::CONFORMS).then(|| format!("streamed: {streamed}"));
                 let sipped = sipped(service).await;
-                hosted::said(suite.into_iter().chain(sipped).map(Err::<(), String>))
+                let failures = suite.into_iter().chain(streamed).chain(sipped);
+                hosted::said(failures.map(Err::<(), String>))
             };
             hosted::serve(out, said);
         }

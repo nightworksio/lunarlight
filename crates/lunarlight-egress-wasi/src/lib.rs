@@ -7,6 +7,10 @@
 //! so it runs on any host of components that has one. Anywhere else this crate
 //! is empty.
 //!
+//! It is a `StreamedHttp` too: a body is read as it arrives under the same
+//! policy, the component waiting in the host for each piece as it is asked for,
+//! and a whole body is a streamed one read to its end.
+//!
 //! # What cannot be kept here
 //!
 //! The host looks names up, trusts certificates and connects by its own rules.
