@@ -183,10 +183,13 @@ pub use cache::Cache;
 pub use key::{Everyone, Key, Kind, MOST_KEY_BYTES, NoKey, Subject};
 pub use lifetimes::Lifetimes;
 pub use limits::Limits;
+pub use served::{How, Kept, Look, Refreshed, Served};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 /// What a page of [`Cache::sweep`] came to: the store's, as every sweep of
 /// a store answers, so a job that sweeps several reads each alike.
 pub use lunarlight_store::Swept;
-pub use served::{How, Kept, Look, Refreshed, Served};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
