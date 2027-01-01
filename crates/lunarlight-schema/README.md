@@ -66,10 +66,10 @@ instructions a pattern compiles to, how deep a check nests, and how much
 work one check does. An `Error` names its kind, the document and the
 place in it, and never quotes a value of the document checked.
 
-A limit passed is `too_large`, `too_deep` or `too_much`, with the `Bound`
-it is and what it is set to, and `Kind::is_bound` tells it from a fault.
-A text the JSON reader refuses keeps the reader's own kind, its line and
-its byte; the reader's bytes and depth are this crate's bounds.
+A limit passed is `too_large`, `too_deep` or `too_much`, with the `Bound` it
+is and what it is set to, and `Kind::is_bound` tells it from a fault. A text
+the JSON reader refuses keeps the reader's own kind, its line and its byte;
+the reader's bytes and depth are this crate's bounds.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
