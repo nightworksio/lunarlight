@@ -22,7 +22,7 @@ use super::{Inbox, Interaction, Taking, document, user_id};
 use crate::answer::MOST_ID_BYTES;
 use crate::error::{Error, Kind};
 use crate::history::{Account, Cursor, at, text_at};
-use crate::target::{Target, Way, room_id};
+use crate::target::{Target, room_id};
 use crate::vendor::Vendor;
 
 /// The most bytes of the answer to a sync of every room joined that is
@@ -49,7 +49,7 @@ impl Target {
     ///
     /// [`Kind::Unsupported`] where the target is not a Matrix room's.
     pub fn sync_joined(&self, asked: &Syncing) -> Result<Request, Error> {
-        let (Way::Api { base, .. }, Vendor::Matrix) = (&self.way, self.vendor) else {
+        let (Some(base), Vendor::Matrix) = (self.api_base(), self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
         let url = sync_url(base, None, asked.begins().is_some(), asked);

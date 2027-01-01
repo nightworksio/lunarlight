@@ -24,7 +24,7 @@ use crate::bot::MOST_TEAMS_BOT_BYTES;
 use crate::button::Button;
 use crate::error::{Error, Kind};
 use crate::request::room_url;
-use crate::target::{Target, Way, room_id};
+use crate::target::{Target, room_id};
 use crate::vendor::{
     MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor,
 };
@@ -160,14 +160,14 @@ impl Target {
             return self.lines_answer(&reply.to, parts, seen, buttons);
         }
         let (
-            Way::Api { base, .. },
+            Some(base),
             Vendor::Matrix,
             To::Matrix {
                 room,
                 event,
                 thread,
             },
-        ) = (&self.way, vendor, &reply.to)
+        ) = (self.api_base(), vendor, &reply.to)
         else {
             return Err(unsupported());
         };

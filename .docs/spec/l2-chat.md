@@ -232,6 +232,9 @@ others are in [L2 engines](l2.md).
   taken, listed and made. A role says what it grants, its position, and
   whether anyone may mention it and an integration manages it; a list with
   one that does not say all of it is refused, never read without it.
+- A Slack, Discord, Matrix or Teams bot may be in no place: it registers
+  commands, gives roles, asks who it is and answers what it was sent, and
+  every post or act in a place is refused (`unsupported`).
 - A Discord bot's act may be `reasoned`: the reason, at most 512 characters
   of any script, is sent percent-encoded for the server's audit log, and a
   blank or a longer one is refused (`bad_reason`).

@@ -64,6 +64,16 @@ pub(crate) enum Way {
         /// The channel or the room.
         place: String,
     },
+    /// An API at `base`, reached with `token`, in no place of it: what a
+    /// bot does for its app, its server or its account, and the answer to
+    /// what it was sent, need none. Every act in a place asks for
+    /// [`Api`](Self::Api), so none is ever written to an empty one.
+    Unplaced {
+        /// The API's base, with no `/` at its end.
+        base: String,
+        /// The token every request carries, checked when it was given.
+        token: Credential,
+    },
     /// A server at `base`, reached with `token`: Mastodon's, posting as
     /// the account the token is, or Gotify's, posting as the application
     /// the token is.
@@ -593,6 +603,10 @@ impl Target {
                 token,
                 place,
             },
+            Way::Unplaced { token, .. } => Way::Unplaced {
+                base: base(base_url, vendor)?,
+                token,
+            },
             Way::Server { token, .. } => Way::Server {
                 base: base(base_url, vendor)?,
                 token,
@@ -609,7 +623,8 @@ impl Target {
     /// The same Matrix target in the room `room`, on the same homeserver
     /// and with the same token: another room its user is in, such as one
     /// whose members a [restricted](crate::JoinRules::rooms) room lets in.
-    /// Everything else the target was told is kept.
+    /// Everything else the target was told is kept. One in no room
+    /// ([`matrix_unplaced`](Self::matrix_unplaced)) is given one.
     ///
     /// # Errors
     ///
@@ -618,8 +633,10 @@ impl Target {
     /// [`matrix`](Self::matrix) refuses one.
     pub fn in_room(self, room: &str) -> Result<Self, Error> {
         let vendor = self.vendor;
-        let (Way::Api { base, token, .. }, Vendor::Matrix) = (self.way, vendor) else {
-            return Err(Error::of(Kind::Unsupported, vendor));
+        let (base, token) = match (self.way, vendor) {
+            (Way::Api { base, token, .. }, Vendor::Matrix) => (base, token),
+            (Way::Unplaced { base, token }, Vendor::Matrix) => (base, Some(token)),
+            _ => return Err(Error::of(Kind::Unsupported, vendor)),
         };
         let way = Way::Api {
             base,
@@ -644,13 +661,13 @@ impl Target {
     ///
     /// [`Kind::Unsupported`] for a target that is not Discord's, and for a
     /// Discord webhook whose URL names a thread as `thread_id`, which posts
-    /// into that thread and opens none.
+    /// into that thread and opens none, or a bot in no channel.
     pub fn forum(self) -> Result<Self, Error> {
         let threaded = matches!(
             &self.way,
             Way::Webhook { url: Some(url) } if crate::answer::names_thread(url.expose())
         );
-        if self.vendor != Vendor::Discord || threaded {
+        if self.vendor != Vendor::Discord || threaded || !self.is_placed() {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         }
         Ok(Self {
@@ -737,7 +754,7 @@ impl Target {
     /// `team` is not written as a workspace's id: `T`, then at least two
     /// upper-case ASCII letters or digits, at most [`MOST_PLACE_BYTES`].
     pub fn in_team(self, team: &str) -> Result<Self, Error> {
-        if self.vendor != Vendor::Slack || !matches!(self.way, Way::Api { .. }) {
+        if self.vendor != Vendor::Slack || self.api_base().is_none() {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         }
         if team.len() > MOST_PLACE_BYTES || !slack_id(team, &['T']) {
@@ -895,6 +912,15 @@ impl Target {
         }
     }
 
+    /// The base of its vendor's API, in a place of it or in none; nothing
+    /// for a target reached another way.
+    pub(crate) fn api_base(&self) -> Option<&str> {
+        match &self.way {
+            Way::Api { base, .. } | Way::Unplaced { base, .. } => Some(base),
+            Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => None,
+        }
+    }
+
     /// The limits each message is held to.
     #[must_use]
     pub const fn held_to(&self) -> Limits {
@@ -905,7 +931,7 @@ impl Target {
     pub(crate) fn agent(&self) -> Option<&str> {
         match (&self.agent, self.vendor, &self.way) {
             (Some(agent), _, _) => Some(agent),
-            (None, Vendor::Discord, Way::Api { .. }) => Some(DISCORD_AGENT),
+            (None, Vendor::Discord, Way::Api { .. } | Way::Unplaced { .. }) => Some(DISCORD_AGENT),
             _ => None,
         }
     }
@@ -962,6 +988,7 @@ pub(crate) fn room_id(room: &str) -> bool {
 
 mod credential;
 mod notice;
+mod unplaced;
 
 pub use notice::Tone;
 

@@ -16,7 +16,7 @@ use crate::answer::{MOST_ANSWER_BYTES, object, signed};
 use crate::conversation::{Permissions, bits};
 use crate::error::{Error, Kind};
 use crate::history::{flag, items, text_at};
-use crate::target::{Target, Way, snowflake};
+use crate::target::{Target, snowflake};
 use crate::vendor::Vendor;
 
 /// The most characters of a command's or an option's name
@@ -641,12 +641,11 @@ impl Target {
         Ok(self.sent(under(method, base, &path), None))
     }
 
-    /// The base of the API of a Discord bot.
-    fn discord_api(&self) -> Result<&str, Error> {
-        match (&self.way, self.vendor) {
-            (Way::Api { base, .. }, Vendor::Discord) => Ok(base),
-            _ => Err(Error::of(Kind::Unsupported, self.vendor)),
-        }
+    /// The base of the API of a Discord bot, in a channel or in none.
+    pub(crate) fn discord_api(&self) -> Result<&str, Error> {
+        self.api_base()
+            .filter(|_| self.vendor == Vendor::Discord)
+            .ok_or_else(|| Error::of(Kind::Unsupported, self.vendor))
     }
 
     /// `id`, as one segment of a path, where it is written as Discord

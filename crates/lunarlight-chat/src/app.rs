@@ -13,7 +13,7 @@ use crate::answer::{MOST_ANSWER_BYTES, MOST_ID_BYTES, member, object};
 use crate::error::{Error, Kind};
 use crate::history::{Account, Found, text_at};
 use crate::mention::slack_id;
-use crate::target::{Target, Way};
+use crate::target::Target;
 use crate::vendor::Vendor;
 
 /// Whether `id` is written as a Slack app's id: `A`, then at least two
@@ -115,7 +115,7 @@ impl Target {
     /// The base of Slack's Web API and the bot of `account`, where the
     /// target is one and the account has one.
     fn app_of<'a>(&'a self, account: &'a Account) -> Result<(&'a str, &'a str), Error> {
-        let (Way::Api { base, .. }, Vendor::Slack) = (&self.way, self.vendor) else {
+        let (Some(base), Vendor::Slack) = (self.api_base(), self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
         Ok((base, self.owner(account)?))

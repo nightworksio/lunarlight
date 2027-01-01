@@ -27,7 +27,7 @@ use crate::button::word;
 use crate::error::{Error, Kind};
 use crate::history::{MOST_PAGE_BYTES, at, text_at};
 use crate::request::{MATRIX_MESSAGE, room_url};
-use crate::target::{Target, Way};
+use crate::target::Target;
 use crate::vendor::Vendor;
 use crate::write::MATRIX_THREAD;
 
@@ -113,7 +113,7 @@ impl Target {
     ///
     /// [`Kind::Unsupported`] where the target is not a Matrix room's API.
     pub fn pressed_answer(&self, pressing: &Pressing) -> Result<Request, Error> {
-        let (Way::Api { base, .. }, Vendor::Matrix) = (&self.way, self.vendor) else {
+        let (Some(base), Vendor::Matrix) = (self.api_base(), self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
         let url = format!(

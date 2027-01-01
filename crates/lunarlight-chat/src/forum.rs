@@ -205,7 +205,7 @@ impl Target {
     /// opened, by a Discord bot.
     /// The bot's API too, where the thread is reached.
     fn thread_acted<'t, 'm>(&'t self, message: &'m Posted) -> Result<(&'t str, &'m str), Error> {
-        let (base, _) = self.discord_bot()?;
+        let base = self.discord_api()?;
         let id = self.aimed(message)?;
         let thread = message
             .thread()

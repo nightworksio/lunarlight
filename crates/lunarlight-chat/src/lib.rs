@@ -126,7 +126,11 @@
 //!   ([`Target::register`]), and a server's roles given, taken, listed and
 //!   made ([`Target::give_role`]), each [`Role`] with what it grants, where
 //!   it stands and who may mention it, and a bot's [`Standing`] says which
-//!   of them it may give.
+//!   of them it may give. Why it was done is kept in the server's audit log
+//!   ([`Target::reasoned`]).
+//! - A bot that does only what needs no channel, room or conversation is
+//!   made with none ([`Target::discord_unplaced`] and its like), and posts
+//!   nowhere.
 //! - ntfy's notices carry [`tags`](Target::tags), which pick whom an
 //!   Apprise API notifies, and either is [logged in
 //!   to](Target::logged_in) by name and password. What an ntfy topic holds
