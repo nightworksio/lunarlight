@@ -86,7 +86,9 @@ self::assertSame(Proof::Signed, $verified->proof);
 
 `nightworksio/lunarlight` carries `VerifyWebhook`, a PSR-15 middleware
 that lets a verified delivery through and answers every other request
-with the same empty `401`.
+with the same empty `401`. It is made with `Replays::refused($seen)`, which
+refuses a delivery the second time, or with `Replays::accepted()`, and a body
+past 1 MiB, or the most you give, is answered `413`.
 
 In TypeScript `verify` takes a scheme and a delivery, and runs on
 WebCrypto or on the WebAssembly module:
