@@ -253,7 +253,7 @@ UNASKED: Final = Unasked.UNASKED
 
 
 @final
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Rules:
     """What a token is held to: one of ``issuers`` issued it for one of
     ``audiences``. ``profile`` is ``id_token``, or ``jwt`` for a bearer
@@ -331,7 +331,7 @@ def _presented(token: Secret, rules: Rules, clock: Clock, secrets: list[Secret])
         "fewest_rsa_bits": rules.fewest_rsa_bits,
         "claims": UNASKED if isinstance(rules.claims, Unasked) else dict(rules.claims),
     }
-    presented.update((name, value) for name, value in stated.items() if value is not None and value is not UNASKED)
+    presented.update((name, value) for name, value in stated.items() if not isinstance(value, Unasked | None))
     return presented
 
 
