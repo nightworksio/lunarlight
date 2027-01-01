@@ -11,6 +11,17 @@ publish.workspace = true
 keywords = ["files", "filesystem", "symlink", "atomic-write", "sandbox"]
 categories = ["filesystem", "security"]
 
+[features]
+# `UnpackError` converts into a `lunarlight_problem::Problem`, and a refusal
+# of `files`, `gzip` or `tar` as that crate's does. Off by default, so that
+# taking this crate never brings in the error model.
+problem = [
+  "dep:lunarlight-problem",
+  "lunarlight-files/problem",
+  "lunarlight-gzip/problem",
+  "lunarlight-tar/problem",
+]
+
 [dependencies]
 # The digest a file's version is named by.
 lunarlight-crypto.workspace = true
@@ -20,6 +31,7 @@ lunarlight-files.workspace = true
 lunarlight-tar.workspace = true
 # A gzipped archive read out within bounds, before tar reads it.
 lunarlight-gzip.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 
 # Opening, making, renaming and removing through a directory's own handle,
 # refusing a link: the calls the standard library has no safe form of.

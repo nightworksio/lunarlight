@@ -298,6 +298,8 @@ use looked as platform;
 mod aside;
 mod hidden;
 mod opened;
+#[cfg(feature = "problem")]
+mod problem;
 mod staged;
 mod unpack;
 mod walked;
