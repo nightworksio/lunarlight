@@ -218,12 +218,13 @@
 //! # A job an answer wakes
 //!
 //! A handler that leaves a job to be run later puts a
-//! [`Wake`](lunarlight_moth::Wake) on its answer, and a job answers one.
-//! The Worker waits for its instant within the event's `waitUntil` and then fires
-//! the job, and the work after it, and so the job that one wakes in its turn. One
-//! whose instant has passed is fired at once. Each wake is a run of its own, and
-//! one that fails is not run again.
-//! Work left through a `Leave` wakes one alike.
+//! [`Wake`](lunarlight_moth::Wake) on its answer, and a job answers one. The
+//! Worker waits for its instant within the event's `waitUntil` and then fires
+//! the job, and the work after it, and so the job that one wakes in its turn.
+//! One whose instant has passed is fired at once.
+//!
+//! Each wake is a run of its own, and one that fails is not run again. Work
+//! left through a `Leave` wakes one alike.
 //!
 //! The platform keeps an isolate for a bounded time after its answer, so a
 //! job whose instant is further off than that is cut with no word: one that
