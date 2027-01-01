@@ -101,9 +101,9 @@ mod value;
 pub use comment::{Comment, CommentKind};
 pub use directive::{Directed, Fact};
 pub use facts::{
-    Argument, Attribute, Binding, Call, CallKind, Declaration, DeclarationKind, Error, Exit,
-    ExitKind, Facts, Import, ImportKind, Literal, Parameter, Parent, ParentKind, Position, Reason,
-    Step,
+    Argument, Attribute, Binding, Call, CallKind, Declaration, DeclarationKind, Error, ErrorKind,
+    Exit, ExitKind, Facts, Import, ImportKind, Literal, Parameter, Parent, ParentKind, Position,
+    Reason, Step,
 };
 pub use location::{Lines, Location};
 pub use lookup::Lookup;

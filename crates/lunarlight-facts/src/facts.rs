@@ -513,14 +513,49 @@ impl Reason {
 
 lunarlight_said::says!(Reason);
 
+/// What is wrong in a source, in one of the words every language shares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ErrorKind {
+    /// It is not written as its language is.
+    Syntax,
+    /// The language reads it and refuses it, as PHP does a property in an
+    /// enum. The facts hold what it says.
+    Refused,
+    /// It nests too deep to be read.
+    NestingTooDeep,
+    /// It is not made of the language's tokens: a bracket is never closed, or
+    /// closes nothing.
+    UnreadableToken,
+    /// It is in a language that is not read.
+    UnknownLanguage,
+}
+
+impl ErrorKind {
+    /// The kind's name, in `snake_case`: the same in every language, as a
+    /// vector spells it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Syntax => "syntax",
+            Self::Refused => "refused",
+            Self::NestingTooDeep => "nesting_too_deep",
+            Self::UnreadableToken => "unreadable_token",
+            Self::UnknownLanguage => "unknown_language",
+        }
+    }
+}
+
 /// Something in a source that could not be read.
 ///
 /// Its `Display` is what is wrong, in a sentence, without the place.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Error {
-    /// What is wrong, in a word that stays the same.
-    pub(crate) code: &'static str,
+    /// What is wrong.
+    pub(crate) kind: ErrorKind,
+    /// The parser's own word for it, where it has one.
+    pub(crate) parser: Option<&'static str>,
     /// Why.
     pub(crate) reason: Reason,
     /// Where it is wrong.
@@ -528,11 +563,29 @@ pub struct Error {
 }
 
 impl Error {
-    /// What is wrong, in a word that stays the same: the word a vector names
-    /// it by, in every language.
+    /// An error the parser has no word of its own for.
+    #[cfg(any(test, feature = "php", feature = "rust", feature = "script"))]
+    pub(crate) const fn new(kind: ErrorKind, reason: Reason, at: Location) -> Self {
+        Self {
+            kind,
+            parser: None,
+            reason,
+            at,
+        }
+    }
+
+    /// What is wrong.
     #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        self.code
+    pub const fn kind(&self) -> ErrorKind {
+        self.kind
+    }
+
+    /// The parser's own word for what is wrong, where it has one: PHP's has,
+    /// such as `unclosed-delimiter`. Another version of the parser may have
+    /// another.
+    #[must_use]
+    pub const fn parser_code(&self) -> Option<&'static str> {
+        self.parser
     }
 
     /// Why.

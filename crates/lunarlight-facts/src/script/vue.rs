@@ -12,13 +12,10 @@ use oxc_parser::Parser;
 use oxc_span::SourceType;
 
 use super::element::quoted;
-use super::{Dialect, Reader, SYNTAX};
+use super::{Dialect, Reader};
 use crate::markup::{Attribute, Tag, opening};
 use crate::place::Place;
-use crate::{Argument, CallKind, CommentKind, Error, Kind, Position, Reason, Value};
-
-/// The code of a block in a language that is not read.
-const LANGUAGE: &str = "unknown-language";
+use crate::{Argument, CallKind, CommentKind, Error, ErrorKind, Kind, Position, Reason, Value};
 
 impl<'source> Reader<'source, '_> {
     /// Reads a component.
@@ -65,11 +62,9 @@ impl<'source> Reader<'source, '_> {
 
     /// Keeps that the block before `at` is in a language that is not read.
     fn unknown(&mut self, at: usize) {
-        self.facts.errors.push(Error {
-            code: LANGUAGE,
-            reason: Reason::Language,
-            at: self.lines.locate(at..at),
-        });
+        let at = self.lines.locate(at..at);
+        let error = Error::new(ErrorKind::UnknownLanguage, Reason::Language, at);
+        self.facts.errors.push(error);
     }
 
     /// Where the block called `name` ends, whose inside starts at `start`.
@@ -237,11 +232,8 @@ impl<'source> Reader<'source, '_> {
                 nothing
             }
             Err(_) => {
-                self.facts.errors.push(Error {
-                    code: SYNTAX,
-                    reason: Reason::Expression,
-                    at: nothing.at,
-                });
+                let error = Error::new(ErrorKind::Syntax, Reason::Expression, nothing.at);
+                self.facts.errors.push(error);
                 nothing
             }
         }
@@ -326,11 +318,9 @@ impl<'source> Reader<'source, '_> {
     /// Keeps that what starts at `start` does not end, and answers the end of
     /// the source.
     fn unclosed(&mut self, start: usize) -> usize {
-        self.facts.errors.push(Error {
-            code: SYNTAX,
-            reason: Reason::Unclosed,
-            at: self.lines.locate(start..start),
-        });
+        let at = self.lines.locate(start..start);
+        let error = Error::new(ErrorKind::Syntax, Reason::Unclosed, at);
+        self.facts.errors.push(error);
         self.source.len()
     }
 }
