@@ -52,7 +52,12 @@ namespace Lunarlight\OAuth {
          */
         case Refused = 'refused';
 
-        /** The service asked to be asked again later: `429` or `503`. */
+        /**
+         * The service's rate limit was reached, and it takes no more requests for a while: `429`.
+         */
+        case RateLimited = 'rate_limited';
+
+        /** The service cannot answer now, and asked to be asked again later: `503`. */
         case Busy = 'busy';
 
         /** The answer is longer than is read, or was dropped for being so. */
@@ -130,8 +135,8 @@ namespace Lunarlight\OAuth {
         public readonly ?int $number;
 
         /**
-         * How many milliseconds a busy service asked to be left alone, by its `Retry-After`, where
-         * it said.
+         * How many milliseconds a service that is busy, or whose rate limit was reached, asked to
+         * be left alone, by its `Retry-After`, where it said.
          */
         public readonly ?int $retryAfter;
 

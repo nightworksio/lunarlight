@@ -499,23 +499,30 @@ final class OAuthClassesTest extends TestCase
      */
     public function testARefusalNamesItsCodeAndItsWait(): void
     {
-        $busy = new Response(429, Headers::received([['Retry-After', '2']]), '{"error":"slow_down"}');
-        $refused = Printing::thrown(static fn(): mixed => Token::read($busy));
+        $limited = new Response(429, Headers::received([['Retry-After', '2']]), '{"error":"slow_down"}');
+        $refused = Printing::thrown(static fn(): mixed => Token::read($limited));
         self::assertInstanceOf(OAuthError::class, $refused);
         self::assertSame(
-            [Reason::Busy, 'busy', 429, 2000, null],
+            [Reason::RateLimited, 'rate_limited', 429, 2000, null],
             [$refused->reason, $refused->kind(), $refused->status, $refused->retryAfter, $refused->fault],
         );
-        self::assertSame('the service asked to be asked again later, status 429, for 2s', $refused->getMessage());
+        self::assertSame("the service's rate limit was reached, status 429, for 2s", $refused->getMessage());
         $said = $refused->said();
-        self::assertSame(['oauth.part.wait', 'oauth.part.status', 'oauth.reason.busy'], Said::ids($said));
+        self::assertSame(['oauth.part.wait', 'oauth.part.status', 'oauth.reason.rate_limited'], Said::ids($said));
         $written = json_encode($said, JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString('slow_down', $written, 'the code the service named it by is private');
         $code = Code::declare('ACME-2', 503, 'Busy', 'Ask again later.', 'https://acme.example/errors');
         $problem = $refused->explain($code);
         self::assertSame(
-            ['The OAuth service asked to be asked again later.', 'No token was given this time.', null],
+            ['The rate limit of the OAuth service was reached.', 'No token was given this time.', null],
             [$problem->what, $problem->means, $problem->detail()],
+        );
+        $busy = new Response(503, Headers::received([]), '');
+        $refused = Printing::thrown(static fn(): mixed => Token::read($busy));
+        self::assertInstanceOf(OAuthError::class, $refused);
+        self::assertSame(
+            [Reason::Busy, 'busy', 503, null],
+            [$refused->reason, $refused->kind(), $refused->status, $refused->retryAfter],
         );
     }
 
