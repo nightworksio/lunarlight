@@ -122,16 +122,7 @@ function compress(hash: DataView, bytes: Uint8Array, block: number): void {
         const first = (h + s1 + choice + k + word(t)) | 0;
         const s0 = turned32(a, 32 - 2) ^ turned32(a, 32 - 13) ^ turned32(a, 32 - 22);
         const majority = (a & b) ^ (a & c) ^ (b & c);
-        [h, g, f, e, d, c, b, a] = [
-            g,
-            f,
-            e,
-            (d + first) | 0,
-            c,
-            b,
-            a,
-            (first + s0 + majority) | 0,
-        ];
+        [h, g, f, e, d, c, b, a] = [g, f, e, (d + first) | 0, c, b, a, (first + s0 + majority) | 0];
     }
     [a, b, c, d, e, f, g, h].forEach((added, at) => {
         hash.setUint32(at * 4, hash.getUint32(at * 4) + added);
