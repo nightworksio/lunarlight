@@ -131,6 +131,26 @@ fn a_file_is_made_new_where_there_is_no_link_and_what_is_there_is_left() {
     assert_eq!(reason(refused), FilesErrorKind::Refused);
 }
 
+/// Windows says so of a directory, where others say that the name is taken.
+#[test]
+fn a_name_that_is_denied_where_something_stands_is_taken() {
+    let (_dir, root, _elsewhere) = project("looked-create-denied");
+    std::fs::create_dir(root.join("config/claim")).unwrap();
+    let create = |at: &Path| {
+        if at.ends_with("claim") {
+            denied()
+        } else {
+            (SYSTEM.create)(at)
+        }
+    };
+    let calls = Calls {
+        create: &create,
+        ..BARE
+    };
+    assert_eq!(created_through(&root, &calls), Ok(false));
+    assert_eq!(names(&root.join("config")), ["claim", "kept.json"]);
+}
+
 #[test]
 fn a_name_that_cannot_be_taken_or_moved_over_is_refused_and_leaves_nothing() {
     let (_dir, root, _elsewhere) = project("looked-create-refused-late");
