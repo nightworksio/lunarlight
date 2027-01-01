@@ -22,6 +22,9 @@ first. So a crate's texts are in one place, its catalog: the directory
 - `check_translation` finds the same of one message in another
   language, a `Translated` held to its `Entry`, with no catalog
   around it: for the page a translator writes on.
+- `agreed` holds several catalogs to one another: one English text is
+  put into a language one way in all of them, but for a pair a catalog
+  keeps `Apart` on purpose.
 - `source_of` is what a translation names the English it was made from
   by, so that one made from older words is found.
 
