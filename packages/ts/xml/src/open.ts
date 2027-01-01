@@ -187,7 +187,7 @@ export class Elements {
      */
     foreign(written: string): number {
         const index = Math.max(this.named('svg', written), this.named('math', written));
-        const open = this.#open[index];
-        return open !== undefined && open.innermost.html === this.html() ? index : -1;
+        // Where neither is open the index is -1, whatever is compared.
+        return this.#open[index]?.innermost.html === this.html() ? index : -1;
     }
 }
