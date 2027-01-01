@@ -117,6 +117,35 @@ try {
     }
     check(`the lines of work nothing waits for: ${lines}`, `${lines}` === "0,0,1,0");
 
+    // In an isolate of a Worker, a request that misses too many of its own beats is taken to
+    // be cut, and let go of: a call of a Durable Object, whose timers wait while it reads its
+    // storage, may miss many more than another. A beat is a timer of 250 ms, which never goes
+    // off here for the first of two requests, and after 10 ms for the second: the first misses
+    // some forty of them while its work takes half a second.
+    const { setTimeout: timing } = globalThis;
+    const unheard = async (given) => {
+      let beats = false;
+      globalThis.WebSocketPair = class {};
+      globalThis.setTimeout = (then, after, ...rest) => {
+        if (after !== 250) return timing(then, after, ...rest);
+        return beats ? timing(then, 10) : undefined;
+      };
+      const waitUntil = (work) => void work.catch(() => {});
+      const slow = (given) => served.fetch(new Request("http://localhost/slow"), { ...given, waitUntil });
+      try {
+        const first = slow(given).then(({ status }) => status);
+        await sleep(50);
+        beats = true;
+        await slow({ object: true });
+        return await Promise.race([first, sleep(1_000, "let go of")]);
+      } finally {
+        globalThis.setTimeout = timing;
+        delete globalThis.WebSocketPair;
+      }
+    };
+    const heard = [await unheard({}), await unheard({ object: true })];
+    check(`a request whose beats stop, and a call of an object's: ${heard}`, `${heard}` === "let go of,200");
+
     // The ports handed in.
     const get = (path) => send({ method: "GET", path, headers: [["host", "localhost"]], body: "" });
     const region = await get("/region");
