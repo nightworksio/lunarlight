@@ -62,10 +62,16 @@ pub enum Carried {
 pub(crate) fn isatap(address: Ipv6Addr) -> Option<Ipv4Addr> {
     match address.segments() {
         [_, _, _, _, ISATAP_LOCAL | ISATAP_GLOBAL, ISATAP, high, low] => {
-            Some(Ipv4Addr::from_bits(u32::from(high) << 16 | u32::from(low)))
+            Some(pair(high, low))
         }
         _ => None,
     }
+}
+
+/// The IPv4 address two segments hold, its high half in the first.
+fn pair(high: u16, low: u16) -> Ipv4Addr {
+    let ([first, second], [third, fourth]) = (high.to_be_bytes(), low.to_be_bytes());
+    Ipv4Addr::new(first, second, third, fourth)
 }
 
 impl Carried {
@@ -74,10 +80,6 @@ impl Carried {
     /// before ISATAP, whose identifier may sit under any of them.
     #[must_use]
     pub fn of(address: Ipv6Addr) -> Option<Self> {
-        // The high half shifted past the low one: their sum is the bits of
-        // both, and its mutants change them, where a `|` read as `^` would not.
-        let pair =
-            |high: u16, low: u16| Ipv4Addr::from_bits((u32::from(high) << 16) + u32::from(low));
         Some(match address.segments() {
             [0, 0, 0, 0, 0, 0xffff, high, low] => Self::Mapped(pair(high, low)),
             [0, 0, 0, 0, 0, 0, 0, 0 | 1] => return None,
