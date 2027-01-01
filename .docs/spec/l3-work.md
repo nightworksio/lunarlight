@@ -577,6 +577,13 @@ those that come in, and signs these.
   `OnFailure` unless told. A manager that has no way to do one of them has
   it refused `unsaid`: a task takes no variable, no output, no
   `Restart::Always` and no account but Windows' two service accounts.
+- **Every so long.** `Daemon::every` runs the program at once and then again
+  after a whole number of seconds, a minute to 31 days: by a unit and the
+  timer `systemd::timer` writes, by launchd's `StartInterval`, and by a task's
+  repeated trigger. A turn that comes while the last still runs is left out.
+  It and a `Restart` are two answers to one question, so the last said holds.
+- **Time to stop.** `Daemon::stops_within` gives the program 1 to 90 seconds
+  to end before it is killed. A task has no such time and refuses it `unsaid`.
 - **Written.** `systemd::unit`, `launchd::property_list` and `task::task`
   are functions that reach nothing. Each argument reaches the program as it
   is: a unit quotes it and doubles `%` and `$`, a property list escapes XML,
@@ -590,6 +597,9 @@ those that come in, and signs these.
   link, a package's unit in another directory, a job launchd read from
   another file. A file changed by hand is refused `changed` unless
   `replacing_changes` says otherwise.
+- **Adopted.** `Installer::adopting` names a definition without a mark as the
+  caller's, by its name and a line it holds. That one alone is replaced and
+  removed as the owner's; the same name without that line stays `foreign`.
 - **Installed.** The definition is made only where nothing stands, or
   written over the owner's own; the manager reads it and starts the program.
   One that is there as it is said is left running, and started where it does
@@ -631,7 +641,8 @@ those that come in, and signs these.
 - **What the file says.** `Record` is text of six lines: `lunarlight-claim
   1`, `state`, `beat`, `lifetime-ms`, `presence` and `holder`. It is read
   within 1024 bytes, to the byte as it is written. Any other file at a
-  number is refused `foreign`, and neither written nor removed.
+  number is refused `foreign`, and neither written nor removed. An empty file
+  is nobody's claim: its number is passed, and the next holder takes it away.
 - **Who is gone.** The host is asked first, through `Presence`: a holder
   that lives keeps its claim however silent it is, and one that is gone
   loses it at once. Where the host cannot say, `Watch` judges by silence: a
@@ -654,6 +665,10 @@ those that come in, and signs these.
   after two renewals in a row that fail. The timer counts a lifetime from
   each renewal, and the work ends with it as `late` where none is heard, a
   write that never answers and one that holds the thread among them.
+- **Taken from the living.** `seize` takes a claim from a holder that lives,
+  for a person who says so, and only under the `Fence` they saw it held by:
+  where another holds it since, it answers `Busy`. The holder finds out as it
+  renews, looks or lets go, and `during` drops its work.
 - **Letting go.** `release` takes the `Held` only the holder has, and leaves
   its file as `free`, which keeps the number. A `Held` that is dropped is
   gone without a word.
@@ -666,8 +681,9 @@ those that come in, and signs these.
   name, and one of another machine, one that is not there and one on a file
   system whose locks hold nobody off are unknown.
 - On a network disk the claim is as good as the step that makes a file only
-  where none is. `files-std` refuses where the file system has none, as NFS
-  under Linux, so the claim is refused there and never held twice.
+  where none is. On NFS under Linux `files-std` makes it by a hard link, which
+  the server decides, and sees by the file itself whether a link whose answer
+  was lost was made.
 - What each refusal says is a message of the crate's catalog. A file's path
   and a host's words are private in it.
 - Vectors under `vectors/claim/`, fuzz target `claim_read`. `testkit`'s

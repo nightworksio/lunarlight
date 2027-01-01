@@ -11,11 +11,29 @@ written form are in [L1 formats](l1-formats.md).
   stranger packed is known whole before any of it is written. Nothing
   touches a disk: bytes go in and entries come out.
 - `read` reads an archive into its entries, in order, within `Limits`.
-  An `Entry` has its path, its `EntryKind`, its mode as twelve bits, its
-  size and its bytes, borrowed from the archive. POSIX ustar with its
+  An `Entry` has its `Head` and its bytes, borrowed from the archive. A
+  `Head` has the path, the `EntryKind`, the mode as twelve bits, the
+  `Owner`, the `Time` it was last changed and the size. POSIX ustar with its
   prefix, GNU tar's format and the first tar's are read, with pax
-  records for `path` and `size` and GNU's long names. A pax path is read
+  records for `path`, `size`, `uid`, `gid` and `mtime` and GNU's long names. A pax path is read
   before a GNU long name, and a global pax header names no entry.
+- An `Unpacker` reads an archive in pieces: `push` takes a piece and answers
+  each `Part` of it, an entry's `Head` or bytes the entry holds, borrowed from
+  the piece, and `finish` holds that the archive ended. It keeps less than a
+  block, or what one header says more of an entry, and nothing of an entry.
+- `read` and the `Unpacker` hand their blocks to one reading, so their
+  entries are the same, and so is a refusal, its kind and its header, wherever
+  the archive was cut. The vectors and `tar_read` read every archive both ways.
+- A stream cannot be refused before its first entry is answered, so what is
+  made of one is kept aside until `finish`.
+- An owner is two numbers, and the names beside them are not read. A time is
+  whole seconds from 1970, either way, and billionths after them. One that is
+  no number refuses nothing: it is told as none, or as the header's where a
+  pax record holds it.
+- A name is text, unless `Limits::names` asks for `Names::Bytes`, for an
+  archive that gives back what a Unix disk held. `Head::path` answers nothing
+  for one that is no text and `path_bytes` its bytes. It is held to every
+  other rule of a path.
 - A path is relative and parted by `/`. One that is absolute, names a
   drive, holds `..`, a `\` or a NUL, is no UTF-8 or names nothing is
   refused: the rule of `glob`'s `stays_below`. Its empty and `.`
@@ -34,20 +52,26 @@ written form are in [L1 formats](l1-formats.md).
   pax header or a long name no entry follows, is refused as `truncated`.
 - `Limits` bound the entries (65 536), the bytes of one entry and of all
   together (a gibibyte each, a pax header's and a long name's counted),
-  a path's bytes (4096) and its depth (64). A size is held to its limit
-  before its bytes are looked for.
+  a path's bytes (4096), its depth (64) and the bytes of one header that says
+  more of an entry (a mebibyte), which a stream holds whole. A size is held
+  to its limit before its bytes are looked for.
 - A refusal is an `Error`, `lines`' `ByteRefusal`, of a `Kind` and at
   `at()` the number of the header it was found at, counted from 1: `too_many_entries`, `entry_too_large`,
   `too_large`, `path_too_long`, `too_deep`, `absolute`, `parent`,
   `backslash`, `nul`, `empty_path`, `not_text`, `checksum`, `header`,
-  `truncated` and `unsupported`. A sparse file, and a type of entry of a
+  `truncated`, `unsupported` and, as an archive is written, `wrong_size`. A sparse file, and a type of entry of a
   writer's own, are `unsupported`.
 - `write` writes entries as a ustar archive that `read` reads as them
-  again: a directory named with a `/` at its end, a name longer than a
-  header's 100 bytes in a pax record before its entry, no owner and no
-  time, so the same entries are the same bytes. `Entry::file` and
+  again: a directory named with a `/` at its end, and in a pax record before
+  its entry what a header does not hold: a name longer than 100 bytes, an
+  owner past seven octal digits, a time that is before 1970 or not whole. An
+  entry is root's and of 1970 unless it is said, so the same entries are the
+  same bytes. `Entry::file` and
   `Entry::of` make an entry to write, its path held to the same rule. A
   link is written with no target.
+- A `Packer` writes the same bytes in pieces: `entry` takes a `Head` that says
+  its size, `push` its bytes and `finish` ends the archive. An entry given
+  more bytes than it says, or fewer, is refused as `wrong_size`.
 - An `Error` holds nothing of the archive, and an `Entry` prints its
   kind, its mode and its size, never its path or its bytes.
   The error explains itself behind `problem`. Vectors under

@@ -284,6 +284,12 @@ Each definition carries your mark. A file, a unit of a package or a task
 that does not is left as it is, and so is one of yours that somebody changed
 by hand, unless you say otherwise.
 
+A definition you wrote before you used this crate has no mark.
+`Installer::adopting` names it as yours, by its name and a line it holds.
+
+`Daemon::every` runs a program that ends every so long, and
+`Daemon::stops_within` says how long it may take to stop.
+
 That a program comes back after a restart, with the machine or at the next
 sign-in, is not proven: the definition asks for it, and no test restarts a
 machine. Try it on yours before you rely on it. CI has Windows alone
