@@ -666,16 +666,12 @@ impl Found<'_> {
         }
     }
 
-    /// Keeps the firings of `alarms`, the alarms of the event `occurrence`
-    /// is a time of, that are set from its start or its end, and says
-    /// whether more may be tried: once none may, no later occurrence is
-    /// tried either.
-    fn relative(&mut self, occurrence: &Occurrence, alarms: &[Arc<Alarm>]) -> bool {
+    /// Keeps the firings of `alarms`, those of the event `occurrence` is a
+    /// time of that are set from its start or its end, and says whether more
+    /// may be tried: once none may, no later occurrence is tried either.
+    fn relative(&mut self, occurrence: &Occurrence, alarms: &[FromTime]) -> bool {
         let event = occurrence.shared();
-        for (index, alarm) in alarms.iter().enumerate() {
-            let Trigger::Relative { offset, related } = alarm.trigger() else {
-                continue;
-            };
+        for (index, alarm, offset, related) in alarms {
             if !self.tries() {
                 return false;
             }
@@ -685,34 +681,69 @@ impl Found<'_> {
             };
             if let Some(first) = shifted(occurrence.zone(), base, *offset, 1) {
                 let zone = occurrence.zone();
-                self.repeats((event, Some(occurrence)), (index, alarm), first, zone);
+                self.repeats((event, Some(occurrence)), (*index, alarm), first, zone);
             }
         }
         true
     }
 
-    /// Keeps the firings of `alarms`, the alarms of `event`, that are set
-    /// at an instant, read in `utc`.
-    fn absolute(&mut self, event: &Arc<Event>, alarms: &[Arc<Alarm>], utc: &Zone) {
-        for (index, alarm) in alarms.iter().enumerate() {
-            if let Trigger::At(at) = alarm.trigger() {
-                self.repeats((event, None), (index, alarm), *at, utc);
-            }
+    /// Keeps the firings of `alarms`, those of `event` that are set at an
+    /// instant, read in `utc`.
+    fn absolute(&mut self, event: &Arc<Event>, alarms: &[AtMoment], utc: &Zone) {
+        for (index, alarm, at) in alarms {
+            self.repeats((event, None), (*index, alarm), *at, utc);
         }
     }
 }
 
-/// Each event's alarms, shared, by the event they are of: copied once for
-/// all the times of the event and all their firings.
+/// An alarm set from a time of its event: which of the event's it is, how
+/// far from the time, and from which end of it.
+type FromTime = (usize, Arc<Alarm>, Duration, Related);
+
+/// An alarm set at an instant: which of its event's it is, and the instant.
+type AtMoment = (usize, Arc<Alarm>, Timestamp);
+
+/// An event's alarms, those set from a time of it apart from those set at
+/// an instant.
+///
+/// An event may have ten thousand times and as many alarms as its file has
+/// components, and one set at an instant fires whatever the times are. So
+/// each time looks at the first alone: to pass the others over at each time
+/// would be work the instants tried do not count.
+#[derive(Debug, Default, PartialEq)]
+struct Apart {
+    from_a_time: Vec<FromTime>,
+    at_a_moment: Vec<AtMoment>,
+}
+
+impl Apart {
+    /// The alarms of `event`, each copied once.
+    fn of(event: &Event) -> Self {
+        let mut apart = Self::default();
+        for (index, alarm) in event.alarms().iter().enumerate() {
+            let shared = Arc::new(alarm.clone());
+            match alarm.trigger() {
+                Trigger::Relative { offset, related } => {
+                    apart.from_a_time.push((index, shared, *offset, *related));
+                }
+                Trigger::At(at) => apart.at_a_moment.push((index, shared, *at)),
+            }
+        }
+        apart
+    }
+}
+
+/// Each event's alarms, by the event they are of: taken apart once for all
+/// the times of the event and all their firings.
 #[derive(Default)]
-struct Shared(BTreeMap<*const Event, Vec<Arc<Alarm>>>);
+struct Shared(BTreeMap<*const Event, Apart>);
 
 impl Shared {
-    /// The alarms of `event`, shared.
-    fn of(&mut self, event: &Arc<Event>) -> &[Arc<Alarm>] {
+    /// The alarms of `event`.
+    fn of(&mut self, event: &Arc<Event>) -> &Apart {
         self.0
             .entry(Arc::as_ptr(event))
-            .or_insert_with(|| event.alarms().iter().cloned().map(Arc::new).collect())
+            .or_insert_with(|| Apart::of(event))
     }
 }
 
@@ -764,7 +795,7 @@ pub(crate) fn fired(
     let cancelled = |event: &Event| event.status() == Some(Status::Cancelled);
     for occurrence in expansion.occurrences() {
         let event = occurrence.shared();
-        if !cancelled(event) && !found.relative(occurrence, shared.of(event)) {
+        if !cancelled(event) && !found.relative(occurrence, &shared.of(event).from_a_time) {
             break;
         }
     }
@@ -773,7 +804,7 @@ pub(crate) fn fired(
     // repeats each looks at are tried.
     let utc = Zone::Database(TimeZone::UTC);
     for event in events.iter().filter(|event| !cancelled(event)) {
-        found.absolute(event, shared.of(event), &utc);
+        found.absolute(event, &shared.of(event).at_a_moment, &utc);
     }
     let mut fired: Vec<Firing> = found.kept.into_values().collect();
     let cut_short = expansion.cut_short() || fired.len() > MOST_FIRINGS || found.spent;
