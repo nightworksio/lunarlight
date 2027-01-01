@@ -929,6 +929,42 @@ fn run_of(event: Event) -> WorkflowRun {
 }
 
 #[test]
+fn a_run_says_when_it_stopped_once_it_has() {
+    let at = "2026-01-01T00:05:00Z";
+    let of = |forge, name: &str, status: &str| {
+        let body = match forge {
+            Forge::GitLab => json!({
+                "object_attributes": { "id": 1, "status": status, "finished_at": at },
+                "project": { "path_with_namespace": "g/a" },
+            }),
+            Forge::Forgejo if name != "workflow_run" => json!({
+                "run": {
+                    "id": 1, "status": status, "stopped": at, "updated": "2026-01-01T00:06:00Z",
+                    "repository": { "full_name": "acme/app" },
+                },
+            }),
+            _ => json!({
+                "workflow_run": {
+                    "id": 1, "status": status, "completed_at": at,
+                    "conclusion": (status == "completed").then_some("success"),
+                },
+                "repository": { "full_name": "acme/app" },
+            }),
+        };
+        run_of(read(forge, name, &body))
+    };
+    for (forge, name, stopped, running) in [
+        (Forge::GitLab, "Pipeline Hook", "failed", "running"),
+        (Forge::Forgejo, "action_run_failure", "failure", "running"),
+        (Forge::Forgejo, "workflow_run", "completed", "in_progress"),
+    ] {
+        let run = of(forge, name, stopped);
+        assert_eq!(run.stopped().map(|at| at.to_string()).as_deref(), Some(at));
+        assert_eq!(of(forge, name, running).stopped(), None, "{name}");
+    }
+}
+
+#[test]
 fn a_run_is_read_as_each_forge_describes_one() {
     let hub = |forge: Forge, status: &str, conclusion: Option<&str>| {
         let body = json!({
