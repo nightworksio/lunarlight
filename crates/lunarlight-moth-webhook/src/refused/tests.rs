@@ -19,6 +19,7 @@ fn a_delivery_not_verified_is_answered_by_why_and_says_it_in_its_log_alone() {
     ] {
         let unverified = Unverified::from(refused.clone());
         assert_eq!(unverified.refused(), &refused);
+        assert_eq!(unverified.kind(), "unverified");
         assert_eq!(unverified.status().as_u16(), status, "{unverified:?}");
         let refusal = Refusal::from(unverified);
         assert_eq!(refusal.kind(), "unverified");

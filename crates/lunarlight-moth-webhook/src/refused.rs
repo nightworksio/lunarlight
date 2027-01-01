@@ -24,6 +24,13 @@ impl Unverified {
     /// Its kind, in `snake_case`: what a caller matches on.
     pub const KIND: &str = "unverified";
 
+    /// Its kind, [`KIND`](Self::KIND), the same in every language. Why it was
+    /// refused is the kind of [`refused`](Self::refused).
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        Self::KIND
+    }
+
     /// Why, as `lunarlight-webhook` says it.
     #[must_use]
     pub const fn refused(&self) -> &Refused {

@@ -724,7 +724,8 @@ does not start on another.
 `app.run_webhooks::<Hooks>`: their tables are made as it starts, what is due
 is sent from the scheduled job `webhooks`, and a handler that writes one
 takes them as `Sending`, a part of the context, so nothing is put beside a
-request for them.
+request for them. The start and the job ask them through the port `Sends`,
+whose `DynSends` is for an application that chooses them as it starts.
 
 How each is signed, where it may be sent, how often it is tried and when a
 subscriber is switched off is [`webhook-sender`](l3-work.md)'s, a component
