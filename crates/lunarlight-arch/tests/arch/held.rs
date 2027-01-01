@@ -138,7 +138,8 @@ fn every_open_finding_is_still_found() {
 
 /// SPEC 2.4: an application takes each feature crate of Moth without the
 /// others. The ranks let one name another a rank below it, and none does,
-/// for its tests either.
+/// for its tests either. Moth's test doubles are no such crate: no
+/// application ships them, and their tests sign in through `moth-auth`.
 #[test]
 fn none_of_moth_s_feature_crates_names_another() {
     let feature = |name: &str| {
@@ -146,6 +147,7 @@ fn none_of_moth_s_feature_crates_names_another() {
             .rows
             .iter()
             .any(|row| row.name == name && row.layer == Layer::MothFeatures)
+            && !TABLE.dev_only.contains(&name)
     };
     let workspace = workspace();
     let mut edges: Vec<(&str, &str)> = workspace
