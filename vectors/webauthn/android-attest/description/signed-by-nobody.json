@@ -1,0 +1,30 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/description/signed-by-nobody",
+  "input": {
+    "chain": [
+      "MIICPTCCAeSgAwIBAgICEAEwCgYIKoZIzj0EAwIwPjEfMB0GA1UEAwwWQW5kcm9pZCBrZXkgdmVjdG9ycyBDQTEbMBkGA1UECgwSTHVuYXJsaWdodCB2ZWN0b3JzMB4XDTI3MDEwMTAwMDAwMFoXDTI3MDIwMTAwMDAwMFowHzEdMBsGA1UEAwwUQW5kcm9pZCBLZXlzdG9yZSBLZXkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARJni60_jHRNB-uPBH-SWztixxQ83grPjyg_OPMH3THazUZHkpSVkvhIrLpfD3Yni1-MPch9Cv6ynC6X9luwOAso4HwMIHtMA4GA1UdDwEB_wQEAwIHgDCB2gYKKwYBBAHWeQIBEQSByzCByAICAMgKAQECAgDICgEBBBB2ZWN0b3IgY2hhbGxlbmdlBAAwRL-FRUAEPjA8MRYwFAQPY29tLmV4YW1wbGUuYXBwAgEqMSIEIIE6XCtxDDETXkDS5F0WSl-OLBaysKAkMlV-GxtxCzCtMF6hBTEDAgECv4U-AwIBAL-FQEwwSgQg-UT-a_dANwPZbFgCQWtCUlJMtKDdI4AgI7Z0rky64j4BAf8KAQAEILQQg66-gVAkb_FCZS1SF1PkuRQMWOcW7Rs6HyT-UEO5MAoGCCqGSM49BAMCA0cAMEQCIDLMtxXs37Vv1eGioKYoyrWUyZmCH4gKRBH1MeP0PvS5AiAFTzkJoF_Foi-Ih_1plI0fmLsOdtfWXxTGqQF9mdSSpw",
+      "MIIBsTCCAVagAwIBAgICAqUwCgYIKoZIzj0EAwIwQDEhMB8GA1UEAwwYQW5kcm9pZCBrZXkgdmVjdG9ycyByb290MRswGQYDVQQKDBJMdW5hcmxpZ2h0IHZlY3RvcnMwHhcNMjYwMTAxMDAwMDAwWhcNMzYwMTAxMDAwMDAwWjA-MR8wHQYDVQQDDBZBbmRyb2lkIGtleSB2ZWN0b3JzIENBMRswGQYDVQQKDBJMdW5hcmxpZ2h0IHZlY3RvcnMwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQ7kjrrKBcTMf0aXscnCaXFvDAWGM9Q2P6FohgQlR6I3BX69vDfY_P4NaFXKlhqYzQ6RVcfjogi_XRan86S2WoCo0IwQDAPBgNVHRMBAf8EBTADAQH_MA4GA1UdDwEB_wQEAwIBBjAdBgNVHQ4EFgQUCd7nTXVCHKsOOt6oRQ5MhID61SgwCgYIKoZIzj0EAwIDSQAwRgIhAKBIrlX9Eqnviu8XO1wv_OJhNBKocJLqCVdGrvKux-OJAiEApKwjWWBh4918VTB1cEU4c4mrVOw9AQ_h5svtEV3W1AM"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "challenge": "dmVjdG9yIGNoYWxsZW5nZQ",
+      "attestation_level": "trusted_environment",
+      "key_level": "trusted_environment",
+      "hardware_origin": "generated",
+      "software_origin": null,
+      "for_all_applications": false,
+      "booted_verified": true,
+      "packages": [
+        {
+          "name": "com.example.app",
+          "version": "42"
+        }
+      ],
+      "signers": [
+        "gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0"
+      ]
+    }
+  }
+}

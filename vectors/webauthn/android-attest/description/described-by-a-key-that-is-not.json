@@ -1,0 +1,30 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/description/described-by-a-key-that-is-not",
+  "input": {
+    "chain": [
+      "MIICHzCCAcWgAwIBAgICEQMwCgYIKoZIzj0EAwIwHzEdMBsGA1UEAwwUQW5kcm9pZCBLZXlzdG9yZSBLZXkwHhcNMjcwMTAxMDAwMDAwWhcNMjcwMjAxMDAwMDAwWjAfMR0wGwYDVQQDDBRBbmRyb2lkIEtleXN0b3JlIEtleTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABEmeLrT-MdE0H648Ef5JbO2LHFDzeCs-PKD848wfdMdrNRkeSlJWS-Eisul8PdieLX4w9yH0K_rKcLpf2W7A4CyjgfAwge0wDgYDVR0PAQH_BAQDAgeAMIHaBgorBgEEAdZ5AgERBIHLMIHIAgIAyAoBAQICAMgKAQEEEHZlY3RvciBjaGFsbGVuZ2UEADBEv4VFQAQ-MDwxFjAUBA9jb20uZXhhbXBsZS5hcHACASoxIgQggTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0wXqEFMQMCAQK_hT4DAgEAv4VATDBKBCD5RP5r90A3A9lsWAJBa0JSUky0oN0jgCAjtnSuTLriPgEB_woBAAQgtBCDrr6BUCRv8UJlLVIXU-S5FAxY5xbtGzofJP5QQ7kwCgYIKoZIzj0EAwIDSAAwRQIhAIoGFVhuX4BmLvRY-6vc0uCBjGUvC4Yvrua60r3eprxiAiB0qqJPeSz7CW2DIm0jRJa6gcioIVEs2rELjV1GVn2dwQ",
+      "MIIBeTCCAR-gAwIBAgICEQIwCgYIKoZIzj0EAwIwRzEoMCYGA1UEAwwfQW5kcm9pZCBhdHRlc3Qga2V5IHZlY3RvcnMgcm9vdDEbMBkGA1UECgwSTHVuYXJsaWdodCB2ZWN0b3JzMB4XDTI3MDEwMTAwMDAwMFoXDTI3MDIwMTAwMDAwMFowHzEdMBsGA1UEAwwUQW5kcm9pZCBLZXlzdG9yZSBLZXkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQZYeNkPbVD80J_-d_lDjZbUtu1pRi7ZCiaTwuVgtj1suHaSLAVEmJbJLjv0tN6r3lvJVzH8BUiIM19wwrhg0vvoyMwITAPBgNVHRMBAf8EBTADAQH_MA4GA1UdDwEB_wQEAwIBBjAKBggqhkjOPQQDAgNIADBFAiEA_-GjmqRHLfXUDKs6xf9DmQL1pvtlRy2EAZZz0WXyavkCIHLSYPs6TN44coyLOg_AeOxzMj3NycI6pQe3hDrQF8yU"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "challenge": "dmVjdG9yIGNoYWxsZW5nZQ",
+      "attestation_level": "trusted_environment",
+      "key_level": "trusted_environment",
+      "hardware_origin": "generated",
+      "software_origin": null,
+      "for_all_applications": false,
+      "booted_verified": true,
+      "packages": [
+        {
+          "name": "com.example.app",
+          "version": "42"
+        }
+      ],
+      "signers": [
+        "gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0"
+      ]
+    }
+  }
+}

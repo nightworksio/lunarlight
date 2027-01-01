@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/description/empty",
+  "input": {
+    "chain": []
+  },
+  "expect": {
+    "error": "key_description"
+  }
+}
