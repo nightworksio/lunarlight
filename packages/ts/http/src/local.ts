@@ -52,9 +52,21 @@ export class NotHere extends Error {
     }
 }
 
+/** The hosts a strict API answers to, as they are written. */
+const STRICT: readonly string[] = ['127.0.0.1', '[::1]'];
+
+/** What a {@link Listening} holds. */
+interface Place {
+    readonly port: number;
+    readonly encrypted: boolean;
+    readonly beyond: boolean;
+    readonly strict: boolean;
+    readonly names: readonly HostName[];
+}
+
 /**
  * Where a local API listens: the port, whether it is served over TLS, whether it is offered past
- * this machine, and the names it answers to besides loopback's.
+ * this machine, the names it answers to besides loopback's, and how strictly it reads those.
  *
  * On this machine alone it answers to loopback's names, `localhost` and any name under it (RFC 6761
  * §6.3), and to any loopback address; offered past this machine, to any address written as one too,
@@ -68,21 +80,15 @@ export class NotHere extends Error {
  * that names neither is one too old to send either.
  */
 export class Listening {
-    readonly #port: number;
-    readonly #encrypted: boolean;
-    readonly #beyond: boolean;
-    readonly #names: readonly HostName[];
+    readonly #place: Place;
 
-    private constructor(
-        port: number,
-        encrypted: boolean,
-        beyond: boolean,
-        names: readonly HostName[],
-    ) {
-        this.#port = port;
-        this.#encrypted = encrypted;
-        this.#beyond = beyond;
-        this.#names = names;
+    private constructor(place: Place) {
+        this.#place = place;
+    }
+
+    /** The same, but for what `changed` says. */
+    #with(changed: Partial<Place>): Listening {
+        return new Listening({ ...this.#place, ...changed });
     }
 
     /**
@@ -94,27 +100,41 @@ export class Listening {
         if (!Number.isInteger(port) || port < 0 || port > 0xffff) {
             throw new RangeError(`${port} is no port`);
         }
-        return new Listening(port, false, false, []);
+        return new Listening({ port, encrypted: false, beyond: false, strict: false, names: [] });
     }
 
     /** Served over TLS, so that a `Host` naming no port names 443. */
     encrypted(): Listening {
-        return new Listening(this.#port, true, this.#beyond, this.#names);
+        return this.#with({ encrypted: true });
     }
 
     /** Offered past this machine, so that a host written as an address answers too. */
     beyond(): Listening {
-        return new Listening(this.#port, this.#encrypted, true, this.#names);
+        return this.#with({ beyond: true });
+    }
+
+    /**
+     * Answering to `127.0.0.1` and `[::1]` alone of this machine's own names and addresses, each as it
+     * is written here: not to `localhost` or a name under it, nor to another loopback address or
+     * another spelling of these two. And a `Host` or an `Origin` that names no port is refused,
+     * whatever its scheme's is.
+     *
+     * A browser leaves the port out where it is its scheme's, 80 or 443, so one reaches an API held
+     * strictly at another port alone. What {@link beyond} and {@link named} add answers still, with
+     * its port.
+     */
+    strictly(): Listening {
+        return this.#with({ strict: true });
     }
 
     /** Answering to `name` too, compared without regard to case or the dot of the root. */
     named(name: HostName): Listening {
-        return new Listening(this.#port, this.#encrypted, this.#beyond, [...this.#names, name]);
+        return this.#with({ names: [...this.#place.names, name] });
     }
 
     /** The port it listens on. */
     port(): number {
-        return this.#port;
+        return this.#place.port;
     }
 
     /**
@@ -143,7 +163,7 @@ export class Listening {
     admitsHost(headers: Headers): void {
         const hosts = headerValues(headers, 'host');
         const [host] = hosts;
-        const fallback = this.#encrypted ? HTTPS_PORT : HTTP_PORT;
+        const fallback = this.#place.encrypted ? HTTPS_PORT : HTTP_PORT;
         if (host === undefined || hosts.length > 1 || !this.#answers(host, fallback)) {
             throw new NotHere('host');
         }
@@ -189,7 +209,10 @@ export class Listening {
         );
     }
 
-    /** Whether `authority` names a host this answers to, at its port, a missing one `fallback`. */
+    /**
+     * Whether `authority` names a host this answers to, at its port, a missing one `fallback`, or
+     * refused where this is strict.
+     */
     #answers(authority: string, fallback: number): boolean {
         let host: string;
         let port: number | undefined;
@@ -198,14 +221,17 @@ export class Listening {
         } catch {
             return false;
         }
-        if ((port ?? fallback) !== this.#port) {
+        const { strict, beyond, names } = this.#place;
+        if ((port ?? (strict ? undefined : fallback)) !== this.#place.port) {
             return false;
         }
         const named = namedBy(host);
         if (named instanceof HostName) {
-            return isLocalhost(named) || this.#names.some((name) => name.same(named));
+            return (!strict && isLocalhost(named)) || names.some((name) => name.same(named));
         }
-        return named !== undefined && (this.#beyond || isLoopback(named));
+        return (
+            named !== undefined && (beyond || (strict ? STRICT.includes(host) : isLoopback(named)))
+        );
     }
 }
 

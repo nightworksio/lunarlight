@@ -683,13 +683,16 @@ function nullable(value: unknown): string | undefined {
  */
 function admits(input: Fields, path: string): unknown {
     fields(input, ['case', 'listening', 'headers']);
-    const place = fields(input['listening'], ['port', 'encrypted', 'beyond', 'names']);
+    const place = fields(input['listening'], ['port', 'encrypted', 'beyond', 'strictly', 'names']);
     let listening = Listening.here(number(place['port']));
     if (place['encrypted'] === true) {
         listening = listening.encrypted();
     }
     if (place['beyond'] === true) {
         listening = listening.beyond();
+    }
+    if (place['strictly'] === true) {
+        listening = listening.strictly();
     }
     for (const name of list(place['names'])) {
         listening = listening.named(HostName.of(text(name)));

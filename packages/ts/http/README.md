@@ -256,7 +256,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   API is refused: loopback's names and addresses answer, any address
   answers beyond this machine, and a port left out is the scheme's. A
   request with no `Origin` is refused as `origin` where its
-  `Sec-Fetch-Site` says `cross-site`.
+  `Sec-Fetch-Site` says `cross-site`. Held `strictly`, `127.0.0.1` and `[::1]`
+  answer alone, as they are written, and the port is always wanted.
   `admitsHost` and `admitsOrigin` ask for one of the two alone, for a
   caller to whom the other is somebody else's to hold.
 - `SecurityHeaders.strict()` is the security headers of an answer: a
