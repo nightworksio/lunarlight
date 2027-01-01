@@ -3,6 +3,7 @@
 //! implementation holds a listing to.
 
 use std::fmt;
+use std::hash::{Hash, Hasher};
 
 use lunarlight_encoding::{decode_hex_lower, encode_hex};
 
@@ -28,6 +29,83 @@ const DEEP: &str = "d";
 /// How a cursor names a listing of one directory alone.
 const SHALLOW: &str = "s";
 
+/// A rule of a caller's for the directories a walk does not go into, such
+/// as every one whose name starts with a dot, which no list of names says.
+///
+/// It is named, and its name stands for it wherever a rule is compared or
+/// summed, as no two closures can be: two rules of one name are taken for
+/// the same one. So a program gives each of its rules a name of its own,
+/// and one that comes to pass over others another name, or a cursor of the
+/// walk before would go on in a walk that names other files.
+///
+/// ```
+/// use lunarlight_files::{PassingRule, Walk};
+///
+/// let built = PassingRule::new("built", &|name| name == "dist" || name.ends_with(".egg-info"));
+/// assert!(built.passes_over("app.egg-info"));
+/// assert!(PassingRule::DOTTED.passes_over(".git"));
+/// let walk = Walk::deep().passing_over(&["node_modules"]).passing_over_by(built);
+/// assert_eq!(walk.passed_over_by(), Some(built));
+/// ```
+#[derive(Clone, Copy)]
+pub struct PassingRule<'a> {
+    name: &'a str,
+    passes: &'a (dyn Fn(&str) -> bool + Sync),
+}
+
+impl<'a> PassingRule<'a> {
+    /// Every directory whose name starts with a dot, as `.git`, `.venv` and
+    /// `.idea` do.
+    pub const DOTTED: PassingRule<'static> = PassingRule {
+        name: "dotted",
+        passes: &|name| name.starts_with('.'),
+    };
+
+    /// The rule `name`, which passes over each directory whose name, as it
+    /// is written and without the path before it, `passes` answers `true`
+    /// for. It answers the same for the same name however often it is asked,
+    /// as each page of a listing asks it anew.
+    #[must_use]
+    pub const fn new(name: &'a str, passes: &'a (dyn Fn(&str) -> bool + Sync)) -> Self {
+        Self { name, passes }
+    }
+
+    /// Its name.
+    #[must_use]
+    pub const fn name(self) -> &'a str {
+        self.name
+    }
+
+    /// Whether it passes over a directory named `name`.
+    #[must_use]
+    pub fn passes_over(self, name: &str) -> bool {
+        (self.passes)(name)
+    }
+}
+
+/// Its name, which is what is told of it.
+impl fmt::Debug for PassingRule<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("PassingRule").field(&self.name).finish()
+    }
+}
+
+/// By name.
+impl PartialEq for PassingRule<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
+}
+
+impl Eq for PassingRule<'_> {}
+
+/// By name, as they are equal by it.
+impl Hash for PassingRule<'_> {
+    fn hash<S: Hasher>(&self, state: &mut S) {
+        self.name.hash(state);
+    }
+}
+
 /// How the files below a directory are listed: however deep or of that
 /// directory alone, within which bounds, and past which directories.
 ///
@@ -35,8 +113,8 @@ const SHALLOW: &str = "s";
 /// sizes has a bound, and what passes one is refused rather than cut
 /// short: a listing cut short is one the caller takes for whole.
 ///
-/// It borrows the names of the directories it passes over, so it stays a
-/// value that is copied, as every bound is: a walk of `node_modules`,
+/// It borrows the names of the directories it passes over, and a rule for
+/// them, so it stays a value that is copied, as every bound is: a walk of `node_modules`,
 /// `vendor` and `.git` names them where they are written once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Walk<'a> {
@@ -45,6 +123,7 @@ pub struct Walk<'a> {
     most: usize,
     page: usize,
     passed: &'a [&'a str],
+    rule: Option<PassingRule<'a>>,
 }
 
 impl<'a> Walk<'a> {
@@ -70,6 +149,7 @@ impl<'a> Walk<'a> {
             most: Self::MOST,
             page: Self::PAGE,
             passed: &[],
+            rule: None,
         }
     }
 
@@ -123,13 +203,25 @@ impl<'a> Walk<'a> {
     /// The names are part of the listing: a cursor is taken only by a
     /// walk that passes over the same ones, in any order.
     #[must_use]
-    pub const fn passing_over<'b>(self, names: &'b [&'b str]) -> Walk<'b> {
-        Walk {
-            deep: self.deep,
-            depth: self.depth,
-            most: self.most,
-            page: self.page,
+    pub const fn passing_over(self, names: &'a [&'a str]) -> Self {
+        Self {
             passed: names,
+            ..self
+        }
+    }
+
+    /// The same, passing over every directory below the one listed that
+    /// `rule` passes over, beside those it [names](Self::passing_over), and
+    /// by the same terms: for what no list of names says, as every directory
+    /// that starts with a dot, which [`PassingRule::DOTTED`] is.
+    ///
+    /// The rule is part of the listing by its name: a cursor is taken only
+    /// by a walk with a rule of the same one.
+    #[must_use]
+    pub const fn passing_over_by(self, rule: PassingRule<'a>) -> Self {
+        Self {
+            rule: Some(rule),
+            ..self
         }
     }
 
@@ -139,9 +231,15 @@ impl<'a> Walk<'a> {
         self.passed
     }
 
+    /// The rule it passes over directories by, where it has one.
+    #[must_use]
+    pub const fn passed_over_by(self) -> Option<PassingRule<'a>> {
+        self.rule
+    }
+
     /// Whether it passes over a directory named `name`.
     fn passes_over(self, name: &str) -> bool {
-        self.passed.contains(&name)
+        self.passed.contains(&name) || self.rule.is_some_and(|rule| rule.passes_over(name))
     }
 
     /// Whether it goes below the directories it meets.
@@ -231,7 +329,7 @@ impl Found {
 /// It ends in a sum of its text, of the directory that is listed, of
 /// what the implementation names its root by: a bucket, a directory of
 /// the host, a branch, and of the names of the directories the walk
-/// passes over. None of those is written in it, so a cursor is taken
+/// passes over and of its rule for them. None of those is written in it, so a cursor is taken
 /// only where it was made, and shows nothing of where that is but a sum
 /// a guess can be held against.
 ///
@@ -622,7 +720,9 @@ impl<'a> Listing<'a> {
     /// What the sum of a cursor is of: its `text`, the root, the
     /// directory listed and each name the walk passes over, in the order
     /// of their bytes and each once, parted from the next by a NUL, which
-    /// neither the text nor a path holds. So a cursor carried to another
+    /// neither the text nor a path holds; and last, where it has a rule, the
+    /// rule's name after a `/`, which no directory's name holds, so that no
+    /// name reads as a rule. So a cursor carried to another
     /// root, another directory or a walk that passes over other names has
     /// another sum than the one it ends in, and one of a walk that passes
     /// over none sums what it would were there no names at all.
@@ -634,9 +734,11 @@ impl<'a> Listing<'a> {
         let mut passed = self.walk.passed_over().to_vec();
         passed.sort_unstable();
         passed.dedup();
+        let rule = self.walk.rule.map(|rule| format!("{STEP}{}", rule.name()));
         let parts: Vec<&str> = [text, self.root.as_str(), directory]
             .into_iter()
             .chain(passed)
+            .chain(rule.as_deref())
             .collect();
         parts.join("\0").into_bytes()
     }
