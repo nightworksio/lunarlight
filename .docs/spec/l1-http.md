@@ -472,8 +472,10 @@ request opens. The other values are in [L1 values](l1.md).
   Loopback's names (`localhost` and every name under it) and addresses answer;
   offered past the machine, any address answers too, as an address cannot be
   rebound; each name the caller gives answers anywhere. A port left out is the
-  scheme's. Held `strictly`, `127.0.0.1` and `[::1]` answer alone, as they are
-  written, and no port is ever left out. A request with no `Origin` is refused as `origin` where its
+  scheme's. Held `strictly`, `127.0.0.1` and `[::1]` are the only loopback
+  addresses that answer, as they are written, beside the names, and no port is
+  ever left out.
+- A request with no `Origin` is refused as `origin` where its
   `Sec-Fetch-Site` (Fetch Metadata) says `cross-site`, as a browser's
   navigation or image of another site's page does, and let through where
   it has neither, as a script or a command-line client has. `admits_host` and
