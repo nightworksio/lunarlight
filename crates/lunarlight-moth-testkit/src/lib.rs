@@ -13,6 +13,9 @@
 //! other kind.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so any
+// sum is checked or saturating.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod session;
 
