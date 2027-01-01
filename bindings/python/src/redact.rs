@@ -13,7 +13,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyList};
 
 use crate::clock::Clock;
-use crate::failure::{answered, guarded};
+use crate::failure::{answered, guarded, guarded_over};
 use crate::secrets::{Lent, held, lent, named, texts};
 
 mod asked;
@@ -59,19 +59,19 @@ impl Redactor {
 
     /// `text` without what the rules match, and the report, as JSON.
     fn text(&self, text: &str) -> PyResult<String> {
-        answered(|| self.0.text(text))
+        guarded_over(text.len(), || Ok(self.0.text(text)))
     }
 
     /// Each text of the JSON list `texts`, as `text` answers it, as a JSON
     /// list.
     fn texts(&self, texts: &str) -> PyResult<String> {
-        guarded(|| self.0.texts(texts))
+        guarded_over(texts.len(), || self.0.texts(texts))
     }
 
     /// What `text` answers takes out of `text`, as a list of texts: each a
     /// credential, handed as a text of its own, never inside JSON.
     fn taken(&self, text: &str) -> PyResult<Vec<String>> {
-        answered(|| texts(&self.0.taken(text)))
+        guarded_over(text.len(), || Ok(texts(&self.0.taken(text))))
     }
 
     /// The name of each known value it does not look for, as it is shorter than
@@ -83,13 +83,13 @@ impl Redactor {
     /// Each secret the rules find in `text`, as a JSON list of
     /// `{ "rule", "offset", "line" }`.
     fn scan(&self, text: &str) -> PyResult<String> {
-        answered(|| self.0.scan(text))
+        guarded_over(text.len(), || Ok(self.0.scan(text)))
     }
 
     /// The JSON `value` without what the rules match, and the report, as
     /// JSON.
     fn value(&self, value: &str) -> PyResult<String> {
-        guarded(|| self.0.value(value))
+        guarded_over(value.len(), || self.0.value(value))
     }
 
     /// A stream, which reads lines of up to `longest_line` bytes whole
@@ -109,7 +109,9 @@ pub(crate) struct Stream(Mutex<bridge::Stream>);
 impl Stream {
     /// The redacted bytes that no later piece can change.
     fn push<'py>(&self, py: Python<'py>, piece: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
-        let pushed = guarded(|| self.held().map(|mut stream| stream.push(piece)))?;
+        let pushed = guarded_over(piece.len(), || {
+            self.held().map(|mut stream| stream.push(piece))
+        })?;
         Ok(PyBytes::new(py, &pushed))
     }
 
@@ -152,17 +154,17 @@ impl Gate {
 
     /// Whether `text` holds a secret, however it is written in it.
     fn finds(&self, text: &[u8]) -> PyResult<bool> {
-        answered(|| self.0.finds(text))
+        guarded_over(text.len(), || Ok(self.0.finds(text)))
     }
 
     /// `text`, where it holds no secret.
     fn check(&self, text: &str) -> PyResult<String> {
-        guarded(|| self.0.check(text))
+        guarded_over(text.len(), || self.0.check(text))
     }
 
     /// `text` redacted by `redactor`, where what is left holds no secret.
     fn redacted(&self, redactor: &Redactor, text: &str) -> PyResult<String> {
-        guarded(|| self.0.redacted(&redactor.0, text))
+        guarded_over(text.len(), || self.0.redacted(&redactor.0, text))
     }
 }
 
@@ -183,7 +185,7 @@ impl Alike {
     /// The pointers of the first difference of the JSON `taken` from the
     /// JSON `held`, as a JSON list, or `null` where they are alike.
     fn difference(&self, held: &str, taken: &str) -> PyResult<String> {
-        guarded(|| self.0.difference(held, taken))
+        guarded_over(held.len(), || self.0.difference(held, taken))
     }
 }
 

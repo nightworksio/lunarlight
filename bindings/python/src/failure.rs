@@ -56,6 +56,20 @@ pub(crate) use raising::answered;
     feature = "cassette",
     feature = "cloudevents",
     feature = "doctor",
+    feature = "hls",
+    feature = "messageformat",
+    feature = "openid",
+    feature = "problem",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+pub(crate) use raising::guarded_over;
+
+#[cfg(any(
+    feature = "cassette",
+    feature = "cloudevents",
+    feature = "doctor",
     feature = "egress",
     feature = "hls",
     feature = "http",

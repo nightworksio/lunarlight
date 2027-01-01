@@ -4,7 +4,7 @@
 use lunarlight_bridge::cloudevents as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::guarded;
+use crate::failure::guarded_over;
 
 /// Adds the functions of `cloudevents` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -19,7 +19,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 /// whose body is `body`, read within the JSON `limits`, as JSON.
 #[pyfunction]
 fn cloudevents_received(headers: &str, body: &[u8], limits: &str) -> PyResult<String> {
-    guarded(|| bridge::received(headers, body, limits))
+    guarded_over(body.len(), || bridge::received(headers, body, limits))
 }
 
 /// What is answered for each event of the batch `document` writes, read
@@ -33,12 +33,12 @@ fn cloudevents_each(document: &[u8], limits: &str) -> PyResult<String> {
 /// as JSON.
 #[pyfunction]
 fn cloudevents_checked(event: &str) -> PyResult<String> {
-    guarded(|| bridge::checked(event))
+    guarded_over(event.len(), || bridge::checked(event))
 }
 
 /// The message that carries the events of the JSON list `events` in the mode
 /// `mode`, as JSON.
 #[pyfunction]
 fn cloudevents_message(mode: &str, events: &str) -> PyResult<String> {
-    guarded(|| bridge::message(mode, events))
+    guarded_over(events.len(), || bridge::message(mode, events))
 }

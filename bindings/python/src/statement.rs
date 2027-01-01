@@ -5,7 +5,7 @@
 use lunarlight_bridge::statement as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::{answered, guarded};
+use crate::failure::{answered, guarded, guarded_over};
 
 /// Adds the functions of `statement` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -20,7 +20,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 /// The format `data` is in, by its name, or `None`.
 #[pyfunction]
 fn statement_detect(data: &[u8]) -> PyResult<Option<String>> {
-    answered(|| bridge::detect(data))
+    guarded_over(data.len(), || Ok(bridge::detect(data)))
 }
 
 /// The name of every format, in the order `statement_detect` tries them,
@@ -47,5 +47,5 @@ fn statement_check_options(options: &str) -> PyResult<()> {
 /// self-check of each, as JSON.
 #[pyfunction]
 fn statement_read(data: &[u8], options: &str) -> PyResult<String> {
-    guarded(|| bridge::read_statements(data, options))
+    guarded_over(data.len(), || bridge::read_statements(data, options))
 }

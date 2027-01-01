@@ -7,7 +7,7 @@
 use lunarlight_bridge::hls as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::{answered, guarded};
+use crate::failure::{answered, guarded_over};
 use crate::secrets::{Lent, held, lent};
 
 /// Adds the functions of `hls` to `module`.
@@ -25,7 +25,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 #[pyfunction]
 fn hls_read(data: &[u8], options: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::read(data, options, &lent(&secrets)))
+    guarded_over(data.len(), || bridge::read(data, options, &lent(&secrets)))
 }
 
 /// The same playlist written again, with every byte but its addresses as it
@@ -34,7 +34,9 @@ fn hls_read(data: &[u8], options: &str, secrets: Vec<Lent>) -> PyResult<String> 
 #[pyfunction]
 fn hls_rewrite(data: &[u8], options: &str, replace: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::rewrite(data, options, replace, &lent(&secrets)))
+    guarded_over(data.len(), || {
+        bridge::rewrite(data, options, replace, &lent(&secrets))
+    })
 }
 
 /// Every address a player might find in `data`, whether or not it is a
@@ -42,7 +44,7 @@ fn hls_rewrite(data: &[u8], options: &str, replace: &str, secrets: Vec<Lent>) ->
 #[pyfunction]
 fn hls_every(data: &[u8], options: &str, secrets: Vec<Lent>) -> PyResult<String> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::every(data, options, &lent(&secrets)))
+    guarded_over(data.len(), || bridge::every(data, options, &lent(&secrets)))
 }
 
 /// The same text written again, the JSON list `replace` an entry for each of
@@ -55,7 +57,9 @@ fn hls_rewrite_every(
     secrets: Vec<Lent>,
 ) -> PyResult<String> {
     let secrets = held(secrets, &[]);
-    guarded(|| bridge::rewrite_every(data, options, replace, &lent(&secrets)))
+    guarded_over(data.len(), || {
+        bridge::rewrite_every(data, options, replace, &lent(&secrets))
+    })
 }
 
 /// The attribute's value the text `value` writes, by each type it reads as,

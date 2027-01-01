@@ -91,6 +91,10 @@ for text and JSON and `bytes` for bytes, and answers what it answers:
 nothing, or an object of this module, which holds the bridge's own and
 is used from any thread.
 
+A call handed 2,048 bytes or more to read lets go of the interpreter while
+it reads them, so a long log or a bank's export holds no other thread up. One
+handed less is done sooner than the interpreter would be had back.
+
 Its names are the bridge's: a function of a component is named
 `<component>_<function>`, and a class by the bridge's type.
 
