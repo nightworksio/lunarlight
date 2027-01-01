@@ -25,7 +25,7 @@ source = "d187b820be0b2c13"
 
 [kind.unclear_title]
 message = "of een tekst na een link de titel of het label ervan is, valt hier niet te zeggen"
-state = "draft"
+state = "reviewed"
 source = "29ef6b0b62609bd2"
 
 [kind.unclear_link]
@@ -35,7 +35,7 @@ source = "e6ad4b98b73dfe30"
 
 [kind.unfinished]
 message = "het document begint een tekenverwijzing of een CDATA-sectie en maakt die niet af"
-state = "draft"
+state = "reviewed"
 source = "eeca37128b7fcac7"
 
 [kind.front_matter]
@@ -185,7 +185,7 @@ source = "3c13c37b42ae79c0"
 
 [explained.todo.crossing]
 message = "Sluit het JSX-element aan dezelfde kant van het haakje van de link als waar het opent, of haal een haakje, backtick of accolade uit de attribuutwaarden ervan en uit het adres, de titel en het label van de link."
-state = "draft"
+state = "reviewed"
 source = "d357dc0110c617fa"
 
 [explained.todo.open_block]
@@ -205,7 +205,7 @@ source = "72233f0ff8abdd0c"
 
 [explained.todo.unclear_title]
 message = "Schrijf de titel of het label na die plek op één regel, of haal de link uit de beschrijving van de afbeelding."
-state = "draft"
+state = "reviewed"
 source = "4a2fb4bd0f55d52d"
 
 [explained.todo.unclear_link]
@@ -215,7 +215,7 @@ source = "0845815856dc7276"
 
 [explained.todo.unfinished]
 message = "Sluit de tekenverwijzing op die plek af met een `;`, schrijf de `&` ervan als `&amp;`, of zet een backslash voor de `<` waarmee de sectie begint."
-state = "draft"
+state = "reviewed"
 source = "1dbca842aea26e19"
 
 [explained.todo.front_matter]
