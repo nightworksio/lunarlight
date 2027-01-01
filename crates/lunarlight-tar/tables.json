@@ -13,6 +13,7 @@
     "depth": 64,
     "entries": 65536,
     "entry_bytes": 1073741824,
+    "header_bytes": 1048576,
     "path_bytes": 4096,
     "total_bytes": 1073741824
   }

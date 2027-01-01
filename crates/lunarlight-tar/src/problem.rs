@@ -63,6 +63,7 @@ mod tests {
             (Kind::Checksum, UNREAD, WHOLE),
             (Kind::Header, UNREAD, WHOLE),
             (Kind::Truncated, UNREAD, WHOLE),
+            (Kind::WrongSize, UNREAD, WHOLE),
         ];
         for (kind, means, todo) in cases {
             let error = Error::new(kind, 3);

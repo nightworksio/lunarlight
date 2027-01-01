@@ -68,6 +68,10 @@ message = "the archive ends before its end is marked"
 note = "An archive holds many files in one, and an entry is one of them."
 message = "an entry is of a type that is not read"
 
+[kind.wrong_size]
+note = "An archive holds many files in one, and an entry is one of them. It is said as an archive is written."
+message = "an entry was not given as many bytes as it says it holds"
+
 # The whole of it.
 
 [at_header]

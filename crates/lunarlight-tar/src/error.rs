@@ -15,7 +15,7 @@ pub enum Kind {
         most: usize,
     },
     /// An entry, or a header that says more of the entry after it, holds
-    /// more than `most` bytes.
+    /// more than `most` bytes, each of its own bound.
     EntryTooLarge {
         /// The most bytes one entry may hold.
         most: u64,
@@ -66,6 +66,10 @@ pub enum Kind {
     /// An entry is of a type this reader does not know the layout of, a
     /// sparse file among them.
     Unsupported,
+    /// An archive is written of an entry that was not given as many bytes as
+    /// it says it holds: fewer, before the next entry or the end, or more.
+    /// It is said at the entry's number, counted from 1.
+    WrongSize,
 }
 
 impl Kind {
@@ -89,6 +93,7 @@ impl Kind {
             Self::Header => "header",
             Self::Truncated => "truncated",
             Self::Unsupported => "unsupported",
+            Self::WrongSize => "wrong_size",
         }
     }
 }
@@ -111,6 +116,7 @@ impl Kind {
             Self::Header => messages::kind_header(),
             Self::Truncated => messages::kind_truncated(),
             Self::Unsupported => messages::kind_unsupported(),
+            Self::WrongSize => messages::kind_wrong_size(),
         }
     }
 }
@@ -209,6 +215,11 @@ mod tests {
                 Kind::Unsupported,
                 "unsupported",
                 "an entry is of a type that is not read",
+            ),
+            (
+                Kind::WrongSize,
+                "wrong_size",
+                "an entry was not given as many bytes as it says it holds",
             ),
         ];
         for (at, (kind, name, message)) in cases.into_iter().enumerate() {

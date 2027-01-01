@@ -1,9 +1,13 @@
 use super::*;
+use crate::EntryKind;
 use crate::testing::{FIRST, GNU, USTAR, archive, end, entry, header, put, record, summed};
 
 /// Each entry's path, kind and bytes.
 fn shown<'a>(entries: &'a [Entry<'_>]) -> Vec<(&'a str, EntryKind, Vec<u8>)> {
-    let shown = |entry: &'a Entry<'_>| (entry.path(), entry.kind(), entry.bytes().to_vec());
+    let shown = |entry: &'a Entry<'_>| {
+        let path = entry.path().unwrap();
+        (path, entry.kind(), entry.bytes().to_vec())
+    };
     entries.iter().map(shown).collect()
 }
 
@@ -17,7 +21,7 @@ fn paths(archive: &[u8], limits: Limits) -> Result<Vec<String>, Error> {
     let entries = read(archive, limits)?;
     Ok(entries
         .iter()
-        .map(|entry| entry.path().to_owned())
+        .map(|entry| entry.path().unwrap().to_owned())
         .collect())
 }
 

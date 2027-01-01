@@ -13,6 +13,9 @@ fn a_header_is_read_from_the_places_posix_gives_its_fields() {
             prefix: b"",
             mode: 0o4755,
             size: 5,
+            user: Some(0),
+            group: Some(0),
+            modified: Some(0),
         })
     );
 }
@@ -179,4 +182,43 @@ fn a_size_is_octal_or_base_256_after_a_byte_that_says_so() {
     assert_eq!(size(b"\x80\0\0\x01\0\0\0\0\0\0\0\0"), None);
     assert_eq!(size(&[0xff; 12]), None);
     assert_eq!(size(b"\x81\0\0\0\0\0\0\0\0\0\0\x01"), None);
+}
+
+#[test]
+fn an_owner_and_a_time_are_read_from_their_fields_and_untold_where_they_are_none() {
+    let block = header(USTAR_FORMAT, b"name", b'0', 0);
+    let block = put(block, 108, b"0001750\0");
+    let block = put(block, 116, b"\x80\0\0\0\x80\0\0\0");
+    let block = summed(put(block, 136, b"14524770400\0"));
+    let told = read(&block).unwrap();
+    assert_eq!(
+        (told.user, told.group, told.modified),
+        (Some(1000), Some(1 << 31), Some(1_700_000_000))
+    );
+    let block = put(block, 108, b"nobody\0\0");
+    let block = put(block, 116, b"-1     \0");
+    let block = summed(put(block, 136, b"yesterday\0\0\0"));
+    let untold = read(&block).unwrap();
+    assert_eq!(
+        (untold.user, untold.group, untold.modified),
+        (None, None, None)
+    );
+}
+
+#[test]
+fn a_time_before_1970_counts_back_from_a_byte_that_says_so() {
+    let back = |last: [u8; 2]| time(&[&[0xff; 10][..], &last].concat());
+    assert_eq!(back([0xff, 0xff]), Some(-1));
+    assert_eq!(back([0xff, 0xfe]), Some(-2));
+    assert_eq!(back([0xfe, 0xff]), Some(-257));
+    let most = [&[0xff; 4][..], &[0x80, 0, 0, 0, 0, 0, 0, 0]].concat();
+    assert_eq!(time(&most), Some(i64::MIN));
+    let past = [
+        &[0xff; 4][..],
+        &[0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
+    ]
+    .concat();
+    assert_eq!(time(&past), None);
+    assert_eq!(time(b"\x80\0\0\0\x80\0\0\0\0\0\0\0"), None);
+    assert_eq!(time(b"00000000017\0"), Some(15));
 }

@@ -2,6 +2,8 @@
 
 use lunarlight_bytes::decimal;
 
+use crate::Time;
+
 /// What the records of a pax header say that this reader takes.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Records<'a> {
@@ -9,6 +11,10 @@ pub(crate) struct Records<'a> {
     pub(crate) path: Option<&'a [u8]>,
     /// How many bytes the entry holds.
     pub(crate) size: Option<u64>,
+    /// Whose the entry is and when it was changed, each where it is a number.
+    pub(crate) user: Option<u64>,
+    pub(crate) group: Option<u64>,
+    pub(crate) modified: Option<Time>,
     /// Whether a record is one of GNU's about a sparse file, whose bytes
     /// are laid out as this reader does not read them.
     pub(crate) sparse: bool,
@@ -19,8 +25,8 @@ pub(crate) struct Records<'a> {
 /// them; nothing where `data` is not written so.
 ///
 /// A record later in `data` is read over one before it of the same key. A
-/// key this reader does not take is passed over: times, owners and a
-/// link's target are not what it reads.
+/// key this reader does not take is passed over, as a link's target is, and
+/// so is an owner or a time that is no number: the header's own is left.
 pub(crate) fn read(data: &[u8]) -> Option<Records<'_>> {
     let mut records = Records::default();
     let mut rest = data;
@@ -37,6 +43,9 @@ pub(crate) fn read(data: &[u8]) -> Option<Records<'_>> {
             // pax reads an empty value as the key taken back.
             b"path" => records.path = Some(value).filter(|path| !path.is_empty()),
             b"size" => records.size = Some(decimal(value, u64::MAX)?),
+            b"uid" => records.user = decimal(value, u64::MAX),
+            b"gid" => records.group = decimal(value, u64::MAX),
+            b"mtime" => records.modified = time(value),
             key if key.starts_with(b"GNU.sparse.") => records.sparse = true,
             _ => {}
         }
@@ -45,12 +54,50 @@ pub(crate) fn read(data: &[u8]) -> Option<Records<'_>> {
     Some(records)
 }
 
+/// How many digits of a second a time is held to.
+const DIGITS: usize = 9;
+
+/// The time `value` says: seconds after 1970 in decimal, with a `-` before
+/// one that is before it, and parts of a second after a `.`, of which those
+/// past a billionth are left out.
+fn time(value: &[u8]) -> Option<Time> {
+    let (back, value) = match value.strip_prefix(b"-") {
+        Some(rest) => (true, rest),
+        None => (false, value),
+    };
+    let mut parts = value.splitn(2, |byte| *byte == b'.');
+    let whole = decimal(parts.next()?, u64::MAX)?;
+    let nanos = match parts.next() {
+        None => 0,
+        Some(part) => {
+            if !part.iter().all(u8::is_ascii_digit) {
+                return None;
+            }
+            let mut digits = [b'0'; DIGITS];
+            for (digit, said) in digits.iter_mut().zip(part) {
+                *digit = *said;
+            }
+            u32::try_from(decimal(&digits, u64::MAX)?).ok()?
+        }
+    };
+    if back {
+        Time::before(whole, nanos)
+    } else {
+        Time::new(i64::try_from(whole).ok()?, nanos)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn records(path: Option<&[u8]>, size: Option<u64>, sparse: bool) -> Records<'_> {
-        Records { path, size, sparse }
+        Records {
+            path,
+            size,
+            sparse,
+            ..Records::default()
+        }
     }
 
     #[test]
@@ -62,7 +109,7 @@ mod tests {
         );
         assert_eq!(read(b"11 size=42\n"), Some(records(None, Some(42), false)));
         assert_eq!(
-            read(b"12 path=a/b\n11 size=42\n20 mtime=1700000000\n"),
+            read(b"12 path=a/b\n11 size=42\n20 atime=1700000000\n"),
             Some(records(Some(b"a/b"), Some(42), false))
         );
         // A value holds what it holds, a `=`, a space and a line end too.
@@ -145,6 +192,46 @@ mod tests {
             b"7f",
         ] {
             assert_eq!(decimal(none), None, "{}", String::from_utf8_lossy(none));
+        }
+    }
+
+    #[test]
+    fn an_owner_and_a_time_are_told_and_one_that_is_none_is_passed_over() {
+        let told = read(b"12 uid=1000\n11 gid=100\n22 mtime=1700000000.5\n").unwrap();
+        assert_eq!((told.user, told.group), (Some(1000), Some(100)));
+        assert_eq!(told.modified, Time::new(1_700_000_000, 500_000_000));
+        let untold = read(b"8 uid=x\n8 gid=-\n11 mtime=x\n").unwrap();
+        assert_eq!(untold, records(None, None, false));
+    }
+
+    #[test]
+    fn a_time_is_seconds_with_a_sign_and_parts() {
+        for (value, seconds, nanos) in [
+            (&b"0"[..], 0, 0),
+            (b"1.5", 1, 500_000_000),
+            (b"1.", 1, 0),
+            (b"1.000000001", 1, 1),
+            (b"1.0000000019", 1, 1),
+            (b"-1", -1, 0),
+            (b"-0.25", -1, 750_000_000),
+            (b"-1.5", -2, 500_000_000),
+        ] {
+            let shown = String::from_utf8_lossy(value);
+            assert_eq!(time(value), Time::new(seconds, nanos), "{shown}");
+            assert!(time(value).is_some(), "{shown}");
+        }
+        for none in [
+            &b""[..],
+            b".5",
+            b"-",
+            b"--1",
+            b"+1",
+            b"1.5.5",
+            b"1.x",
+            b"1e3",
+            b"9223372036854775808",
+        ] {
+            assert_eq!(time(none), None, "{}", String::from_utf8_lossy(none));
         }
     }
 }

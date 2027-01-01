@@ -73,6 +73,11 @@ message = "een onderdeel is van een type dat niet wordt gelezen"
 state = "reviewed"
 source = "1a222ad36a38e83d"
 
+[kind.wrong_size]
+message = "een onderdeel kreeg niet zoveel bytes als het zegt te bevatten"
+state = "draft"
+source = "c40cff652cc79bb9"
+
 [at_header]
 message = "header {$header :integer useGrouping=never}: {$fault}"
 state = "reviewed"

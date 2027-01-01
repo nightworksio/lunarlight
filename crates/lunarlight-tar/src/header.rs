@@ -48,6 +48,11 @@ pub(crate) struct Header<'a> {
     pub(crate) mode: u32,
     /// How many bytes it says follow it.
     pub(crate) size: u64,
+    /// Whose it says what it is of is, and when that was changed, each
+    /// where it is a number.
+    pub(crate) user: Option<u64>,
+    pub(crate) group: Option<u64>,
+    pub(crate) modified: Option<i64>,
 }
 
 impl<'a> Header<'a> {
@@ -113,6 +118,20 @@ fn size(field: &[u8]) -> Option<u64> {
         }),
         _ => octal(field),
     }
+}
+
+/// The time `field` holds: a number as [`size`] reads one, or one below zero
+/// as GNU writes it, a byte `0xff` and the rest of a number in base 256 that
+/// counts back from there.
+fn time(field: &[u8]) -> Option<i64> {
+    let Some((0xff, digits)) = field.split_first() else {
+        return size(field).and_then(|seconds| i64::try_from(seconds).ok());
+    };
+    // Each digit told from 255 is the number that counts back from -1.
+    let back = digits.iter().try_fold(0_i64, |value, digit| {
+        value.checked_mul(256)?.checked_add(i64::from(!digit))
+    })?;
+    (-1_i64).checked_sub(back)
 }
 
 /// The sum of the bytes of `block`, its checksum's own field counted as
@@ -184,6 +203,9 @@ pub(crate) fn read(block: &[u8]) -> Result<Header<'_>, Kind> {
         // its type says already. Twelve bits are a `u32` on any machine.
         mode: u32::try_from(mode & u64::from(MODE)).unwrap_or_default(),
         size: size(field(block, 124, 12)).ok_or(Kind::Header)?,
+        user: size(field(block, 108, 8)),
+        group: size(field(block, 116, 8)),
+        modified: time(field(block, 136, 12)),
     })
 }
 

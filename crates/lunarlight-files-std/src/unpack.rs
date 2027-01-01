@@ -377,21 +377,23 @@ fn plan<'a>(
     let mut steps = Vec::new();
     let mut passed_over = Vec::new();
     for entry in entries {
+        // Every name is text: the archive was read so.
+        let path = entry.path().unwrap_or_default();
         let kind = entry.kind();
         let made = matches!(kind, EntryKind::File | EntryKind::Directory);
         if !made && !how.passes {
             return Err(UnpackError::Other {
-                path: entry.path().to_owned(),
+                path: path.to_owned(),
                 kind,
             });
         }
-        let left: Vec<&str> = entry.path().split('/').skip(how.strips).collect();
+        let left: Vec<&str> = path.split('/').skip(how.strips).collect();
         if left.is_empty() && kind == EntryKind::Directory {
             continue;
         }
         if left.is_empty() || !made {
             passed_over.push(PassedOver {
-                path: entry.path().to_owned(),
+                path: path.to_owned(),
                 kind,
             });
             continue;
@@ -400,7 +402,7 @@ fn plan<'a>(
         segments.extend(left);
         let at =
             Below::with(&segments.join("/"), how.reading()).map_err(|error| UnpackError::Name {
-                path: entry.path().to_owned(),
+                path: path.to_owned(),
                 error,
             })?;
         steps.push(if kind == EntryKind::Directory {
@@ -457,7 +459,9 @@ impl Directory {
             }
             None => archive,
         };
-        let entries = lunarlight_tar::read(archive, how.limits)?;
+        // No path names what is no text, whatever the limits let through.
+        let limits = how.limits.names(lunarlight_tar::Names::Text);
+        let entries = lunarlight_tar::read(archive, limits)?;
         let (steps, passed_over) = plan(&entries, into, how)?;
         let mut unpacked = Unpacked {
             passed_over,
