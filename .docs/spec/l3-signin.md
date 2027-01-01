@@ -389,7 +389,11 @@ nothing prints one.
   subject, under a key of 32 bytes or more: one copied into another
   account's record opens there for nobody. A key that was replaced is
   named with `sealed_before`, and a secret it sealed is sealed under the
-  new one as its next code holds.
+  new one as its next code holds. A secret in `crypto`'s earlier form is
+  opened too, unasked, under each of these keys once none opened it in the
+  form secrets are sealed in, and is sealed anew with its next code. A
+  factor lasts as long as its account, and nobody else could have sealed
+  it. A cookie of that form is none, and its holder signs in again.
 - **Enrolment.** The secret is shown once, as base32 and as the
   `otpauth://` address, and waits ten minutes for a first code. Until one
   holds the account's sign-in is as it was, and an app enrolled before
