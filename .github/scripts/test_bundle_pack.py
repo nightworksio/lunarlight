@@ -216,7 +216,7 @@ class Release(Scratch):
                     f"bundle.sh {bundle} 0.2.0",
                     f"bundle-pack.sh {bundle} target/lunarlight-{bundle} 0.2.0",
                     f"licences.py check {archive}",
-                    f"attach.sh {archive}",
+                    f"attach.sh --once {archive}",
                 ])
                 self.assertEqual((self.root / "output").read_text(), f"archive={archive}\n")
 
@@ -251,7 +251,7 @@ class Workflow(unittest.TestCase):
         body = self.job("bundle")
         self.assertIn("        bundle: [auth, web]\n", body)
         self.assertIn("    needs: ref\n", body)
-        self.assertIn("          ref: ${{ inputs.tag || github.event.release.tag_name || github.sha }}\n", body)
+        self.assertIn("          ref: ${{ inputs.tag || github.sha }}\n", body)
         built = body.index("run: .github/scripts/release.sh \"$BUNDLE\"")
         attested = body.index("uses: actions/attest-build-provenance@")
         self.assertLess(built, attested)
