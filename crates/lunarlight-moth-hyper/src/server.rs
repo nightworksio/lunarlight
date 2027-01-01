@@ -18,7 +18,7 @@ use tokio::sync::watch;
 use crate::connections::{Connections, GRACE, Terms};
 use crate::doors::{Beside, Opening};
 use crate::error::HostError;
-use crate::jobs;
+use crate::jobs::{self, Jobs};
 use crate::notes::Notes;
 use crate::polling;
 use crate::serve::{self, Background};
@@ -201,7 +201,8 @@ impl Server {
     ///
     /// The application is given this machine's source of random bytes for
     /// its requests' ids and started, its start steps run; its scheduled
-    /// jobs are fired at the instants their schedules fire; the queue the
+    /// jobs are fired at the instants their schedules fire, and each job an
+    /// answer or a job wakes at its instant; the queue the
     /// server was handed is polled and each message handed to its consumer;
     /// and each connection is served as [`Connections`] says. Once `stop` is
     /// done, no connection is accepted, no job or poll begins, and what is under way
@@ -245,7 +246,7 @@ impl Server {
         let queues = app.take_queues();
         let app = Arc::new(app);
         let (stopping, told) = watch::channel(false);
-        let mut tasks = jobs::spawned(&app, &told, &notes);
+        let Jobs { mut tasks, wakes } = jobs::spawned(&app, &told, &notes);
         if let (Some((queue, pause)), Some(queues)) = (queue, queues) {
             let (told, notes) = (told.clone(), notes.clone());
             tasks.spawn(async move {
@@ -253,7 +254,11 @@ impl Server {
                 polling::poll(queue, queues, &TokioTimer, pause, stopped(told), &notes).await;
             });
         }
-        let background = Background { tasks, stopping };
+        let background = Background {
+            tasks,
+            stopping,
+            wakes,
+        };
         serve::listening(app, doors, stop, background, terms, &notes).await;
         Ok(())
     }

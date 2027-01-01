@@ -1,13 +1,14 @@
 // Builds the example `conformance`, the application every host is held to, serves it
 // natively, and asks it the shared suite of vectors/moth/hosts/ over HTTP; prints that
-// it conforms, or each answer that was not the one its case expects.
+// it conforms, or each answer that was not the one its case expects and each job an
+// answer woke that did not run.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 
-import { conform, leaving, listening, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, overHttp, said, waking } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const crate = join(import.meta.dirname, "..");
 const built = execFileSync("cargo", ["build", "--locked", "--example", "conformance", "--message-format", "json"], {
@@ -48,7 +49,11 @@ try {
   ]);
   const send = overHttp(port);
   await listening(send, gone);
-  said(await Promise.race([conform(send, { leave: leaving(port, () => log) }), gone]));
+  const conforming = async () => [
+    ...(await conform(send, { leave: leaving(port, () => log) })),
+    ...(await waking(send, () => log)),
+  ];
+  said(await Promise.race([conforming(), gone]));
 } finally {
   host.kill();
   rmSync(files, { recursive: true, force: true });

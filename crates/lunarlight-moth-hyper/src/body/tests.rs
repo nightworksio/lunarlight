@@ -75,7 +75,13 @@ const SECOND: Duration = Duration::from_secs(1);
 /// whether the process stops is never asked.
 fn carrying() -> Carrying {
     let held = Arc::new(Places::new(1));
-    Carrying::new(watch::channel(false).1, SECOND, held, Notes::new())
+    Carrying::new(
+        watch::channel(false).1,
+        SECOND,
+        held,
+        Wakes::none(),
+        Notes::new(),
+    )
 }
 
 /// What `future`, which waits for nothing, answers.

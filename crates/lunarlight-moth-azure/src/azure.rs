@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{App, Hold, Line, Runs};
+use lunarlight_moth_hyper::jobs::{self, Jobs};
 use lunarlight_moth_hyper::serve::{self, Background};
 use lunarlight_moth_hyper::{Connections, GRACE, HostError, Notes, Opening, Terms};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
@@ -19,7 +20,6 @@ use lunarlight_secret::Secrets;
 use lunarlight_settings::{Fault, Reader};
 use tokio::net::TcpListener;
 use tokio::sync::watch;
-use tokio::task::JoinSet;
 
 use crate::invocations::Invocations;
 
@@ -56,8 +56,14 @@ pub async fn handler_address<S: Secrets + ?Sized>(
 ///   [`ASIDE`](crate::ASIDE) where the consumer says so.
 ///
 /// The process opens nothing: what the application's context holds is the
-/// application's to make. It fires no job of its own, as each is the
-/// timer's, and polls no queue, as each message is the trigger's.
+/// application's to make. It fires no job at its schedule's instants, as each
+/// is the timer's, and polls no queue, as each message is the trigger's.
+///
+/// A job an answer or a job wakes, a [`Wake`](lunarlight_moth::Wake), is run
+/// at its instant in the process, which the platform keeps for as long as it
+/// likes: one whose instant is further off than that is not run, and one that
+/// must be is a timer's function. A run its timer asks for may overlap one a
+/// wake began.
 ///
 /// ```no_run
 /// use lunarlight_moth::App;
@@ -190,18 +196,21 @@ impl Azure {
         notes.panics(&app);
         let queues = app.take_queues();
         let app = Arc::new(app);
-        let invocations = Invocations::new(Arc::clone(&app), queues, notes.clone());
+        // Each job is fired by its timer, and each message handed over by its
+        // queue's trigger, so what runs beside the connections is the jobs an
+        // answer or a job wakes.
+        let (stopping, told) = watch::channel(false);
+        let Jobs { tasks, wakes } = jobs::woken(&app, &told, &notes);
+        let invocations = Invocations::new(Arc::clone(&app), queues, wakes.clone(), notes.clone());
         let mut opening = Opening::new();
         opening.ahead(Arc::new(invocations));
         let doors = opening
             .opened(listener, terms.connections.protocols)
             .await?;
-        // Nothing runs beside the connections: each job is fired by its
-        // timer, and each message handed over by its queue's trigger.
-        let stopping = watch::channel(false).0;
         let background = Background {
-            tasks: JoinSet::new(),
+            tasks,
             stopping,
+            wakes,
         };
         serve::listening(app, doors, stop, background, terms, &notes).await;
         Ok(())

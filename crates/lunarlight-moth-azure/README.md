@@ -25,6 +25,15 @@ of an invocation while the prefix is not empty.
 - `DUE_BEFORE` and `DUE_AFTER`, how far from its invocation the
   instant a timer's job was due at is looked for.
 
+## A job an answer wakes
+
+A `Wake` an answer carries, or a job answers, is
+kept in the handler's memory, and its job is run in the process at its
+instant, as a native process with no database runs one. The platform ends
+the process as it likes: one whose instant has not come by then is not run,
+and is named in the notes where the process is told to stop. A job that must
+run at an instant is a timer's function.
+
 ## Its deployment
 
 `deploy/` lays out a Function app of an application that answers under
