@@ -189,8 +189,7 @@ export class Sitemap {
         }
         // A `blob` URL has the origin of the URL it holds, which is no address of the site's own,
         // and an opaque origin is the same as none.
-        const origin = sitemap.origin();
-        if (loc.scheme() !== sitemap.scheme() || origin === 'null' || loc.origin() !== origin) {
+        if (loc.scheme() !== sitemap.scheme() || !loc.origin().sameOrigin(sitemap.origin())) {
             return false;
         }
         if (this.isIndex) {
