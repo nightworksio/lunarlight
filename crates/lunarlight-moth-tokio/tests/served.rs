@@ -11,19 +11,20 @@ mod served {
     use std::net::SocketAddr;
     use std::num::NonZeroU32;
     use std::pin::pin;
-    use std::time::Duration;
+    use std::time::{Duration, UNIX_EPOCH};
 
     use http::{HeaderMap, Request, StatusCode, Version};
     use hyper::body::{Body as _, Incoming};
     use hyper_util::rt::{TokioExecutor, TokioIo};
-    use lunarlight_clock::SystemClock;
+    use lunarlight_clock::{SystemClock, Timestamp};
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::proxy::Forwarding;
     use lunarlight_http::{HostName, Listening};
+    use lunarlight_ledger::Ledger;
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies,
+        App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies, Wake,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_otel::{AppOtel as _, Metering, Temporality};
@@ -687,6 +688,74 @@ mod served {
         let read = Statement::query("SELECT job FROM lunarlight_cron", Vec::new());
         let ledger = Answer::first(store.transaction(vec![read]).await.unwrap());
         assert!(ledger.rows.is_empty());
+    }
+
+    /// An application whose answer to `/wake/passed` wakes the job `tidy` at
+    /// once, and that to `/wake/far` in 2100, and which tells each run of it
+    /// down `ran`.
+    fn tidying(ran: mpsc::UnboundedSender<()>) -> App<()> {
+        let wakes = |at: u64| {
+            move || async move {
+                let mut answer = lunarlight_moth::Response::new(b"woken".to_vec());
+                let at = UNIX_EPOCH + Duration::from_secs(at);
+                Wake::at("tidy", at).on(&mut answer);
+                answer
+            }
+        };
+        let yearly = lunarlight_testkit::schedule::utc("0 0 1 1 *").unwrap();
+        hello()
+            .get("/wake/passed", wakes(0))
+            .unwrap()
+            .get("/wake/far", wakes(4_102_444_800))
+            .unwrap()
+            .schedule("tidy", yearly, move |_, _| {
+                ran.send(()).ok();
+                async { Ok::<(), io::Error>(()) }
+            })
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_wake_is_held_in_the_database_until_a_run_takes_it() {
+        let (host, mut said) = opened(Backend::Memory).await;
+        let store = host.store();
+        let (ran, mut running) = mpsc::unbounded_channel();
+        let ((), served) = served(host, tidying(ran), |address| async move {
+            let get = |path: &str| {
+                let get = Request::get(path).header("host", "notes.example");
+                get.body(String::new()).unwrap()
+            };
+            let answer = http1(address, get("/wake/passed")).await;
+            assert_eq!(answer.status, StatusCode::OK);
+            running.recv().await.unwrap();
+            let answer = http1(address, get("/wake/far")).await;
+            assert_eq!(answer.status, StatusCode::OK);
+        })
+        .await;
+        served.unwrap();
+        // The process stopped before the far one came, which waits for the next.
+        assert_eq!(notes(&mut said).last().unwrap(), "info stopped");
+        let read = Statement::query("SELECT job, due FROM lunarlight_wakes", Vec::new());
+        let held = Answer::first(store.transaction(vec![read]).await.unwrap());
+        let far = Value::from(4_102_444_800_000_i64);
+        assert_eq!(held.rows, [vec![Value::from("tidy"), far]]);
+    }
+
+    #[tokio::test]
+    async fn a_wake_another_process_did_not_live_to_run_is_run_as_the_next_starts() {
+        let (host, _) = opened(Backend::Memory).await;
+        let ledger = Ledger::new(host.store());
+        ledger.lay_out().await.unwrap();
+        let left = Timestamp::UNIX_EPOCH;
+        ledger.wake("tidy", left).await.unwrap();
+        let (ran, mut running) = mpsc::unbounded_channel();
+        let ((), served) = served(host, tidying(ran), |_| async move {
+            running.recv().await.unwrap();
+        })
+        .await;
+        served.unwrap();
+        let held = ledger.wakes(Timestamp::MAX).await.unwrap();
+        assert_eq!(held.all().count(), 0);
     }
 
     #[tokio::test]

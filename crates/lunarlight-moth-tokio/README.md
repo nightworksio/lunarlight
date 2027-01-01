@@ -102,10 +102,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   A job of `App::schedule_at` is looked at once it starts, once it ran
   and once a minute, and runs at the moment the application names, so
   one named sooner meanwhile runs within a minute of it.
-  `Host` keeps its jobs in `lunarlight-ledger`'s table, laid out as it
+  `Host` keeps its jobs in `lunarlight-ledger`'s tables, laid out as it
   starts, and of the processes that share its database the one that
   claims a run there runs it, for the last instant it missed or the
   moment named; `Server`, which keeps no database, runs each itself.
+- **It runs a job an answer or a job wakes**, at the instant its `Wake`
+  names, as [Wakes](#wakes) says.
 - **It streams a body** its handler reads, or writes, piece by piece, as
   `hyper` has it. A connection past its life is kept until that body
   ended, and no longer than the time `Limits::reading` or
@@ -173,8 +175,36 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `Queued`, a sink for the application's lines that writes them on a
   thread of its own, and loses those its output does not take in time.
 
-A job an answer wakes, a `Wake`, is left on
-it: the process runs the jobs of its schedule alone.
+## Wakes
+
+A handler leaves a job to be run at an instant by putting a
+`Wake` on its answer, and a job by answering one,
+as `Done` says.
+
+- **Every instant is kept.** A job woken for two is run at each, the soonest
+  first, however far off. The clock is read again once a minute while it
+  waits, as for a schedule.
+- **One run does what every wake by then asked for.** Those that came while
+  the job ran are one more run, handed the last of their instants. A job
+  woken as its schedule or its moment is due runs once, for that.
+- **An instant that has passed is run at once.** The run is handed the
+  instant the wake was left at.
+- **A run that fails is not run again for its wake.** It runs as its
+  schedule, its moment or another wake says. A job that fails leaves none.
+- **`Host` holds each wake in its database** before it sends the answer, so
+  one of the processes that share it runs the job, and no other does. The
+  process that answered waits for the instant itself, and each finds what
+  another left as it starts and once a minute: a wake whose process ended is
+  run within a minute of its instant. One that could not be written is not
+  run, and a line of the host's says so. A run is claimed as it begins, so one
+  that is cut as its process ends is not run again, as one of a schedule is
+  not.
+- **`Server` keeps its wakes in its memory**, and runs each itself. One whose
+  instant has not come as the process stops is lost, and named in its notes;
+  one that crashes names none. A job that must run then names its moment with
+  `App::schedule_at`, which is asked as the process starts.
+- **A wake left while the process stops is not run by it**, as no job begins
+  then: `Host` holds it for the next process.
 
 ## A bot's session beside it
 

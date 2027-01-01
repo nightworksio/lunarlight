@@ -25,6 +25,9 @@ platform's own calls, builds its process from the parts: `Opening`,
   listener there is, and `ToTls`, where a redirect sends a request on to.
 - `Queued`, a sink for the application's lines that writes them on a
   thread of its own, and loses those its output does not take in time.
+- `Wakes`, where the jobs the answers and the jobs of an application wake
+  are left, each to be run at its instant; and `jobs::Turns`, which of the
+  processes of an application runs a job, and where its wakes are kept.
 - `TokioTimer`, tokio's timer behind the clock's `Timer` port, and
   `HostError`, why a process did not serve.
 - `Ahead`, what answers a platform's own calls on the port its clients'

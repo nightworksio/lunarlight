@@ -5,10 +5,10 @@
 
 use std::io;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use jiff::tz::TimeZone;
-use lunarlight_moth::{App, Fired};
+use lunarlight_moth::{App, Fired, Response, Wake};
 use lunarlight_moth_azure::{Azure, PORT, handler_address};
 use lunarlight_moth_hyper::Connections;
 use lunarlight_moth_hyper::testing::{kept, said};
@@ -105,6 +105,54 @@ async fn a_client_s_request_is_the_application_s_and_a_timer_s_its_job_s() {
             .any(|line| line.contains("listening on 127.0.0.1:")),
         "{said:?}"
     );
+}
+
+/// A job an answer wakes, and one a timer's job wakes, each run at its instant,
+/// here one that has passed, in the process, which fires no job itself.
+#[tokio::test(flavor = "current_thread")]
+async fn a_job_an_answer_or_a_timer_s_job_wakes_is_run_in_the_process() {
+    let (ran, mut running) = tokio::sync::mpsc::unbounded_channel();
+    let app = App::new(())
+        .post("/api/wake", || async {
+            let mut answer = Response::new(b"woken".to_vec());
+            Wake::at("tidy", UNIX_EPOCH).on(&mut answer);
+            answer
+        })
+        .unwrap()
+        .schedule("tidy", early(), move |_, _| {
+            ran.send("tidy").ok();
+            async { Ok::<(), io::Error>(()) }
+        })
+        .unwrap()
+        .schedule("early", early(), |_, _| async {
+            Ok::<_, io::Error>(Wake::at("tidy", UNIX_EPOCH))
+        })
+        .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (notes, lines) = kept(Redactor::builder().build().ok());
+    let azure = Azure::new().notes(move |line| (notes.sink)(line));
+    let (stop, stopped) = oneshot::channel::<()>();
+    let asked = async move {
+        let (status, body) = sent(port, "POST", "/api/wake", "").await;
+        assert_eq!(
+            (status.as_str(), body.as_str()),
+            ("HTTP/1.1 200 OK", "woken")
+        );
+        assert_eq!(running.recv().await, Some("tidy"));
+        let invocation = r#"{"Data":{},"Metadata":{"sys":{"UtcNow":"2026-12-14T04:30:00Z"}}}"#;
+        let (status, _) = sent(port, "POST", "/early", invocation).await;
+        assert_eq!(status, "HTTP/1.1 200 OK");
+        assert_eq!(running.recv().await, Some("tidy"));
+        stop.send(()).unwrap();
+    };
+    let stopping = async move {
+        stopped.await.ok();
+    };
+    let (served, ()) = tokio::join!(azure.serve_on(app, listener, stopping), asked);
+    served.unwrap();
+    let said = said(&lines);
+    assert!(!said.iter().any(|line| line.contains("woken")), "{said:?}");
 }
 
 #[tokio::test(flavor = "current_thread")]

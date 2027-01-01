@@ -206,6 +206,7 @@ async fn handshaking<T>(tls: Tls, far: DuplexStream, asking: impl Future<Output 
     let background = Background {
         tasks: JoinSet::new(),
         stopping: watch::channel(false).0,
+        wakes: crate::wakes::Wakes::none(),
     };
     let terms = Terms {
         connections: Connections::new(),

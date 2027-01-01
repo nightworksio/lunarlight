@@ -24,9 +24,10 @@ use tokio::sync::watch;
 
 #[cfg(feature = "tls")]
 use lunarlight_moth_hyper::Tls;
+use lunarlight_moth_hyper::jobs::{self, Jobs};
 use lunarlight_moth_hyper::serve::{self, Background};
 use lunarlight_moth_hyper::task::stopped;
-use lunarlight_moth_hyper::{Beside, HostError, Notes, Opening, Terms, TokioTimer, jobs, polling};
+use lunarlight_moth_hyper::{Beside, HostError, Notes, Opening, Terms, TokioTimer, polling};
 
 use crate::config::Config;
 use crate::files::TokioFiles;
@@ -262,7 +263,7 @@ impl Host {
     ///
     /// First the application is given this process's source of random bytes
     /// for its requests' ids and started: its start steps run, then one that
-    /// lays out `lunarlight-ledger`'s table of the scheduled jobs and writes
+    /// lays out `lunarlight-ledger`'s tables of the scheduled jobs and writes
     /// in each job of a schedule it does not know, where the application has
     /// any job, and the last lays the queues' table out where it consumes a
     /// queue or was handed one to send to. From then on each panic of the
@@ -271,7 +272,9 @@ impl Host {
     ///
     /// Then each of its scheduled jobs is fired at the instants its schedule
     /// fires, by one of the processes that share its database, as the ledger
-    /// claims each run. Its queues are polled and each message handed to its
+    /// claims each run. A job an answer or a job wakes is run at its instant:
+    /// the wake is held in the ledger before the answer is sent, so one of
+    /// those processes runs it, whichever lives until then. Its queues are polled and each message handed to its
     /// consumer, and each connection is served as the configuration's
     /// `connections` say, in plain text unless the host was given its TLS.
     /// Each request's body is read within the application's limit and the
@@ -344,7 +347,8 @@ impl Host {
         let queues = app.take_queues();
         let app = Arc::new(app);
         let (stopping, told) = watch::channel(false);
-        let mut tasks = jobs::spawned_by(&app, &Arc::new(Shared(ledger)), &told, &notes);
+        let shared = Arc::new(Shared(ledger));
+        let Jobs { mut tasks, wakes } = jobs::spawned_by(&app, &shared, &told, &notes);
         if let Some(queues) = queues {
             let (told, notes) = (told.clone(), notes.clone());
             let pause = config.polling.pause;
@@ -353,7 +357,11 @@ impl Host {
                 polling::poll(queue, queues, &TokioTimer, pause, stopped(told), &notes).await;
             });
         }
-        let background = Background { tasks, stopping };
+        let background = Background {
+            tasks,
+            stopping,
+            wakes,
+        };
         let terms = Terms {
             connections: config.connections,
             grace: config.grace,

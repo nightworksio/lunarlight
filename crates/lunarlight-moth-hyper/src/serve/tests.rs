@@ -24,6 +24,7 @@ mod full;
 mod later;
 mod speaking;
 mod times;
+mod waking;
 
 /// A listener that hands over what a test gave it, in order, and then
 /// waits for ever.
@@ -74,6 +75,7 @@ fn idle() -> Background {
     Background {
         tasks: JoinSet::new(),
         stopping: watch::channel(false).0,
+        wakes: Wakes::none(),
     }
 }
 

@@ -10,9 +10,10 @@
 
 use std::error::Error;
 use std::future::pending;
+use std::io::stderr;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::conformance;
+use lunarlight_moth::{Line, conformance};
 use lunarlight_moth_azure::Azure;
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::{Limiter, MemoryKv, Once};
@@ -24,6 +25,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let receipts = vec!["receipts".to_owned()];
     let once = Once::new(MemoryKv::new(), SystemClock, SystemRandom, receipts);
     let app = conformance::later(conformance::application(limiter, once)?)?;
+    let app = conformance::waking(app)?.log(|line: &Line| line.write_to(stderr()));
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     Azure::new().serve_on(app, listener, pending()).await?;
     Ok(())

@@ -9,9 +9,10 @@ use std::time::{Duration, SystemTime};
 use http::header::CONTENT_TYPE;
 use http::{HeaderValue, Method, Request, Response, StatusCode};
 use jiff::Timestamp;
+use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_json::{New, Node, Options, Step, parse_unique};
 use lunarlight_moth::{App, Hold, Level};
-use lunarlight_moth_hyper::{Ahead, Notes};
+use lunarlight_moth_hyper::{Ahead, Notes, Wakes};
 use lunarlight_port::Boxed;
 use lunarlight_queue::{DeadLetter, MessageId, QueueName, Queues, Verdict};
 
@@ -69,6 +70,8 @@ struct Invocation {
 pub(crate) struct Invocations<C, K: Hold> {
     app: Arc<App<C, K>>,
     queues: Option<Queues>,
+    /// Where the jobs its jobs wake are left.
+    wakes: Wakes,
     notes: Notes,
 }
 
@@ -83,9 +86,20 @@ impl<C, K: Hold> fmt::Debug for Invocations<C, K> {
 
 impl<C: Send + Sync + 'static, K: Hold> Invocations<C, K> {
     /// The invocations of `app`'s functions, the consumers of its queues
-    /// `queues`, each line it says of them written to `notes`.
-    pub(crate) const fn new(app: Arc<App<C, K>>, queues: Option<Queues>, notes: Notes) -> Self {
-        Self { app, queues, notes }
+    /// `queues`, the jobs its jobs wake left in `wakes`, and each line it says
+    /// of them written to `notes`.
+    pub(crate) const fn new(
+        app: Arc<App<C, K>>,
+        queues: Option<Queues>,
+        wakes: Wakes,
+        notes: Notes,
+    ) -> Self {
+        Self {
+            app,
+            queues,
+            wakes,
+            notes,
+        }
     }
 
     /// The function whose name `path` writes, where the application has
@@ -117,7 +131,8 @@ impl<C: Send + Sync + 'static, K: Hold> Invocations<C, K> {
     }
 
     /// The answer to the invocation of the job `name`'s timer: the job run
-    /// for the instant it was due at, as [`due`](Self::due) says.
+    /// for the instant it was due at, as [`due`](Self::due) says. The job it
+    /// wakes is left for the process to run.
     async fn fired(&self, name: &str, invocation: &Invocation) -> Response<Vec<u8>> {
         let Some(at) = invocation.at else {
             let said = "the invocation of a timer names no instant it was invoked at";
@@ -125,7 +140,13 @@ impl<C: Send + Sync + 'static, K: Hold> Invocations<C, K> {
             return answer(StatusCode::BAD_REQUEST, None, &[said]);
         };
         match self.app.fire(name, self.due(name, at)).await {
-            Ok(_) => answer(StatusCode::OK, None, &[]),
+            Ok(wake) => {
+                if let Some(wake) = wake {
+                    let now = SystemTime::try_from(SystemClock.now()).unwrap_or(at);
+                    self.wakes.leave(&wake, now, &self.notes).await;
+                }
+                answer(StatusCode::OK, None, &[])
+            }
             Err(failed) => answer(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 None,

@@ -64,7 +64,7 @@ fn invocations(fires: &Fires, notes: Notes) -> Invocations<Fires, Unheld> {
     let runs = Runs::nothing().jobs().afterwards().feature::<Consumers>();
     let mut app = answered(app.start(runs)).unwrap().unwrap();
     let queues = app.take_queues();
-    Invocations::new(Arc::new(app), queues, notes)
+    Invocations::new(Arc::new(app), queues, Wakes::none(), notes)
 }
 
 /// The invocations of the tests' application, and the lines it says.
@@ -191,7 +191,7 @@ fn a_timer_is_run_for_its_own_job_s_instant_and_not_another_s() {
     let app = answered(app.start(Runs::nothing().jobs()))
         .unwrap()
         .unwrap();
-    let invocations = Invocations::new(Arc::new(app), None, kept(None).0);
+    let invocations = Invocations::new(Arc::new(app), None, Wakes::none(), kept(None).0);
     // Half past three, the other job's instant, which is not this one's.
     invoked(&invocations, "/tidy", &timer("2026-12-14T03:30:00.5Z"));
     assert_eq!(*fires.lock().unwrap(), [instant("2026-12-14T03:00:00Z")]);
@@ -280,7 +280,7 @@ fn an_application_with_no_queue_takes_only_its_jobs() {
     let app = answered(app.start(Runs::nothing().jobs()))
         .unwrap()
         .unwrap();
-    let invocations = Invocations::new(Arc::new(app), None, kept(None).0);
+    let invocations = Invocations::new(Arc::new(app), None, Wakes::none(), kept(None).0);
     assert!(invocations.takes(&Method::POST, "/tidy"));
     assert!(!invocations.takes(&Method::POST, "/errands"));
     assert!(format!("{invocations:?}").starts_with("Invocations { queues: None"));

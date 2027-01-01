@@ -1,7 +1,8 @@
 // Builds the example `conformance`, the application every host is held to, serves it
 // as a Function app's custom handler, and asks it the shared suite of
 // vectors/moth/hosts/ over HTTP, as the Functions host forwards a client's request;
-// prints that it conforms, or each answer that was not the one its case expects.
+// prints that it conforms, or each answer that was not the one its case expects and
+// each job an answer woke that did not run.
 //
 // The Functions host hands a request over whole and sends its answer whole, so the
 // handler starts no application that streams and is asked nothing it would leave; its
@@ -10,7 +11,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 
-import { conform, listening, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, listening, overHttp, said, waking } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const crate = join(import.meta.dirname, "..");
 const built = execFileSync("cargo", ["build", "--locked", "--example", "conformance", "--message-format", "json"], {
@@ -34,10 +35,12 @@ try {
   });
   // The process says where it listens in its line `listening on …`, and each of its
   // lines is passed on to the standard error.
+  let log = "";
   const port = await Promise.race([
     new Promise((found) => {
       createInterface({ input: handler.stderr }).on("line", (line) => {
         process.stderr.write(`${line}\n`);
+        log += `${line}\n`;
         const at = line.match(/listening on 127\.0\.0\.1:([0-9]+)/);
         if (at) found(Number(at[1]));
       });
@@ -46,7 +49,11 @@ try {
   ]);
   const send = overHttp(port);
   await listening(send, gone);
-  said(await Promise.race([conform(send, { streams: false, files: false, leave: false }), gone]));
+  const conforming = async () => [
+    ...(await conform(send, { streams: false, files: false, leave: false })),
+    ...(await waking(send, () => log)),
+  ];
+  said(await Promise.race([conforming(), gone]));
 } finally {
   handler.kill();
 }

@@ -40,6 +40,7 @@ use crate::stalled::Stalling;
 use crate::task::stopped;
 #[cfg(feature = "tls")]
 use crate::tls::ClientCertificate;
+use crate::wakes::Wakes;
 
 /// The longest a client is given for a request's head, ten years: `hyper`
 /// adds the time it is told to an instant, and one the instant cannot hold
@@ -96,16 +97,20 @@ pub(crate) struct Serving<C, K: Hold> {
     clients: Option<Clients>,
     /// Whether the process stops.
     pub(crate) told: watch::Receiver<bool>,
+    /// Where the jobs its answers wake are left.
+    wakes: Wakes,
     pub(crate) notes: Notes,
 }
 
 impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     /// What serves `app` over each connection, held to `terms`, until
-    /// `told` says the process stops.
+    /// `told` says the process stops, the jobs its answers wake left in
+    /// `wakes`.
     pub(crate) fn new(
         app: Arc<App<C, K>>,
         terms: Terms,
         told: watch::Receiver<bool>,
+        wakes: Wakes,
         notes: Notes,
     ) -> Self {
         Self {
@@ -114,6 +119,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             held: Arc::new(Places::new(terms.connections.held)),
             clients: terms.connections.per_client.map(Clients::new),
             told,
+            wakes,
             notes,
         }
     }
@@ -279,6 +285,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             self.told.clone(),
             self.terms.connections.body,
             Arc::clone(&self.held),
+            self.wakes.clone(),
             self.notes.clone(),
         );
         let carried = carrying.clone();

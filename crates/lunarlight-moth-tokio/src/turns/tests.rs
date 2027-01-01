@@ -17,6 +17,20 @@ fn at(text: &str) -> Timestamp {
 const READ: &str = "SELECT job, ran_to FROM lunarlight_cron";
 const CLAIM: &str = "UPDATE lunarlight_cron SET ran_to = ?1 WHERE job = ?2 AND ran_to = ?3";
 
+const SERVED: &str = "DELETE FROM lunarlight_wakes WHERE job = ?1 AND due <= ?2 AND EXISTS (SELECT 1 FROM lunarlight_cron WHERE job = ?3 AND ran_to = ?4)";
+const WAKE: &str =
+    "INSERT INTO lunarlight_wakes (job, due) VALUES (?1, ?2) ON CONFLICT (job, due) DO NOTHING";
+const WAKES: &str = "SELECT job, due FROM lunarlight_wakes WHERE due <= ?1 ORDER BY due, job";
+const TAKE: &str = "DELETE FROM lunarlight_wakes WHERE job = ?1 AND due <= ?2";
+
+/// The ledger's answer to a claim, which `moved` the job's row or did not.
+fn claim(moved: u64) -> [(&'static str, Answer); 2] {
+    [
+        (CLAIM, Answer::changed(moved)),
+        (SERVED, Answer::changed(0)),
+    ]
+}
+
 /// What the ledger reads: the job `tick`, read up to `ran_to`.
 fn ledger_of(ran_to: &str) -> Answer {
     let ran_to = at(ran_to).as_millisecond();
@@ -34,9 +48,9 @@ async fn turn(shared: &Shared<Arc<ScriptedSql>>, now: &str) -> Turn {
 async fn a_process_runs_a_job_where_it_claims_the_run_in_the_ledger() {
     let sql = ScriptedSql::new(Dialect::Sqlite)
         .answering([(READ, ledger_of("2026-01-01T00:00:30Z"))])
-        .answering([(CLAIM, Answer::changed(1))])
+        .answering(claim(1))
         .answering([(READ, ledger_of("2026-01-01T00:00:30Z"))])
-        .answering([(CLAIM, Answer::changed(0))])
+        .answering(claim(0))
         .answering([(READ, ledger_of("2026-01-01T00:02:00Z"))])
         .failing([READ], StoreError::unavailable("the disk is full"));
     let sql = Arc::new(sql);
@@ -62,10 +76,10 @@ async fn a_process_runs_a_job_where_it_claims_the_run_in_the_ledger() {
 async fn a_process_runs_a_moment_where_it_claims_the_run_in_the_ledger() {
     let sql = ScriptedSql::new(Dialect::Sqlite)
         .answering([(READ, ledger_of("2026-01-01T00:00:30Z"))])
-        .answering([(CLAIM, Answer::changed(1))])
+        .answering(claim(1))
         .answering([(READ, ledger_of("2026-01-01T00:00:45Z"))])
         .answering([(READ, ledger_of("2026-01-01T00:00:45Z"))])
-        .answering([(CLAIM, Answer::changed(1))])
+        .answering(claim(1))
         .failing([READ], StoreError::unavailable("the disk is full"));
     let sql = Arc::new(sql);
     let shared = Shared(Ledger::new(Arc::clone(&sql)));
@@ -80,5 +94,46 @@ async fn a_process_runs_a_moment_where_it_claims_the_run_in_the_ledger() {
         panic!("a ledger that cannot be read is noted");
     };
     assert!(line.starts_with("the job `tick` did not run: "), "{line}");
+    sql.finish().unwrap();
+}
+
+#[tokio::test]
+async fn a_process_runs_a_wake_where_it_takes_it_out_of_the_ledger() {
+    let held = |job: &str, due: i64| vec![Value::from(job), Value::from(due)];
+    let soon = at("2026-01-01T00:00:40Z");
+    let read = vec![held("tick", i64::MIN), held("tick", soon.as_millisecond())];
+    let down = || StoreError::unavailable("the disk is full");
+    let sql = ScriptedSql::new(Dialect::Sqlite)
+        .answering([(WAKE, Answer::changed(1))])
+        .answering([(WAKES, Answer::rows(read))])
+        .answering([(TAKE, Answer::changed(1))])
+        .answering([(TAKE, Answer::changed(0))])
+        .failing([TAKE], down())
+        .failing([WAKE], down())
+        .failing([WAKES], down());
+    let sql = Arc::new(sql);
+    let shared = Shared(Ledger::new(Arc::clone(&sql)));
+    assert!(shared.lasts());
+    shared.keep("tick", soon).await.unwrap();
+    let kept = Kept {
+        wakes: vec![("tick".to_owned(), soon)],
+        unreadable: 1,
+    };
+    assert_eq!(shared.kept(soon).await.unwrap(), kept);
+    assert_eq!(shared.woken("tick", soon, soon).await, Turn::Run(soon));
+    // Another process took it first.
+    assert_eq!(shared.woken("tick", soon, soon).await, Turn::Pass);
+    let Turn::Broke(line) = shared.woken("tick", soon, soon).await else {
+        panic!("a ledger that cannot be written is noted");
+    };
+    assert!(line.starts_with("the job `tick` did not run: "), "{line}");
+    let unkept = shared.keep("tick", soon).await.unwrap_err();
+    let said = "the job `tick` is not woken at 2026-01-01T00:00:40Z: ";
+    assert!(unkept.starts_with(said), "{unkept}");
+    let unread = shared.kept(soon).await.unwrap_err();
+    assert!(
+        unread.starts_with("no wake another process left is run: "),
+        "{unread}"
+    );
     sql.finish().unwrap();
 }

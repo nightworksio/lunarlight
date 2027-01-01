@@ -28,6 +28,7 @@ use crate::places::Places;
 use crate::task::{isolated, stopped};
 #[cfg(feature = "tls")]
 use crate::tls::renewing;
+use crate::wakes::Wakes;
 
 /// How often a process asks its application for the work it does once it
 /// has answered: what is due by then, such as a batch of spans whose oldest
@@ -57,6 +58,9 @@ pub struct Background {
     pub tasks: JoinSet<()>,
     /// What tells them to stop.
     pub stopping: watch::Sender<bool>,
+    /// Where the jobs the application's answers wake are left, which its
+    /// tasks run: [`Wakes::none`] where it has no job.
+    pub wakes: Wakes,
 }
 
 /// A listener on `listen`, and what is done once a signal tells the process
@@ -112,7 +116,9 @@ pub async fn listening<C: Send + Sync + 'static, K: Hold>(
 /// held: after the work under way is done or its grace is spent, for what is
 /// left of the grace and [`LAST`]. The work a handler leaves is started as
 /// soon as it is left, and each piece the stop leaves undone is named in
-/// the process's notes and told so, within [`LAST`] again.
+/// the process's notes and told so, within [`LAST`] again. A job an answer or a
+/// job woke whose instant has not come by the stop is not run: it is kept where
+/// wakes outlast the process, and named in its notes otherwise.
 pub(crate) async fn serve<C, K, L>(
     app: Arc<App<C, K>>,
     doors: Vec<Door<L>>,
@@ -130,6 +136,7 @@ pub(crate) async fn serve<C, K, L>(
         Arc::clone(&app),
         terms,
         background.stopping.subscribe(),
+        background.wakes.clone(),
         notes.clone(),
     ));
     let mut after = JoinSet::new();
@@ -204,6 +211,7 @@ pub(crate) async fn serve<C, K, L>(
         );
     }
     unfinished(&app, notes).await;
+    background.wakes.lost(notes);
 }
 
 /// Names each piece of work a handler of `app` left that the stop leaves

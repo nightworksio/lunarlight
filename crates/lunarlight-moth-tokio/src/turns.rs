@@ -1,17 +1,19 @@
-//! Which of the processes that share a database runs a scheduled job: the
-//! one that claims the run in the ledger that database keeps.
+//! Which of the processes that share a database runs a job whose instant came:
+//! the one that claims the run in the ledger that database keeps, which holds
+//! the wakes of the jobs as well.
 
 use lunarlight_clock::Timestamp;
 use lunarlight_ledger::{Ledger, LedgerError, Taken};
 use lunarlight_moth::LOOK_EVERY;
-use lunarlight_moth_hyper::jobs::{Turn, Turns};
+use lunarlight_moth_hyper::jobs::{Kept, Turn, Turns};
 use lunarlight_schedule::When;
 use lunarlight_store::Sql;
 
 /// A process that runs a job where it claims the run in the ledger of the
 /// database it shares, for the last instant the job missed or the moment the
 /// application named: of several processes that wake for one instant, one
-/// runs it.
+/// runs it. A wake is held in the ledger too, so any of them may run it, one
+/// does, and none is lost with the process that took the answer it was on.
 pub(crate) struct Shared<S>(pub(crate) Ledger<S>);
 
 impl<S: Sql + Send + 'static> Turns for Shared<S> {
@@ -32,6 +34,29 @@ impl<S: Sql + Send + 'static> Turns for Shared<S> {
             Err(broke) => Err(broke),
         };
         turned(name, taken)
+    }
+
+    async fn woken(&self, name: &str, at: Timestamp, now: Timestamp) -> Turn {
+        turned(name, self.0.take_wake(name, at, now).await)
+    }
+
+    async fn keep(&self, name: &str, at: Timestamp) -> Result<(), String> {
+        let held = self.0.wake(name, at).await;
+        held.map_err(|broke| format!("the job `{name}` is not woken at {at}: {broke}"))
+    }
+
+    async fn kept(&self, by: Timestamp) -> Result<Kept, String> {
+        let wakes = self.0.wakes(by).await;
+        let wakes =
+            wakes.map_err(|broke| format!("no wake another process left is run: {broke}"))?;
+        Ok(Kept {
+            unreadable: wakes.unreadable(),
+            wakes: wakes.all().map(|(job, at)| (job.to_owned(), at)).collect(),
+        })
+    }
+
+    fn lasts(&self) -> bool {
+        true
     }
 }
 
