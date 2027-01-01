@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["aws", "lambda", "serverless", "web", "framework"]
+categories = ["web-programming::http-server", "asynchronous"]
 
 [dependencies]
 # The request an application answers, and its response, as the `http`
@@ -95,6 +97,9 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["mailer", "smtp", "email", "transactional", "notification"]
+categories = ["email"]
 
 [features]
 # Every error explains itself as a `lunarlight_problem::Problem`. Off by
@@ -56,3 +58,6 @@ lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "s
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

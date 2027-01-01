@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["workflow", "durable", "steps", "saga", "resume"]
+categories = ["asynchronous", "database"]
 
 [features]
 # Every error explains itself as a `lunarlight_problem::Problem`, a step's
@@ -50,3 +52,6 @@ lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

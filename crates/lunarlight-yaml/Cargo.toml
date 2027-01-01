@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["yaml", "parser", "config", "bounded", "anchors"]
+categories = ["parser-implementations", "config"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`, as its `Kind`
@@ -37,3 +39,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
