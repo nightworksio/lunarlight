@@ -651,10 +651,10 @@ export class Ladder {
      * head is no proof that it was not the head that differed.
      */
     #settled(response: HttpResponse): Committed {
-        const { kind, status, said } = this.#unsaid;
+        const { kind, status, answered } = this.#unsaid;
         const unsaid =
             kind === 'declined'
-                ? new ForgeError('conflict', { status, answered: said })
+                ? new ForgeError('conflict', { status, answered })
                 : this.#unsaid;
         return new Committed(moveSettled(this.#from, this.#commit, unsaid, response));
     }

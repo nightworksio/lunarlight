@@ -101,7 +101,7 @@ describe('a GraphQL answer', () => {
             [sent, ['x-ratelimit-remaining', '0'], ['x-ratelimit-reset', '1794175500']],
             primary,
         );
-        expect([limited.kind, limited.status, limited.retryAfter, limited.said]).toEqual([
+        expect([limited.kind, limited.status, limited.retryAfter, limited.answered]).toEqual([
             'rate_limited',
             200,
             300_000_000_000n,
@@ -109,7 +109,7 @@ describe('a GraphQL answer', () => {
         ]);
         // The type alone tells it, with no field to say when it resets.
         const bare = read('gitlab', [], '{"errors": [{"type": "RATE_LIMITED"}]}');
-        expect([bare.kind, bare.retryAfter, bare.said]).toEqual([
+        expect([bare.kind, bare.retryAfter, bare.answered]).toEqual([
             'rate_limited',
             undefined,
             undefined,

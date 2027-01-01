@@ -464,7 +464,7 @@ describe('an answer', () => {
 
     test('what the forge said is kept short and withheld', () => {
         const said = (body: string | Uint8Array | null) =>
-            refusal('github', response(422, body)).said;
+            refusal('github', response(422, body)).answered;
         expect(said('{"message":"Validation Failed","errors":[]}')).toBe('Validation Failed');
         expect(said('{"message":{"title":["can\'t be blank"]}}')).toBe(
             '{"title":["can\'t be blank"]}',
@@ -497,7 +497,7 @@ describe('an answer', () => {
 
     test('a message that is no text is written as the Rust crate writes it', () => {
         const said = (message: string) =>
-            refusal('github', response(422, `{"message":${message}}`)).said;
+            refusal('github', response(422, `{"message":${message}}`)).answered;
         for (const [message, written] of [
             ['{"b":1,"a":[true,false,null],"b":2}', '{"a":[true,false,null],"b":2}'],
             [
