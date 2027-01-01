@@ -818,6 +818,19 @@ impl Withholder<'_> {
     }
 }
 
+/// What a segment of a path names the next one.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Next {
+    /// Nothing that is withheld for it.
+    #[default]
+    Any,
+    /// A credential to a strict reading alone, which is kept apart: what the rules
+    /// withhold without that reading, they withhold with it.
+    Suspect,
+    /// A credential to every reading.
+    Credential,
+}
+
 /// What a segment of a path says of the next one.
 #[derive(Clone, Copy, Default)]
 struct Announced {
