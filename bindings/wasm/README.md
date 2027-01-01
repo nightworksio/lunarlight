@@ -119,6 +119,12 @@ The module holds it as the bridge's secret handle from there, which wipes
 the module's copy of it when it is dropped: a JavaScript host holds no
 handle of the module's, and no credential is written into JSON.
 
+A credential the module answers, a token, a code, a session's id, a spelling
+or what a redactor took out, is copied from such a handle into a text of the
+host's, and the random bytes one is made of are held as one. So no copy the
+glue made is left in the memory the module hands out again. The host's own
+texts are its garbage collector's.
+
 Every function and class is a turn of `lunarlight-bridge`, the surface of
 JSON and bytes that every binding is a layer over, and each of the module's
 features turns on the bridge's feature of the same name.

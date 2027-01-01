@@ -6,7 +6,7 @@
 //! hand a value to. `vectors.sh` runs every vector through it.
 
 #[cfg(any(feature = "redact", feature = "session", feature = "token"))]
-use js_sys::Array;
+use js_sys::{Array, JsString};
 use js_sys::{Error, JSON, Object, Reflect};
 use lunarlight_bridge::Failure;
 #[cfg(any(
@@ -84,16 +84,20 @@ fn held(values: Vec<String>, names: Vec<JsValue>) -> Vec<Secret> {
     )
 }
 
-/// Each of `secrets`, a credential the module made, as the text it holds,
-/// in a list: a JavaScript host holds no handle of the module's, so it
-/// takes each as a text beside the JSON, never written into it, and the
-/// module's own copy is wiped when it is dropped.
+/// `secret`, a credential the module made, as the text the host takes: the
+/// one way a credential leaves. It is copied from the handle into the
+/// host's memory with no `String` between, which would be freed as it is;
+/// the module's own copy is wiped when the handle is dropped.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+fn exposed(secret: &Secret) -> JsString {
+    JsString::from(&*String::from_utf8_lossy(secret.expose()))
+}
+
+/// Each of `secrets`, as [`exposed`] hands it over, in a list beside the JSON:
+/// a JavaScript host holds no handle of the module's.
 #[cfg(any(feature = "redact", feature = "session", feature = "token"))]
 fn texts(secrets: &[Secret]) -> Array {
-    secrets
-        .iter()
-        .map(|secret| JsValue::from_str(&String::from_utf8_lossy(secret.expose())))
-        .collect()
+    secrets.iter().map(exposed).collect()
 }
 
 /// `answer` as what the host takes: `{ json, secrets }`, its JSON, which
