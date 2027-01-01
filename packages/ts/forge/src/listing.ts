@@ -491,10 +491,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         if (page === undefined) {
             return { act: 'done', found: undefined };
         }
-        // No further than one past the most items, whatever one page holds: the one more is what
-        // tells the listing it is not whole.
-        const most = this.#api.readWithin().mostItems();
-        append(this.#found, page.items.slice(0, most + 1 - this.#found.length));
+        append(this.#found, page.items);
         const next = this.after(response, page.end, page.listed);
         if (next === 'end' || next === 'unfollowed') {
             return { act: 'done', found: this.#done(next === 'end') };
