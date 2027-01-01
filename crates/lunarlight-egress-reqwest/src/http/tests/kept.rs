@@ -243,7 +243,7 @@ fn a_held_client_is_kept_by_its_set_of_addresses_and_its_step_of_connect() {
     // What a deadline leaves, a little less each time: one step, rounded
     // down, and the policy's own never rounded.
     client.held(&[a], Duration::from_micros(3_987_400)).unwrap();
-    client.held(&[a], Duration::from_micros(3_941_000)).unwrap();
+    client.held(&[a], Duration::from_millis(3_941)).unwrap();
     let step = Duration::from_millis(3_584);
     assert_eq!(client.held_kept(), [(vec![a, b], policy), (vec![a], step)]);
 }
