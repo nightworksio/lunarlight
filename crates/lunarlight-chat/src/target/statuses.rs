@@ -1,5 +1,7 @@
 //! How a Mastodon status is posted, as the caller says it.
 
+use lunarlight_locale::Tag;
+
 use super::{MASTODON_LANGUAGES, Statuses, Visibility};
 use crate::error::{Error, Kind};
 use crate::vendor::Vendor;
@@ -30,8 +32,32 @@ impl Statuses {
     /// [`Kind::BadLanguage`] where `code` is not one of
     /// [`MASTODON_LANGUAGES`], as it is written there: a server puts another
     /// language on a status whose code it does not know, and says nothing.
+    /// A server that is not Mastodon and keeps a list of its own is posted
+    /// to with [`language_unlisted`](Self::language_unlisted).
     pub fn language(self, code: &str) -> Result<Self, Error> {
         if !MASTODON_LANGUAGES.contains(&code) {
+            return Err(Error::of(Kind::BadLanguage, Vendor::Mastodon));
+        }
+        Ok(Self {
+            language: Some(code.to_owned()),
+            ..self
+        })
+    }
+
+    /// The same, in the language `code` names, whether or not Mastodon lists
+    /// it, as the caller wrote it: for a server that speaks Mastodon's API
+    /// and keeps a list of its own, as GoToSocial, Pleroma and Akkoma do.
+    ///
+    /// Nothing says whether the server knows the code. Mastodon itself puts
+    /// another language on a status whose code it does not know, and says
+    /// nothing, so a status for Mastodon takes [`language`](Self::language).
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadLanguage`] where `code` is not written as a language tag
+    /// is (BCP 47), or is longer than [`Tag::MOST_BYTES`].
+    pub fn language_unlisted(self, code: &str) -> Result<Self, Error> {
+        if code.parse::<Tag>().is_err() {
             return Err(Error::of(Kind::BadLanguage, Vendor::Mastodon));
         }
         Ok(Self {

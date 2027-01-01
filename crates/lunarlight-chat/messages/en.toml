@@ -20,7 +20,7 @@ message = "the channel, the room or the topic is not one the vendor names"
 
 [reason.bad_language]
 note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
-message = "the language is not one Mastodon lists"
+message = "the language is not one Mastodon lists, or is no language tag"
 
 [reason.bad_priority]
 note = "It is said of a post to a chat, and the vendor is the one that runs the chat."

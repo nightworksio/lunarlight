@@ -122,6 +122,7 @@ pub(crate) struct Named {
 pub(crate) struct Written {
     visibility: Option<String>,
     language: Option<String>,
+    language_unlisted: Option<String>,
     warning: Option<String>,
     warning_written: Option<String>,
     url_length: Option<usize>,
@@ -252,6 +253,9 @@ pub(crate) fn statuses(written: Option<Written>) -> Result<Statuses, Error> {
     }
     if let Some(language) = written.language {
         statuses = statuses.language(&language)?;
+    }
+    if let Some(language) = written.language_unlisted {
+        statuses = statuses.language_unlisted(&language)?;
     }
     if let Some(warning) = written.warning {
         statuses = statuses.warning(&warning);

@@ -17,7 +17,8 @@
 //!   the name each post is marked under; `team`, the workspace a Slack
 //!   app installed across an organization names on every Web API call;
 //!   `statuses`, Mastodon's `{ "visibility", "language",
-//!   "warning", "url_length" }`, each of which may be left out;
+//!   "language_unlisted", "warning", "url_length" }`, each of which may be
+//!   left out;
 //!   `limits`, `{ "title", "first", "rest", "message", "parts",
 //!   "markdown_bytes" }`, each of which may be left out, and is then the
 //!   vendor's own; and `single`, whether each post is cut to one message.

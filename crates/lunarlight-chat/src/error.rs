@@ -39,7 +39,8 @@ pub enum Kind {
     /// written, so it is refused when it is given.
     BadToken,
     /// A language is not one Mastodon lists, as
-    /// [`MASTODON_LANGUAGES`](crate::MASTODON_LANGUAGES) writes it.
+    /// [`MASTODON_LANGUAGES`](crate::MASTODON_LANGUAGES) writes it, or, for a
+    /// server with a list of its own, is not written as a language tag is.
     BadLanguage,
     /// A priority is not one the vendor takes.
     BadPriority,

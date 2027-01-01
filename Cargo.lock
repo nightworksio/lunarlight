@@ -2293,6 +2293,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-locale",
  "lunarlight-markdown",
  "lunarlight-oauth",
  "lunarlight-openid",
