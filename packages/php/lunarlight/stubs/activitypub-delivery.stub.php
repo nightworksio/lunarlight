@@ -219,11 +219,11 @@ namespace Lunarlight\ActivityPub {
 
         /**
          * `request` signed by the draft RFC 9421 came of with `key`, whose id is `keyId`, dated the
-         * second `clock` tells, or PHP's own clock: with its `Date`, with the `Digest` of its body where it has one, and with its
-         * `Signature` over its target, its host, its date, and its digest and its `Content-Type` where
-         * it has a body, the signature held as a secret. An RSA key names its algorithm `rsa-sha256`,
-         * and any other `hs2019`. It is signed with aws-lc, which draws an ECDSA signature's nonce
-         * from the system's source of random bytes.
+         * second `clock` tells, or PHP's own clock: with its `Date`, with the `Digest` of its body
+         * where it has one, and with its `Signature` over its target, its host, its date, and its
+         * digest and its `Content-Type` where it has a body, the signature held as a secret. An RSA
+         * key names its algorithm `rsa-sha256`, and any other `hs2019`. It is signed with aws-lc,
+         * which draws an ECDSA signature's nonce from the system's source of random bytes.
          *
          * @throws ActivityPubError of `bad_id` where the request's URL names no host, of `algorithm`
          *                          where the key is of a kind no delivery is signed with, and of
