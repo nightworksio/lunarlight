@@ -158,8 +158,9 @@ pub fn read_every<'t>(bytes: &'t [u8], options: &Options) -> Result<Every<'t>, E
         beside: 0,
     };
     for line in split(text, Ends::All) {
-        // The empty line after the last line end is no line.
-        if line.number > 1 && line.whole.is_empty() {
+        // The empty line after the last line end is no line, and a text of
+        // nothing has none.
+        if line.whole.is_empty() {
             break;
         }
         finder.counted(line.number, line.whole.start)?;
