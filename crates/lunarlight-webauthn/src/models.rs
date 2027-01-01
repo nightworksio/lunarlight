@@ -44,6 +44,11 @@
 //! An update that mends a model reaches the authenticators whose owners
 //! installed it, and an attestation does not say which those are, so
 //! `UPDATE_AVAILABLE` alone clears nothing.
+//!
+//! Two things a relying party may choose to loosen, neither of them ever by
+//! itself: a list past the day its next is due ([`Overdue`]), and a model
+//! judged by its latest report and no earlier one ([`Judging`]). Each says
+//! what is no longer known once it is chosen.
 
 use std::fmt;
 use std::sync::Arc;
@@ -170,6 +175,139 @@ impl ModelStatus {
 
 lunarlight_named::named!(ModelStatus);
 
+/// How an authenticator is attached to what asks it, as its vendor hints
+/// (`attachmentHint` of the FIDO Metadata Statement, whose values the FIDO
+/// Registry of Predefined Values lists in its section 3.4).
+///
+/// It is a hint about the model, for a page to show the right picture by,
+/// and not about the authenticator at hand: nothing is refused for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Attachment {
+    /// It is built into the device, for good.
+    Internal,
+    /// It is a thing of its own.
+    External,
+    /// It is attached by a wire, such as USB.
+    Wired,
+    /// It is reached without a wire.
+    Wireless,
+    /// It is reached by NFC.
+    Nfc,
+    /// It is reached by Bluetooth.
+    Bluetooth,
+    /// It is reached over a network.
+    Network,
+    /// It is an external one that is ready for use.
+    Ready,
+    /// It is reached by Wi-Fi Direct.
+    WifiDirect,
+}
+
+impl Attachment {
+    /// Every hint, in the order the registry lists them.
+    pub const ALL: [Self; 9] = [
+        Self::Internal,
+        Self::External,
+        Self::Wired,
+        Self::Wireless,
+        Self::Nfc,
+        Self::Bluetooth,
+        Self::Network,
+        Self::Ready,
+        Self::WifiDirect,
+    ];
+
+    /// Its name, as FIDO writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Internal => "internal",
+            Self::External => "external",
+            Self::Wired => "wired",
+            Self::Wireless => "wireless",
+            Self::Nfc => "nfc",
+            Self::Bluetooth => "bluetooth",
+            Self::Network => "network",
+            Self::Ready => "ready",
+            Self::WifiDirect => "wifi_direct",
+        }
+    }
+}
+
+lunarlight_named::named!(Attachment);
+
+/// Whether a list still vouches for a model once the day its next issue was
+/// due is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Overdue {
+    /// It vouches for nothing.
+    #[default]
+    Refused,
+    /// It vouches as it did, for a relying party that is handed its
+    /// metadata by hand, and not on time.
+    ///
+    /// What is no longer known is what FIDO reported since: a model whose
+    /// keys leaked after the list was issued is taken, for as long as
+    /// nobody brings a newer list, and whoever keeps the newer one from
+    /// arriving keeps it so. [`Models::stands_at`] still answers by the
+    /// day, for the relying party to warn by.
+    Allowed,
+}
+
+impl Overdue {
+    /// Both rules.
+    pub const ALL: [Self; 2] = [Self::Refused, Self::Allowed];
+
+    /// Its name, as a list is kept with it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Refused => "refused",
+            Self::Allowed => "allowed",
+        }
+    }
+}
+
+lunarlight_named::named!(Overdue);
+
+/// Which of the reports in force a model is refused by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Judging {
+    /// Every one that nothing later clears, as [`Model::statuses_at`] has
+    /// it.
+    #[default]
+    History,
+    /// Those of the latest day alone, and those of no day, as
+    /// [`Model::latest_at`] has it: the FIDO Metadata Service has the
+    /// latest report reflect the current status (version 3.1, section
+    /// 3.1.3).
+    ///
+    /// What is no longer known is whether an earlier report was ever
+    /// mended. A model compromised in March and reported in April to have
+    /// an update is taken, the authenticators nobody updated among them,
+    /// and so is one `REVOKED` and reported otherwise since.
+    Latest,
+}
+
+impl Judging {
+    /// Both rules.
+    pub const ALL: [Self; 2] = [Self::History, Self::Latest];
+
+    /// Its name, as a list is kept with it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::History => "history",
+            Self::Latest => "latest",
+        }
+    }
+}
+
+lunarlight_named::named!(Judging);
+
 impl ModelStatus {
     /// Whether it says the model is FIDO certified, at a level or before
     /// levels were: what a model is certified as again once it is mended.
@@ -278,6 +416,7 @@ pub struct Model {
     pub(crate) roots: Vec<Arc<Certificate>>,
     pub(crate) reports: Vec<Report>,
     pub(crate) description: Option<String>,
+    pub(crate) attachments: Vec<Attachment>,
 }
 
 impl Model {
@@ -305,6 +444,7 @@ impl Model {
             roots: roots.iter().cloned().map(Arc::new).collect(),
             reports: Vec::new(),
             description: None,
+            attachments: Vec::new(),
         }
     }
 
@@ -340,6 +480,25 @@ impl Model {
     pub fn statuses_at(&self, now: Timestamp) -> Vec<ModelStatus> {
         let today = day_of(now);
         let holds = |report: &Report| report.in_force(&today) && !self.cleared(report, &today);
+        self.reported(holds)
+    }
+
+    /// What its latest report says it is at `now`, as [`Judging::Latest`]
+    /// judges it: the statuses of the reports of the latest day in force,
+    /// in UTC, and of those of no day, which say nothing of when they came,
+    /// each once, in the order of [`ModelStatus::ALL`]. What an earlier
+    /// report says is not among them, whatever it was.
+    #[must_use]
+    pub fn latest_at(&self, now: Timestamp) -> Vec<ModelStatus> {
+        let today = day_of(now);
+        let in_force = self.reports.iter().filter(|report| report.in_force(&today));
+        let latest = in_force.filter_map(Report::effective).max();
+        self.reported(|report| report.effective().is_none_or(|day| Some(day) == latest))
+    }
+
+    /// The statuses of the reports `holds` answers `true` for, each once,
+    /// in the order of [`ModelStatus::ALL`].
+    fn reported(&self, holds: impl Fn(&Report) -> bool) -> Vec<ModelStatus> {
         once_each(|status| {
             self.reports
                 .iter()
@@ -367,6 +526,14 @@ impl Model {
         self.description.as_deref()
     }
 
+    /// How its vendor hints it is attached, each once, in the order of
+    /// [`Attachment::ALL`], and none where it does not say. A hint not read
+    /// here is not among them.
+    #[must_use]
+    pub fn attachments(&self) -> &[Attachment] {
+        &self.attachments
+    }
+
     /// Whether `named` names it.
     fn is(&self, named: Named<'_>) -> bool {
         match named {
@@ -388,6 +555,7 @@ impl Model {
         }
         json!({
             "aaguid": self.aaguid.as_ref().map(uuid_text),
+            "attachments": self.attachments.iter().map(|hint| hint.name()).collect::<Vec<_>>(),
             "description": self.description,
             "keys": self.keys.iter().map(|key| encode_hex(key)).collect::<Vec<_>>(),
             "reports": self.reports.iter().map(|report| json!({
@@ -405,6 +573,10 @@ impl Model {
             Value::Null => None,
             written => Some(from_uuid(written.as_str()?)?),
         };
+        let mut attachments = Vec::new();
+        for name in members.get("attachments")?.as_array()? {
+            attachments.push(Attachment::named(name.as_str()?)?);
+        }
         let description = match members.get("description")? {
             Value::Null => None,
             written => Some(written.as_str()?.to_owned()),
@@ -424,6 +596,7 @@ impl Model {
             roots: listed,
             reports: reports(members.get("reports")?)?,
             description,
+            attachments: hints(&attachments),
         })
     }
 }
@@ -437,6 +610,7 @@ impl fmt::Debug for Model {
             .field("roots", &self.roots.len())
             .field("reports", &self.reports)
             .field("description", &self.description)
+            .field("attachments", &self.attachments)
             .finish()
     }
 }
@@ -448,13 +622,15 @@ impl fmt::Debug for Model {
 /// kept as JSON, the same in every language; and it is handed to a relying
 /// party with [`Builder::models`](crate::Builder::models). A list FIDO
 /// published is good until the day it said its next would be there, and
-/// vouches for nothing after it.
+/// vouches for nothing after it, unless [`Models::overdue`] allows that.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Models {
     pub(crate) held: Vec<Model>,
     pub(crate) refused: Vec<ModelStatus>,
     pub(crate) number: Option<u32>,
     pub(crate) next_update: Option<String>,
+    pub(crate) overdue: Overdue,
+    pub(crate) judging: Judging,
 }
 
 impl Default for Models {
@@ -473,6 +649,8 @@ impl Models {
             refused: REFUSED_STATUSES.to_vec(),
             number: None,
             next_update: None,
+            overdue: Overdue::Refused,
+            judging: Judging::History,
         }
     }
 
@@ -498,6 +676,23 @@ impl Models {
     pub fn refusing(mut self, statuses: &[ModelStatus]) -> Self {
         self.refused =
             once_each(|status| status == ModelStatus::Revoked || statuses.contains(&status));
+        self
+    }
+
+    /// The same list, `overdue` deciding whether it vouches for a model once
+    /// the day its next issue was due is over, which it does not by default.
+    /// The choice is kept with the list.
+    #[must_use]
+    pub const fn overdue(mut self, overdue: Overdue) -> Self {
+        self.overdue = overdue;
+        self
+    }
+
+    /// The same list, a model refused for the reports `judging` names, the
+    /// whole history by default. The choice is kept with the list.
+    #[must_use]
+    pub const fn judging(mut self, judging: Judging) -> Self {
+        self.judging = judging;
         self
     }
 
@@ -529,7 +724,8 @@ impl Models {
     }
 
     /// Whether it still stands at `now`: the day of its next issue, where it
-    /// names one, is not over in UTC.
+    /// names one, is not over in UTC. It answers by the day alone, whatever
+    /// [`Models::overdue`] allows.
     #[must_use]
     pub fn stands_at(&self, now: Timestamp) -> bool {
         self.next_update
@@ -538,13 +734,14 @@ impl Models {
     }
 
     /// Whether `model` is refused at `now` for what was reported of it and
-    /// is in force then.
+    /// is in force then, by the reports [`Models::judging`] has it judged by.
     #[must_use]
     pub fn refuses(&self, model: &Model, now: Timestamp) -> bool {
-        model
-            .statuses_at(now)
-            .iter()
-            .any(|status| self.refused.contains(status))
+        let statuses = match self.judging {
+            Judging::History => model.statuses_at(now),
+            Judging::Latest => model.latest_at(now),
+        };
+        statuses.iter().any(|status| self.refused.contains(status))
     }
 
     /// The roots an attestation that names its model by `named` is checked
@@ -555,7 +752,7 @@ impl Models {
         named: Named<'_>,
         now: Timestamp,
     ) -> Result<Vec<Certificate>, Error> {
-        if !self.stands_at(now) {
+        if self.overdue == Overdue::Refused && !self.stands_at(now) {
             return Err(Kind::ModelsExpired.into());
         }
         let of_that_name: Vec<&Model> = self.held.iter().filter(|model| model.is(named)).collect();
@@ -588,9 +785,11 @@ impl Models {
             .map(|model| model.written(&mut roots))
             .collect();
         json!({
+            "judging": self.judging.name(),
             "models": models,
             "next_update": self.next_update,
             "number": self.number,
+            "overdue": self.overdue.name(),
             "refused": names(&self.refused),
             "roots": roots
                 .iter()
@@ -606,8 +805,8 @@ impl Models {
     ///
     /// [`Kind::Models`] where the JSON is longer than
     /// [`MOST_CONFIGURATION_BYTES`], or is not an object of the members it
-    /// writes, each of its type; names a status, a day or a root that is
-    /// none; or holds more than [`MOST_MODELS`] models, or a model of more
+    /// writes, each of its type; names a status, a hint, a choice, a day or a
+    /// root that is none; or holds more than [`MOST_MODELS`] models, or a model of more
     /// than [`MOST_MODEL_ROOTS`] roots or [`MOST_MODEL_KEYS`] keys. A
     /// model's reports are kept in their one order, each once, however they
     /// are written.
@@ -648,11 +847,15 @@ impl Models {
             written => Some(day(written.as_str()?)?),
         };
         let refused = statuses(members.get("refused")?)?;
+        let overdue = Overdue::named(members.get("overdue")?.as_str()?)?;
+        let judging = Judging::named(members.get("judging")?.as_str()?)?;
         let read = Self {
             held: models,
             refused: Vec::new(),
             number,
             next_update,
+            overdue,
+            judging,
         };
         Some(read.refusing(&refused))
     }
@@ -667,15 +870,32 @@ impl fmt::Debug for Models {
             .field("refused", &self.refused)
             .field("number", &self.number)
             .field("next_update", &self.next_update)
+            .field("overdue", &self.overdue)
+            .field("judging", &self.judging)
             .finish()
     }
 }
 
 /// The members a list is written as.
-const MEMBERS: [&str; 5] = ["models", "next_update", "number", "refused", "roots"];
+const MEMBERS: [&str; 7] = [
+    "judging",
+    "models",
+    "next_update",
+    "number",
+    "overdue",
+    "refused",
+    "roots",
+];
 
 /// The members a model is written as.
-const MODEL_MEMBERS: [&str; 5] = ["aaguid", "description", "keys", "reports", "roots"];
+const MODEL_MEMBERS: [&str; 6] = [
+    "aaguid",
+    "attachments",
+    "description",
+    "keys",
+    "reports",
+    "roots",
+];
 
 /// The members a report is written as.
 const REPORT_MEMBERS: [&str; 2] = ["effective", "status"];
@@ -700,6 +920,14 @@ fn once_each(fit: impl Fn(ModelStatus) -> bool) -> Vec<ModelStatus> {
     ModelStatus::ALL
         .into_iter()
         .filter(|status| fit(*status))
+        .collect()
+}
+
+/// `listed`, each once, in the order of [`Attachment::ALL`].
+pub(crate) fn hints(listed: &[Attachment]) -> Vec<Attachment> {
+    Attachment::ALL
+        .into_iter()
+        .filter(|hint| listed.contains(hint))
         .collect()
 }
 

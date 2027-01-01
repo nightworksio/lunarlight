@@ -69,6 +69,11 @@
 //!   the FIDO Metadata Service, version 3: the metadata's certificates
 //!   checked to FIDO's root and against their revocation lists, its
 //!   signature, who signed it, its number and the day its next is due.
+//!   A relying party handed the metadata by hand names each check it does
+//!   without, and none is left out by itself: [`Revocation::Unchecked`],
+//!   [`Overdue::Allowed`] and [`Anchor::NameAndKey`]. [`Judging::Latest`] has a model
+//!   judged by its latest report alone, and [`Attachment`] is how its vendor says it
+//!   is attached.
 //! - [`RelyingParty::register`], which checks a registration and answers
 //!   the passkey's [`CredentialRecord`], and
 //!   [`RelyingParty::authenticate`], which checks an assertion against
@@ -269,12 +274,12 @@ pub use client_data::MOST_CLIENT_DATA_BYTES;
 pub use error::{Error, Kind};
 pub use key_description::{AndroidPackage, KeyDescription, KeyOrigin};
 pub use metadata::{
-    METADATA_ROOT, METADATA_SIGNER, METADATA_URL, MOST_METADATA_BYTES, MetadataError, MetadataKind,
-    MetadataService,
+    Anchor, METADATA_ROOT, METADATA_SIGNER, METADATA_URL, MOST_METADATA_BYTES, MetadataError,
+    MetadataKind, MetadataService, Revocation,
 };
 pub use models::{
-    MOST_MODEL_KEYS, MOST_MODEL_ROOTS, MOST_MODELS, Model, ModelStatus, Models, REFUSED_STATUSES,
-    Report,
+    Attachment, Judging, MOST_MODEL_KEYS, MOST_MODEL_ROOTS, MOST_MODELS, Model, ModelStatus,
+    Models, Overdue, REFUSED_STATUSES, Report,
 };
 pub use party::{
     ALGORITHMS, Backup, Builder, Counter, FEWEST_LIFETIME, Format, Keystore, LIFETIME,
