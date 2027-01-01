@@ -37,6 +37,7 @@
             "ops",
             "infra"
           ],
+          "properties": null,
           "template": false,
           "language": null,
           "created": "2026-01-01T00:00:00Z",
@@ -54,6 +55,7 @@
           "fork": false,
           "default_branch": null,
           "topics": [],
+          "properties": null,
           "template": false,
           "language": null,
           "created": null,
@@ -73,6 +75,7 @@
           "topics": [
             "ops"
           ],
+          "properties": null,
           "template": false,
           "language": null,
           "created": "2026-01-01T00:00:00Z",

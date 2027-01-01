@@ -133,18 +133,23 @@ pub(crate) fn comment(comment: &Comment) -> Json {
     })
 }
 
+/// A repository's custom properties, each with its values by name, or
+/// `null` where the forge did not say them.
+pub(crate) fn properties(set: Option<&[(String, Vec<String>)]>) -> Json {
+    set.map_or(Json::Null, |set| {
+        let named = set
+            .iter()
+            .map(|(name, values)| (name.clone(), json!(values)));
+        Json::Object(named.collect())
+    })
+}
+
 /// A repository as a forge describes it beside a delivery or a package.
 pub(crate) fn info(info: &RepositoryInfo) -> Json {
-    let properties = info.properties().map(|properties| {
-        properties
-            .iter()
-            .map(|(name, values)| (name.clone(), json!(values)))
-            .collect::<serde_json::Map<_, _>>()
-    });
     json!({
         "id": info.id(), "name": info.name(), "title": info.title(), "path": info.path(),
         "url": info.url(), "visibility": info.visibility().map(Visibility::name),
-        "topics": info.topics(), "properties": properties, "archived": info.archived(),
+        "topics": info.topics(), "properties": properties(info.properties()), "archived": info.archived(),
         "fork": info.fork(), "template": info.template(), "language": info.language(),
     })
 }
