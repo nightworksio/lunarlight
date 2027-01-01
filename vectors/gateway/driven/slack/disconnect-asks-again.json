@@ -22,6 +22,9 @@
           },
           {
             "text": "{\"type\":\"disconnect\",\"reason\":\"refresh_requested\"}"
+          },
+          {
+            "silent": true
           }
         ]
       },
@@ -60,8 +63,8 @@
       ],
       "transcript": [
         "open wss://wss-primary.slack.com/link/?[REDACTED]",
-        "CLOSE 1000",
-        "open wss://wss-primary.slack.com/link/?[REDACTED]"
+        "open wss://wss-primary.slack.com/link/?[REDACTED]",
+        "CLOSE 1000"
       ],
       "most": [
         4194304,
