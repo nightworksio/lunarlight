@@ -164,6 +164,58 @@ fn a_column_that_cannot_be_read_is_refused_by_its_name() {
 }
 
 #[test]
+fn every_column_is_found_whatever_the_order_the_names_come_in() {
+    let names = ["m", "_id", "Z", "a", "id_2", "ID", "B", ""].map(str::to_owned);
+    let row = || (0..8).map(Value::Integer).collect::<Vec<Value>>();
+    let mut columns = Columns::new(&names, row()).unwrap();
+    for (at, name) in (0_i64..).zip(&names) {
+        assert_eq!(columns.get::<i64>(name), Ok(at), "{name}");
+    }
+    // One that would stand before, between or after them is missing.
+    let mut columns = Columns::new(&names, row()).unwrap();
+    for column in ["\t", "c", "i", "id_", "zz"] {
+        assert_eq!(
+            columns.get::<i64>(column),
+            Err(SqlError::Missing {
+                column: column.to_owned()
+            })
+        );
+    }
+    assert_eq!(columns.get::<i64>("z"), Ok(2));
+}
+
+#[test]
+fn the_rows_of_one_answer_are_each_read_by_the_names_it_has() {
+    let names = ["RANK", "owner", "id"].map(str::to_owned);
+    let row = |rank: Value, owner: &str, id: i64| vec![rank, owner.into(), id.into()];
+    let note = |id, owner: &str, rank| Note {
+        id,
+        owner: owner.to_owned(),
+        rank,
+    };
+    let rows = vec![row(Value::Integer(4), "ada", 7), row(Value::Null, "bo", 8)];
+    assert_eq!(
+        read_all::<Note>(&names, rows.clone()),
+        Ok(vec![note(7, "ada", Some(4)), note(8, "bo", None)])
+    );
+    // Each is held to the names' number, and the first refused is told.
+    let mut short = rows;
+    short[1].pop();
+    assert_eq!(
+        read_all::<Note>(&names, short),
+        Err(SqlError::Width {
+            wanted: 3,
+            found: 2
+        })
+    );
+    assert_eq!(
+        read_all::<Note>(&[], vec![row(Value::Null, "ada", 7)]),
+        Err(SqlError::Unnamed)
+    );
+    assert_eq!(read_all::<Note>(&[], vec![]), Ok(vec![]));
+}
+
+#[test]
 fn a_column_is_handed_to_one_field() {
     let names = ["owner", "rank", "id"].map(str::to_owned);
     let mut columns = Columns::new(&names, row()).unwrap();
