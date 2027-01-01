@@ -289,12 +289,12 @@ validator, and is written from the row.
 | `promql` | the head of `crates/lunarlight-promql/tests/vectors.rs` | the directory: `api/`, `evaluate/`, `parse/` or `suite/` |
 | `prose` | the head of `crates/lunarlight-prose/tests/vectors.rs` | the key of `input`: `texts` or `built` |
 | `queue` | the head of `crates/lunarlight-queue/tests/vectors.rs` | the directories: `envelope/sent/`, `envelope/read/` or `envelope/letter/` |
-| `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `scan`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `reference`, `holds`, `gate`, `alike` or `learned` |
+| `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `scan`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `reference`, `holds`, `gate`, `alike`, `learned` or `left_out` |
 | `registry` | the head of `crates/lunarlight-registry/tests/vectors.rs` | the directory: `normalized/`, `package/`, `request/`, `versions/` or `namespace/` |
 | `said` | the head of `crates/lunarlight-said/tests/vectors.rs` | the directory: `json/`, `english/`, `open/` or `fields/` |
 | `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `interval/`, `quiet/`, `weekly/` or `instant/` |
 | `schema` | the head of `crates/lunarlight-schema/tests/vectors.rs` | the directory: `suite/`, `read/`, `check/`, `every/`, `format/`, `model/` or `compare/` |
-| `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directories: `setting/`, `withheld/`, `excerpt/`, `without-secrets/`, `whole/`, `address/`, `path/`, `drawn/`, `repeated/`, `redaction/`, `expired/`, `bound/read/` or `bound/sent/` |
+| `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directories: `setting/`, `withheld/`, `excerpt/`, `without-secrets/`, `whole/`, `address/`, `path/`, `drawn/`, `repeated/`, `redaction/`, `expired/`, `strict/`, `bound/read/` or `bound/sent/` |
 | `session` | [`session/README.md`](session/README.md) | the directories: `id/`, `key/`, `standing/` or `site/` |
 | `settings` | the head of `crates/lunarlight-settings/tests/vectors.rs` | one kind: an application's settings asked for in order |
 | `shortcuts` | the head of `crates/lunarlight-shortcuts/tests/vectors.rs` | the directory: `read/`, `keeper/`, `list/`, `press/`, `help/`, `field/` or `platform/` |
