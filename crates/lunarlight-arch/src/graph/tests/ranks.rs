@@ -321,6 +321,25 @@ fn a_rank_is_not_counted_from_what_the_row_says_its_tests_run_over() {
 }
 
 #[test]
+fn a_crate_names_what_its_row_says_its_tests_run_over_for_them_alone() {
+    let named = |from: &str, kind| -> Vec<Violation> {
+        violations(&TIGHT, &members(&TIGHT, &[(from, dependency("c", kind))]))
+            .into_iter()
+            .filter(|found| !matches!(found, Violation::Rank { .. }))
+            .collect()
+    };
+    assert_eq!(named("over", Kind::Dev), []);
+    for kind in [Kind::Normal, Kind::Build] {
+        assert_eq!(named("over", kind), [sideways("over", "c")], "{kind}");
+    }
+    assert_eq!(
+        named("d", Kind::Dev),
+        [sideways("d", "c")],
+        "a row that does not list it may not name it for its tests either"
+    );
+}
+
+#[test]
 fn a_rank_is_not_counted_from_a_sibling_the_row_lists() {
     assert_eq!(held(&[("sib", dependency("c", Kind::Normal))]), []);
     assert_eq!(

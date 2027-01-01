@@ -386,6 +386,12 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     if table.tested_with.contains(&to.name) && dependency.kind == Kind::Dev {
         return None;
     }
+    // What a crate's tests run over, which its row lists: an adapter stands
+    // a rank above what it adapts, so a crate beside that one is tested over
+    // it whatever the rank of each.
+    if from.rank == to.rank && from.tested_over.contains(&to.name) && dependency.kind == Kind::Dev {
+        return None;
+    }
     // What the tooling's tests hold the workspace with, which its row lists.
     if from.role == Role::Tooling
         && from.siblings.contains(&to.name)
