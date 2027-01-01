@@ -151,7 +151,9 @@
 //! A [`Tree`], a sequence or a mapping of values, is a block where it stands
 //! in one: a line for each item and each key, a mapping and a sequence
 //! indented past their key as far as the text indents its first of each, two
-//! spaces where it has none. Written over a scalar, it goes below the key and
+//! spaces where it has none.
+//!
+//! Written over a scalar, it goes below the key and
 //! leaves the comment beside the key. In brackets it is written in some of its
 //! own, and one that holds nothing is `[]` or `{}` anywhere. A sequence or a
 //! mapping that is there is never written over, as the comments in it would go

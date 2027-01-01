@@ -23,12 +23,12 @@ takes the part every reader agrees on, and refuses the rest by name.
   `<<` key is, as `MergeKeys` says, and which readers an edit quotes
   a text for, as `Quoting` says.
 - A `Yaml` is a file read once and edited a value at a time, with
-  every other byte of the text as it was, comments and blank lines
-  among them: `Yaml::set` writes a `Scalar` at a path, or a `Tree` of
+  every other byte of the text as it was, comments and blank lines among
+  them: `Yaml::set` writes a `Scalar` at a path, or a `Tree` of
   sequences and mappings of them, `Yaml::put` adds the keys on the way
   that a block mapping does not have, `Yaml::put_at` before a member it
-  names, and `Yaml::push`, `Yaml::insert_at` and `Yaml::remove_at` add
-  an item to a sequence and take one out, in a block or in brackets,
+  names, and `Yaml::push`, `Yaml::insert_at` and `Yaml::remove_at`
+  add an item to a sequence and take one out, in a block or in brackets,
   with the comments and the layout around it kept.
 - An `Error` says what is wrong, where, and on which line, and never
   quotes the document. With the `problem` feature, which is off by
@@ -153,7 +153,9 @@ sequence.
 A `Tree`, a sequence or a mapping of values, is a block where it stands
 in one: a line for each item and each key, a mapping and a sequence
 indented past their key as far as the text indents its first of each, two
-spaces where it has none. Written over a scalar, it goes below the key and
+spaces where it has none.
+
+Written over a scalar, it goes below the key and
 leaves the comment beside the key. In brackets it is written in some of its
 own, and one that holds nothing is `[]` or `{}` anywhere. A sequence or a
 mapping that is there is never written over, as the comments in it would go
