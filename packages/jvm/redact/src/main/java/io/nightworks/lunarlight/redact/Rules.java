@@ -155,16 +155,14 @@ public final class Rules {
     Map<String, Object> written(Lent lent) {
         Map<String, Object> whole = new LinkedHashMap<>(written);
         whole.put("known", places(known, lent));
-        if (!replaced.isEmpty()) {
-            List<Object> texts = new ArrayList<>();
-            for (Replaced one : replaced) {
-                Map<String, Object> text = new LinkedHashMap<>();
-                text.put("text", one.text);
-                text.put("known", places(one.known, lent));
-                texts.add(text);
-            }
-            whole.put("replaced", texts);
+        List<Object> texts = new ArrayList<>();
+        for (Replaced one : replaced) {
+            Map<String, Object> text = new LinkedHashMap<>();
+            text.put("text", one.text);
+            text.put("known", places(one.known, lent));
+            texts.add(text);
         }
+        whole.put("replaced", texts);
         if (!handed.isEmpty()) {
             whole.put("handed", places(handed, lent));
         }
