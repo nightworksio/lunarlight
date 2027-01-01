@@ -16,7 +16,7 @@ mod runner {
     use lunarlight_openid::{FEWEST_RSA_BITS, IdToken, Refused, Rules};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, without_seams};
-    use lunarlight_testkit::{FakeClock, answered};
+    use lunarlight_testkit::{StoppedClock, answered};
     use serde_json::{Value, json};
 
     /// The pure implementation of the ports, taking RSA keys from the size
@@ -91,7 +91,7 @@ mod runner {
     fn checked(given: &Value) -> Result<IdToken, Refused> {
         let now: Timestamp = given["now"].as_str().unwrap().parse().unwrap();
         let written = given["token"].as_str().unwrap();
-        let (rules, verifier, clock) = (rules(given), verifier(), FakeClock::at(now));
+        let (rules, verifier, clock) = (rules(given), verifier(), StoppedClock::at(now));
         let screen = rules.screen(written, &clock);
         if given["screen"].as_bool() == Some(true) {
             screen.as_ref().map_err(Clone::clone)?;
