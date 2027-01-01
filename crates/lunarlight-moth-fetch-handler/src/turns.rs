@@ -40,10 +40,10 @@ impl Turns for Request {
     /// what follows a promise run in the turn of the request that made it,
     /// where the Worker's compatibility date is 2024-10-14 or later.
     fn crossing(&self) -> (Crosses, Local) {
-        let mut resolves: Option<Function> = None;
-        let crossed = Promise::new(&mut |resolve, _| resolves = Some(resolve));
+        let mut settle: Option<Function> = None;
+        let crossed = Promise::new(&mut |resolve, _| settle = Some(resolve));
         // The isolate has one thread, which it is never sent from.
-        let resolves = SendWrapper::new(resolves);
+        let resolves = SendWrapper::new(settle);
         let crosses = move || {
             if let Some(resolves) = &*resolves {
                 // One whose request is gone is dropped by the runtime.
