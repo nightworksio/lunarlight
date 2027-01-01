@@ -4,25 +4,34 @@ import { inline, summary } from '@nightworksio/lunarlight-ci';
 import { trimmed } from '@nightworksio/lunarlight-shared';
 import { Parts } from '@nightworksio/lunarlight-crypto';
 import { percentEncode } from '@nightworksio/lunarlight-http';
+import type { Message } from '@nightworksio/lunarlight-said';
 
 import type { Status } from './finding.ts';
+import * as messages from './messages.ts';
 import type { Checked, Report } from './report.ts';
 import { message, placed } from './render.ts';
+import { type Say, words } from './words.ts';
+
+/** Says a message of a summary. */
+type Tell = (message: Message) => string;
 
 /** The section of one check of the summary: its status and title, then what it found. */
-function section({ id, title, finding }: Checked): string {
-    let section = `\n### ${finding.status}: ${inline(title)}\n\n- id: <code>${inline(id)}</code>\n- what: ${inline(finding.what)}\n`;
+function section({ id, title, finding }: Checked, tell: Tell): string {
+    let section = `\n### ${finding.status}: ${inline(title)}\n\n`;
+    section += `- ${tell(messages.fieldId())}: <code>${inline(id)}</code>\n`;
+    section += `- ${tell(messages.fieldWhat())}: ${inline(finding.what)}\n`;
     if (finding.means !== undefined) {
-        section += `- means: ${inline(finding.means)}\n`;
+        section += `- ${tell(messages.fieldMeans())}: ${inline(finding.means)}\n`;
     }
     if (finding.todo !== undefined) {
-        section += `- todo: ${inline(finding.todo)}\n`;
+        section += `- ${tell(messages.fieldTodo())}: ${inline(finding.todo)}\n`;
     }
     if (finding.location !== undefined) {
-        section += `- at: <code>${inline(finding.location.toString())}</code>\n`;
+        const place = inline(finding.location.toString());
+        section += `- ${tell(messages.fieldAt())}: <code>${place}</code>\n`;
     }
     if (finding.evidence.length > 0) {
-        section += '- evidence:\n';
+        section += `- ${tell(messages.fieldEvidence())}:\n`;
     }
     for (const evidence of finding.evidence) {
         section += `  - <code>${inline(evidence.name)}</code>: ${inline(evidence.printed())}\n`;
@@ -37,18 +46,28 @@ const ORDER: readonly Status[] = ['fail', 'warn', 'skip', 'ok'];
  * A report as GitHub Flavored Markdown, for the summary of a CI step, never longer than `within`
  * bytes, as `summary` of `@nightworksio/lunarlight-ci` keeps one: as many sections as fit, and a
  * last line that says how many were left out; nothing where not even the head fits. Its text is
- * quoted as `inline` writes it, so that it shows what it is and does nothing else.
+ * quoted as `inline` writes it, so that it shows what it is and does nothing else, and so is what
+ * `say` answers.
  */
-export function markdown(report: Report, within: number): string {
-    const head = `## ${inline(report.name)}: ${report.status}\n\n${report.count('fail')} failed, ${report.count('warn')} warned, ${report.count('ok')} ok, ${report.count('skip')} skipped\n`;
+export function markdown(report: Report, within: number, say?: Say): string {
+    const tell: Tell = (message) =>
+        say === undefined ? message.english : inline(words(message, say));
+    const tally = messages.tally(
+        report.count('fail'),
+        report.count('warn'),
+        report.count('ok'),
+        report.count('skip'),
+    );
+    const head = `## ${inline(report.name)}: ${report.status}\n\n${tell(tally)}\n`;
     const sections = ORDER.flatMap((status) =>
-        report.checks.filter(({ finding }) => finding.status === status).map(section),
+        report.checks
+            .filter(({ finding }) => finding.status === status)
+            .map((checked) => section(checked, tell)),
     );
     return summary(
         head,
         sections,
-        ({ limit, left, total }) =>
-            `\nLeft out to fit in ${limit} bytes: ${left} of ${total} checks.\n`,
+        ({ limit, left, total }) => `\n${tell(messages.leftOut(limit, left, total))}\n`,
         within,
     );
 }
@@ -197,7 +216,7 @@ export function sarif(
                     [ROOT]: {
                         ...(root === undefined ? {} : { uri: rooted(root) }),
                         description: {
-                            text: 'The root of what the doctor looks at, which every file is written from.',
+                            text: messages.root().english,
                         },
                     },
                 },

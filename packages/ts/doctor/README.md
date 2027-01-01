@@ -49,6 +49,10 @@ process.exitCode = report.exitCode(FAILURES);
   each check that did not simply hold, as `annotation` of
   `@nightworksio/lunarlight-ci` writes one. Nothing here prints: where the
   output goes is the application's choice.
+- `text(say)` and `markdown(within, say)` put the words around the findings,
+  such as the name of each part and the count, into a reader's language.
+  `say` is handed the id and the arguments of each, and one it answers
+  nothing for stays in English, as what a check found does.
 - `markdown()` is the summary of a CI step, such as the file
   `$GITHUB_STEP_SUMMARY` names: failures first, and never more bytes than a
   step takes (`STEP_SUMMARY`, 1 MiB, or the limit it is given), with a last

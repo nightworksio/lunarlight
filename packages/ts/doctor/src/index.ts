@@ -14,3 +14,4 @@ export {
 } from './report.ts';
 export { REDACTED, Secret, type Segment, SecretText } from '@nightworksio/lunarlight-secret';
 export { shown, shownLines } from '@nightworksio/lunarlight-shown';
+export type { Say } from './words.ts';

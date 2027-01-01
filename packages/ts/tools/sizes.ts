@@ -122,7 +122,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // with each key once and written compacted as it was spelt, near 150 of it; and for a
     // seventh rendering, a report as the annotations of a check run, each check placed or listed
     // apart, as records and as JSON.
-    doctor: 4_300,
+    // Raised for what a report says around its findings, each a message told in a language.
+    doctor: 5_000,
     // Base64 in its four spellings, each read back as it is written, and the one lenient reader;
     // hexadecimal in either case; and the percent-encoder and decoder over bytes with the two sets
     // an encoder keeps.

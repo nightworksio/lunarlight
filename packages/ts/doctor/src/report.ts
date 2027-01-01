@@ -5,7 +5,9 @@ import { parseObject } from '@nightworksio/lunarlight-json';
 import { type Annotated, annotated, annotations } from './annotated.ts';
 import { Finding, type Status, worst } from './finding.ts';
 import { codeQuality, markdown, sarif, unplacedChecks } from './ci.ts';
+import * as messages from './messages.ts';
 import { github, text } from './render.ts';
+import type { Say } from './words.ts';
 
 /**
  * One thing a doctor checks: where it reaches whatever the project wants looked at. Most of what
@@ -38,22 +40,15 @@ export interface Timer {
     sleep(milliseconds: number): Promise<void>;
 }
 
-/**
- * What a check that gave no answer in time is found to be: its `what`, with `{ms}` for how many
- * whole milliseconds it was given, its `means` and its `todo`, as the Rust crate's tables say.
- */
-export const LATE: readonly [string, string, string] = Object.freeze([
-    'The check gave no answer within {ms} ms.',
-    'What it looks at may wait on a service that does not answer, ' +
-        'so what it would have found is not known.',
-    'Find out what it waits on, or give it more time.',
-] as const);
-
 /** The finding of a check that gave no answer within `milliseconds`. */
 function late(milliseconds: number): Finding {
-    const [what, means, todo] = LATE;
-    const whole = String(Math.max(Math.trunc(milliseconds), 0));
-    return Finding.fail(what.replace('{ms}', whole), means, todo);
+    // A message holds a whole number that a number writes exactly.
+    const whole = Math.min(Math.max(Math.trunc(milliseconds) || 0, 0), Number.MAX_SAFE_INTEGER);
+    return Finding.fail(
+        messages.lateWhat(whole).english,
+        messages.lateMeans().english,
+        messages.lateTodo().english,
+    );
 }
 
 /** One line of a report: a check, named, and what it found. */
@@ -230,9 +225,14 @@ export class Report {
         }
     }
 
-    /** The report as lines for a person to read. */
-    text(): string {
-        return text(this);
+    /**
+     * The report as lines for a person to read. The words around the findings, the name of each
+     * part of one and the count, are as `say` puts each message of the crate's catalog, and in
+     * English where it is left out or has no words for one. What a check found stays in the words
+     * it was written in.
+     */
+    text(say?: Say): string {
+        return text(this, say);
     }
 
     /**
@@ -262,10 +262,11 @@ export class Report {
      * empty where not even its head fits. Every text of the report is made inert: each character
      * Markdown or HTML reads as syntax is written as its character reference, the dot of `www.`
      * too, every control and invisible character as its escape, and the lines of a value are
-     * joined by `<br>`, so no text adds markup, HTML, a link or a mention.
+     * joined by `<br>`, so no text adds markup, HTML, a link or a mention. What `say` answers is
+     * made inert too: it puts the words around the findings as {@link Report.text} has it do.
      */
-    markdown(within: number = STEP_SUMMARY): string {
-        return markdown(this, within);
+    markdown(within: number = STEP_SUMMARY, say?: Say): string {
+        return markdown(this, within, say);
     }
 
     /**
