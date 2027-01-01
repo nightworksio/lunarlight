@@ -251,6 +251,7 @@ fn a_report_is_as_its_one_check_is() {
             todo: Some("t".to_owned()),
             location: None,
             evidence: Vec::new(),
+            said: None,
         };
         let findings = doctor::Findings {
             name: "doctor".to_owned(),
