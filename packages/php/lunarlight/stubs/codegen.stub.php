@@ -37,9 +37,19 @@ namespace Lunarlight\Codegen {
         /** Python 3. */
         case Python = 'python';
 
+        /** Go 1. */
+        case Go = 'go';
+
+        /** Java, and so the JVM. */
+        case Java = 'java';
+
+        /** Swift 6. */
+        case Swift = 'swift';
+
         /**
          * How a level of the language's code is indented where nothing else is asked for: four spaces
-         * in Rust, PHP and Python, and two in TypeScript, as Prettier writes it.
+         * in Rust, PHP, Python, Java and Swift, two in TypeScript, as Prettier writes it, and a tab in
+         * Go, as gofmt does.
          */
         public function indent(): Indent
         {
@@ -471,7 +481,10 @@ namespace Lunarlight\Codegen {
         /** The language it writes. */
         public readonly Language $language;
 
-        /** A generator of `language`, which names the document's type `Root` and writes PHP in `Types`. */
+        /**
+         * A generator of `language`, which names the document's type `Root` and writes PHP in `Types`.
+         * Types are written in Rust, TypeScript, PHP and Python; of any other, {@see files()} throws.
+         */
         public function __construct(Language $language)
         {
         }
@@ -616,7 +629,8 @@ namespace Lunarlight\Codegen {
          * @return list<File>
          * @throws Collided where two names are written alike and this generator does not number them
          * @throws Shown where it writes shapes and the schema holds a secret
-         * @throws ValueError where the documents are not a schema, or a text is not UTF-8
+         * @throws ValueError where no types are written in the language, the documents are not a
+         *                    schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string
          */
         public function files(
@@ -638,7 +652,8 @@ namespace Lunarlight\Codegen {
          * @throws Collided where two names are written alike and this generator does not number them
          * @throws Shown where it writes shapes and the schema holds a secret
          * @throws Unread for the first file `grammar` does not read
-         * @throws ValueError where the documents are not a schema, or a text is not UTF-8
+         * @throws ValueError where no types are written in the language, the documents are not a
+         *                    schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string, `grammar` is no callable, or it
          *                   answers neither null nor a string
          */

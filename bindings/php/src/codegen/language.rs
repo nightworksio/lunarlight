@@ -32,6 +32,15 @@ pub enum Language {
     /// Python 3.
     #[php(value = "python")]
     Python,
+    /// Go 1.
+    #[php(value = "go")]
+    Go,
+    /// Java, and so the JVM.
+    #[php(value = "java")]
+    Java,
+    /// Swift 6.
+    #[php(value = "swift")]
+    Swift,
 }
 
 impl Language {
@@ -42,6 +51,9 @@ impl Language {
             Self::TypeScript => lunarlight_codegen::Language::TypeScript,
             Self::Php => lunarlight_codegen::Language::Php,
             Self::Python => lunarlight_codegen::Language::Python,
+            Self::Go => lunarlight_codegen::Language::Go,
+            Self::Java => lunarlight_codegen::Language::Java,
+            Self::Swift => lunarlight_codegen::Language::Swift,
         }
     }
 }
@@ -129,8 +141,8 @@ impl Style {
         self.ascii
     }
 
-    /// This style, preferring `quote`. Rust has one quote for a string,
-    /// and writes it whatever is preferred.
+    /// This style, preferring `quote`. Rust, Go, Java and Swift have one
+    /// quote for a string, and write it whatever is preferred.
     pub fn prefer(&self, quote: Quote) -> Self {
         Self {
             quote,
