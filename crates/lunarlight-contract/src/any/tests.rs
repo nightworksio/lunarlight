@@ -454,7 +454,7 @@ fn many_types(count: usize, long: usize) -> String {
             )
         })
         .collect();
-    let answer = r##"{"/first": {"get": {"responses": {"200": {"description": "One.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Type0"}}}}}}}}"##;
+    let answer = r##"{"/first": {"get": {"operationId": "getFirst", "responses": {"200": {"description": "One.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Type0"}}}}}}}}"##;
     let components = format!(r#"{{"schemas": {{{}}}}}"#, each.join(","));
     document("3.1.0", answer, &components)
 }
@@ -486,7 +486,10 @@ fn a_document_longer_than_a_megabyte_is_read_within_its_callers_limits() {
     let written = contract.openapi("Types", "1");
     let wide = Limits::new().bytes(written.len());
     assert_eq!(Contract::read_within(&written, wide).unwrap(), contract);
-    let note = crate::Described::new("Note", r#"{"type": "object", "properties": {}}"#);
+    let note = crate::Described::new(
+        "Note",
+        r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#,
+    );
     let sent = contract
         .sending(crate::Delivery::with("noted", &note))
         .unwrap();
