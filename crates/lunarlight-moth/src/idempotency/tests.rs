@@ -8,11 +8,12 @@ use http::header::RETRY_AFTER;
 use http::request::Parts;
 use http::{Method, Request};
 use lunarlight_http::Nonce;
+use lunarlight_log::Line;
 use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 
 use super::*;
 use crate::testing::{answered, kind, unwired};
-use crate::{Admission, App, Body, Group, Line, Need, RouteError};
+use crate::{Admission, App, Body, Group, Need, RouteError};
 
 /// How long the tests' work is thought to be under way.
 const WORKING: Duration = Duration::from_mins(1);

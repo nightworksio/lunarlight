@@ -385,6 +385,7 @@ mod limits {
     use std::task::Poll;
     use std::time::Duration;
 
+    use lunarlight_log::Line;
     use lunarlight_port::poll_once;
     use lunarlight_store::{
         Kv, Limit, Limiter, Pair, Rate, Stamped, StoreError, Versionstamp, Window,
@@ -393,7 +394,7 @@ mod limits {
     use serde_json::Value;
 
     use super::*;
-    use crate::{Fails, Line, RateLimits};
+    use crate::{Fails, RateLimits};
 
     /// A store of buckets the test reaches, and the clock they are judged by.
     #[derive(Default)]
