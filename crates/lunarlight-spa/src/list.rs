@@ -288,7 +288,8 @@ mod tests {
             1,
         );
         assert!(refused(&nested).ends_with(": an object has a key more than once"));
-        assert!(refused("[1]").contains("invalid type"));
+        let list = refused("[1]");
+        assert!(list.ends_with(": the JSON is not what is read"), "{list}");
     }
 
     #[test]
