@@ -35,6 +35,9 @@ lunarlight-port.workspace = true
 # Every answer read through serde, each struct from an object alone, as the
 # TypeScript package reads one.
 lunarlight-json = { workspace = true, features = ["serde"] }
+# The turn a renewing client's requests take, so that one asks for a token
+# where several need it.
+lunarlight-lock.workspace = true
 # A closed set read by its name, as every component reads one.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

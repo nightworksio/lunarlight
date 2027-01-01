@@ -1184,6 +1184,7 @@ dependencies = [
  "lunarlight-forges",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-lock",
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-secret",

@@ -6,7 +6,8 @@
 //! looks up the installation on an account or a repository; and with the
 //! same JWT it asks for an installation token, which is what it then
 //! reaches the repositories with, for an hour. The JWT and the token are
-//! each held as a secret.
+//! each held as a secret. An [`InstallationTokens`] takes the three as
+//! often as a client needs a token.
 
 use std::time::Duration;
 
@@ -25,6 +26,10 @@ use crate::api::{Api, Forge, github_alone};
 use crate::error::{Error, Kind};
 use crate::repository::{MOST_NAME, numbered, segment};
 use crate::single::Create;
+
+mod minted;
+
+pub use minted::{InstallationTokens, Minting};
 
 /// How long before the time it is signed at an app's JWT says it was
 /// issued: GitHub's own advice, so that a clock a little ahead of

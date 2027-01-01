@@ -255,6 +255,17 @@ The other engines that speak to a service are in
   `Api::revoke_installation_token` revokes a token with itself. GitLab and
   Forgejo refuse each as `unsupported`. An installation is on an account
   or on an `Enterprise`, which has a slug and no login.
+- `InstallationTokens` is the `Tokens` source of an app: each token is made
+  by a JWT signed then, of the installation looked up once, and again where
+  GitHub has none of that id. A token that reaches more than it was narrowed
+  to is revoked and is `no_token`. The JWT and each token are bound to the
+  API's host, so neither follows a redirect to another.
+  `vectors/forge/app/minted/`.
+- A `Renewing` client asks its source once however many requests need a
+  token. A request answered `401` is sent once more with a token asked for
+  anew, and never a third time; a token asked for so that the forge never
+  took is not replaced in turn, so a refusal that is not the token's makes
+  no tokens without end.
 - `container_registry_of` names the host of the container registry beside
   an API: `ghcr.io`, the `containers.` host of a GHE.com tenant or of a
   GitHub Enterprise Server, `registry.gitlab.com`, and a Forgejo's own. A
