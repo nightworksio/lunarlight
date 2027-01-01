@@ -102,7 +102,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
     await checkIdToken({
         ...check,
         jwks: undefined,
-        clock: new StoppedClock(new Date(Number.NaN)),
+        clock: { now: () => new Date(Number.NaN) },
     });
     expect(asked.map(({ request }) => request)).toEqual([
         {
