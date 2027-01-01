@@ -1,3 +1,4 @@
+use std::future::ready;
 use std::sync::Mutex;
 use std::task::Poll;
 
@@ -263,8 +264,8 @@ struct Drops {
 }
 
 impl BodyPieces for Drops {
-    async fn piece(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
-        match (self.left.checked_sub(1), self.silent) {
+    fn piece(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, HttpError>> + Send {
+        ready(match (self.left.checked_sub(1), self.silent) {
             (Some(left), _) => {
                 self.left = left;
                 Ok(Some(b"a".to_vec()))
@@ -275,12 +276,18 @@ impl BodyPieces for Drops {
                 &self.url,
                 Policy::IDLE_PASSED,
             )),
-        }
+        })
     }
 }
 
 impl StreamedHttp for Dripping {
-    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
+    fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
+        ready(self.dripped(request))
+    }
+}
+
+impl Dripping {
+    fn dripped(&self, request: Request) -> Result<Streamed, HttpError> {
         let url = request.url.expose().to_string();
         let head = Response::new(200, Headers::new(), "").within(request.reads());
         if url.ends_with("/trickling") && !self.parted {
