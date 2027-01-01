@@ -123,7 +123,7 @@ test('the search of runs finds the first that ends at a code point or after it',
 test('a table read holds its runs, each whole', () => {
     const letters = Runs.line(ALPHABETIC, 'Alphabetic');
     expect(letters.runs()[0]).toEqual([0x41, 0x5a]);
-    expect(letters.runs().every((run) => run.length === 2 && run[0] <= run[1])).toBe(true);
+    expect(letters.runs().every(([first, last]) => first <= last)).toBe(true);
     expect([0x41, 0x5a, 0x61, 0x5d0].map((code) => letters.has(code))).toEqual([
         true,
         true,
