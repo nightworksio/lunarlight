@@ -24,6 +24,11 @@ impl Explain for Error {
                 messages::explained_ungranted(),
                 messages::explained_refused_todo(),
             ),
+            Reason::RateLimited => (
+                messages::explained_rate_limited_what(),
+                messages::explained_busy_means(),
+                messages::explained_busy_todo(),
+            ),
             Reason::Busy => (
                 messages::explained_busy_what(),
                 messages::explained_busy_means(),
@@ -135,6 +140,7 @@ mod tests {
             Reason::Setting,
             Reason::Url,
             Reason::Refused,
+            Reason::RateLimited,
             Reason::Busy,
             Reason::TooLarge,
             Reason::Malformed,

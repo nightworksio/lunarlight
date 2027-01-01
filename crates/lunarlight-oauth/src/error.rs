@@ -25,7 +25,11 @@ pub enum Reason {
     /// The service answered that it would not: a status that is no success,
     /// or a success that holds an error and no token.
     Refused,
-    /// The service asked to be asked again later: `429` or `503`.
+    /// The service's rate limit was reached, and it takes no more requests
+    /// for a while: `429`. Fewer requests keep it from being reached.
+    RateLimited,
+    /// The service cannot answer now, and asked to be asked again later:
+    /// `503`. It says nothing of how many requests it was sent.
     Busy,
     /// The answer is longer than is read, or was dropped for being so.
     TooLarge,
@@ -67,6 +71,7 @@ impl Reason {
             Self::Setting => "bad_setting",
             Self::Url => "bad_url",
             Self::Refused => "refused",
+            Self::RateLimited => "rate_limited",
             Self::Busy => "busy",
             Self::TooLarge => "too_large",
             Self::Malformed => "malformed",
@@ -82,12 +87,30 @@ impl Reason {
         }
     }
 
+    /// Whether the service asked for a wait, [`RateLimited`](Self::RateLimited)
+    /// or [`Busy`](Self::Busy): the same request may be answered later, by
+    /// [`Error::retry_after`] where it said when.
+    #[must_use]
+    pub const fn is_wait(self) -> bool {
+        matches!(self, Self::RateLimited | Self::Busy)
+    }
+
+    /// The wait a service asks for by `status`, where it is one that does.
+    pub(crate) const fn waited(status: u16) -> Option<Self> {
+        match status {
+            429 => Some(Self::RateLimited),
+            503 => Some(Self::Busy),
+            _ => None,
+        }
+    }
+
     /// What the reason means, as the end of a sentence.
     fn message(self) -> Message<'static> {
         match self {
             Self::Setting => messages::reason_bad_setting(),
             Self::Url => messages::reason_bad_url(),
             Self::Refused => messages::reason_refused(),
+            Self::RateLimited => messages::reason_rate_limited(),
             Self::Busy => messages::reason_busy(),
             Self::TooLarge => messages::reason_too_large(),
             Self::Malformed => messages::reason_malformed(),
@@ -166,11 +189,12 @@ impl Error {
         }
     }
 
-    /// The service answered `status`, asking to wait `wait` where it said.
-    pub(crate) fn busy(status: u16, wait: Option<Duration>) -> Self {
+    /// The service answered `status`, asking for the wait `reason` is, as
+    /// long as `wait` where it said.
+    pub(crate) fn waiting(reason: Reason, status: u16, wait: Option<Duration>) -> Self {
         Self {
             answered: ServiceAnswer::of(status).waiting(wait),
-            ..Self::new(Reason::Busy)
+            ..Self::new(reason)
         }
     }
 
@@ -289,7 +313,7 @@ lunarlight_http::answers!(Error.answered:
     status,
     /// Such as `invalid_grant`, where a refusal named one OAuth's way.
     code,
-    /// Where a busy service said.
+    /// Where a service that is busy, or whose rate limit was reached, said.
     retry_after,
     /// The limit that held is the least of the request's as its client
     /// read it and the most this crate reads of an answer.

@@ -39,8 +39,8 @@ impl Token {
     ///
     /// # Errors
     ///
-    /// [`Reason::Busy`] for `429` and `503`; [`Reason::Refused`] for any
-    /// other status that is no success, or a success that names an error;
+    /// [`Reason::RateLimited`] for `429` and [`Reason::Busy`] for `503`;
+    /// [`Reason::Refused`] for any other status that is no success, or a success that names an error;
     /// [`Reason::TooLarge`] where the body is longer than
     /// [`MOST_ANSWER_BYTES`] or was dropped for being so;
     /// [`Reason::Malformed`] where it is not one JSON object, each member

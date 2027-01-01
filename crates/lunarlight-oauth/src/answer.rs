@@ -22,8 +22,8 @@ pub(crate) const MOST_CODE: usize = 64;
 ///
 /// # Errors
 ///
-/// [`Reason::Busy`] for `429` and `503`, with the wait the service asked
-/// for; [`Reason::Refused`] for any other status that is no success, named
+/// [`Reason::RateLimited`] for `429` and [`Reason::Busy`] for `503`, with
+/// the wait the service asked for; [`Reason::Refused`] for any other status that is no success, named
 /// by its error code where the body names one; and [`Reason::TooLarge`]
 /// where the body of a success was dropped or is longer than
 /// [`MOST_ANSWER_BYTES`], naming the least of the two limits, the one that
@@ -45,13 +45,14 @@ pub(crate) fn body_within(response: &Response, most: usize) -> Result<&[u8], Err
     within(response, most).ok_or_else(|| TooLong::new(response.most.min(most)).into())
 }
 
-/// Why `response` is no success, where it is none: [`Reason::Busy`] for
-/// `429` and `503`, with the wait the service asked for, and
-/// [`Reason::Refused`] for any other status outside `2xx`, named by its
+/// Why `response` is no success, where it is none: [`Reason::RateLimited`]
+/// for `429` and [`Reason::Busy`] for `503`, with the wait the service asked
+/// for, and [`Reason::Refused`] for any other status outside `2xx`, named by its
 /// error code where the body names one.
 pub(crate) fn failure(response: &Response) -> Option<Error> {
-    if matches!(response.status, 429 | 503) {
-        return Some(Error::busy(response.status, response.retry_after()));
+    if let Some(reason) = Reason::waited(response.status) {
+        let wait = response.retry_after();
+        return Some(Error::waiting(reason, response.status, wait));
     }
     (!(200..300).contains(&response.status)).then(|| {
         let body = within(response, MOST_ANSWER_BYTES).unwrap_or_default();

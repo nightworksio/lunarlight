@@ -46,8 +46,8 @@ one that speaks to GitHub, GitLab and Forgejo in
   polling, named by its code. It reads no clock: the caller waits.
 - A token revoked (RFC 7009): `Revocation` writes the `token`, its
   `token_type_hint` and the client's proof, and reads any success as
-  revoked without reading its body, `429` and `503` as busy, and any
-  other status as a refusal named by its code. Neither the revocation by
+  revoked without reading its body, `429` as `rate_limited` and `503` as
+  `busy`, and any other status as a refusal named by its code. Neither the revocation by
   `GET` nor its callback is written: it sends the token in a URL.
 - `DeviceAuthorization` and `Revocation` are written as a `Grant` is, and
   take the same settings: an order, an encoding, a bound, an agent, plain

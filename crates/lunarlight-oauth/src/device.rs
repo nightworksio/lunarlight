@@ -210,8 +210,8 @@ impl Device {
     ///
     /// # Errors
     ///
-    /// [`Reason::Busy`], [`Reason::Refused`] and [`Reason::TooLarge`] as
-    /// [`Token::read`](crate::Token::read) answers them, since the endpoint
+    /// [`Reason::RateLimited`], [`Reason::Busy`], [`Reason::Refused`] and
+    /// [`Reason::TooLarge`] as [`Token::read`](crate::Token::read) answers them, since the endpoint
     /// refuses as a token endpoint does (section 3.2);
     /// [`Reason::Tokenless`] where it holds no `device_code`, or an empty
     /// one; [`Reason::Malformed`] where it is not one JSON object, each
@@ -391,8 +391,8 @@ impl Polling {
     ///
     /// As [`Token::read`](crate::Token::read) answers, but for a refusal
     /// named `authorization_pending` or `slow_down`, which are waits.
-    /// [`Reason::Busy`] is a wait the caller chooses, by
-    /// [`Error::retry_after`] where the service said.
+    /// [`Reason::RateLimited`] and [`Reason::Busy`] are waits the caller
+    /// chooses, by [`Error::retry_after`] where the service said.
     pub fn read(&mut self, response: Response) -> Result<Option<Token>, Error> {
         answer::wiped(response, |response| {
             let error = match Token::answered(response) {

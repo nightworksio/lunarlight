@@ -98,7 +98,12 @@ fn a_challenge_tells_a_missing_scope_from_a_bad_token_and_nothing_more() {
 
 #[test]
 fn only_a_key_that_is_not_there_is_the_tokens_fault() {
-    for reason in [Reason::Unanswered, Reason::Busy, Reason::Malformed] {
+    for reason in [
+        Reason::Unanswered,
+        Reason::RateLimited,
+        Reason::Busy,
+        Reason::Malformed,
+    ] {
         let error = Error::from(reason);
         let refused = Refused::from(error.clone());
         assert_eq!(refused.unchecked(), Some(&error));

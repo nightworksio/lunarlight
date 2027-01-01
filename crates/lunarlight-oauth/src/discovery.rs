@@ -164,8 +164,8 @@ impl Metadata {
     ///
     /// # Errors
     ///
-    /// [`Reason::Busy`], [`Reason::Refused`] and [`Reason::TooLarge`] as
-    /// [`Token::read`](crate::Token::read) answers them;
+    /// [`Reason::RateLimited`], [`Reason::Busy`], [`Reason::Refused`] and
+    /// [`Reason::TooLarge`] as [`Token::read`](crate::Token::read) answers them;
     /// [`Reason::Malformed`] where it is not one JSON object, each member
     /// once, whose endpoints are strings and whose lists are lists of
     /// strings; [`Reason::Issuer`] where it names no issuer or another; and
