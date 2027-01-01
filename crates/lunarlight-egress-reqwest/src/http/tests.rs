@@ -83,6 +83,23 @@ async fn a_request_is_sent_as_given_and_its_response_read_back() {
     assert!(asked.ends_with("\r\n\r\n{}"), "{asked}");
 }
 
+#[tokio::test]
+async fn an_answer_s_headers_are_shown_as_the_policy_says() {
+    let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+    let named = ShownHeaders::NONE.with("X-Test").unwrap();
+    for (policy, shown) in [
+        (policy.clone(), "[REDACTED]"),
+        (policy.showing(named), "yes"),
+    ] {
+        let (port, server) = serve(vec![answer("200 OK", "X-Test: yes\r\n", "")]).await;
+        let asked = get(&format!("http://127.0.0.1:{port}/"));
+        let answered = http(policy).send(asked).await.unwrap();
+        let header = answered.headers.get("x-test").unwrap();
+        assert_eq!(header.to_string(), shown);
+        server.await.unwrap();
+    }
+}
+
 /// A value past ASCII is read a character for each byte, as Fetch reads
 /// it: the UTF-8 of `é` is two characters, and no byte is replaced.
 #[tokio::test]
