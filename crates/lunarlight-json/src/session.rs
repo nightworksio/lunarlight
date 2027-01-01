@@ -107,7 +107,7 @@ impl fmt::Debug for Session {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Session")
             .field("bytes", &self.live.size())
-            .field("changed", &(self.text() != self.original()))
+            .field("changed", &self.changed())
             .finish_non_exhaustive()
     }
 }
@@ -162,6 +162,15 @@ impl Session {
                 None => visit(part, None),
             }),
         }
+    }
+
+    /// Whether the text is other than it was given, told from its parts, so
+    /// that a line of a log puts no text together.
+    fn changed(&self) -> bool {
+        let mut rest = Some(self.original());
+        self.live
+            .parts(|part, _| rest = rest.and_then(|rest| rest.strip_prefix(part)));
+        rest != Some("")
     }
 
     /// Every change the session has made, as the bytes each replaces of the
