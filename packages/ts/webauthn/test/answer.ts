@@ -48,7 +48,18 @@ export async function answer(input: Fields): Promise<unknown> {
         case 'models':
             return Models.fromJson(text(fields(rest, ['models'])['models'])).toJson();
         case 'metadata':
-            return metadata(fields(rest, ['signer', 'roots', 'metadata', 'lists', 'held', 'now']));
+            return metadata(
+                fields(rest, [
+                    'signer',
+                    'roots',
+                    'metadata',
+                    'lists',
+                    'held',
+                    'now',
+                    'anchor',
+                    'overdue',
+                ]),
+            );
         case 'app-attest/configuration':
             AppAttest.fromJson(text(fields(rest, ['configuration'])['configuration']));
             return true;
@@ -101,9 +112,15 @@ function ders<T>(value: unknown, read: (der: Uint8Array<ArrayBuffer>) => T): T[]
 
 async function metadata(input: Fields): Promise<unknown> {
     const roots = ders(input['roots'], (der) => x509.Certificate.read(der));
-    const lists = ders(input['lists'], (der) => x509.RevocationList.read(der));
+    const lists =
+        input['lists'] === null
+            ? 'unchecked'
+            : ders(input['lists'], (der) => x509.RevocationList.read(der));
     const url = SecretText.of('https://mds.example/');
-    const service = new MetadataService(url, text(input['signer']), roots);
+    const service = new MetadataService(url, text(input['signer']), roots, {
+        anchor: input['anchor'] === 'name_and_key' ? 'name_and_key' : 'certificate',
+        overdue: input['overdue'] === 'allowed' ? 'allowed' : 'refused',
+    });
     const held = input['held'] === null ? undefined : Number(input['held']);
     const models = await service.check(text(input['metadata']), lists, held, moment(input));
     return models.toJson();

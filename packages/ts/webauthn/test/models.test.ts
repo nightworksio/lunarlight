@@ -5,6 +5,8 @@ import { x509 } from '@nightworksio/lunarlight-crypto';
 import { expect, test } from 'vitest';
 
 import {
+    ATTACHMENTS,
+    type Attachment,
     MODEL_STATUSES,
     MOST_CONFIGURATION_BYTES,
     MOST_MODELS,
@@ -225,6 +227,76 @@ test('a list stands until the day its next is due is over', () => {
     );
 });
 
+test('a list that may be overdue vouches, and still says that it is', () => {
+    const late = Models.published([new Model({ aaguid: AAGUID, roots: [root] })], 1, '2027-01-14');
+    const allowed = late.withOverdue('allowed');
+    expect([allowed.overdue, allowed.standsAt(NOW)]).toEqual(['allowed', false]);
+    expect(roots(allowed)).toEqual([root]);
+    // What is done to the list keeps the choice, and the rest of what it keeps.
+    for (const kept of [allowed.only(() => true), allowed.refusing([]), allowed.withJudging('latest')]) {
+        expect([kept.overdue, kept.number, kept.nextUpdate]).toEqual(['allowed', 1, '2027-01-14']);
+    }
+    expect(roots(allowed.withOverdue('refused'))).toBe('models_expired');
+    for (const choice of ['taken', '', undefined] as unknown as 'allowed'[]) {
+        expect(thrown(() => late.withOverdue(choice))).toBe('models');
+    }
+});
+
+test('a model is judged by its latest report where the list says so', () => {
+    /** The latest word on a model of `reports`, and whether either judging refuses it. */
+    const of = (...reports: readonly [ModelStatus, string?][]) => {
+        const model = new Model({
+            aaguid: AAGUID,
+            roots: [root],
+            reports: reports.map(([status, effective]) => ({ status, effective })),
+        });
+        const history = Models.of([model]);
+        const refused = (models: Models) => roots(models) === 'model_status';
+        return [model.latestAt(NOW), refused(history), refused(history.withJudging('latest'))];
+    };
+    const leaked = ['ATTESTATION_KEY_COMPROMISE', '2026-03-01'] as const;
+    expect(of([...leaked])).toEqual([['ATTESTATION_KEY_COMPROMISE'], true, true]);
+    // An update reported later clears nothing, and is the latest word.
+    expect(of([...leaked], ['UPDATE_AVAILABLE', '2026-04-01'])).toEqual([
+        ['UPDATE_AVAILABLE'],
+        true,
+        false,
+    ]);
+    expect(of(['REVOKED', '2026-03-01'], ['FIDO_CERTIFIED', '2026-04-01'])).toEqual([
+        ['FIDO_CERTIFIED'],
+        true,
+        false,
+    ]);
+    // Reports of one day are all the latest, one of no day always is, and one of a day to come is
+    // not yet.
+    expect(of([...leaked], ['UPDATE_AVAILABLE', '2026-03-01'])).toEqual([
+        ['UPDATE_AVAILABLE', 'ATTESTATION_KEY_COMPROMISE'],
+        true,
+        true,
+    ]);
+    expect(of(['REVOKED'], ['FIDO_CERTIFIED', '2026-04-01'])).toEqual([
+        ['FIDO_CERTIFIED', 'REVOKED'],
+        true,
+        true,
+    ]);
+    expect(of([...leaked], ['UPDATE_AVAILABLE', '2027-01-16'])).toEqual([
+        ['ATTESTATION_KEY_COMPROMISE'],
+        true,
+        true,
+    ]);
+    expect(of()).toEqual([[], false, false]);
+    expect(thrown(() => Models.of().withJudging('newest' as 'latest'))).toBe('models');
+});
+
+test('how a model is attached is kept by FIDO’s names, each once', () => {
+    const attached = (...attachments: Attachment[]) =>
+        answered(() => new Model({ aaguid: AAGUID, roots: [], attachments }).attachments);
+    expect(attached()).toEqual([]);
+    expect(attached('nfc', 'external', 'nfc')).toEqual(['external', 'nfc']);
+    expect(attached(...ATTACHMENTS)).toEqual(ATTACHMENTS);
+    expect(attached('external', 'usb' as Attachment)).toBe('models');
+});
+
 test('a day is read in one spelling', () => {
     expect(day('2027-01-15')).toBe('2027-01-15');
     for (const other of [
@@ -274,7 +346,7 @@ test('a list is read within its bounds', () => {
     const longest = json.padEnd(MOST_CONFIGURATION_BYTES, ' ');
     expect(Models.fromJson(longest).models).toEqual([]);
     expect(thrown(() => Models.fromJson(`${longest} `))).toBe('models');
-    const model = '{"aaguid":null,"description":null,"keys":[],"reports":[],"roots":[]}';
+    const model = '{"aaguid":null,"attachments":[],"description":null,"keys":[],"reports":[],"roots":[]}';
     const of = (count: number) =>
         json.replace(
             '"models":[]',

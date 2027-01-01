@@ -592,14 +592,15 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // ceremonies, the client data, the authenticator data and the attestation object checked in
     // the crate's order, each attestation format with a TPM's structures and an Android key's
     // description read, a compound one's statements each checked, Google's status list of Android
-    // keys read and held to a chain, an Android key's description read by itself, App Attest's attestations and assertions checked in Apple's
-    // order with Apple's root held in base64 and an app's key written and read, and each refusal's
+    // keys read and held to a chain, an Android key's description read by itself, App Attest's
+    // attestations and assertions checked in Apple's order with Apple's root held in base64 and an
+    // app's key written and read, each check of metadata a caller does without, and each refusal's
     // words and explanation, and the models taken with the metadata FIDO lists them in, its root held
     // in base64, fetched and checked against its certificates' lists; CBOR, keys, certificates,
     // chains and signatures are `cbor`'s, `crypto`'s and `crypto-rustcrypto`'s, and the JSON is read
     // by `bytes`.
     // Raised for the id of what each refusal says and is explained by.
-    webauthn: 28_600,
+    webauthn: 29_300,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`. Raised for the id and the arguments of what each refusal says

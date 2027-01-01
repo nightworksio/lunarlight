@@ -256,6 +256,23 @@ test('FIDO’s own service is known, and a service is given a root and none twic
     }
 });
 
+test('metadata overdue is taken where the service says so, and its models vouch', async () => {
+    const { metadata, now } = served('of-one-model');
+    const given = input('metadata/of-one-model');
+    const roots = ders(given['roots']).map((der) => x509.Certificate.read(der));
+    const loose = new MetadataService(SecretText.of(URL), 'mds.example', roots, {
+        overdue: 'allowed',
+    });
+    // Its next issue is due on 1 July 2026, and its certificates hold on.
+    const late = new Date(1_785_000_000_000);
+    const strict = new MetadataService(SecretText.of(URL), 'mds.example', roots);
+    const refused = await rejected(strict.check(metadata, 'unchecked', undefined, late));
+    expect(refused.kind).toBe('expired');
+    const models = await loose.check(metadata, 'unchecked', undefined, late);
+    expect([models.overdue, models.standsAt(late)]).toEqual(['allowed', false]);
+    expect((await strict.check(metadata, 'unchecked', undefined, now)).overdue).toBe('refused');
+});
+
 test('each kind says what is wrong', () => {
     const said = METADATA_KINDS.map((kind) => new MetadataError(kind).message);
     expect(new Set(said).size).toBe(METADATA_KINDS.length);
