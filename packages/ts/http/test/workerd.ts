@@ -32,6 +32,7 @@ const NAMED = [
     'poll/read/',
     'proxy/',
     'range/',
+    'received/',
     'local/',
     'session/',
     'token/',

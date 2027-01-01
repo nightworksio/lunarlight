@@ -332,8 +332,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // whether a text is a URI, an IRI, a reference to either or a URI Template.
     // Raised near 1,900 for what each error says.
     // Raised for W3C Trace Context's `traceparent` and `tracestate`, with the ids of a trace and a
-    // span.
-    http: 39_500,
+    // span. Raised for the set of received headers that are shown, and for a credential told in the
+    // value of one.
+    http: 40_200,
     // The Public Suffix List, whole, and its lines: near all of it is the list, as the crate's `psl`
     // feature is.
     'http/psl': 39_000,

@@ -98,6 +98,7 @@ export const HTTP_PARTS: Readonly<Record<string, readonly string[]>> = {
         'poll/read/',
         'proxy/',
         'range/',
+        'received/',
         'local/',
         'session/',
         'token/',

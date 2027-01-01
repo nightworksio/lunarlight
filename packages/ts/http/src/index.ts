@@ -6,7 +6,8 @@
 // either or a URI Template, the links a response points onward with and an RFC 3339 timestamp; W3C
 // Trace Context's `traceparent` and `tracestate`, read and written; the `Authorization` a request
 // carries, and a credential checked once so that a header carries it as it is written; a header
-// held to what can be written as one header; its target held to its normal form; cookies read and
+// held to what can be written as one header; the headers of a received message held so that those an
+// application chose are shown where they are printed, and no credential; its target held to its normal form; cookies read and
 // written, and kept in a jar by origin or by host, which refuses a cookie for a public suffix by the
 // rules it is handed, such as the Public Suffix List's of the entry `./psl`; a JSON call sent and read; an idempotency key made, carried and read, and
 // a UUID's text; how a request went unanswered; a media type read; whether a text is a token of RFC
@@ -103,6 +104,12 @@ export {
     MOST_LABEL_BYTES,
     numeric,
 } from './host.ts';
+export {
+    ShownHeaders,
+    ShownHeadersError,
+    type ShownHeadersFault,
+    receivedHeaders,
+} from './shown.ts';
 export { SPECIAL_USE, customary, specialUse } from './special.ts';
 export {
     IDEMPOTENCY_HEADER,
