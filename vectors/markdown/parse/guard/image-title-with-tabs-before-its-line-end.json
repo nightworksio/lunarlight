@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/image-title-with-tabs-before-its-line-end",
+  "input": {
+    "text": "> ![a](<b> 'c\t\t\r\n> d')\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..23",
+        "  blockquote 0..22",
+        "    paragraph 2..22",
+        "      image 2..22"
+      ]
+    }
+  }
+}

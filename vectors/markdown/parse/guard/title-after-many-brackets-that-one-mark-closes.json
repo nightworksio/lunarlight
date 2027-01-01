@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/title-after-many-brackets-that-one-mark-closes",
+  "input": {
+    "text": "](b (](b (](b (c  \nd [e](f (g  \nh))"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..35",
+        "  paragraph 0..35",
+        "    text 0..16",
+        "    break 16..19",
+        "    text 19..21",
+        "    link 21..35",
+        "      text 22..23"
+      ]
+    }
+  }
+}

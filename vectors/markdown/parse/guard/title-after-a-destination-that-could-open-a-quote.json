@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/title-after-a-destination-that-could-open-a-quote",
+  "input": {
+    "text": "[a](\n    > \"b \nc\")"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..18",
+        "  paragraph 0..18",
+        "    link 0..18",
+        "      text 1..2"
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/title-that-is-none-breaks-its-line",
+  "input": {
+    "text": "[a](b \"c  \nd\") e](f \"g  \nh\") `](i \"j  \nk\")`"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..43",
+        "  paragraph 0..43",
+        "    link 0..14",
+        "      text 1..2",
+        "    text 14..22",
+        "    break 22..25",
+        "    text 25..29",
+        "    inlineCode 29..43"
+      ]
+    }
+  }
+}
