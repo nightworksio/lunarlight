@@ -24,7 +24,8 @@ method beside it, for the caller that is not asynchronous:
 
 - `RustCrypto::signed`, `RustCrypto::public_half` and
   `RustCrypto::verified`;
-- `RustCrypto::sealed` and `RustCrypto::opened`;
+- `RustCrypto::sealed`, `RustCrypto::opened` and
+  `RustCrypto::opened_earlier`;
 - `RustCrypto::sealed_box`, `RustCrypto::opened_box` and
   `RustCrypto::box_public_half`;
 - `RustCrypto::agreed` and `RustCrypto::agreement_public_half`;

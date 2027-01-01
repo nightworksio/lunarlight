@@ -314,6 +314,32 @@ fn a_sealed_value_opens_only_as_it_was_sealed() {
 }
 
 #[test]
+fn a_value_of_the_earlier_form_opens_by_name_alone_and_as_it_was_sealed() {
+    let key = shared(1);
+    let earlier = |key: &SharedKey, sealing, sealed: &[u8]| {
+        finished(FakeCrypto::new().open_earlier(key, sealing, sealed))
+            .map(|opened| opened.expose().clone())
+    };
+    let made = FakeCrypto::sealed_earlier(&key, SEALING, PLAIN);
+    assert_eq!(made.len(), NONCE_LENGTH + PLAIN.len() + TAG_LENGTH);
+    assert_eq!(earlier(&key, SEALING, &made), Ok(PLAIN.to_vec()));
+    assert_eq!(open(&key, SEALING, &made), Err(unsealed()));
+    let sealed = seal(&FakeCrypto::new(), &key);
+    assert_eq!(earlier(&key, SEALING, &sealed), Err(unsealed()));
+    assert_eq!(earlier(&shared(2), SEALING, &made), Err(unsealed()));
+    for other in [
+        Sealing::new("tokens", SEALING.bound),
+        Sealing::new(SEALING.purpose, b"record 8"),
+        SEALING.with_cipher(Cipher::ChaCha20Poly1305),
+    ] {
+        assert_eq!(earlier(&key, other, &made), Err(unsealed()));
+    }
+    for cut in [&made[..0], &made[..NONCE_LENGTH + TAG_LENGTH - 1]] {
+        assert_eq!(earlier(&key, SEALING, cut), Err(unsealed()));
+    }
+}
+
+#[test]
 fn what_is_too_short_to_be_sealed_does_not_open() {
     let key = shared(1);
     let empty = finished(FakeCrypto::new().seal(&key, SEALING, b"")).unwrap();

@@ -234,8 +234,9 @@ fn rsa_signed(
 
 /// The cipher `sealing` names, under the key HKDF-SHA256 derives from `key`
 /// with the value's `salt` and the sealing's info, which names the cipher
-/// where it is not AES-256-GCM. The library zeroes the derived key when it
-/// is dropped.
+/// where it is not AES-256-GCM. An empty salt is the salt of zeros RFC 5869
+/// takes where none is given. The library zeroes the derived key when it is
+/// dropped.
 fn cipher(key: &SharedKey, sealing: Sealing<'_>, salt: &[u8]) -> Option<aead::LessSafeKey> {
     let algorithm = match sealing.cipher {
         Cipher::Aes256Gcm => &aead::AES_256_GCM,
@@ -247,11 +248,24 @@ fn cipher(key: &SharedKey, sealing: Sealing<'_>, salt: &[u8]) -> Option<aead::Le
     Some(aead::LessSafeKey::new(aead::UnboundKey::from(okm)))
 }
 
-/// What `sealed` holds, sealed under `key` as `sealing` says, opened in a
-/// buffer that is moved into the secret it is answered as.
-fn opened(key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> Option<Secret<Vec<u8>>> {
-    let (salt, rest) = sealed.split_at_checked(SEALED_SALT_LENGTH)?;
-    let (nonce, body) = rest.split_at_checked(NONCE_LENGTH)?;
+/// The refusal of a value that does not open under `key`, whichever part of
+/// it did not hold and in whichever form it was read.
+fn unsealed(key: &SharedKey) -> CryptoError {
+    CryptoError::Unsealed {
+        name: key.name().map(str::to_owned),
+    }
+}
+
+/// What `sealed`, a nonce, a ciphertext and a tag, holds, sealed under the
+/// key `key` derives with `salt` as `sealing` says, opened in a buffer that
+/// is moved into the secret it is answered as.
+fn opened(
+    key: &SharedKey,
+    sealing: Sealing<'_>,
+    salt: &[u8],
+    sealed: &[u8],
+) -> Option<Secret<Vec<u8>>> {
+    let (nonce, body) = sealed.split_at_checked(NONCE_LENGTH)?;
     if body.len() < TAG_LENGTH {
         return None;
     }
@@ -355,9 +369,26 @@ impl<R> Native<R> {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        opened(key, sealing, sealed).ok_or_else(|| CryptoError::Unsealed {
-            name: key.name().map(str::to_owned),
-        })
+        sealed
+            .split_at_checked(SEALED_SALT_LENGTH)
+            .and_then(|(salt, rest)| opened(key, sealing, salt, rest))
+            .ok_or_else(|| unsealed(key))
+    }
+
+    /// What `sealed` holds, sealed under `key` as `sealing` says in the
+    /// earlier form, which has no salt, as [`Sealer::open_earlier`] answers
+    /// it, at once. [`opened`](Self::opened) asks for none.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sealer::open_earlier`].
+    pub fn opened_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        opened(key, sealing, &[], sealed).ok_or_else(|| unsealed(key))
     }
 }
 
@@ -549,5 +580,14 @@ impl<R: Random> Sealer for Native<R> {
         sealed: &[u8],
     ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
         ready(self.opened(key, sealing, sealed))
+    }
+
+    fn open_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        ready(self.opened_earlier(key, sealing, sealed))
     }
 }

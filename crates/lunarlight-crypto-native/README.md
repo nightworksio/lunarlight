@@ -20,7 +20,8 @@ implementation that builds everywhere, is the one.
 
 Every future either answers with is ready at once, so each port has a
 plain method beside it, for the caller that is not asynchronous:
-`signed`, `public_half`, `verified`, `sealed` and `opened`.
+`signed`, `public_half`, `verified`, `sealed`, `opened` and
+`opened_earlier`.
 
 Either, made with a source of random bytes, is that source too: it is
 a `Random` whose every draw is the

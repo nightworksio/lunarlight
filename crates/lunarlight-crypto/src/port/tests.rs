@@ -89,7 +89,25 @@ impl Sealer for Echo {
                 }),
         )
     }
+
+    /// What is after the name of the form, opened as `open` opens it, so
+    /// that neither answers for the other.
+    fn open_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        self.open(
+            key,
+            sealing,
+            sealed.strip_prefix(EARLIER).unwrap_or_default(),
+        )
+    }
 }
+
+/// What `Echo` has before a value in the earlier form.
+const EARLIER: &[u8] = b"earlier|";
 
 fn shared() -> SharedKey {
     SharedKey::from_text(&Secret::named("HOOK", "Jefe".to_owned())).unwrap()
@@ -113,12 +131,19 @@ fn verified(verifier: &impl Verifier) -> Result<bool, CryptoError> {
     testing::ready(verifier.verify(Algorithm::HmacSha384, (&shared).into(), b"same", b"same"))
 }
 
-fn sealed(sealer: &impl Sealer) -> (Vec<u8>, Vec<u8>) {
+fn sealed(sealer: &impl Sealer) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     let key = shared();
     let sealing = Sealing::new("token", b"record");
     let closed = testing::ready(sealer.seal(&key, sealing, b"ghs_minted")).unwrap();
     let opened = testing::ready(sealer.open(&key, sealing, &closed)).unwrap();
-    (closed, opened.expose().clone())
+    let earlier = [EARLIER, &closed].concat();
+    let read = testing::ready(sealer.open_earlier(&key, sealing, &earlier)).unwrap();
+    assert!(
+        testing::ready(sealer.open(&key, sealing, &earlier)).is_err(),
+        "the earlier form is opened by name alone"
+    );
+    assert!(testing::ready(sealer.open_earlier(&key, sealing, &closed)).is_err());
+    (closed, opened.expose().clone(), read.expose().clone())
 }
 
 #[test]
@@ -131,6 +156,7 @@ fn an_implementation_answers_with_what_it_was_handed() {
         sealed(&Echo),
         (
             b"HOOK|token|record|ghs_minted".to_vec(),
+            b"ghs_minted".to_vec(),
             b"ghs_minted".to_vec()
         )
     );
@@ -143,7 +169,7 @@ fn an_implementation_answers_with_what_it_was_handed() {
         })
     );
     let other = Sealing::new("other", b"record");
-    let (sealed, _) = sealed(&Echo);
+    let (sealed, ..) = sealed(&Echo);
     assert_eq!(
         testing::ready(Echo.open(&shared(), other, &sealed)).unwrap_err(),
         CryptoError::Unsealed {
@@ -216,6 +242,14 @@ fn a_boxed_port_answers_as_the_port_does() {
     let sealed = testing::ready(Echo.seal_boxed(&shared, sealing, b"x")).unwrap();
     assert_eq!(
         testing::ready(Echo.open_boxed(&shared, sealing, &sealed))
+            .unwrap()
+            .expose()
+            .as_slice(),
+        b"x"
+    );
+    let earlier = [EARLIER, &sealed].concat();
+    assert_eq!(
+        testing::ready(Echo.open_earlier_boxed(&shared, sealing, &earlier))
             .unwrap()
             .expose()
             .as_slice(),

@@ -47,7 +47,10 @@ crate::suite! {
     /// the key it was sealed under, for its purpose and bound to its data,
     /// with its cipher, and under nothing else and changed in no way; it is
     /// a salt, a nonce, the value and a tag; and two values sealed alike are
-    /// sealed two ways, each with a salt and a nonce of its own.
+    /// sealed two ways, each with a salt and a nonce of its own. And a value
+    /// of one form opens as none of the other, so nothing reads the earlier
+    /// form but what asks for it; that it is read then is each adapter's
+    /// vectors', as nothing seals in it.
     pub fn sealer_conformance<C: Sealer>:
         a_sealed_value_opens_under_its_key_for_its_purpose_and_its_data,
         a_sealed_value_is_a_salt_a_nonce_the_value_and_a_tag,
@@ -55,6 +58,7 @@ crate::suite! {
         a_sealed_value_does_not_open_under_another_key_purpose_or_data,
         a_value_sealed_with_one_cipher_does_not_open_with_the_other,
         a_changed_or_cut_sealed_value_does_not_open,
+        a_value_of_one_form_does_not_open_as_one_of_the_other,
 }
 
 crate::suite! {
@@ -148,6 +152,27 @@ const VALUE: &[u8] = &[0, 0xff, b'\n', 0x80, b'v', b'a', b'l', b'u', b'e'];
 /// What a value is sealed for, and what it is not.
 const PURPOSE: &str = "lunarlight-conformance";
 const BOUND: &[u8] = b"record 1";
+
+/// A value in the earlier form with each cipher, sealed by Node's OpenSSL
+/// under the bytes of `the App's key` for `token`, bound to `bound`.
+const EARLIER: [(Cipher, [u8; 38]); 2] = [
+    (
+        Cipher::Aes256Gcm,
+        [
+            0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x47, 0xec,
+            0x34, 0x9f, 0xd8, 0x4f, 0x0d, 0xda, 0x1c, 0x48, 0x2d, 0x08, 0x63, 0x72, 0xfa, 0x4e,
+            0xc7, 0xdf, 0x8d, 0xde, 0xac, 0x7f, 0x83, 0x0d, 0x93, 0xc1,
+        ],
+    ),
+    (
+        Cipher::ChaCha20Poly1305,
+        [
+            0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x23, 0x31,
+            0x50, 0x89, 0x03, 0x25, 0x6f, 0x5f, 0xb8, 0x5b, 0x5c, 0x63, 0x6d, 0xc3, 0xde, 0x7b,
+            0x46, 0x9c, 0x36, 0x6c, 0xbe, 0xbc, 0xb3, 0xb0, 0xf6, 0x0f,
+        ],
+    ),
+];
 
 /// The bytes of a coded body's header with no key id, and of a record of
 /// the body the suite codes in records.
@@ -591,6 +616,35 @@ async fn a_changed_or_cut_sealed_value_does_not_open<C: Sealer>(crypto: &C) -> R
                 crypto.open(&key, sealing(cipher), &damaged).await,
                 &unsealed("SEALING_KEY"),
                 "a changed or cut sealed value opened",
+            )?;
+        }
+    }
+    Ok(())
+}
+
+async fn a_value_of_one_form_does_not_open_as_one_of_the_other<C: Sealer>(
+    crypto: &C,
+) -> Result<(), Failure> {
+    let key = shared("SEALING_KEY", b"the App's key")?;
+    let token = Sealing::new("token", b"bound");
+    for (cipher, earlier) in EARLIER {
+        let token = token.with_cipher(cipher);
+        refused(
+            crypto.open(&key, token, &earlier).await,
+            &unsealed("SEALING_KEY"),
+            "a value of the earlier form opened without being asked for",
+        )?;
+        let sealed = crypto.seal(&key, token, VALUE).await?;
+        let short = sum(&[NONCE_LENGTH, TAG_LENGTH]).saturating_sub(1);
+        for other in [
+            sealed.as_slice(),
+            sealed.get(..short).unwrap_or_default(),
+            &[],
+        ] {
+            refused(
+                crypto.open_earlier(&key, token, other).await,
+                &unsealed("SEALING_KEY"),
+                "what is not of the earlier form opened as one that is",
             )?;
         }
     }

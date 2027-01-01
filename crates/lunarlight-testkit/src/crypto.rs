@@ -53,6 +53,10 @@ const DRAWN: usize = SEALED_SALT_LENGTH.saturating_add(NONCE_LENGTH);
 ///   unchanged. The salt and the nonce each end in a number that counts up
 ///   from one, the same in both, so two values sealed by one fake differ in
 ///   either, and a test knows each.
+/// - A value in the earlier form is the same without the salt. The fake
+///   opens one where [`Sealer::open_earlier`] is asked and not otherwise,
+///   and seals none: a test makes what it finds in a store with
+///   [`FakeCrypto::sealed_earlier`].
 /// - A sealed box is [`BOX_SEAL_BYTES`] longer than its value, and opens
 ///   only under the private key whose public half it was sealed for, and
 ///   unchanged. Its first 32 bytes count up from one as the nonce does.
@@ -192,7 +196,7 @@ fn signature(algorithm: Algorithm, identity: &[u8], message: &[u8]) -> Vec<u8> {
 }
 
 /// The mask over a value of `length` bytes sealed with `nonce`, its salt
-/// and its nonce.
+/// and its nonce, or its nonce alone in the earlier form.
 fn mask(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], length: usize) -> Vec<u8> {
     Mixed::of("mask")
         .part(key.secret().expose())
@@ -203,7 +207,7 @@ fn mask(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], length: usize) -> V
 }
 
 /// The tag of the `masked` bytes sealed with `nonce`, their salt and their
-/// nonce.
+/// nonce, or their nonce alone in the earlier form.
 fn tag(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], masked: &[u8]) -> Vec<u8> {
     Mixed::of("tag")
         .part(key.secret().expose())
@@ -254,6 +258,17 @@ fn masked(bytes: &[u8], mask: &[u8]) -> Vec<u8> {
         .collect()
 }
 
+/// `plain` sealed with `drawn`, which it starts with: `drawn`, the value
+/// under its mask, and its tag.
+fn closed(key: &SharedKey, sealing: Sealing<'_>, drawn: Vec<u8>, plain: &[u8]) -> Vec<u8> {
+    let mut sealed = drawn;
+    let hidden = masked(plain, &mask(key, sealing, &sealed, plain.len()));
+    let tag = tag(key, sealing, &sealed, &hidden);
+    sealed.extend(hidden);
+    sealed.extend(tag);
+    sealed
+}
+
 impl FakeCrypto {
     /// A fake that has sealed nothing.
     #[must_use]
@@ -267,6 +282,14 @@ impl FakeCrypto {
     #[must_use]
     pub fn signature_of(algorithm: Algorithm, key: &PublicKey, message: &[u8]) -> Vec<u8> {
         signature(algorithm, &key.to_spki(), message)
+    }
+
+    /// `plain` sealed under `key` as `sealing` says in the earlier form,
+    /// which [`Sealer::seal`] does not write: what a test puts in a store
+    /// for [`Sealer::open_earlier`] to open. Its nonce is zeros.
+    #[must_use]
+    pub fn sealed_earlier(key: &SharedKey, sealing: Sealing<'_>, plain: &[u8]) -> Vec<u8> {
+        closed(key, sealing, vec![0; NONCE_LENGTH], plain)
     }
 
     /// Fails the next call of any of its ports with `error`, with
@@ -328,24 +351,23 @@ impl FakeCrypto {
         sealed.extend(count.to_be_bytes());
         sealed.resize(DRAWN.saturating_sub(size_of::<u64>()), 0);
         sealed.extend(count.to_be_bytes());
-        let hidden = masked(plain, &mask(key, sealing, &sealed, plain.len()));
-        let tag = tag(key, sealing, &sealed, &hidden);
-        sealed.extend(hidden);
-        sealed.extend(tag);
-        Ok(sealed)
+        Ok(closed(key, sealing, sealed, plain))
     }
 
+    /// What `sealed` holds, whose first `drawn` bytes are what was drawn for
+    /// it.
     fn opened(
         &self,
         key: &SharedKey,
         sealing: Sealing<'_>,
+        drawn: usize,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
         self.asked()?;
         let unsealed = || CryptoError::Unsealed {
             name: named(key.name()),
         };
-        let (nonce, rest) = sealed.split_at_checked(DRAWN).ok_or_else(unsealed)?;
+        let (nonce, rest) = sealed.split_at_checked(drawn).ok_or_else(unsealed)?;
         let body = rest.len().checked_sub(TAG_LENGTH).ok_or_else(unsealed)?;
         let (hidden, closing) = rest.split_at_checked(body).ok_or_else(unsealed)?;
         if tag(key, sealing, nonce, hidden) != closing {
@@ -444,7 +466,16 @@ impl Sealer for FakeCrypto {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        awaited(|| self.opened(key, sealing, sealed)).await
+        awaited(|| self.opened(key, sealing, DRAWN, sealed)).await
+    }
+
+    async fn open_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        awaited(|| self.opened(key, sealing, NONCE_LENGTH, sealed)).await
     }
 }
 
