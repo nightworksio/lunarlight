@@ -15,7 +15,7 @@ fn at(text: &str) -> Timestamp {
 }
 
 /// The statements a ledger over SQLite sends.
-const READ: &str = "SELECT job, ran_to FROM lunarlight_cron";
+const READ: &str = "SELECT job, CAST(ran_to AS TEXT) FROM lunarlight_cron";
 const CLAIM: &str = "UPDATE lunarlight_cron SET ran_to = ?1 WHERE job = ?2 AND ran_to = ?3";
 
 const SERVED: &str = "DELETE FROM lunarlight_wakes WHERE job = ?1 AND due <= ?2 AND EXISTS (SELECT 1 FROM lunarlight_cron WHERE job = ?3 AND ran_to = ?4)";
@@ -36,7 +36,10 @@ fn claim(moved: u64) -> [(&'static str, Answer); 2] {
 /// What the ledger reads: the job `tick`, read up to `ran_to`.
 fn ledger_of(ran_to: &str) -> Answer {
     let ran_to = at(ran_to).as_millisecond();
-    Answer::rows(vec![vec![Value::from("tick"), Value::from(ran_to)]])
+    Answer::rows(vec![vec![
+        Value::from("tick"),
+        Value::from(ran_to.to_string()),
+    ]])
 }
 
 /// What a process does with the job `tick`, each minute, at `now` by the
