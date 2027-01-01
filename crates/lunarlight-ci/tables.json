@@ -65,12 +65,12 @@
   ],
   "MOST_ID_TOKEN_ANSWER_BYTES": 32768,
   "MOST_ID_TOKEN_BYTES": 16384,
+  "MOST_STEP_SUMMARY_BYTES": 1048576,
   "OUTPUT_KINDS": [
     "name",
     "delimiter",
     "delimiter_in_value"
   ],
-  "STEP_SUMMARY": 1048576,
   "USES_KINDS": [
     [
       "empty",
