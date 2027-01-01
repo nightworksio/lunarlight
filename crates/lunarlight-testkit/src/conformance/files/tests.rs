@@ -8,6 +8,7 @@ use crate::FakeFiles;
 use crate::testing::finished;
 
 mod more;
+mod moved;
 mod walked;
 
 /// One way files are written wrong.
