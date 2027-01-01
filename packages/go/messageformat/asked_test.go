@@ -3,6 +3,7 @@ package messageformat
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"testing"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -29,6 +30,14 @@ func TestAQuestionIsAnsweredOrIsRefused(t *testing.T) {
 		if answered, err := own().answer([]byte(question)); !errors.Is(err, want) || answered != nil {
 			t.Errorf("%s is answered %s: %v", question, answered, err)
 		}
+	}
+}
+
+func TestAnAnswerJSONCannotWriteIsARequest(t *testing.T) {
+	none := FormatFunction(func(Call) (Resolved, error) { return Resolved{Value: math.NaN(), Text: "y"}, nil })
+	question := []byte(`{"call":"format","name":"f","locale":"en","operand":null,"options":{},"variable":[]}`)
+	if answered, err := own().WithFunction("f", none).answer(question); !errors.Is(err, lunarlight.ErrRequest) || answered != nil {
+		t.Errorf("a value JSON cannot write is answered %s: %v", answered, err)
 	}
 }
 
