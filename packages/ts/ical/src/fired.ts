@@ -9,7 +9,7 @@ import {
     search,
 } from '@nightworksio/lunarlight-shared';
 
-import type { Alarm } from './alarm.ts';
+import type { Alarm, Related } from './alarm.ts';
 import { type IcalError, whole } from './error.ts';
 import type { Event } from './event.ts';
 import { Held, type Occurrence, Window, expand } from './expand.ts';
@@ -246,15 +246,19 @@ export function fired(
         window.floating,
     );
     const expansion = expand(calendar, widened, lookup, events);
+    const apart = new Apart();
     for (const occurrence of expansion.occurrences) {
-        if (occurrence.event.status() !== 'CANCELLED' && !relative(occurrence, found)) {
+        const { event } = occurrence;
+        if (event.status() !== 'CANCELLED' && !relative(occurrence, apart.of(event)[0], found)) {
             break;
         }
     }
     // An alarm at an instant fires from it alone, whatever the times of its event, so these are as
     // many as the alarms in the file, and only the repeats each looks at are tried.
     for (const event of events.events().filter((each) => each.status() !== 'CANCELLED')) {
-        absolute(event, found);
+        for (const [index, alarm, at] of apart.of(event)[1]) {
+            found.repeats(event, undefined, [index, alarm], at, UTC);
+        }
     }
     const all = found.fired;
     return new Alarms(
@@ -284,36 +288,60 @@ function reaches(events: readonly Event[]): [back: number, ahead: number] {
     return [back, ahead];
 }
 
+/** An alarm set from a time of its event: which of the event's it is, how far, and from which end. */
+type FromTime = readonly [index: number, alarm: Alarm, offset: Duration, related: Related];
+
+/** An alarm set at an instant: which of its event's it is, and the instant, in seconds from 1970. */
+type AtMoment = readonly [index: number, alarm: Alarm, at: number];
+
 /**
- * Keeps in `found` the firings of the alarms relative to the start or the end of `occurrence`, and
- * says whether `found` may try more: once it may not, no later occurrence is tried either.
+ * Each event's alarms, those set from a time of it apart from those set at an instant, taken apart
+ * once for all the times of the event.
+ *
+ * An event may have ten thousand times and as many alarms as its file has components, and one set at
+ * an instant fires whatever the times are. So each time looks at the first alone: to pass the others
+ * over at each time would be work the instants tried do not count.
  */
-function relative(occurrence: Occurrence, found: Found): boolean {
-    const event = occurrence.event;
-    for (const [index, alarm] of event.alarms().entries()) {
-        const trigger = alarm.trigger();
-        if (!('offset' in trigger)) {
-            continue;
+class Apart {
+    readonly #of = new Map<Event, readonly [readonly FromTime[], readonly AtMoment[]]>();
+
+    /** The alarms of `event` set from a time of it, and those set at an instant. */
+    of(event: Event): readonly [readonly FromTime[], readonly AtMoment[]] {
+        let apart = this.#of.get(event);
+        if (apart === undefined) {
+            const fromTime: FromTime[] = [];
+            const atMoment: AtMoment[] = [];
+            for (const [index, alarm] of event.alarms().entries()) {
+                const trigger = alarm.trigger();
+                if ('offset' in trigger) {
+                    fromTime.push([index, alarm, trigger.offset, trigger.related]);
+                } else {
+                    atMoment.push([index, alarm, trigger.at.getTime() / 1000]);
+                }
+            }
+            apart = [fromTime, atMoment];
+            this.#of.set(event, apart);
         }
+        return apart;
+    }
+}
+
+/**
+ * Keeps in `found` the firings of `alarms`, those of the event of `occurrence` set from its start or
+ * its end, and says whether `found` may try more: once it may not, no later occurrence is tried
+ * either.
+ */
+function relative(occurrence: Occurrence, alarms: readonly FromTime[], found: Found): boolean {
+    for (const [index, alarm, offset, related] of alarms) {
         if (!found.tries()) {
             return false;
         }
-        const base = trigger.related === 'END' ? occurrence.ends : occurrence.starts;
+        const base = related === 'END' ? occurrence.ends : occurrence.starts;
         const zone = occurrence.zone();
-        const first = shifted(zone, base.getTime() / 1000, trigger.offset, 1);
+        const first = shifted(zone, base.getTime() / 1000, offset, 1);
         if (first !== undefined) {
-            found.repeats(event, occurrence, [index, alarm], first, zone);
+            found.repeats(occurrence.event, occurrence, [index, alarm], first, zone);
         }
     }
     return true;
-}
-
-/** Keeps in `found` the firings of the alarms of `event` at an instant. */
-function absolute(event: Event, found: Found): void {
-    for (const [index, alarm] of event.alarms().entries()) {
-        const trigger = alarm.trigger();
-        if ('at' in trigger) {
-            found.repeats(event, undefined, [index, alarm], trigger.at.getTime() / 1000, UTC);
-        }
-    }
 }
