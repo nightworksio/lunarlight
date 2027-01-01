@@ -451,7 +451,8 @@ fn an_application_whose_route_reads_a_type_of_a_format_no_one_knows_does_not_sta
          it names the format `emali` at `/properties/mail/format` of `Misnamed`; did you mean `email`?"
     );
     let app = App::new(()).post("/notes", called).unwrap();
-    assert!(started(app).is_err());
+    let refused = unstarted(app);
+    assert!(refused.contains("the format `phone`"), "{refused}");
     // The type named is the one a body was to be read as, and the format
     // is said of the one whose schema names it.
     let used = read::<Called>().err().map(|untyped| {

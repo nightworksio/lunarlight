@@ -365,7 +365,11 @@ fn a_route_behind_rules_needs_its_body_s_schema_and_what_its_handler_does() {
         )
         .unwrap();
     let started = lunarlight_testkit::answered(app.start(Runs::nothing())).unwrap();
-    assert!(started.is_err());
+    let refused = started.err().map(|refused| refused.to_string()).unwrap();
+    assert!(
+        refused.contains("the type `Broken` has no schema"),
+        "{refused}"
+    );
 }
 
 #[test]
