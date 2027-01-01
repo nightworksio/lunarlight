@@ -563,7 +563,7 @@ fn amplified(count: usize, long: usize) -> String {
         .collect();
     let says = "a".repeat(long);
     let components = format!(
-        r#"{{"responses": {{"One": {{"description": "One.", "content": {{"application/json": {{"schema": {{"type": "object", "description": "{says}"}}}}}}}}}}}}"#
+        r#"{{"responses": {{"One": {{"description": "One.", "content": {{"application/json": {{"schema": {{"type": "object", "description": "{says}", "properties": {{"text": {{"type": "string"}}}}}}}}}}}}}}}}"#
     );
     document("3.1.0", &format!("{{{}}}", each.join(",")), &components)
 }
@@ -608,12 +608,19 @@ fn the_types_together_are_as_long_as_the_caller_says() {
     assert!(Contract::read_within(&written, just).is_ok());
     let error = Contract::read_within(&written, less).unwrap_err();
     assert_eq!(error.reason(), Kind::TooLarge);
-    let note = crate::Described::new("Note", r#"{"type": "object"}"#);
+    let note = crate::Described::new(
+        "Note",
+        r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#,
+    );
     let noted = |limits: Limits| {
         let contract = contract.clone().within(limits);
         contract.sending(crate::Delivery::with("noted", &note))
     };
-    let more = together + length("Note", r#"{"type": "object"}"#);
+    let more = together
+        + length(
+            "Note",
+            r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#,
+        );
     assert!(noted(Limits::new().types(more)).is_ok());
     let refused = noted(Limits::new().types(more - 1)).unwrap_err();
     assert_eq!(refused.reason(), Kind::TooLarge);
