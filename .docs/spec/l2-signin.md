@@ -239,6 +239,18 @@ The others are in [L2 engines](l2.md),
   `x5u` is not read, a model of UAF's alone is passed over, and so are a
   status and a root not read here. `Models::to_json` keeps the list, and
   `Models::only` cuts it to the models taken.
+- Each of those checks is made unless the caller names it, for a server that
+  is handed its metadata by hand: `check` takes `Revocation::Unchecked` in
+  place of the lists, `overdue(Overdue::Allowed)` takes an issue past its
+  day, whose models keep the choice and vouch by it, and
+  `anchored_at(Anchor::NameAndKey)` trusts a root's name and key and not its
+  dates (RFC 5280, section 6.1.1), and ends the chain at the certificate
+  above the service's own that has them. `Models::judging(Judging::Latest)`
+  judges a model by the reports of its latest day in force and those of no
+  day, as section 3.1.3 has the latest report reflect the current status. A
+  list's JSON keeps `overdue` and `judging`, and a model's its
+  `attachments`, the `attachmentHint` of its metadata statement, which
+  nothing is refused for.
 - `AppAttest` checks Apple's App Attest, which writes Web Authentication's
   shapes for an app's key in an Apple device's Secure Enclave: built by
   `builder` or read from JSON by `from_json`, it takes App IDs (a Team ID
