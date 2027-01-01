@@ -91,7 +91,7 @@ arguments.what = { kind = "message", shown = "public" }
 arguments.status = { kind = "whole", shown = "public" }
 
 [part.said]
-note = "What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as invalid_auth, and stays as it is."
+note = "What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as `invalid_auth`, and stays as it is."
 message = "{$what}, saying {$said}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.said = { kind = "text", shown = "private", holds = "name" }

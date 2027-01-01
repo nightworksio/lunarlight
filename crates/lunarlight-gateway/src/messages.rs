@@ -1,7 +1,7 @@
 //! What this crate says to a person, each message a function of its arguments.
 //!
-//! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
-//! fails where the two differ.
+//! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
+//! where the two differ.
 
 use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
@@ -119,7 +119,7 @@ pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<
         .public("status", status)
 }
 
-/// What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as invalid_auth, and stays as it is.
+/// What is one of the messages under `reason`, or one around it. What was said is the platform's code for its refusal, such as `invalid_auth`, and stays as it is.
 pub(crate) fn part_said<'m>(what: &'m dyn Says, said: &'m str) -> Message<'m> {
     let english = format!("{what}, saying {said}");
     Message::new("gateway.part.said", english)
