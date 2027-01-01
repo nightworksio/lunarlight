@@ -71,6 +71,9 @@
 //! and requests that are awaited together are sent one after the other.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 mod asked;
