@@ -54,11 +54,13 @@ extension that leaves a component out registers none of its classes, while
 its stub still declares them.
 
 The extension's suite holds every stub to what the extension registers:
-each class, what it extends and implements, an enum's cases, its public
-properties, and each method's parameters, which may be left out and which
-are a `SensitiveParameter`. A class the extension registers and no stub
-declares fails it, and so does a stub that declares a class of another
-component.
+each class, what it extends and implements, an enum's cases, its constants,
+its public properties, and each method's parameters, which may be left out
+and which are a `SensitiveParameter`. A stub's type may be narrower than
+the extension's, never wider.
+
+A class the extension registers and no stub declares fails the suite, and
+so does a stub that declares a class of another component.
 
 ## Adapters
 
