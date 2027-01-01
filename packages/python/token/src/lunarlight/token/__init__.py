@@ -71,7 +71,7 @@ class _Untaken(Enum):
     """No step taken yet: ``None`` is no step, and a step taken is never
     read as none, so that no code is taken twice."""
 
-    UNTAKEN = 0
+    UNTAKEN = "untaken"
 
 
 _EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
@@ -335,7 +335,7 @@ class Codes:
 def _labelled(name: str) -> str:
     """``name``, an issuer or an account, as an ``otpauth://`` address holds
     it: every byte but the unreserved ones of RFC 3986 percent-encoded."""
-    if name == "" or len(name.encode()) > MOST_SUBJECT_BYTES or ":" in name:
+    if not name or len(name.encode()) > MOST_SUBJECT_BYTES or ":" in name:
         raise TokenError("bad_label", "an issuer or account is empty, too long, or holds a `:`")
     return quote(name, safe="")
 
@@ -447,7 +447,7 @@ class Totp:
         # A code is a credential, let go of before anything can refuse.
         del presented
         request["now"] = _milliseconds(now)
-        if after is not _Untaken.UNTAKEN:
+        if not isinstance(after, _Untaken):
             request["after"] = after
         held: int | None = json.loads(_called(_native.token_totp_check, json.dumps(request), lent=lent))
         return held
