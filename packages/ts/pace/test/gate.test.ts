@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { rejected } from '../../tools/thrown.ts';
 import { Gate } from '../src/index.ts';
@@ -55,6 +55,38 @@ test('a wait given up leaves the queue and throws its signal reason', async () =
     const aborted = AbortSignal.abort(new Error('already'));
     expect(((await rejected(gate.enter(aborted))) as Error).message).toBe('already');
     expect(gate.inside).toBe(0);
+});
+
+test('the room of a request that is gone is given to the next that waits', async () => {
+    const gate = new Gate(1);
+    // What the runtime does where the request that made a promise is cut: it rejects it.
+    const rejects: ((why: unknown) => void)[] = [];
+    class Noted<T> extends Promise<T> {
+        constructor(
+            run: (resolve: (value: PromiseLike<T> | T) => void, reject: (why: unknown) => void) => void,
+        ) {
+            super((resolve, reject) => {
+                rejects.push(reject);
+                run(resolve, reject);
+            });
+        }
+    }
+    vi.stubGlobal('Promise', Noted);
+    const entering = gate.enter();
+    vi.unstubAllGlobals();
+    const gone = await entering;
+    const [second, third] = [gate.enter(), gate.enter()];
+    await settled();
+    expect([gate.inside, gate.waiting]).toEqual([1, 2]);
+    rejects[0]?.(new Error('created by a request that has since ended'));
+    const inside = await second;
+    expect([gate.inside, gate.waiting]).toEqual([1, 1]);
+    // Were it to leave after all, it has no room to give back.
+    gone.leave();
+    expect([gate.inside, gate.waiting]).toEqual([1, 1]);
+    inside.leave();
+    (await third).leave();
+    expect([gate.inside, gate.waiting]).toEqual([0, 0]);
 });
 
 test('room taken before the signal is aborted is kept', async () => {
