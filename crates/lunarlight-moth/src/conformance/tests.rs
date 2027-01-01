@@ -133,3 +133,25 @@ fn an_answer_that_says_its_length_is_as_long_as_it_says() {
         assert_eq!(u64::try_from(answer.body().len()), Ok(length), "{path}");
     }
 }
+
+#[cfg(all(feature = "sse", feature = "socket"))]
+#[test]
+fn a_host_that_holds_a_connection_is_told_ticks_and_talked_with() {
+    use lunarlight_secret::SecretText;
+    use lunarlight_socket::{Received, WebSocket as _};
+
+    let app = holding(kept()).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    let ticks = host.get("/ticks").answer().unwrap();
+    let wrote = "data: one\n\ndata: two\n\ndata: three\n\n";
+    ticks.status(200).unwrap().text(wrote).unwrap();
+    let answer = host.get("/talk").upgrading().answer().unwrap();
+    answer.status(101).unwrap();
+    let mut socket = answer.socket().unwrap();
+    answered(socket.send(SecretText::plain("hi")))
+        .unwrap()
+        .unwrap();
+    let said = answered(socket.receive()).unwrap().unwrap();
+    assert_eq!(said, Received::Text("hi".to_owned()));
+    answered(socket.finished()).unwrap();
+}

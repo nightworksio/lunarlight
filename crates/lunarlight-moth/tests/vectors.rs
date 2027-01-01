@@ -53,13 +53,15 @@
 //!   the requests sent in turn to one application, that of
 //!   `lunarlight_moth::conformance`, each `{ "method", "path", "headers",
 //!   "body", "reads" }`: its headers as `[name, value]`, in order, with a
-//!   `Host` of `localhost` where they name none, its body as text, and the
+//!   `Host` of `localhost` where they name none, its body as text, or as
+//!   `bytes` in base64 in its place, and the
 //!   names of the headers read of its answer beside the ones always read,
 //!   each of the three left out where it is empty. `needs` is left out but
 //!   for `unwinding`, a case asked only of a host whose process outlives a
 //!   panic, `packing`, one asked only of a host whose platform does not pack
 //!   answers itself, `streaming`, one asked only of a host that reads a body
-//!   and sends an answer piece by piece, `files`, one asked only of a
+//!   and sends an answer piece by piece, `holding`, one asked only of a host
+//!   that holds a stream of events open, `files`, one asked only of a
 //!   host whose application serves a directory below `/files`, which
 //!   `lunarlight-moth-files` adds and whose own runner answers,
 //!   `client`, one asked only of a host that is told the address a request
@@ -75,7 +77,8 @@
 //!   those the request `reads`, by its name, the values of one name joined
 //!   by `, `, and the nonce its `content-security-policy` names written
 //!   `drawn` there and in its body; the `kind` of the problem document it
-//!   holds or else its `body` as text, read out of gzip where it was
+//!   holds or else its `body` as text, or as `bytes` in base64 where it is
+//!   no UTF-8, read out of gzip where it was
 //!   packed; and `"waits": true` where it says how many whole seconds to
 //!   wait in a `Retry-After`, which is left out where it says none. The
 //!   client of each request is loopback's, and every request of one case
@@ -84,14 +87,15 @@
 //!   none does, and a host of an application's own, `tests/own/`, answers each
 //!   alike over plain values.
 //!
-//! They run with the `socket` feature, which answers a handshake, on as the
-//! crate's tests build them.
+//! They run with the `socket` feature, which answers a handshake, and `sse`,
+//! which writes events, on as the crate's tests build them.
 
 #![cfg(all(
     feature = "compression",
     feature = "idempotency",
     feature = "limit",
-    feature = "socket"
+    feature = "socket",
+    feature = "sse"
 ))]
 
 #[cfg(test)]
@@ -106,6 +110,7 @@ mod runner {
 
     use http::{HeaderName, Method, Request, Response};
     use lunarlight_clock::Timer;
+    use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_moth::{
         App, BodySource, Cors, CorsError, Hold, Peer, RouteError, TestHost, Then, Unread, Upgrade,
         conformance,
@@ -278,6 +283,7 @@ mod runner {
         headers: Vec<(String, String)>,
         #[serde(default)]
         body: String,
+        bytes: Option<String>,
         #[serde(default)]
         reads: Vec<String>,
     }
@@ -310,7 +316,10 @@ mod runner {
             let document: Json = serde_json::from_slice(response.body()).unwrap();
             answer["kind"] = document["kind"].clone();
         } else {
-            answer["body"] = json!(String::from_utf8(unpacked(response)).unwrap());
+            match String::from_utf8(unpacked(response)) {
+                Ok(text) => answer["body"] = json!(text),
+                Err(other) => answer["bytes"] = json!(encode_base64(other.as_bytes())),
+            }
         }
         let waits = response
             .headers()
@@ -357,6 +366,11 @@ mod runner {
                 told
             }
             Some("no-client") => asked(&exchanges, None),
+            // A host of an application's own in `tests/own/` holds none.
+            Some("holding") => {
+                let app = conformance::holding(served().unwrap()).unwrap();
+                json!({ "ok": through(app, &exchanges, here) })
+            }
             needs => {
                 // The test host unwinds and packs, so it is asked these too.
                 let known = ["unwinding", "packing", "streaming"];
@@ -374,9 +388,17 @@ mod runner {
     /// What the test host answers the requests of `exchanges`, each from
     /// `peer`, once a host of an application's own answered them alike.
     fn asked(exchanges: &Exchanges, peer: Option<Peer>) -> Json {
-        let app = served().unwrap();
+        let answers = through(served().unwrap(), exchanges, peer);
+        let owned = owned(exchanges, peer);
+        assert_eq!(owned, answers, "a host of an application's own");
+        json!({ "ok": answers })
+    }
+
+    /// What the test host of `app` answers the requests of `exchanges`, each
+    /// from `peer`.
+    fn through<K: Hold>(app: App<(), K>, exchanges: &Exchanges, peer: Option<Peer>) -> Vec<Json> {
         let host = polled(TestHost::start(app)).unwrap().unwrap().peer(peer);
-        let answers: Vec<Json> = exchanges
+        exchanges
             .exchanges
             .iter()
             .map(|exchange| {
@@ -386,16 +408,21 @@ mod runner {
                 for (name, value) in &exchange.sent() {
                     request = request.header(name, value);
                 }
-                let request = request.body(exchange.body.clone().into_bytes()).unwrap();
+                let request = request.body(exchange.bytes()).unwrap();
                 read(&polled(host.answer(request)).unwrap(), &exchange.reads)
             })
-            .collect();
-        let owned = owned(exchanges, peer);
-        assert_eq!(owned, answers, "a host of an application's own");
-        json!({ "ok": answers })
+            .collect()
     }
 
     impl Exchange {
+        /// Its body, whichever way the case writes it.
+        fn bytes(&self) -> Vec<u8> {
+            self.bytes.as_deref().map_or_else(
+                || self.body.clone().into_bytes(),
+                |bytes| decode_base64(bytes).unwrap(),
+            )
+        }
+
         /// Its headers, a `Host` of `localhost` first where they name none.
         fn sent(&self) -> Vec<(String, String)> {
             let mut headers = self.headers.clone();
@@ -438,7 +465,8 @@ mod runner {
                     .iter()
                     .find(|(name, _)| name.eq_ignore_ascii_case("host"));
                 let (_, host) = host.unwrap();
-                let body = exchange.body.as_bytes().chunks(3).map(<[u8]>::to_vec);
+                let body = exchange.bytes();
+                let body = body.chunks(3).map(<[u8]>::to_vec);
                 let asked = own::Asked {
                     method: exchange.method.clone(),
                     url: format!("http://{host}{}", exchange.path),
