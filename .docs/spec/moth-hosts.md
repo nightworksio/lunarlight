@@ -193,7 +193,8 @@ it, and one a run left where it was runs a minute later, not over and over.
 ## A job an answer wakes
 
 A handler's answer may carry a `Wake`, the name of a job and the instant it is
-to run at, and a job that is done may answer one. The host takes it and fires
+to run at, a job that is done may answer one, and so may the work a handler, a
+job or a chat session left. The host takes it and fires
 the job then, where it can wait; one that cannot runs nothing, has the
 application log a warning that names the job, and says so in its documentation.
 
@@ -220,7 +221,14 @@ application log a warning that names the job, and says so in its documentation.
   runs once, for that. So a job of a moment woken at that moment runs at it and
   once, and two processes that share a database run it once between them: the
   claim of either takes the other away in one transaction.
-- **A run that fails** is not run again for its wake, and wakes nothing.
+- **Left work** has its wake kept before it counts as done, by a host that runs
+  one. Work that was cut, panicked or was stopped leaves none.
+- **At most once.** A run that fails, or is cut as its process ends, is not run
+  again for its wake, and wakes nothing. A job of a moment is run again at the
+  next look, for as long as its moment stays where it was.
+- **So many.** A job has at most 1,024 wakes waiting in a ledger or a native
+  process, and one more is not kept, which the host logs. A host with a ledger
+  lets go of those of a job the application has not, a day after they came.
 - **A stop** begins no run. The wakes `Host` holds wait for the next process.
 
 A runtime of Fetch keeps an isolate going for a bounded time after its answer,
@@ -229,7 +237,7 @@ wake is a run of its own. One that must run then is set where the platform keeps
 it: a Durable Object's alarm, or a job of the schedule.
 
 The shared suite asks it of each host that runs one at its instant, through
-`conformance::waking` and the suite's `waking`.
+`conformance::waking` and the suite's `waking`, and `wakingLeft` for left work.
 
 ## Work a handler leaves
 
@@ -243,7 +251,8 @@ Each piece is started among the work after the answer, `App::afterwards`, and
 cut at its deadline by the timer the host handed the request over with, as
 `App::answer_from` takes one. Its last argument is told `Undone::Late` where
 the deadline cut it, `Undone::Panicked` where it panicked, and
-`Undone::Stopped` where its host stopped first.
+`Undone::Stopped` where its host stopped first. Once it stopped, no place is
+taken, in a request or outside one.
 
 - **As many at once as the application says.** `Later::at_once` bounds how many
   run beside each other, in one process or isolate. The others wait in the order
@@ -976,7 +985,7 @@ served over `moth-hyper`, as a native process is, and opens nothing.
   A `configurationProfile` of a custom handler takes that default away. A
   setting's name is read whatever its case, with `__` or `:` between its parts.
 - **A prefix that is not known.** Where `host.json` is there and cannot be
-  read, is no plain JSON, or is not found and nothing says where it is, the
+  read, is no JSON, comments aside, or is not found and nothing says where it is, the
   handler does not serve unless `Azure::route_prefix` names the prefix.
 - **Scheduled jobs.** A timer's function fires the job of its name. The
   job is handed the last instant of its own schedule from an hour before

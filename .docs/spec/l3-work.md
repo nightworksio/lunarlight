@@ -289,7 +289,8 @@ a platform's cron or a timer, and runs what it claims.
   laid out by `store`'s `migrate` under the history `lunarlight-cron`.
 - **Due.** A job is due for the last instant its `When` fires at after
   that instant and no later than now. A job that fell behind runs once,
-  for the last instant it missed. An instant held that is after now, from
+  for the last instant it missed, which is found by halves and not by stepping
+  through each. An instant held that is after now, from
   a clock that is ahead, is not due until now reaches it.
 - **Claimed once.** A take moves the job's instant to now in one `UPDATE`
   whose `WHERE` holds it to the instant it read. The caller that moved it
@@ -310,6 +311,13 @@ a platform's cron or a timer, and runs what it claims.
   instants. A claim of a schedule's run or a moment's deletes those wakes in
   its own transaction, so a job that is due both ways runs once.
   Only the wakes due by the instant a caller names are read.
+- **Wakes do not gather.** A job has at most `MOST_WAKES` of them, 1,024, and
+  one more is refused as `full`. `forget` takes away those of a job its caller
+  has not that came a day ago or longer: another version of the program that has
+  the job may run beside it until then.
+- **At most once.** A run is claimed before it begins, so one cut as its process
+  ends is not run again for its instant or its wake. A moment it left where it
+  was is due again.
 - **Every instant written reads back.** The last part of a millisecond a
   `Timestamp` holds is a wake's last whole one. A job whose row holds an
   instant no `Timestamp` holds is met anew where it has a schedule, and never
