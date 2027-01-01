@@ -70,6 +70,8 @@ const isGiven = noneOf(' \t');
 const isDash = anyOf('-');
 const isOpener = anyOf('[{');
 const isBacktick = anyOf('`');
+/** What a run of backticks is of, each with backslashes before it or not. */
+const isOfTicks = anyOf('`\\');
 const isKeySign = anyOf(':=');
 const isNoKeySign = noneOf(':=');
 const isOfName = members((byte) => /[A-Za-z0-9_-]/.test(String.fromCodePoint(byte)));
@@ -912,15 +914,15 @@ function opens(line: Line, at: number, opener: Opener, apostrophe: boolean, glue
     const opened = valueAt(line, at, opener, apostrophe, glued);
     const from = opened.since ?? at;
     const { raw } = line;
-    // No string begins with three backticks, so any more than one hold nothing.
-    const ticks = run(raw, isBacktick, from) - from;
+    // No string begins with three backticks, so any more than one hold nothing, with a backslash before
+    // them or not.
+    const ticked = back(raw, isBackslash, run(raw, isOfTicks, from), from);
+    const isHollow = raw.subarray(from, ticked).filter(isBacktick).length > 1;
     const isNone = raw[from + 1] === raw[from] && raw[from + 2] !== raw[from];
-    const isEmpty = ticks > 1 || (isQuote(raw[from]) && isNone);
-    const isGlued =
-        ticks > 0
-            ? isLeft(raw[from + ticks] ?? GONE)
-            : opener.form !== 'yaml' && !isApart(raw[from + 2]);
-    if (commandAt(raw, from) !== undefined || (isEmpty && isGlued)) {
+    const isGlued = isHollow
+        ? isLeft(raw[ticked] ?? GONE)
+        : isQuote(raw[from]) && isNone && opener.form !== 'yaml' && !isApart(raw[from + 2]);
+    if (commandAt(raw, from) !== undefined || isGlued) {
         return { ...opened, hidden: from };
     }
     const next = opener.stop === undefined ? undefined : afterStop(line, at, opener.stop);

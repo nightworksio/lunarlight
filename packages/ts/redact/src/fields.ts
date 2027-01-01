@@ -31,7 +31,17 @@ import { Flags } from './flags.ts';
 import { type Entry, isAccount, isSetting, meansOtherwise } from './keys.ts';
 import { type Site, hereIn, lastHere, propertiesAt, withheldOf } from './opener.ts';
 import { Pattern } from './pattern.ts';
-import { LOOK, type Range, back, balanced, closing, opening, run, window } from './scan.ts';
+import {
+    LOOK,
+    type Range,
+    back,
+    balanced,
+    closing,
+    isApart,
+    opening,
+    run,
+    window,
+} from './scan.ts';
 import { isNamed } from './spared.ts';
 import { Tags } from './tags.ts';
 import {
@@ -124,7 +134,7 @@ const isSingle = anyOf("'");
 const isBeforeSingle = noneOf("'");
 const isEscapeSign = anyOf('%\\');
 /** What may be after the last word of a value and is no part of it. */
-const isAround = anyOf(' \t"\'`,;)]}');
+const isAround = anyOf(' \t"\'`\\,;)]}');
 const isOfFlag = members((byte) => /[A-Za-z0-9_-]/.test(String.fromCodePoint(byte)));
 const isOpening = anyOf('[{');
 const isOperator = anyOf(':=>');
@@ -181,8 +191,8 @@ export interface Opener {
 export type Form = 'flag' | 'joined' | 'spaced' | 'yaml';
 
 /** What a here-document at a value of `form` is read by, where the line's `last` one starts there. */
-export function siteOf(form: Form, ends: boolean, last: number, isApart = true): Site {
-    const isSpaced = form === 'spaced' || (form === 'yaml' && isApart);
+export function siteOf(form: Form, ends: boolean, last: number, hasBlank = true): Site {
+    const isSpaced = form === 'spaced' || (form === 'yaml' && hasBlank);
     return { isFlag: form === 'flag', isSpaced, ends, last };
 }
 
@@ -318,12 +328,14 @@ export function fieldsIn(
 
 /**
  * Where the last word of the value that is there starts, which may be a flag, and its last byte is, which
- * may be the sign of a key where no quote is before the value: between quotes it is a part of a text.
+ * may be the sign of a key. Not where a quote ends the value and a word with it: it is a part of a text.
  */
 function endingOf(line: Uint8Array, [start, end]: Range): readonly number[] {
     const last = back(line, isAround, end, start);
     const flag = back(line, isOfFlag, last, start);
-    return isQuote(line[start - 1]) ? [flag] : [flag, last - 1];
+    const close = run(line, isBackslash, end);
+    const isText = isQuote(line[close]) && isApart(line[close + 1]);
+    return isText ? [flag] : [flag, last - 1];
 }
 
 /**
