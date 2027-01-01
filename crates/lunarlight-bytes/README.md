@@ -38,10 +38,10 @@ assert_eq!(reader.u32(), Err(Error::Short));
 - `is_lower_hex`, whether a text is written as hexadecimal digits in
   lower case alone, as a digest's name and a trace's ids are: the one
   test every layer above asks of such a value, so it is written once.
-- `digits`, `leading_digits` and `decimal`: whether a text is ASCII
-  digits, how many it starts with, and the number they write within a
-  bound the caller names, refused past it, so that no reader of a count
-  saturates or wraps where another refuses.
+- `digits`, `leading_digits` and `decimal`: whether a text is
+  ASCII digits, how many it starts with, and the number they write
+  within a bound the caller names, refused past it: what every reader
+  of a count, a port or a date's field asks, so it is written once.
 
 The reader holds no bound of its own: it never allocates, and a length
 is held to what is left before anything is taken. It names nothing. The
