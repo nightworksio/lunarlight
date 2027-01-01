@@ -116,12 +116,7 @@ export class Elements {
     pop(): Open | undefined {
         const open = this.#open.pop();
         if (open !== undefined) {
-            const key = keyOf(open.space, open.written);
-            if (open.below < 0) {
-                this.#named.delete(key);
-            } else {
-                this.#named.set(key, open.below);
-            }
+            this.#named.set(keyOf(open.space, open.written), open.below);
         }
         return open;
     }

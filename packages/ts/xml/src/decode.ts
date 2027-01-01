@@ -27,7 +27,7 @@ const NOT_ALPHANUMERIC = /[^0-9A-Za-z]/u;
  * attribute's value, a name written without its `;` and followed by `=` or a letter or digit is
  * text, so that a query string such as `?a=1&copy=2` means what it says.
  */
-function reference(rest: string, attribute: boolean): readonly [number, string] | undefined {
+function reference(rest: string, attribute?: boolean): readonly [number, string] | undefined {
     const body = rest.slice(1);
     if (body.startsWith('#')) {
         return numbered(body.slice(1));
@@ -48,7 +48,7 @@ function reference(rest: string, attribute: boolean): readonly [number, string] 
     }
     const [name, stands] = legacy;
     const next = body.charAt(name.length);
-    if (attribute && (next === '=' || ALPHANUMERIC.test(next))) {
+    if (attribute === true && (next === '=' || ALPHANUMERIC.test(next))) {
         return undefined;
     }
     return [name.length + 1, stands];
@@ -110,7 +110,7 @@ export function firstSaid(raw: string): number | undefined {
     let at = 0;
     while (at < raw.length) {
         const read = raw.startsWith('&', at)
-            ? reference(raw.slice(at), false)
+            ? reference(raw.slice(at))
             : ([1, raw.charAt(at)] as const);
         if (read === undefined || !SPACE.has(read[1])) {
             return at;
