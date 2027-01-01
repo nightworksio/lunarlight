@@ -688,7 +688,8 @@ impl Directory {
     ///
     /// # let made = lunarlight_testkit::Scratch::new("lunarlight-unpacking")?;
     /// # let root = made.path();
-    /// let archive = write(&[Entry::file("notes.txt", 0o644, b"one line")?]);
+    /// let notes = Entry::file("notes.txt", 0o644, b"one line").map_err(|kind| kind.to_string())?;
+    /// let archive = write(&[notes]);
     /// let into = Below::new("restored")?;
     /// let mut unpacking = Directory::new(root).unpacking(Place::Below(&into), Unpack::new());
     /// for piece in archive.chunks(100) {

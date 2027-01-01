@@ -15,7 +15,9 @@ use lunarlight_files::{Below, FilesError, FilesErrorKind, Place};
 use lunarlight_tar::{EntryKind, Head};
 
 use crate::hidden::unhidden;
-use crate::unpack::{Modes, NoTextNames, PassedOver, SEPARATORS, Unpack, UnpackError, Unpacked};
+#[cfg(unix)]
+use crate::unpack::Modes;
+use crate::unpack::{NoTextNames, PassedOver, SEPARATORS, Unpack, UnpackError, Unpacked};
 use crate::{ATTEMPTS, Directory, failed, platform, unready};
 
 /// The most rights an owner has, which a directory that is filled gives its
