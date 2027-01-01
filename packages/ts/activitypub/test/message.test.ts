@@ -36,12 +36,12 @@ const FOLLOW = JSON.stringify({
 });
 const owned = Owned.kept(KEY, ACTOR, PublicKey.fromPem(PEM), rules());
 
-type Received = {
+interface Received {
     method: string;
     path: string;
     headers: [string, string][];
     body: Uint8Array;
-};
+}
 
 async function delivered(body = FOLLOW): Promise<HttpRequest> {
     const request = outbox.delivery('https://inbox.example/inbox', body, new Ids(), 'tester/1.0');
@@ -457,7 +457,9 @@ test('a signature meets what is demanded of it, the first demand it fails named'
         ...more,
     });
     const meets = (more: Partial<message.Demands>, now: number) =>
-        kindOf(() => shown.meets(demands(more), now));
+        kindOf(() => {
+            shown.meets(demands(more), now);
+        });
     expect(meets({}, 1500)).toBeUndefined();
     expect(meets({ components: [{ name: '@method', requested: true }] }, 1500)).toBe('uncovered');
     expect(meets({ components: [{ name: 'content-digest', bytes: true }] }, 1500)).toBe(
@@ -471,12 +473,20 @@ test('a signature meets what is demanded of it, the first demand it fails named'
     expect(meets({}, 2010)).toBeUndefined();
     expect(meets({}, 2011)).toBe('expired');
     const bare = presented('("@method")');
-    expect(kindOf(() => bare.meets(demands({ components: [] }), 0))).toBe('undated');
-    expect(kindOf(() => bare.meets(demands({ components: [], created: false }), 0))).toBe(
-        'unexpiring',
-    );
     expect(
-        kindOf(() => bare.meets(demands({ components: [], created: false, expires: false }), 0)),
+        kindOf(() => {
+            bare.meets(demands({ components: [] }), 0);
+        }),
+    ).toBe('undated');
+    expect(
+        kindOf(() => {
+            bare.meets(demands({ components: [], created: false }), 0);
+        }),
+    ).toBe('unexpiring');
+    expect(
+        kindOf(() => {
+            bare.meets(demands({ components: [], created: false, expires: false }), 0);
+        }),
     ).toBeUndefined();
 });
 
@@ -534,4 +544,49 @@ test('the fields a signature travels in are written as RFC 9651 writes them', ()
     ).toBe('x, y z');
     expect(message.combined([], 'a')).toBeUndefined();
     expect(message.SIGNATURE_INPUT).toBe('signature-input');
+});
+
+test('a member of a dictionary is signed as it is written again, whatever it holds', () => {
+    const line = (dict: string): string => {
+        const read = presented('("dict";key="a")').base(target([['Dict', dict]]));
+        return String(read.split('\n')[0]);
+    };
+    expect(line('a, b=2')).toBe('"dict";key="a": ?1');
+    expect(line('a=(1 2);x')).toBe('"dict";key="a": (1 2);x');
+    expect(line('a=%"is%c3%a9"')).toBe('"dict";key="a": %"is%c3%a9"');
+    expect(kindOf(() => line('b=2'))).toBe('missing');
+    expect(kindOf(() => presented('("dict";key="a")').base(target([])))).toBe('missing');
+    // The platform drops a tab from a host, where the host parser refuses it.
+    expect(
+        kindOf(() => presented('("@authority")').base(target([], 'https://a\tb.example/'))),
+    ).toBe('target');
+});
+
+test('an inbox asks of an RFC 9421 signature what it is told to cover of a body by either digest', async () => {
+    const key = await signingJwk(Secret.of(JWK));
+    const inbox = new Inbox('inbox.example');
+    const plain = httpRequest({
+        method: 'POST',
+        url: SecretText.of('https://inbox.example/inbox'),
+        body: FOLLOW,
+    });
+    const untyped = await outbox.signMessage(plain, KEY, key, clock);
+    expect(untyped.headers[1]?.[1].expose()).toContain(
+        '("@method" "@target-uri" "content-digest")',
+    );
+    expect((await inbox.check(received(untyped), clock)).keyId()).toBe(KEY);
+    // A signature that covers `Digest` alone is held to that one, which this delivery lacks.
+    const digested = withField(
+        received(untyped),
+        'Signature-Input',
+        `sig1=("@method" "@target-uri" "digest");created=${String(SECONDS)};keyid="${KEY}"`,
+    );
+    await expect(inbox.check(digested, clock)).rejects.toMatchObject({ kind: 'missing' });
+    const fetched = await outbox.signMessage(
+        httpRequest({ method: 'GET', url: SecretText.of('https://inbox.example/inbox') }),
+        KEY,
+        key,
+        clock,
+    );
+    expect((await inbox.check({ ...received(fetched), method: 'GET' }, clock)).keyId()).toBe(KEY);
 });

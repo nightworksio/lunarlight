@@ -205,6 +205,19 @@ test.each([
         { component: 'x-component' },
     ],
     [
+        signature.shownTooLong('x-field', 1),
+        'the x-field field holds more than the 1 byte read',
+        'signature.shown.too_long',
+        { field: 'x-field', most: 1 },
+    ],
+    [
+        signature.shownAlgorithm(),
+        "the signature names another algorithm than its key's",
+        'signature.shown.algorithm',
+        {},
+    ],
+    [signature.shownUnnonced(), 'the signature carries no nonce', 'signature.shown.unnonced', {}],
+    [
         signature.refusedEarly(),
         'the signature was made later than now',
         'signature.refused.early',
