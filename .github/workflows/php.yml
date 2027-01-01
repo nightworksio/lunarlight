@@ -287,6 +287,7 @@ jobs:
     uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
       caller: package
+      pull-request-base: ${{ needs.reach.outputs.preflight }}
       tiers: coverage ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'mutants' || '' }}
       working-directory: packages/php/lunarlight
       php-tools: bindings/php/tests
