@@ -7,7 +7,7 @@ use std::time::Duration;
 use lunarlight_encoding::encode_hex;
 use lunarlight_rand::{Random, Undrawn};
 use lunarlight_store::{
-    Cursor, Kv, MOST_KEY_BYTES, Page, PageSize, Pair, Stamped, StoreError, Versionstamp, key_held,
+    Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp, key_held,
 };
 
 use crate::items::{Item, Items, Write};
@@ -115,14 +115,14 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
     }
 
     /// What `answer` says of `key`, naming the store where it is refused. A key
-    /// longer than every store keeps is refused before anything is asked, in the
-    /// words every store refuses one in.
+    /// longer than [`most_key`](Kv::most_key) is refused before anything is asked,
+    /// in the words every store refuses one in.
     fn held<T>(
         &self,
         key: &[String],
         answer: impl FnOnce() -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
-        key_held(key, MOST_KEY_BYTES)?;
+        key_held(key, self.most_key())?;
         answer().map_err(|error| self.named(error))
     }
 
@@ -329,6 +329,13 @@ impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
     /// write are one step, so nothing here says it either.
     fn one_wins(&self) -> bool {
         false
+    }
+
+    /// 341 bytes: an item's name is 1024 at most, and a byte of a key is
+    /// written as three where it is no letter, digit or `-`. It is 256 where a
+    /// layout joins the parts by a character four bytes long.
+    fn most_key(&self) -> usize {
+        key::most(self.layout.names)
     }
 }
 

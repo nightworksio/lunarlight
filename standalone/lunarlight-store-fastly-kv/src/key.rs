@@ -9,6 +9,22 @@ use lunarlight_store::StoreError;
 
 use crate::layout::Names;
 
+/// The longest name Fastly gives an item, in bytes.
+const MOST_NAME_BYTES: usize = 1024;
+
+/// The longest key whose name Fastly takes whatever its parts hold, as
+/// `lunarlight_store::key_bytes` counts it.
+///
+/// A byte is written as three at most, `_2e` or `%2F`, and a part is closed by
+/// one; a character that joins the parts and is four bytes long is as long
+/// where it stands between two.
+pub(crate) const fn most(names: Names) -> usize {
+    match names {
+        Names::Joined(separator) if separator.len_utf8() > 3 => MOST_NAME_BYTES / 4,
+        Names::Escaped | Names::Joined(_) => MOST_NAME_BYTES / 3,
+    }
+}
+
 /// The name of the item at `key`.
 pub(crate) fn name(names: Names, key: &[String]) -> Result<String, StoreError> {
     if key.is_empty() {
@@ -131,6 +147,33 @@ mod tests {
         let written = name(wide, &key(&["\u{e9}", "b"])).unwrap();
         assert_eq!(written, "%C3%A9\u{e9}b");
         assert_eq!(read(wide, &written), Some(key(&["\u{e9}", "b"])));
+    }
+
+    /// What is written longest is an escaped byte, and a character that joins
+    /// parts of nothing.
+    #[test]
+    fn a_key_of_the_most_bytes_has_a_name_fastly_takes_in_either_layout() {
+        for (names, most_bytes) in [
+            (ESCAPED, 341),
+            (JOINED, 341),
+            (Names::Joined('\u{ffff}'), 341),
+            (Names::Joined('\u{10000}'), 256),
+        ] {
+            assert_eq!(most(names), most_bytes, "{names:?}");
+            let apart = match names {
+                Names::Escaped => '.',
+                Names::Joined(separator) => separator,
+            };
+            let filled = apart
+                .to_string()
+                .repeat((most_bytes - 1) / apart.len_utf8());
+            let empty = vec![String::new(); most_bytes];
+            for key in [vec![filled], empty] {
+                assert!(lunarlight_store::key_bytes(&key) <= most_bytes);
+                let named = name(names, &key).unwrap();
+                assert!(named.len() <= MOST_NAME_BYTES, "{names:?}: {}", named.len());
+            }
+        }
     }
 
     #[test]
