@@ -43,7 +43,7 @@ EXTENSION_SHARDS = 28
 WASM_SHARDS = 7
 # As many as ci.yml's `mutants-shards`, whose costliest one test_ts_shards.py
 # holds to what a shard tests in its time.
-TS_SHARDS = 56
+TS_SHARDS = 63
 # Some four hundred mutants of lunarlight-native, each the library built
 # again and every package's tests run with it, about half a minute: some
 # three and a half hours, so a shard a night ends in about half of one.

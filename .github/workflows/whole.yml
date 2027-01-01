@@ -10,7 +10,7 @@
 # The whole at once, 128 mutant shards of six hours, would hold every one
 # of them for a day and leave no runner to a push. So whole.py deals each
 # night the shards whose index modulo 7 is the day of the week, and
-# max-parallel keeps a night to 43 runners at most.
+# max-parallel keeps a night to 44 runners at most.
 name: whole
 # A night says which day's share it runs, so red.py and the release
 # train hold it to that day: one started by hand names it, and a scheduled
@@ -243,7 +243,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 9
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.ts) }}
     steps:
