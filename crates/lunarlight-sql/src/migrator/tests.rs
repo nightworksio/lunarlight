@@ -348,6 +348,15 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
             "migration 3, \"notes\", was begun and is not recorded as done; another runner may still be running it, and where none is, look at what it left, and repair it as undone or done".to_owned(),
         ),
         (
+            MigrationError::Moved {
+                version,
+                name: name.clone(),
+                ran: Box::default(),
+            },
+            "moved",
+            "migration 3, \"notes\", ran to its end while its record was let go of, as a repair does, so nothing records that it ran; take back what it changed before the migrations run again".to_owned(),
+        ),
+        (
             MigrationError::Control {
                 version,
                 name: name.clone(),
@@ -472,6 +481,11 @@ fn each_kind_that_stops_a_run_midway_names_what_ran_before_it() {
             ran: ran.clone(),
         },
         MigrationError::Unfinished {
+            version,
+            name: name.clone(),
+            ran: ran.clone(),
+        },
+        MigrationError::Moved {
             version,
             name: name.clone(),
             ran: ran.clone(),

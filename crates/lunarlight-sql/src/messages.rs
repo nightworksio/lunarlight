@@ -299,6 +299,15 @@ pub(crate) fn migration_unfinished(version: impl Into<Whole>, name: &str) -> Mes
         .private("name", name)
 }
 
+/// A migration is a change to how the database is laid out, and each runs once, in order.
+pub(crate) fn migration_moved(version: impl Into<Whole>, name: &str) -> Message<'_> {
+    let version: Whole = version.into();
+    let english = format!("migration {version}, \"{name}\", ran to its end while its record was let go of, as a repair does, so nothing records that it ran; take back what it changed before the migrations run again");
+    Message::new("sql.migration.moved", english)
+        .public("version", version)
+        .private("name", name)
+}
+
 /// A migration is a change to how the database is laid out, and each runs once, in order. A transaction is a group of changes that are all kept, or none.
 pub(crate) fn migration_control(version: impl Into<Whole>, name: &str) -> Message<'_> {
     let version: Whole = version.into();
@@ -567,6 +576,18 @@ pub(crate) const fn explained_unfinished_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unfinished_todo() -> Sentence<'static> {
     Sentence::plain("sql.explained.unfinished.todo", "Make sure no runner is still running it, then look at what it left, and repair it as undone or done.")
+}
+
+/// A migration is a change to how the database is laid out, and each runs once, in order.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_moved_what() -> Sentence<'static> {
+    Sentence::plain("sql.explained.moved.what", "A migration ran, and its record was let go of while it did.")
+}
+
+/// A migration is a change to how the database is laid out, and each runs once, in order.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_moved_todo() -> Sentence<'static> {
+    Sentence::plain("sql.explained.moved.todo", "Take back what it changed before the migrations run again, and repair a migration only once no runner runs it.")
 }
 
 /// A migration is a change to how the database is laid out, and each runs once, in order.

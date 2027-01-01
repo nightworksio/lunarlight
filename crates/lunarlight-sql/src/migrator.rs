@@ -501,7 +501,8 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     /// It is called once it is known that no runner runs the migration
     /// still. The lease tells so only where it outlives the longest
     /// migration: a runner whose lease lapsed goes on with the one it is
-    /// in.
+    /// in, and answers [`MigrationError::Moved`] where its row was let go of
+    /// meanwhile.
     ///
     /// # Errors
     ///
@@ -742,9 +743,24 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                 );
                 let mut all = statements;
                 all.push(finish);
-                match sql.transaction(all).await {
-                    Ok(_) => Ok(true),
-                    Err(error) => Err(failed(error, Kept::Begun)),
+                let answers = match sql.transaction(all).await {
+                    Ok(answers) => answers,
+                    Err(error) => return Err(failed(error, Kept::Begun)),
+                };
+                if answers.last().is_some_and(|answer| answer.changed > 0) {
+                    return Ok(true);
+                }
+                // The row was no longer begun: somebody repaired it while
+                // this runner, whose lease had lapsed, went on with its
+                // migration. Repaired as done, it is so. Let go of, nothing
+                // says that it ran.
+                match self.record_of(history, migration.version()).await? {
+                    Some(row) => settled(&row, migration, true),
+                    None => Err(MigrationError::Moved {
+                        version: migration.version(),
+                        name: migration.name().to_owned(),
+                        ran: Box::default(),
+                    }),
                 }
             }
         }
