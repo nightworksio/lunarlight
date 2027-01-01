@@ -209,9 +209,60 @@ pub async fn all(mut works: Vec<Boxed<'_, ()>>) {
 /// and the line `pub trait DynName;` after the trait, which carries the
 /// twin's documentation. A twin's method carries its port method's.
 ///
+/// A port with a twin names each of its methods there, and one that leaves a
+/// name out does not build, with an error that says which:
+///
+/// ```compile_fail
+/// lunarlight_port::port! {
+///     /// What counts.
+///     pub trait Count: Sync {
+///         /// How many there are, which names no method of the twin.
+///         fn count(&self) -> u64;
+///     }
+///     /// [`Count`] as a trait object.
+///     pub trait DynCount;
+/// }
+/// ```
+///
 /// An argument's type is copied as it is written. The twin of a waiting
 /// method rewrites `&T`, `&mut T` and `Name<'_>` to borrow for `'a`; any
-/// other type is taken to borrow nothing.
+/// other type is taken to borrow nothing. So a type that borrows within
+/// another, as `Option<&str>` and `&[&str]` do, does not build in a method
+/// that waits:
+///
+/// ```compile_fail
+/// use std::future::Future;
+///
+/// lunarlight_port::port! {
+///     /// What is listed.
+///     pub trait List: Sync {
+///         /// How many there are after `after`, where one is given.
+///         fn count(&self, after: Option<&str>) -> impl Future<Output = u64> + Send => count_boxed;
+///     }
+///     /// [`List`] as a trait object.
+///     pub trait DynList;
+/// }
+/// ```
+///
+/// Such an argument is given a type with a name and a lifetime of its own,
+/// and is written by both:
+///
+/// ```
+/// use std::future::Future;
+///
+/// /// Where a list goes on from, where it does.
+/// pub struct After<'a>(pub Option<&'a str>);
+///
+/// lunarlight_port::port! {
+///     /// What is listed.
+///     pub trait List: Sync {
+///         /// How many there are after `after`, where one is given.
+///         fn count(&self, after: After<'_>) -> impl Future<Output = u64> + Send => count_boxed;
+///     }
+///     /// [`List`] as a trait object.
+///     pub trait DynList;
+/// }
+/// ```
 ///
 /// The `&` and `Box` forwards of a service take any port, unsized ones
 /// included. The `Arc` forward asks `Send` as well, because an `Arc` is
@@ -410,7 +461,29 @@ macro_rules! port {
     // The twin, bound as its port is, and the port again as a trait object
     // with and without the other bound.
     (@twin $port:ident [$($bound:tt)*] [$($other:tt)*] [] $($method:tt)*) => {};
-    (@twin $port:ident [$($bound:tt)*] [$($other:tt)*] [[$($attr:tt)*] [$vis:vis] $dyn:ident] $($method:tt)*) => {
+    (@twin $port:ident [$($bound:tt)*] [$($other:tt)*] [$($dyn:tt)*] $($method:tt)*) => {
+        $crate::port!(@named [$port [$($bound)*] [$($other)*] [$($dyn)*] $($method)*] $($method)*);
+    };
+
+    // Each method in turn, once more: one that names none in the twin has no
+    // twin to write, and is said by its name rather than by the rule below
+    // that it would match no part of.
+    (@named [$($twin:tt)*]) => {
+        $crate::port!(@twinned $($twin)*);
+    };
+    (@named $twin:tt { $kind:ident [$($meta:tt)*] $name:ident [] $($method:tt)* } $($more:tt)*) => {
+        ::core::compile_error! {
+            ::core::concat!(
+                "`",
+                ::core::stringify!($name),
+                "` names no method of the port's twin; write one after its answer, as in `=> name_boxed`, or leave out the line that names the twin"
+            )
+        }
+    };
+    (@named $twin:tt $method:tt $($more:tt)*) => {
+        $crate::port!(@named $twin $($more)*);
+    };
+    (@twinned $port:ident [$($bound:tt)*] [$($other:tt)*] [[$($attr:tt)*] [$vis:vis] $dyn:ident] $($method:tt)*) => {
         $($attr)*
         $vis trait $dyn: $($bound)* {
             $($crate::port!(@twin_declare $method);)*
