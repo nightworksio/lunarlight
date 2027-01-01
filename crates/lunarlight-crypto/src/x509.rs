@@ -93,6 +93,10 @@
 //! of its key, which is as long and a different value, and which would
 //! survive a replacement nobody was told about.
 //!
+//! An authority of the caller's own is made the same way,
+//! [`SelfSignedAuthority`], and says in its own certificate what names it
+//! may vouch for and how many authorities may stand below it.
+//!
 //! An [`Authority`] the caller holds issues what a [`SelfSigned`] asks for
 //! too, signed by its own key in place of the certificate's, and refuses a
 //! name its constraints do not let it vouch for before anything is signed.
@@ -114,6 +118,7 @@ mod error;
 pub(crate) mod explained;
 mod made;
 mod names;
+mod own;
 mod revocation;
 
 pub use authority::Authority;
@@ -125,6 +130,7 @@ pub use made::{
     FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME, MadeError, Named, Purpose, SelfSigned,
 };
 pub use names::{AlternativeName, MOST_NAMES};
+pub use own::SelfSignedAuthority;
 pub use revocation::{MOST_LIST_BYTES, RevocationList};
 
 /// The most bytes a certificate is read from: room for one that carries

@@ -1,6 +1,6 @@
 //! What `x509/read/`, `x509/chain/`, `x509/list/`, `x509/points/`,
-//! `x509/names/`, `x509/make/`, `x509/issue/`, `pkcs12/`, `pkcs12-read/`
-//! and `x5c/` answer, as the head of the runner writes each.
+//! `x509/names/`, `x509/make/`, `x509/issue/`, `x509/authority/`, `pkcs12/`,
+//! `pkcs12-read/` and `x5c/` answer, as the head of the runner writes each.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -8,7 +8,7 @@ use lunarlight_crypto::der::{self, Reader, Tag};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::x509::{
     AlternativeName, Authority, Certificate, ChainError, Check, MadeError, Name, Named, Purpose,
-    Reading, RevocationList, SelfSigned, X509Error,
+    Reading, RevocationList, SelfSigned, SelfSignedAuthority, X509Error,
 };
 use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey, PublicKey, encode_base64};
 use lunarlight_crypto_rustcrypto::{Bundling, OldAlgorithm, RustCrypto, Unbundling};
@@ -238,6 +238,43 @@ pub(super) fn make(input: &Value, expected: &Value) -> Result<Value, &'static st
     let public = signer.public_half(&key).unwrap();
     assert_eq!(made.key(), &public);
     Ok(signed(&made, &public, expected))
+}
+
+/// What `x509/authority/` answers, as [`make`] does of a certificate for a
+/// key. It is an authority a certificate is issued under.
+pub(super) fn authority(input: &Value, expected: &Value) -> Result<Value, &'static str> {
+    let asked = authority_asked(input).map_err(|error| error.kind())?;
+    let key = jwk(&input["key"])?.private().unwrap().clone();
+    let signer = seeded();
+    let made = match lunarlight_testkit::poll_once(asked.sign(&signer, &key)) {
+        std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
+        std::task::Poll::Pending => panic!("the implementation answers at once"),
+    };
+    let public = signer.public_half(&key).unwrap();
+    assert_eq!(made.key(), &public);
+    assert!(Authority::new(&made, &key).is_ok());
+    Ok(signed(&made, &public, expected))
+}
+
+/// The authority a case of `x509/authority/` asks for, each part asked in
+/// the order the head of the runner names its refusals.
+fn authority_asked(input: &Value) -> Result<SelfSignedAuthority, MadeError> {
+    let name = text(&input["common_name"]);
+    let mut asked = match input["permitted"].as_array() {
+        Some(names) => SelfSignedAuthority::permitting(name, names.iter().map(text))?,
+        None => SelfSignedAuthority::of_any_name(name)?,
+    };
+    if let Some(longest) = input.get("path_length") {
+        asked = asked.with_path_length(longest.as_u64().unwrap().try_into().unwrap());
+    }
+    if let Some(from) = input.get("not_before") {
+        let to = input["not_after"].as_i64().unwrap();
+        asked = asked.holding(from.as_i64().unwrap(), to)?;
+    }
+    if let Some(named) = input.get("algorithm") {
+        asked = asked.signed_under(algorithm(named));
+    }
+    Ok(asked)
 }
 
 /// What `x509/issue/` answers, as [`make`] does of a certificate its own

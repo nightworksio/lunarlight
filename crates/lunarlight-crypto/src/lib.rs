@@ -105,7 +105,9 @@
 //!   ([`x509::SelfSigned`]), for a party that pins it rather than trusting
 //!   a root.
 //!   A leaf is issued under an authority the caller holds
-//!   ([`x509::Authority`]), refused where a name is outside its constraints.
+//!   ([`x509::Authority`]), refused where a name is outside its constraints,
+//!   and an authority of one's own is made with the names it may vouch for
+//!   and the length of path it allows ([`x509::SelfSignedAuthority`]).
 //!   A certificate's own names are read each by its kind
 //!   ([`x509::AlternativeName`]), and one not read refuses them all. A
 //!   chain is held to its issuers' revocation lists where the caller hands
