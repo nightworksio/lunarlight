@@ -21,40 +21,25 @@ import (
 // component is the name the engine carries this package's engine by.
 const component = "cassette"
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // ReadError is a cassette that cannot be read, by the reader's kind:
 // `not_json`, `too_long`, `version` or `invalid`.
 type ReadError struct {
-	said *lunarlight.Error
+	refusal
 	// Meant is the name of the format it most likely meant, where a name is
 	// misspelt, and empty otherwise.
 	Meant string
 }
 
-// Kind is the reader's name for why.
-func (e *ReadError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *ReadError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *ReadError) Unwrap() error { return e.said }
-
 // LeakError is a cassette a credential is still in, by the places it is
 // at, each named without the credential. Its kind is `leak`.
 type LeakError struct {
-	said *lunarlight.Error
+	refusal
 	// Places is where each credential is, such as `exchange 0, in the URL`.
 	Places []string
 }
-
-// Kind is `leak`, the engine's name for the refusal.
-func (e *LeakError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *LeakError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *LeakError) Unwrap() error { return e.said }
 
 // leaked is err as a [*LeakError] where the engine refused a cassette a
 // credential is still in, and as it is otherwise.
@@ -69,7 +54,7 @@ func leaked(err error) error {
 		named, _ := place.(string)
 		places = append(places, named)
 	}
-	return &LeakError{said: held, Places: places}
+	return &LeakError{refusal: native.Refused(held), Places: places}
 }
 
 // UnansweredError is a request that went unanswered, by the way it went:
@@ -106,17 +91,12 @@ func said(err error) (*lunarlight.Error, bool) {
 // unread is a reader's refusal as a [*ReadError], and any other failure, a
 // request or a fault or a call given up, as it is.
 func unread(err error) error {
-	held, ok := said(err)
-	if !ok {
+	held, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch held.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		meant, _ := held.Detail()["meant"].(string)
-		return &ReadError{said: held, Meant: meant}
-	}
+	meant, _ := held.Detail()["meant"].(string)
+	return &ReadError{refusal: native.Refused(held), Meant: meant}
 }
 
 // Cassette is recorded HTTP exchanges, read from a file or handed over by a

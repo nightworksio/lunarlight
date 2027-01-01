@@ -154,12 +154,15 @@ func Timings() []Timing {
 	return []Timing{Expired, NotYet, IssuedAhead, Backward, TooLong, NoExpiry, NoIssue, NotWhole}
 }
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // RefusedError is a delivery or a token that is not accepted, by its
 // Reason; What names the header or the claim it is about, and Timing which
 // time is not accepted, each empty where it says none. The message is the
 // engine's, and quotes no key and no signature.
 type RefusedError struct {
-	said *lunarlight.Error
+	refusal
 	// Reason is why.
 	Reason Reason
 	// What is the header or the claim it is about.
@@ -173,16 +176,13 @@ type RefusedError struct {
 // Kind is the reason's name, which every language shares.
 func (e *RefusedError) Kind() string { return string(e.Reason) }
 
-// Error is the message.
-func (e *RefusedError) Error() string { return e.said.Error() }
-
 // Unwrap is the engine's failure the error is read from, and what a
 // store said where a delivery could not be kept.
 func (e *RefusedError) Unwrap() []error {
 	if e.cause == nil {
-		return []error{e.said}
+		return []error{e.refusal.Unwrap()}
 	}
-	return []error{e.said, e.cause}
+	return []error{e.refusal.Unwrap(), e.cause}
 }
 
 // UnsignedError is a delivery that is not signed: by its kind, `presented`
@@ -190,17 +190,8 @@ func (e *RefusedError) Unwrap() []error {
 // `wrong_key` or `unusable_key` for a key the scheme does not sign with,
 // and `unaddressed` where the scheme signs an address that was not given.
 type UnsignedError struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is why it is not signed.
-func (e *UnsignedError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *UnsignedError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *UnsignedError) Unwrap() error { return e.said }
 
 // refused is a refusal of the engine's as a [*RefusedError], and any
 // other failure as it is.
@@ -212,21 +203,16 @@ func refused(err, cause error) error {
 	detail := said.Detail()
 	what, _ := detail["what"].(string)
 	timing, _ := detail["timing"].(string)
-	return &RefusedError{said: said, Reason: Reason(said.Kind()), What: what, Timing: Timing(timing), cause: cause}
+	return &RefusedError{refusal: native.Refused(said), Reason: Reason(said.Kind()), What: what, Timing: Timing(timing), cause: cause}
 }
 
 // unsigned is a refusal to sign as an [*UnsignedError].
 func unsigned(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		return &UnsignedError{said: said}
-	}
+	return &UnsignedError{refusal: native.Refused(said)}
 }
 
 // instant is moment as the engine reads one, RFC 3339 to the nanosecond.

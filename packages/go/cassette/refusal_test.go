@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
 func TestALeakIsTypedByItsPlaces(t *testing.T) {
@@ -31,7 +32,7 @@ func TestALeakIsTypedByItsPlaces(t *testing.T) {
 }
 
 func TestAStrayedReplayIsARefusal(t *testing.T) {
-	var refusal lunarlight.Refusal = &StrayedError{said: lunarlight.NewError("strayed", "strayed", nil)}
+	var refusal lunarlight.Refusal = &StrayedError{refusal: native.Refused(lunarlight.NewError("strayed", "strayed", nil))}
 	if refusal.Kind() != "strayed" {
 		t.Fatalf("a strayed replay is of kind %q", refusal.Kind())
 	}

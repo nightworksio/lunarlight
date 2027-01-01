@@ -3,13 +3,11 @@ package egress
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"strings"
 
-	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -76,43 +74,35 @@ type Policy struct {
 	Own        []string
 }
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // RefusedError is a connection the policy does not let be made, by its
 // kind. One of kind `misdirected` would take a secret bound to other hosts
 // there: the detail of the [*lunarlight.Error] it unwraps to is the `reason`,
 // which is a [secret.MisdirectedKind], the name of the `secret` and the
 // `host`, and never the value.
 type RefusedError struct {
-	said  *lunarlight.Error
+	refusal
 	cause error
 }
-
-// Kind is why, by the name every language shares.
-func (e *RefusedError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *RefusedError) Error() string { return e.said.Error() }
 
 // Unwrap is the engine's failure the error is read from, and what the
 // resolver said where a name could not be looked up.
 func (e *RefusedError) Unwrap() []error {
 	if e.cause == nil {
-		return []error{e.said}
+		return []error{e.refusal.Unwrap()}
 	}
-	return []error{e.said, e.cause}
+	return []error{e.refusal.Unwrap(), e.cause}
 }
 
 // refused is a refusal of the policy's as a [*RefusedError].
 func refused(err, cause error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		return &RefusedError{said: said, cause: cause}
-	}
+	return &RefusedError{refusal: native.Refused(said), cause: cause}
 }
 
 // Egress is a policy of where a connection may be made.

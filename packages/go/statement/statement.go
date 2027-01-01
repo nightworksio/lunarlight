@@ -2,46 +2,33 @@ package statement
 
 import (
 	"context"
-	"errors"
 
-	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
 // component is the name the engine carries this package's engine by.
 const component = "statement"
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // UnreadableError is a file that cannot be read as the format it was read
 // as, by the reader's kind: `malformed`, `bad_amount`, `too_many_lines` and
 // the others vectors/statement/ names. The message names a line or a limit
 // and never content of the file.
 type UnreadableError struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is the reader's name for why the file cannot be read.
-func (e *UnreadableError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *UnreadableError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *UnreadableError) Unwrap() error { return e.said }
 
 // raised is a reader's refusal as an [*UnreadableError], by its kind; a
 // request that could not be read, or a fault, as every package answers
 // one.
 func raised(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		return &UnreadableError{said: said}
-	}
+	return &UnreadableError{refusal: native.Refused(said)}
 }
 
 // Detect is the format data is in, by its name, without reading the whole

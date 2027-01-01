@@ -2,11 +2,9 @@ package token
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"time"
 
-	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -15,36 +13,25 @@ import (
 // component is the name the engine carries this package's engine by.
 const component = "token"
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // Error is what the engine refuses, by its kind: of a token read,
 // `malformed`, `unknown_key`, `bad_signature`, `wrong_purpose`, `expired`
 // and the like; of what is asked, `weak_key`, `bad_lasts`, `bad_digits`,
 // `bad_secret` and the like.
 type Error struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is why the engine refused, in every language.
-func (e *Error) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *Error) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *Error) Unwrap() error { return e.said }
 
 // raised is a refusal of the engine's as an [*Error]; a request that could
 // not be read, or a fault, as every package answers one.
 func raised(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		return &Error{said: said}
-	}
+	return &Error{refusal: native.Refused(said)}
 }
 
 // place is a secret the engine names by its place among those it hands

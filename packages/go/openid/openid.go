@@ -93,12 +93,15 @@ func Timings() []Timing {
 	return []Timing{Expired, NotYet, IssuedAhead, Backward, TooLong, NoExpiry, NoIssue, NotWhole}
 }
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // RefusedError is a token that is not accepted, by its Reason; What names
 // the part or the claim it is about, and Timing which time is not
 // accepted, each empty where it says none. The message is the engine's,
 // and quotes no token and no key.
 type RefusedError struct {
-	said *lunarlight.Error
+	refusal
 	// Reason is why.
 	Reason Reason
 	// What is the part or the claim it is about.
@@ -110,12 +113,6 @@ type RefusedError struct {
 // Kind is the reason's name, which every language shares.
 func (e *RefusedError) Kind() string { return string(e.Reason) }
 
-// Error is the message.
-func (e *RefusedError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *RefusedError) Unwrap() error { return e.said }
-
 // refused is a refusal of the engine's as a [*RefusedError], and any other
 // failure as it is.
 func refused(err error) error {
@@ -126,7 +123,7 @@ func refused(err error) error {
 	detail := said.Detail()
 	what, _ := detail["what"].(string)
 	timing, _ := detail["timing"].(string)
-	return &RefusedError{said: said, Reason: Reason(said.Kind()), What: what, Timing: Timing(timing)}
+	return &RefusedError{refusal: native.Refused(said), Reason: Reason(said.Kind()), What: what, Timing: Timing(timing)}
 }
 
 // told is the instant clock tells, as the engine reads one, RFC 3339 to

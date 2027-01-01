@@ -3,7 +3,6 @@ package http
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strconv"
 	"strings"
 
@@ -93,67 +92,36 @@ func (r ByteRange) written() map[string]string {
 	}
 }
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // RangeError is a Range or a Content-Range that cannot be read, by the
 // field's kind: `unit`, `malformed`, `number`, `backwards`, `too_many` or
 // `beyond`, and the byte it is at.
 type RangeError struct {
-	said *lunarlight.Error
+	refusal
 	at   uint64
 }
 
-// Kind is why the field cannot be read, in every language.
-func (e *RangeError) Kind() string { return e.said.Kind() }
-
 // At is the byte of the field the reading stopped at.
 func (e *RangeError) At() uint64 { return e.at }
-
-// Error is the message.
-func (e *RangeError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *RangeError) Unwrap() error { return e.said }
 
 // PartError is what came back that is not what was asked for, by its
 // kind: `partial`, `whole`, `unsatisfiable`, `status`, `content_range` or
 // `other_part`. None of its body is to be used as the part.
 type PartError struct {
-	said *lunarlight.Error
-}
-
-// Kind is why what came back is not what was asked for, in every language.
-func (e *PartError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *PartError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *PartError) Unwrap() error { return e.said }
-
-// own is the engine's failure err is, where it is one of the component's
-// own kinds: neither a request that could not be read nor a fault, which
-// every package answers as they are.
-func own(err error) (*lunarlight.Error, bool) {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
-		return nil, false
-	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return nil, false
-	default:
-		return said, true
-	}
+	refusal
 }
 
 // unread is a field the engine cannot read as a [*RangeError].
 func unread(err error) error {
-	said, ok := own(err)
+	said, ok := native.Own(err)
 	if !ok {
 		return err
 	}
 	at, _ := said.Detail()["at"].(json.Number)
 	place, _ := strconv.ParseUint(at.String(), 10, 64)
-	return &RangeError{said: said, at: place}
+	return &RangeError{refusal: native.Refused(said), at: place}
 }
 
 // called is the JSON the engine's function name answers what lent lends,
@@ -387,8 +355,8 @@ func ReceivedRange(ctx context.Context, asked *ByteRange, status uint16, headers
 	}
 	came := map[string]any{"asked": sent, "status": status, "headers": named("content-range", headers)}
 	answer, err := called[json.RawMessage](ctx, "lunarlight_http_received_range", func(f *native.Frame) native.Arg { return f.JSON(came) })
-	if said, ok := own(err); ok {
-		return nil, &PartError{said: said}
+	if said, ok := native.Own(err); ok {
+		return nil, &PartError{refusal: native.Refused(said)}
 	}
 	if err != nil {
 		return nil, err

@@ -2,45 +2,32 @@ package webauthn
 
 import (
 	"context"
-	"errors"
 	"time"
 
-	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
 // component is the name the engine carries this package's engine by.
 const component = "webauthn"
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // Error is what the engine refuses, by its kind: a setting of the
 // configuration, a record or a ceremony that is not one, or the first
 // check of a ceremony that fails.
 type Error struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is why the engine refused, in every language.
-func (e *Error) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *Error) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *Error) Unwrap() error { return e.said }
 
 // raised is a refusal of the engine's as an [*Error]; a request that could
 // not be read, or a fault, as every package answers one.
 func raised(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		return &Error{said: said}
-	}
+	return &Error{refusal: native.Refused(said)}
 }
 
 // millis is moment as the engine reads it: its milliseconds since the Unix
