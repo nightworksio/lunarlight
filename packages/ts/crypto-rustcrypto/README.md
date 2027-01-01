@@ -148,7 +148,7 @@ core crate.
 Its answers are every case of `vectors/crypto/sign/`, `verify/`, `seal/`,
 `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
 `coded-seal/`, `coded-open/`, `vapid/token/`, `x509/chain/`, `x509/make/`,
-`x509/issue/`, `pkcs12/`, `pkcs12-read/`, `drawn/` and `x5c/`, here and inside workerd.
+`x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `drawn/` and `x5c/`, here and inside workerd.
 
 The chains and tokens are checked and the certificates made by the crypto
 package with `verify`, `sign` and `publicOf` from here; an ECDSA signature is

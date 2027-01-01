@@ -170,8 +170,8 @@ export class Check {
     /**
      * That a root of the check signed `last`, the last certificate of `chain`, and that every
      * certificate of the chain bears only names it and the authorities below it may vouch for: a
-     * {@link ChainError} of `no_root` where none signed it, of `root_out_of_date` where each that
-     * did is out of date, and of the names where one did.
+     * {@link ChainError} of `no_root` where none signed it, and where each that did refuses it, of
+     * `root_out_of_date`, of `path_too_long` where it allows a shorter path, or of the names.
      */
     async #rooted(verify: Verify, last: Certificate, chain: readonly Certificate[]): Promise<void> {
         let refused = new ChainError('no_root');
@@ -191,6 +191,11 @@ export class Check {
                 // Another issue of the root may still hold.
                 if (this.#rootsDates && !root.holdsAt(this.#now)) {
                     refused = new ChainError('root_out_of_date');
+                    continue;
+                }
+                // Another issue of the root may allow a longer path.
+                if (!withinPath(chain, root)) {
+                    refused = new ChainError('path_too_long');
                     continue;
                 }
                 const outside =
@@ -260,6 +265,16 @@ export class Check {
         }
         return answered ? undefined : 'revocation_unknown';
     }
+}
+
+/**
+ * Whether no more authorities stand between `root` and the key's own certificate, the first of
+ * `chain`, than the root allows, where it limits them. One issued under its own name, as an issue
+ * of the root itself is, does not count (RFC 5280, section 6.1.4).
+ */
+function withinPath(chain: readonly Certificate[], root: Certificate): boolean {
+    const between = chain.slice(1).filter((held) => !held.issuer().is(held.subject()));
+    return between.length <= (root.basicConstraints()?.longestPath() ?? Infinity);
 }
 
 /**

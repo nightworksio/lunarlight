@@ -118,6 +118,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   its key, and `issue` the certificate an `x509.SelfSigned` asks for, signed
   by that key for another's public key. A name outside the authority's
   constraints is refused before anything is signed.
+- `x509.SelfSignedAuthority` makes the certificate of an authority of your
+  own. `permitting` names the hosts it may vouch for, `ofAnyName` is asked
+  for where it may vouch for any, and no authority stands below it unless
+  `withPathLength` says so.
 - `x509.SelfSigned` makes a certificate signed by its own key, for the
   names (`x509.Named.dns`) and the addresses (`x509.Named.address`) a
   server is reached by, for a party that pins it rather than trusting a
@@ -263,7 +267,7 @@ The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `jwk-write/` and `password/`.
 
 Those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x509/make/`,
-`x509/issue/`, `pkcs12/`, `pkcs12-read/`, `x5c/` and `vapid/token/` are the
+`x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `x5c/` and `vapid/token/` are the
 adapter's. The sealed box is a
 port of the crate whose implementations are Rust's.
 

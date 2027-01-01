@@ -51,6 +51,7 @@ export const CRYPTO_PARTS: Readonly<Record<string, readonly string[]>> = {
         'x509/chain/',
         'x509/make/',
         'x509/issue/',
+        'x509/authority/',
         'pkcs12/',
         'pkcs12-read/',
         'drawn/',
