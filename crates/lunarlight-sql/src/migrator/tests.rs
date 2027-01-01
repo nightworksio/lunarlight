@@ -345,7 +345,7 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
                 ran: Box::default(),
             },
             "unfinished",
-            "migration 3, \"notes\", was begun and did not finish; look at what it left, and repair it as undone or done".to_owned(),
+            "migration 3, \"notes\", was begun and is not recorded as done; another runner may still be running it, and where none is, look at what it left, and repair it as undone or done".to_owned(),
         ),
         (
             MigrationError::Control {

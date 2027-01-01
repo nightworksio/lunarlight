@@ -293,7 +293,7 @@ pub(crate) fn migration_out_of_order(version: impl Into<Whole>, name: &str) -> M
 /// A migration is a change to how the database is laid out, and each runs once, in order.
 pub(crate) fn migration_unfinished(version: impl Into<Whole>, name: &str) -> Message<'_> {
     let version: Whole = version.into();
-    let english = format!("migration {version}, \"{name}\", was begun and did not finish; look at what it left, and repair it as undone or done");
+    let english = format!("migration {version}, \"{name}\", was begun and is not recorded as done; another runner may still be running it, and where none is, look at what it left, and repair it as undone or done");
     Message::new("sql.migration.unfinished", english)
         .public("version", version)
         .private("name", name)
@@ -560,13 +560,13 @@ pub(crate) const fn explained_failed_todo() -> Sentence<'static> {
 /// A migration is a change to how the database is laid out, and each runs once, in order.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unfinished_what() -> Sentence<'static> {
-    Sentence::plain("sql.explained.unfinished.what", "A migration was begun and did not finish.")
+    Sentence::plain("sql.explained.unfinished.what", "A migration was begun and is not recorded as done: it stopped halfway, or another runner is still running it.")
 }
 
 /// A migration is a change to how the database is laid out, and each runs once, in order.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unfinished_todo() -> Sentence<'static> {
-    Sentence::plain("sql.explained.unfinished.todo", "Look at what it left, and repair it as undone or done.")
+    Sentence::plain("sql.explained.unfinished.todo", "Make sure no runner is still running it, then look at what it left, and repair it as undone or done.")
 }
 
 /// A migration is a change to how the database is laid out, and each runs once, in order.
