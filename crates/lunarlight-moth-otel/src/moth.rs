@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use http::request::Parts;
 use lunarlight_http::Http;
-use lunarlight_http::proxy::Range;
+use lunarlight_ip::Range;
 use lunarlight_moth::{
     App, Ended, Extract, Hold, Incoming, Peer, RequestId, Watch, Watching, Wiring, method_name,
 };

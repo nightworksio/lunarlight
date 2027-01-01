@@ -3,7 +3,7 @@
 
 use lunarlight_clock::Clock;
 use lunarlight_http::Http;
-use lunarlight_http::proxy::Range;
+use lunarlight_ip::Range;
 use lunarlight_moth::{App, Extract, Hold, RouteError};
 use lunarlight_trace::{Logger, Meter, Tracer};
 
