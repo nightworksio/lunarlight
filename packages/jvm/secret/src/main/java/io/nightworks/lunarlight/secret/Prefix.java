@@ -89,6 +89,8 @@ final class Prefix {
     private static final int MOST_KIND = 8;
     private static final int VERSION = 2;
 
+    private static final int NONE = -1;
+
     final String text;
     final String joints;
     final int least;
@@ -110,7 +112,7 @@ final class Prefix {
             int body = at + text.length();
             if (opens && KINDED.contains(text)) {
                 body = afterAKind(read, body);
-                opens = body > 0;
+                opens = body != NONE;
             }
             if (opens && goesOn(read, body)) {
                 return true;
@@ -129,7 +131,7 @@ final class Prefix {
                                                 || joints.indexOf(one) >= 0);
     }
 
-    /** Where what follows the kind and the version of a key opens, or below zero. */
+    /** Where what follows the kind and the version of a key opens, or {@code NONE}. */
     private static int afterAKind(String read, int from) {
         int at = from;
         while (at < read.length()
@@ -144,6 +146,6 @@ final class Prefix {
                         && ends < read.length()
                         && read.substring(at, ends).chars().allMatch(Characters::isAsciiDigit)
                         && read.charAt(ends) == '-';
-        return said ? ends + 1 : -1;
+        return said ? ends + 1 : NONE;
     }
 }

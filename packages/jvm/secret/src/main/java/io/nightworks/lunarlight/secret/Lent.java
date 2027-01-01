@@ -7,7 +7,6 @@ import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -83,9 +82,7 @@ public final class Lent {
     public static Secret back(Frame frame, Handle handle) {
         Given.here(frame, FRAME);
         Given.here(handle, "handle");
-        byte[] value = exposed(frame, handle);
-        Secret secret = Secret.of(value);
-        Arrays.fill(value, (byte) 0);
+        Secret secret = Secret.holding(exposed(frame, handle));
         String name = frame.call("lunarlight_secret_name").handle(handle).answeredOrNone();
         String bound = frame.call("lunarlight_secret_bound").handle(handle).answeredOrNone();
         secret = name == null ? secret : secret.withName(name);

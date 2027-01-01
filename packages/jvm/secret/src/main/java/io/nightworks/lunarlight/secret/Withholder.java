@@ -179,14 +179,8 @@ public final class Withholder {
     }
 
     private static String first(String text, long most) {
-        if (text.length() <= most) {
-            return text;
-        }
-        // There are at least as many units of UTF-16 as characters, so `most` is an int here.
-        if (text.codePointCount(0, text.length()) <= most) {
-            return text;
-        }
-        return text.substring(0, text.offsetByCodePoints(0, (int) most));
+        int characters = (int) Math.min(most, text.codePointCount(0, text.length()));
+        return text.substring(0, text.offsetByCodePoints(0, characters));
     }
 
     /**
@@ -342,13 +336,13 @@ public final class Withholder {
 
     private static boolean hasScheme(String url) {
         int ends = url.indexOf("://");
-        return ends > 0 && Login.isScheme(url.substring(0, ends));
+        return ends != -1 && Login.isScheme(url.substring(0, ends));
     }
 
     /** A fragment withheld in an address, as a {@code #} in prose is a number or a language. */
     private String withoutFragment(String value) {
         int at = value.indexOf('#');
-        return at >= 0 && value.lastIndexOf("://", at - 3) >= 0 ? withoutParameters(value) : value;
+        return value.lastIndexOf("://", at - 3) >= 0 ? withoutParameters(value) : value;
     }
 
     /** What follows a {@code #} withheld where it holds a parameter or is a key: not a place. */

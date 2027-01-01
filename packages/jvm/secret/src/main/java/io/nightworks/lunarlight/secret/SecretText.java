@@ -147,7 +147,7 @@ public final class SecretText {
     /** The same for every text, as a hash of one would tell something of its secrets. */
     @Override
     public int hashCode() {
-        return SecretText.class.hashCode();
+        return 0;
     }
 
     /** The text with each secret redacted, and the rest as it is. */

@@ -133,6 +133,42 @@ class WithholderTest {
     }
 
     @Test
+    void aRunIsAKeyFromTwentyOnWhereItHasLettersAndDigits() {
+        Withholder strict = Withholder.STANDARD.strict();
+        String digits = "9".repeat(10);
+        assertEquals(Secret.REDACTED, strict.withheld(digits + "a".repeat(10)));
+        // The first and the last of each kind are of it, so none of them parts the run.
+        assertEquals(Secret.REDACTED, strict.withheld("09AZaz".repeat(3) + "09"));
+        for (String kept : List.of(digits + "a".repeat(9), digits + digits, "a".repeat(20))) {
+            assertEquals(kept, strict.withheld(kept));
+        }
+    }
+
+    @Test
+    void aStrictReadingLeavesItsOwnMarkerWhereverItStands() {
+        String marker = "<" + "a1".repeat(12) + ">";
+        Withholder strict = Withholder.showing(marker).strict();
+        for (String line : List.of(marker, marker + " " + marker, "at " + marker + " done")) {
+            assertEquals(line, strict.withheld(line));
+        }
+        assertEquals("at " + marker, strict.withheld("at " + "b2".repeat(12)));
+    }
+
+    @Test
+    void whatOpensATextIsReadAsWhatFollowsIs() {
+        Withholder withholder = Withholder.STANDARD;
+        String marker = Secret.REDACTED;
+        assertEquals("?" + marker, withholder.withoutQuery("?a=b"));
+        assertEquals("://a#" + marker, withholder.withoutCredentials("://a#k=v"));
+        // No address is before the `#`, so what follows it is no fragment.
+        assertEquals("a#://b=c", withholder.withoutCredentials("a#://b=c"));
+        // Two spaces before a word make no second one.
+        assertEquals("Token: " + marker, withholder.withheld("Token:  x"));
+        // A return is taken from the end of a line and not of the text.
+        assertEquals("a\nb\r", withholder.withheldText("a\r\nb\r"));
+    }
+
+    @Test
     void whatTheRulesWithholdAStrictReadingWithholdsToo() {
         List<String> parts =
                 List.of(

@@ -45,7 +45,9 @@ class SecretHeaderTest {
         assertEquals(one, same);
         assertEquals(one.hashCode(), same.hashCode());
         assertNotEquals(one, SecretHeader.of("Cookie", SecretText.of("a=c")));
-        assertNotEquals(one, SecretHeader.of("Link", SecretText.of("a=b")));
+        SecretHeader link = SecretHeader.of("Link", SecretText.of("a=b"));
+        assertNotEquals(one, link);
+        assertNotEquals(one.hashCode(), link.hashCode());
         assertEquals("Cookie", one.name());
         assertEquals("a=b", one.value().expose());
     }

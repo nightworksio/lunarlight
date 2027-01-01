@@ -177,7 +177,7 @@ public final class SettingNames {
      * word or ends in one. The placeholder of a route, {@code {key}}, is one too.
      */
     static boolean isAKeyName(String text) {
-        boolean placed = text.length() > 1 && text.startsWith("{") && text.endsWith("}");
+        boolean placed = text.startsWith("{") && text.endsWith("}");
         String name = plain(placed ? text.substring(1, text.length() - 1) : text);
         return PLAIN_KEY_NAMES.contains(name)
                 || name.endsWith("s")

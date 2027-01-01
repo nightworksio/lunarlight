@@ -33,6 +33,9 @@ public final class Secret {
      */
     public static final String STAND_IN = "stand-in";
 
+    /** Where no secret is being taken out. */
+    private static final int NONE = -1;
+
     private final Unshown<byte[]> value;
     private final @Nullable String name;
     private final @Nullable Instant expires;
@@ -59,7 +62,12 @@ public final class Secret {
     /** The secret whose value is {@code value}, which is copied and is the caller's to wipe. */
     public static Secret of(byte[] value) {
         Given.here(value, VALUE_NAME);
-        return new Secret(new Unshown<>(value.clone()), null, null, null);
+        return holding(value.clone());
+    }
+
+    /** The secret that holds {@code value} itself, of which its caller keeps nothing. */
+    static Secret holding(byte[] value) {
+        return new Secret(new Unshown<>(value), null, null, null);
     }
 
     /**
@@ -246,24 +254,24 @@ public final class Secret {
             values[place] = held[place].exposeText();
         }
         StringBuilder said = new StringBuilder(text.length());
-        // The run being taken out: the place it ends before, or -1 where there is none, and the
-        // place in held of the secret it is written as.
-        int end = -1;
+        // The run being taken out: the place it ends before, or NONE, and the place in held of the
+        // secret it is written as.
+        int end = NONE;
         int rank = 0;
         for (int at = 0; at < text.length(); ) {
-            if (end >= 0 && at >= end) {
+            if (end != NONE && at >= end) {
                 said.append(standIn.apply(held[rank]));
-                end = -1;
+                end = NONE;
             }
             int next = text.offsetByCodePoints(at, 1);
             // Sorted longest first, the first value that starts here reaches furthest and is the
             // one to name.
             int found = firstAt(values, text, at);
             if (found < 0) {
-                if (end < 0) {
+                if (end == NONE) {
                     said.append(text, at, next);
                 }
-            } else if (end < 0) {
+            } else if (end == NONE) {
                 end = at + values[found].length();
                 rank = found;
             } else {
@@ -272,7 +280,7 @@ public final class Secret {
             }
             at = next;
         }
-        if (end >= 0) {
+        if (end != NONE) {
             said.append(standIn.apply(held[rank]));
         }
         return said.toString();
@@ -312,7 +320,7 @@ public final class Secret {
     /** The same for every secret, as a hash of the value would tell something of it. */
     @Override
     public int hashCode() {
-        return Secret.class.hashCode();
+        return 0;
     }
 
     /** {@code [REDACTED]}, or {@code [REDACTED:NAME]}. */
