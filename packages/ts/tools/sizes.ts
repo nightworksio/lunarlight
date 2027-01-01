@@ -16,7 +16,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // `crypto-rustcrypto`.
     // Raised for what `lunarlight-signature` says of each refusal of a signature and of a digest.
     // Raised for a request's date written as http writes one, from the crate's names.
-    activitypub: 12_300,
+    // Raised near 2,700 for RFC 9421's signatures, which an inbox reads first and a delivery is
+    // made with, and what each refusal of one says.
+    activitypub: 15_100,
     // The breaker with its hash of a target, the JSON it is kept as and what refuses one that is
     // none, which quotes a kept text by its first characters; UTF-8 and the cut are `shared`'.
     // Raised for the token bucket and its rate, worked out in whole numbers past 2^53 as Rust's
@@ -34,7 +36,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
     // leap year, and the days of a month. Raised for the grammar of RFC 3339's dates, times and
     // moments.
-    calendar: 900,
+    // Raised for a year and a count held to what the calendar reaches.
+    calendar: 1_000,
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
     // held whole as a bigint; UTF-8 and the order of bytes are `shared`'. Raised for
     // the id and the arguments of what each refusal says.
@@ -48,12 +51,16 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // invisible characters escaped, the last by `shown`'s list, and for what is wrong with the URL
     // to ask, named by a refusal of it. Raised for the id and the arguments of what each refusal says and
     // is explained by.
-    ci: 4_000,
-    clock: 400,
+    // Raised near 1,500 for what a job writes to its log, its outputs and its summary, written as
+    // the crate writes it, and for a place an annotation leaves out.
+    ci: 5_600,
+    // The host's clock, and one that is stopped, which refuses what no clock tells; and the whole
+    // second an instant is in.
+    clock: 500,
     // An event, its data and its message, the JSON format and its batch, and the HTTP binding with
     // the words of each refusal, near 700 of it; JSON is `json`'s, a media type, a URI and a span's
     // context `http`'s and a moment `calendar`'s.
-    cloudevents: 5_000,
+    cloudevents: 4_600,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the
     // marker, dotted paths, the check that a value set reads back, an error's column and key path,
     // and a refusal of the TOML made this package's. YAML is `yaml`'s, TOML `toml`'s and SHA-256
@@ -62,7 +69,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // edits of json's session with each string's quotes and escapes kept, and the layout a person
     // writes, aligned `=>` and trailing commas among it. Raised for a value at a path of JSON, whose
     // reader and edits are `json`'s, and of XML, read by `bytes` and written in place here.
-    config: 18_100,
+    config: 18_200,
     // The four languages' reserved words, the literal of each and the writer; the characters that
     // show as nothing are `shown`'s, and a name's words and casings `named`'s. Raised for the
     // generator of a client's types from a schema's model: the plan that names every type, and the
@@ -76,12 +83,16 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // near 2,200 for the files of Rust and TypeScript as rustfmt and Prettier write them: where
     // each breaks a line that is over its width, how each sorts what a file names, and a number as
     // Prettier spells one.
-    codegen: 20_100,
+    // Raised near 4,600 for a type that holds a secret, which no printed form of
+    // it shows in any language, a field's default, Python's shapes, and what a caller writes files of
+    // its own with.
+    codegen: 24_800,
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
     // read through the XML reader and written with its escapes. UTF-8, the XML reader and a
     // refusal on its line are `shared`', and an escape read and written `encoding`'s.
-    crawl: 4_500,
+    // Raised for whether an address is within its sitemap's own site.
+    crawl: 4_600,
     // The DER and PEM of every key, the DER reader with its tags of any number, the JWK reader
     // with its strict JSON, a COSE key with the CBOR reader beneath it, the algorithm table, the
     // keys of an agreement and of a push subscription, the JWK set and JWS compact reader, a JWT's
@@ -128,7 +139,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Base64 in its four spellings, each read back as it is written, and the one lenient reader;
     // hexadecimal in either case; and the percent-encoder and decoder over bytes with the two sets
     // an encoder keeps.
-    encoding: 1_800,
+    encoding: 1_500,
     // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,
     // their base64 and the several requests of GitHub's commit of several files, a commit's
     // checks, a branch's required checks and a kept comment, a webhook delivery named by its
@@ -155,7 +166,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // answer did not read for. Raised for GitHub's branch moved from its head alone, near 750 of it.
     // Raised near 1,500 for a listing read until the caller's rule stops it.
     // Raised for the id and the arguments of what each error says.
-    forge: 38_000,
+    forge: 38_100,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
@@ -167,13 +178,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge/family/alerts': 8_700,
     // What an answer is held to, and what a refusal keeps of what the forge said.
     // Raised for the id and the arguments of what each error says.
-    'forge/family/answer': 5_200,
+    'forge/family/answer': 4_600,
     // The requests below a repository or an owner, a body written as the Rust crate writes it, and
     // a number or a name put into a path or a query, with where the CI variables are, which brings
     // the reader of a variable. Raised near 10 for the Base64 a file's content is read by, which
     // is `encoding`'s, and for a kept item's marker.
     // Raised for the id and the arguments of what each error says.
-    'forge/family/ask': 5_850,
+    'forge/family/ask': 5_300,
     // A file's path taken as the core takes it, what asks for a file's bytes alone, and a commit of
     // files written as the core writes one: a change checked, its one request where a forge takes
     // it whole, a blob made, and what a forge answers it made, and a branch to be made held to the
@@ -183,14 +194,14 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // history climbs from nothing. Raised for the move of a branch from one commit alone, with the
     // GraphQL request and the readers of its answer, near 1,900 of it, which `forge` holds too.
     // Raised for the id and the arguments of what each error says.
-    'forge/family/files': 9_050,
+    'forge/family/files': 7_600,
     // A GraphQL request and its readers, a connection's pages, a node written as its JSON and a
     // tag's message. Raised for a mutation's request of what a file holds, its body sealed.
     // Raised for the id and the arguments of what each error says.
-    'forge/family/graphql': 6_450,
+    'forge/family/graphql': 5_700,
     // How a listing asks for a page, and an item weighed as a poll weighs it.
     // Raised for the id and the arguments of what each error says.
-    'forge/family/listing': 4_300,
+    'forge/family/listing': 3_800,
     // The readers of an answer's JSON, an app's permissions, a day, who may see a repository, and
     // each member of a pull request as GitHub and Forgejo write one, read with its accounts. Raised
     // for a repository described beside a delivery or a package.
@@ -203,27 +214,31 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // its addresses, and the caps a login, a name and an address taken are held to. Raised for
     // whose a GitLab token is, whether it is active and its granular scopes. Raised for the login
     // of a token's account without its addresses.
-    'forge-admin': 7_100,
+    // Raised near 1,200 for a token's scopes, an account by its login or its number, an app
+    // installation's login, a group by its path, and a hook's masked parts.
+    'forge-admin': 8_400,
     // Raised for a commit's checks asked again by the validators of each page of their listings,
     // and for a run, its failed jobs or one job started again. Raised for what a check came to
     // written on a commit: a status as each forge names its state, GitHub's check run made and
     // changed, each text held to what GitHub documents, and its annotations sent fifty to a
     // request with those sent counted where one is refused.
     // Raised for the id and the arguments of what each error says.
-    'forge-ci': 6_700,
+    'forge-ci': 6_200,
     // Raised for a branch made with no history, its first commit through GitHub's Git data API or
     // in an empty repository through GitLab's and Forgejo's, and one ensured, made only where a
     // read finds none; and for a set of files written, each read and asked of, and those that
     // change committed a hundred a commit, with its error of the commits made before a refusal.
     // Raised for a tree whose absence is confirmed by the directories above it.
     // Raised for the id and the arguments of what each error says.
-    'forge-contents': 7_050,
+    'forge-contents': 5_600,
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
     // from its body; the items it holds and their readers are `forge`'s. Raised for the repository
     // each names as the delivery describes it, and for a reference made, a package published, a
     // repository changed and an installation's repositories. Raised near 2,500 for a milestone, a
     // deployment, an alert, a check, a check suite, a review, a comment and a merge queue's group.
-    'forge-events': 7_700,
+    // Raised for who acted on a pull request and whom it asks, a deployment's tier, and when
+    // a run stopped.
+    'forge-events': 8_100,
     // A caller's own GraphQL queries, mutations and connections, and the batch of several
     // repositories' releases and tags in one query; the GraphQL request and its readers are
     // `forge`'s. Raised for many files read in one query, each blob's size read as Rust's `u64`
@@ -236,7 +251,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge-graphql': 8_300,
     // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
     // the pull request of a branch kept up to date.
-    'forge-pulls': 8_000,
+    'forge-pulls': 6_500,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After. Raised for the id and
     // the arguments of what each error says.
     gateway: 7_700,
@@ -248,18 +263,21 @@ const BUDGETS: Readonly<Record<string, number>> = {
     glob: 5_700,
     // The module a package was given, and why it has none; raised for a module that is required,
     // and the refusal of the package's own code in its place.
-    handoff: 900,
+    // Raised for a credential beside an answer, read in one place.
+    handoff: 1_100,
     // A playlist read line by line within its limits, the known tags with their forms and the
     // attributes that are addresses, an attribute list split by its grammar, the types a value is
     // read as, variables defined and their references replaced within a budget, and a rewrite of
     // the addresses checked to read back; UTF-8 and the refusal on its line are `shared`', a
     // reference resolved and a query decoded `http`'s, the lines `lines`' and the address held
     // as a secret `secret`'s.
-    hls: 6_300,
+    // Raised near 1,300 for every address of a text that
+    // need not be a playlist, found and rewritten.
+    hls: 7_600,
     // What a label may hold, read from `unicode`'s tables: the rules of a U-label, the joiners, the
     // Bidi rule and Normalization Form C, near 2,600 of it; Punycode is `shared`'. Raised for UTS
     // #46's mapping, with `toAscii`, its options and the id of each refusal.
-    idna: 11_000,
+    idna: 3_800,
     // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
     // registries, whole, which are near 900 of it, and whether an address is public. Raised for
     // the ranges whose addresses are not, as a list in order.
@@ -306,9 +324,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // message. Raised for a date written from the crate's names of the days and months.
     // Raised for the limit and the status a client puts around its own message, and for
     // whether a text is a URI, an IRI, a reference to either or a URI Template.
+    // Raised near 1,900 for what each error says.
     // Raised for W3C Trace Context's `traceparent` and `tracestate`, with the ids of a trace and a
     // span.
-    http: 37_400,
+    // Raised near 38,200 for the Public Suffix List, whole, which is in a bundle only where
+    // `publicSuffixList` or the list is imported.
+    http: 77_700,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
@@ -320,13 +341,17 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // recurring event's times and the years a calendar names, an event's, an alarm's and a
     // free/busy answer's properties and a content line's continuations are each read in steps a
     // reader can follow, and a length read by three patterns, each one a reader can follow.
-    ical: 17_200,
+    // Raised for the id and the
+    // arguments of what each refusal says, and the first byte of the line it is on.
+    ical: 18_600,
     // Each identifier read past its spaces and separators, with GS1's check and restricted
     // prefixes, the IBAN Registry's length of each of 89 countries, MOD 97-10 and the 11-test, the
     // check of each member state's VAT numbers, birth dates among them, and a phone number read
     // under a plan of dialling; the bytes of UTF-8 a text is and ASCII's capitals are `shared`'.
     // Raised for the id and the arguments of what each refusal says.
-    ident: 6_000,
+    // Raised for the local
+    // part of an email address.
+    ident: 6_200,
     // The whole reader, each value with its span and each key written twice, the limits it reads
     // within, JSON Pointer read, written and resolved, the compact writer and the one over lines,
     // which keep a stack of their own, and a number read as a span of time in decimal; its bytes
@@ -340,19 +365,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
     json: 13_600,
     // A page's JSON-LD found through `xml`'s HTML reader, its durations and its scripts; JSON,
     // UTF-8 and the units of time are `json`'s, `shared`' and `units`'.
-    jsonld: 22_400,
+    jsonld: 3_200,
     // The index of a text's lines with its counts in steps, the line ends of either choice, the
     // four measures of a length, and bytes read as UTF-8, UTF-16 or Windows-1252 with the bytes each
     // part was read from; the refusal and the limits are `shared`', as is reading UTF-8. Raised for
     // a text shortened to a limit between graphemes, with an ellipsis, and for the line end a text
     // is written with.
-    lines: 3_500,
+    lines: 3_600,
     // The six files every implementation reads, whole: IANA's subtag registry, CLDR's likely
     // subtags, aliases, and names of languages with the table a name is folded by, and the words
     // of address. They are near 41,300 of it. The code that reads a tag and finds a word is the
     // rest; the characters of a word and a capital's small letter are `unicode`'s. Raised for the
     // id and the arguments of each refusal.
-    locale: 51_500,
+    locale: 46_900,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     // Raised for the id and the arguments of what each refusal says.
     mail: 9_600,
@@ -368,7 +393,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Two maps merged by their keys with the judge of values of JSON, and two texts by their
     // lines: the shortest difference of each side from the base, the two woven into parts, and a
     // conflict written between markers; the order of the keys and a limit's count are `shared`'.
-    merge: 3_200,
+    merge: 2_800,
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.
@@ -407,18 +432,20 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the patterns of its claims, its screen with no key, what it hands the wasm module, and the
     // words of each refusal; a token and its keys are read by `crypto`, and signatures checked by
     // `crypto-rustcrypto`. What a token is read through is `openid/token`.
-    openid: 6_200,
+    openid: 4_400,
     // How a token is read, which `webhook` reads its own through: a key set, a token within its
     // bound, its signature, its times and its claims, JSON in which no object names a key twice,
     // the instants the Rust crate's clock names, and the `IdToken` of a token a module checked,
     // which brings the token and what hands the module its work.
-    'openid/token': 4_600,
+    'openid/token': 2_400,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
     // given up by its signal: a wait that ends with its reason, and a turn or a place given back.
     // Raised for the id and the arguments of what each refusal says and how it is explained.
-    pace: 5_700,
+    // Raised near 800 for a
+    // failure that says its message, and what decides one and gives a retry up.
+    pace: 6_600,
     // A list with the sums of its rows' heights and what is drawn of it, tabs, a dialog, a field, a
     // notice, the plan of the focus, an answer asked for while a person types, and the guard over a
     // text that is not saved. Raised for the mark of a list: the rows that were in view read, and a
@@ -437,7 +464,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // names and an identifier's style, each over code units or characters, and the count of letters
     // that makes prose; a URL is `url`'s, a name's words `named`'s, white space `shared`', and a
     // letter and a digit of any script `unicode`'s.
-    prose: 4_800,
+    prose: 4_100,
     // With what it hands the wasm module, how it puts the module's answers back together, its own
     // code for each part, which answers where no module is, the values learned, where each marker
     // stands in the text it was given, and how much of a run of text an IBAN or a BSN is; the length
@@ -454,7 +481,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // of time in its largest whole unit, and a phrase, the application's own words. Raised for the
     // error every component's error extends, and the lists of kinds and their sentences it is made
     // with.
-    said: 2_050,
+    // Raised near 500 for what several packages say alike, said by this package's messages.
+    said: 2_600,
     // Cron and quiet hours, a wall clock as seconds, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
     // clock checked to be a time the calendar has; a date's days from 1970 and a leap year are
@@ -470,12 +498,15 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // place a value is off: each place linked to the one it is in and written as a pointer once it
     // is off, the work of each spent, and the count of places it stops past. Raised for the id and
     // the arguments of what each refusal says.
-    schema: 14_500,
+    // Raised near 2,300 for a keyword that
+    // marks a secret, a field's default, a comparison of untagged options, and which limit was passed.
+    schema: 16_900,
     // The formats asserted where a caller asks: the grammars of durations, mailboxes and pointers,
     // host names in any script by their labels, and the pattern machine again for `regex`; a label
     // and its tables are `idna`'s, Punycode `shared`'s and the addresses `ip`'s, the grammar of a
     // moment `calendar`'s and of a reference and a template `http`'s.
-    'schema/formats': 21_300,
+    // Raised for the three formats a text is asked for without a schema.
+    'schema/formats': 5_400,
     // With the withholder, which takes credentials and JWTs out of another service's words, the
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.
@@ -492,7 +523,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for a path read by what it stands for, and for a key told from a name by its pieces.
     // Raised for the logins of a long text found by looking at it once, and for three lists: a
     // credential's names, the words before a commit, and what each vendor's keys open with.
-    secret: 9_900,
+    secret: 8_800,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `shared`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,
@@ -520,18 +551,18 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // 500 for the characters XML's names are made of and where each part of an element is written.
     // Raised for the JSON object in which no name is written twice. Raised near 500 for a reader of
     // JSON of its own, which reads a document once. Raised for a list grown, its largest and
-    // smallest number and the text of its code points, an item at a time. Raised near 8,100 for the
+    // smallest number and the text of its code points, an item at a time. Raised for the
     // characters `{:?}` writes as their escape, the unicode crate's table, which `shared` holds
     // a copy of itself, since it reads no other package.
-    shared: 18_700,
+    shared: 13_300,
     // The keys a shortcut is, read, written and held against each other, who keeps them already, the
     // list with its scopes and the sequence under way, and the words of each key and punctuation
     // mark for the help, near 900 of it. Raised for what the number pad's signs and the keys a
     // keyboard of the United States has not write.
-    shortcuts: 6_100,
+    shortcuts: 4_700,
     // Text written so a terminal shows what it is. Raised for text held to a terminal's width, the
     // cut and the wrapping; how many columns a character takes and the clusters are `unicode`'s.
-    shown: 2_600,
+    shown: 1_900,
     // A WebSocket's frames read and written as the Rust crate does, with UTF-8 checked as a text
     // arrives, where a handshake's URL leads, a dial and what a handshake cannot send; a header is
     // judged by `http`'s request, and addresses are `ip`'s. Raised for a handshake and a dial held
@@ -571,7 +602,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for how a value written without quotes is spelt, a number, a date or a time.
     // Raised for the id and the arguments of what each refusal says. Raised for a text of several
     // lines kept over lines in three quotes.
-    toml: 12_200,
+    // Raised for a splice's refusal of the file it takes from.
+    toml: 12_600,
     // A tracer, a meter and a logger with their queues and limits, OTLP written in JSON and in
     // protobuf with gRPC's framing, Prometheus' text, and each attribute through the caller's
     // redactor; W3C Trace Context is `http`'s, the clock and the random bytes are `clock`'s and
@@ -588,12 +620,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // to the nanosecond, its size told by where its first digit stands before it is multiplied a
     // digit at a time, and nanoseconds turned into milliseconds and seconds and written without an
     // exponent.
-    units: 3_300,
+    // Raised for a duration as ISO 8601 writes one, and a decimal one within its bound.
+    units: 3_700,
     // The URL Standard's parser, state for state as the crate's: its twenty states, the hosts of
     // each kind with the IPv4 and IPv6 readers and writer, the percent-encode sets, each part's
     // place in the text, the origin and the id of each refusal. A host past ASCII is read by
     // `idna`, an escape written by `encoding`, and its login redacted through `secret`.
-    url: 8_000,
+    url: 5_600,
     // A bot's title read into its package and its two versions, and a bot's commit message into
     // every package it bumps and which of its text and its metadata block says so, each form as the
     // Rust crate reads it, with what it leaves out counted, the packages only a list or a table
@@ -605,7 +638,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // keys of a set endorsed for a channel, and the signer; an ID token is checked, and a token
     // read, by `openid`, a token and its keys by `crypto`, and signatures made and checked by
     // `crypto-rustcrypto`. Raised for the id and the arguments of each refusal.
-    webhook: 11_500,
+    webhook: 8_800,
     // A relying party's configuration, each setting read as what it is, its options and
     // ceremonies, the client data, the authenticator data and the attestation object checked in
     // the crate's order, each attestation format with a TPM's structures and an Android key's
@@ -624,7 +657,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`. Raised for the id and the arguments of what each refusal says
     // and is explained by.
-    webpush: 3_800,
+    // Raised for the push service an endpoint is at.
+    webpush: 4_000,
     // HTML read as the `xml` crate's HTML reader reads it, near 5,000, the names HTML gives
     // characters, near 13,000, and HtmlEscape; UTF-8 and the refusal are `bytes`' and `lines`'.
     xml: 20_500,
@@ -634,7 +668,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // block that keeps its line ends without adding one to it, and the options, held to their
     // count when they are made. Raised for an item of a sequence added and taken out, with the text
     // held to the old one event for event.
-    yaml: 17_400,
+    // Raised near 1,500 for an edit that writes
+    // sequences, mappings and tagged scalars, puts a key at an index, and makes a collection of a null.
+    yaml: 19_000,
 };
 
 const here = join(import.meta.dirname, '..');
