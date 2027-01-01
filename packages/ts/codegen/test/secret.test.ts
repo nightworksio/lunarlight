@@ -55,6 +55,20 @@ x = "${HIDDEN}"
     return printed('python3', ['-I', '-c', load + use], files);
 }
 
+/** The fields of the vector `secret-depths`, each of which holds a secret at a depth of its own. */
+const DEPTHS = [
+    'bare',
+    'nullable',
+    'list',
+    'map',
+    'tuple',
+    'deep',
+    'object',
+    'union',
+    'option',
+    'named',
+];
+
 /** PHP's classes of the files, an interface before what implements it, and then `use` of them. */
 function php(files: readonly File[], use: string): string {
     const ordered = [...files].sort(
@@ -80,7 +94,7 @@ account = g.Account(name="${SEEN}", api_key=x, all=x, named=x, list_=[x], login=
     level=x, auth=basic, mixed=x, either=x, null=x, pair=("a", x), map={"a": [x]}, nested=nested,
     rest=g.AccountRest(x="${SEEN}", rest={"a": x}))
 key = g.AuthKey(id=x, of=account, rest={"a": x})
-every = [account, key, g.Account(name="a", api_key=x, auth=key), account.login, nested, nested.a]
+every = [account, key, g.Account(name="a", api_key=x, auth=key), account.login, basic, account.rest, nested, nested.a]
 print(repr(every), str(every), f"{every}", "%s" % every)
 `,
     );
@@ -92,11 +106,53 @@ print(repr(every), str(every), f"{every}", "%s" % every)
     const open = python(
         filesOf('python/secret-open'),
         `
-print(repr(g.Account(auth=g.AuthUnrecognised(value={"kind": "new", "p": x}), key=g.AccountKeyUnrecognised(value=x))))
+auth, key = g.AuthUnrecognised(value={"kind": "new", "p": x}), g.AccountKeyUnrecognised(value=x)
+print(repr([auth, key, g.Account(auth=auth, key=key)]))
 `,
     );
     expect(open).toContain('AuthUnrecognised()');
     expect(open).not.toContain(HIDDEN);
+});
+
+test('no refusal of php says what it was handed for a field that holds a secret, at any depth', () => {
+    const files = filesOf('php/secret-depths');
+    const each = DEPTHS.map(
+        (field) => `
+foreach ([$x, 1.5, [$x], [[$x]], (object) ['a' => $x]] as $wrong) {
+    try {
+        new Types\\Depths(...['name' => 'a', '${field}' => $wrong]);
+        echo "${field} taken\\n";
+    } catch (TypeError $error) {
+        echo "${field} refused\\n", $error, print_r($error->getTrace(), true);
+    }
+}
+`,
+    );
+    const said = php(files, each.join(''));
+    expect(said).not.toContain(HIDDEN);
+    for (const field of DEPTHS) {
+        expect(said).toContain(`${field} refused`);
+    }
+});
+
+test('no refusal of python says what it was handed for a field that holds a secret', () => {
+    const fields = JSON.stringify([...DEPTHS, 'no_field']);
+    const said = python(
+        filesOf('python/secret-depths'),
+        `
+import traceback
+for field in ${fields}:
+    for wrong in [x, [x], {"a": x}]:
+        try:
+            print(repr(g.Depths(name="a", **{field: wrong})))
+            g.Depths(**{field: wrong})
+        except TypeError as error:
+            print("refused", error, "".join(traceback.format_exception(error)))
+`,
+    );
+    expect(said).not.toContain(HIDDEN);
+    expect(said).toContain('refused');
+    expect(said).toContain("Depths(name='a')");
 });
 
 test('python makes a class by the defaults of its schema', () => {
@@ -209,10 +265,20 @@ test('a schema that holds a secret has no shapes, and the types that would print
     const schema = {
         $defs: {
             A: { type: 'string', secret: true },
-            B: { properties: { a: { $ref: '#/$defs/A' }, c: { properties: { d: {} }, secret: true } } },
+            B: {
+                properties: {
+                    a: { $ref: '#/$defs/A' },
+                    c: { properties: { d: {} }, secret: true },
+                },
+            },
         },
     };
-    const marked = Schema.readAll('', [['', JSON.stringify(schema)]], new Limits(), 'secret').model();
+    const marked = Schema.readAll(
+        '',
+        [['', JSON.stringify(schema)]],
+        new Limits(),
+        'secret',
+    ).model();
     const named = { php: ['A', 'B', 'BC'], python: ['A', 'B', 'BC'] };
     for (const language of ['php', 'python'] as const) {
         const shapes = new Generator(language, { shapes: true });

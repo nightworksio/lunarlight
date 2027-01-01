@@ -74,7 +74,10 @@ export interface Item {
     readonly body: Body;
     /** Whether it holds a value the schema does not say, as a generator is asked for open types. */
     readonly open?: boolean;
-    /** Whether it is written in place in a secret, so that all it holds is one. */
+    /**
+     * Whether all it holds is a secret: where it is written in place in one, and where it is a value a
+     * union was not generated with and any type holds one, as nothing marks what that value holds.
+     */
     readonly secret?: boolean;
 }
 
@@ -236,13 +239,7 @@ export class Plan {
         const named = asked.shapes
             ? collisions.filter(({ within }) => within === undefined)
             : collisions;
-        return new Plan(
-            planner.items,
-            named,
-            planner.byName,
-            planner.sources,
-            planner.secret,
-        );
+        return new Plan(planner.items, named, planner.byName, planner.sources, planner.secret);
     }
 }
 
@@ -368,7 +365,7 @@ interface Taken {
     readonly doc: string | undefined;
     body: Body;
     open: boolean;
-    readonly secret: boolean;
+    secret: boolean;
 }
 
 /**
@@ -473,6 +470,7 @@ class Planner {
                 `A \`${item.name}\` this type was not generated with, as it came.`,
             );
             this.collisions.length = found;
+            other.secret = this.secret;
             if (body.kind === 'tagged') {
                 item.body = { ...body, other };
             }

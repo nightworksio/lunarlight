@@ -23,7 +23,7 @@ import {
     whole,
 } from './plan.ts';
 import { type Given, given } from './preset.ts';
-import { hides } from './secret.ts';
+import { reaches } from './secret.ts';
 
 const UNSET = [
     'import enum as _enum',
@@ -48,7 +48,7 @@ export function pythonFiles(plan: Plan, shapes = false): File[] {
     const files: File[] = [];
     let unset = false;
     for (const item of plan.items) {
-        const [text, wanted] = written(item, shapes, plan.secret);
+        const [text, wanted] = written(item, shapes);
         unset ||= wanted;
         files.push({ path: `${item.stem}.py`, text });
     }
@@ -81,7 +81,7 @@ function init(plan: Plan, unset: boolean): string {
     return writer.text;
 }
 
-function written(item: Item, shapes: boolean, secret: boolean): [string, boolean] {
+function written(item: Item, shapes: boolean): [string, boolean] {
     const body = new Writer('python');
     const name = item.name;
     let unset = false;
@@ -143,7 +143,7 @@ function written(item: Item, shapes: boolean, secret: boolean): [string, boolean
             body.open(`class ${name}:`);
             documented(body, item);
             body.blank();
-            body.line(unrecognised(shape.tag, shape.known, secret));
+            body.line(unrecognised(shape.tag, shape.known, item.secret === true));
             break;
     }
     const text = body.text;
@@ -210,7 +210,7 @@ function classOf(
     }
     if (fields.rest.kind === 'typed') {
         const value = typed(fields.rest.type);
-        const hidden = item.secret === true || hides(fields.rest.type) ? `, ${HIDDEN}` : '';
+        const hidden = item.secret === true || reaches(fields.rest.type) ? `, ${HIDDEN}` : '';
         const made = `_dataclasses.field(default_factory=dict${hidden}, metadata={"rest": True})`;
         writer.line(`${fields.rest.name}: dict[str, ${value}] = ${made}`);
     }
@@ -247,9 +247,7 @@ function tagLine(
         ...(member === json ? [] : [`metadata=${metadata(json)}`]),
     ];
     const fallback =
-        options.length === 0
-            ? said
-            : `_dataclasses.field(default=${said}, ${options.join(', ')})`;
+        options.length === 0 ? said : `_dataclasses.field(default=${said}, ${options.join(', ')})`;
     return `${member}: _typing.Literal[${said}] = ${fallback}`;
 }
 
@@ -259,15 +257,16 @@ const HIDDEN = 'repr=False';
 /**
  * The member of `field`: one that may be left out defaults to what its schema says, or to `_UNSET`,
  * which tells it apart from a `None` that is written; one the language names otherwise keeps its
- * JSON's name beside it, and one that holds a secret, or whose class is written in place in a
- * `secret`, is no part of what its class prints.
+ * JSON's name beside it, and one that holds a secret anywhere, or whose class is written in place in
+ * a `secret`, is no part of what its class prints: nothing holds the value to its type, so what a
+ * class would leave out of itself may be there as it is.
  */
 function fieldLine(field: Member, secret: boolean): string {
     const said = given(field);
     const unset = !field.required && said === undefined;
     const lead = `${field.name}: ${typed(field.type)}${unset ? ' | _Unset' : ''}`;
     const options = [
-        ...(secret || hides(field.type) ? [HIDDEN] : []),
+        ...(secret || reaches(field.type) ? [HIDDEN] : []),
         ...(field.json === field.name ? [] : [`metadata=${metadata(field.json)}`]),
     ];
     if (said?.kind === 'list' || said?.kind === 'map') {
@@ -361,15 +360,10 @@ function memberName(name: string): boolean {
 }
 
 /**
- * The field of a value whose `tag`, or whose own key where that is not given, is none of `known`.
- * Where a type of the schema holds a `secret`, this may hold one nothing marks, so it is taken for
- * one.
+ * The field of a value whose `tag`, or whose own key where that is not given, is none of `known`. It is
+ * left out of what its class prints where it is a `secret`.
  */
-function unrecognised(
-    tag: string | undefined,
-    known: readonly string[],
-    secret: boolean,
-): string {
+function unrecognised(tag: string | undefined, known: readonly string[], secret: boolean): string {
     const [other, meta] = tag === undefined ? [' | str', ''] : ['', `, "tag": ${quoted(tag)}`];
     const values = known.map((value) => quoted(value)).join(', ');
     const hidden = secret ? `${HIDDEN}, ` : '';
