@@ -1,7 +1,7 @@
 //! The contract: each operation, and the types they read and answer with,
 //! read as one schema of types.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lunarlight_codegen::{Language, objects};
 use lunarlight_http::PathTemplate;
@@ -93,8 +93,9 @@ impl Contract {
     }
 
     /// The contract, which reads the types it takes from here on within
-    /// `limits`, in place of the default ones: how many schemas they are,
-    /// and how much work that is. The other bounds are a document's.
+    /// `limits`, in place of the default ones: how long they are together,
+    /// how many schemas they are and how much work that is. The other bounds
+    /// are a document's.
     #[must_use]
     pub const fn within(mut self, limits: Limits) -> Self {
         self.limits = limits;
@@ -306,29 +307,58 @@ impl Contract {
 
     /// The contract, with each of `types`, by its name and its schema, as
     /// [`taking`](Self::taking) says.
+    ///
+    /// # Errors
+    ///
+    /// Beside those, [`Kind::TooLarge`] at the first type that makes them
+    /// longer together than the contract's limits take, before it is read.
     pub(crate) fn naming<'t>(
         mut self,
         types: impl Iterator<Item = (&'t str, &'t str)>,
         formats: Formats,
     ) -> Result<Self, Error> {
-        let mut new = false;
+        let most = self.limits.most_types();
+        let mut long = self.types.iter().fold(0, |long: usize, (name, schema)| {
+            long.saturating_add(length(name, schema))
+        });
+        let mut new: BTreeMap<&str, &str> = BTreeMap::new();
         for (name, schema) in types {
-            match self.types.iter().find(|(held, _)| held == name) {
-                Some((_, held)) if held != schema => return Err(Error::new(Kind::Conflict, name)),
+            let held = match new.get(name) {
+                Some(held) => Some(*held),
+                None => self.schema_of(name),
+            };
+            match held {
+                Some(held) if held != schema => return Err(Error::new(Kind::Conflict, name)),
                 Some(_) => {}
                 None => {
+                    long = long.saturating_add(length(name, schema));
+                    if long > most {
+                        return Err(Error::new(Kind::TooLarge, ""));
+                    }
                     taken(name, schema)?;
                     formats.hold(name, schema).map_err(Error::unknown)?;
-                    self.types.push((name.to_owned(), schema.to_owned()));
-                    new = true;
+                    new.insert(name, schema);
                 }
             }
         }
-        if new {
+        if !new.is_empty() {
+            let new = new.into_iter();
+            self.types
+                .extend(new.map(|(name, schema)| (name.to_owned(), schema.to_owned())));
             self.types.sort_by(|one, other| one.0.cmp(&other.0));
             self.model = Some(model(&self.types, self.limits)?);
         }
         Ok(self)
+    }
+
+    /// The schema of the type `name`, where the contract holds it, found by
+    /// the order its types are kept in.
+    fn schema_of(&self, name: &str) -> Option<&str> {
+        let at = self
+            .types
+            .binary_search_by(|(held, _)| held.as_str().cmp(name))
+            .ok()?;
+        self.types.get(at).map(|(_, schema)| schema.as_str())
     }
 
     /// The contract without each type `gone` names: one that none of its
@@ -485,6 +515,12 @@ fn taken(name: &str, schema: &str) -> Result<(), Error> {
     Ok(())
 }
 
+/// How many bytes the type `name` of `schema` is of all that a contract
+/// takes.
+pub(crate) const fn length(name: &str, schema: &str) -> usize {
+    name.len().saturating_add(schema.len())
+}
+
 /// The model of `types`, each under its name in the `$defs` of one
 /// document, read within `limits`.
 fn model(types: &[(String, String)], limits: Limits) -> Result<Model, Error> {
@@ -493,7 +529,7 @@ fn model(types: &[(String, String)], limits: Limits) -> Result<Model, Error> {
         .map(|(name, schema)| (name.as_str(), New::Raw(schema)))
         .collect();
     let text = New::Object(vec![("$defs", New::Object(members))]).compact();
-    Schema::read_all("", &[("", &text)], limits.types(text.len()))
+    Schema::read_all("", &[("", &text)], limits.model(text.len()))
         .and_then(|schema| schema.model())
         .map_err(|error| {
             // The types together pass a bound, which is no fault of the one

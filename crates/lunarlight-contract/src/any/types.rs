@@ -5,14 +5,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::Skips;
 use super::skipped::{Reason, Skipped};
-use crate::contract::Contract;
+use crate::contract::{Contract, length};
 use crate::error::{Error, Kind};
 use crate::format::Formats;
 use crate::limits::Limits;
 
 /// How many types are left out for a schema that does not read, each
 /// after the model of every type was read anew, before the document is
-/// refused: what keeps the cost of a document in proportion to its length.
+/// refused. What those rounds read is charged beside what the document's
+/// references lead to, so they cost no more than that bound says.
 pub(super) const ROUNDS: usize = 64;
 
 /// A type a document may give a contract: a component, or the schema of a
@@ -34,7 +35,9 @@ pub(super) struct Candidate {
 /// The contract of the types among `candidates` that read as types, and
 /// their names. A type is left out, and listed in `skips`, where it holds
 /// a reference to no type, where its schema is refused, and where it names
-/// one left out. The contract reads them within `limits`.
+/// one left out. The contract reads them within `limits`: types longer
+/// together than those take are refused in the first round, before any is
+/// read.
 pub(super) fn kept(
     candidates: &[Candidate],
     skips: &mut Skips,
@@ -99,6 +102,14 @@ pub(super) fn kept(
         let skipped = Skipped::with(Reason::Schema, candidate.at.clone(), error);
         skips.add(candidate.position, skipped);
         left.leave(at, skips);
+        // What the next round reads again is charged before it is read.
+        let again = candidates
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| !left.out.contains(at))
+            .map(|(_, candidate)| length(&candidate.name, &candidate.schema));
+        skips.charge(again.fold(0, usize::saturating_add));
+        skips.bounded()?;
     }
 }
 

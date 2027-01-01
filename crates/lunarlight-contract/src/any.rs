@@ -63,7 +63,9 @@
 //! default it is a megabyte, holds 1024 operations and as many webhooks,
 //! and is read where at most 32768 parts are skipped, whose pointers are
 //! 16 megabytes at most, and where the components its references name are
-//! 32 at most, each counted as often as it is named. Each reference is looked up by its name, and
+//! 32 at most, each counted as often as it is named, as are the types read
+//! again once one is left out. Its types are as long together as it may be:
+//! one schema many operations name is a type of each. Each reference is looked up by its name, and
 //! each schema is written once, so a document costs in proportion to its
 //! length and to what its references lead to.
 
@@ -145,7 +147,8 @@ impl Contract {
     /// [`Kind::TooLarge`] where it passes one of the default [`Limits`]: it
     /// is longer than a megabyte, holds more than 1024 operations, 1024
     /// webhooks or 32768 parts to skip, names components of more than 32
-    /// megabytes in all, or has types of more than 10000 schemas; and [`Kind::Schema`] where its schemas do not read
+    /// megabytes in all, or has types of more than a megabyte together or of
+    /// more than 10000 schemas; and [`Kind::Schema`] where its schemas do not read
     /// as types once 64 of them are left out one by one.
     pub fn read_any(openapi: &str) -> Result<(Self, Vec<Skipped>), Error> {
         Self::read_any_within(openapi, Limits::new())
@@ -244,7 +247,8 @@ pub(crate) struct Skips {
     kept: HashSet<(usize, Reason)>,
     /// How many bytes their pointers are.
     pointed: usize,
-    /// How many bytes the components named so far are.
+    /// How many bytes the components named so far are, and the types read
+    /// again since one was left out.
     reached: usize,
     /// Whether the document is past one of these bounds.
     over: bool,
@@ -314,11 +318,16 @@ impl Skips {
     /// Whether the component `node`, which a reference names, is read: not
     /// once the components named are past their limit.
     fn reaches(&mut self, node: Node<'_>) -> bool {
-        self.reached = self.reached.saturating_add(node.span().len());
+        self.charge(node.span().len());
+        !self.over
+    }
+
+    /// Charges `bytes` more that are read again, once for each time they are.
+    fn charge(&mut self, bytes: usize) {
+        self.reached = self.reached.saturating_add(bytes);
         if self.reached > self.limits.most_reached() {
             self.over = true;
         }
-        !self.over
     }
 
     /// Refuses a document that is past a bound.

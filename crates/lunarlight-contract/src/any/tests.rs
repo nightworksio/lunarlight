@@ -1,4 +1,5 @@
 use super::*;
+use crate::contract::length;
 use crate::testing::{everything, notes};
 use crate::{Carrier, Form, Held, Operation};
 
@@ -544,6 +545,115 @@ fn each_bound_of_a_document_is_its_callers() {
             );
         }
     }
+}
+
+/// A document of `count` operations that each answer the one response of an
+/// object written in place, whose description is `long` bytes: a short
+/// document of as many long types as it has operations.
+fn amplified(count: usize, long: usize) -> String {
+    let each: Vec<String> = (0..count)
+        .map(|at| {
+            format!(
+                r##""/p{at}": {{"get": {{"responses": {{"200": {{"$ref": "#/components/responses/One"}}}}}}}}"##
+            )
+        })
+        .collect();
+    let says = "a".repeat(long);
+    let components = format!(
+        r#"{{"responses": {{"One": {{"description": "One.", "content": {{"application/json": {{"schema": {{"type": "object", "description": "{says}"}}}}}}}}}}}}"#
+    );
+    document("3.1.0", &format!("{{{}}}", each.join(",")), &components)
+}
+
+/// How many bytes the types of `contract` are together.
+fn long(contract: &Contract) -> usize {
+    contract
+        .types()
+        .map(|(name, schema)| name.len() + schema.len())
+        .sum()
+}
+
+#[test]
+fn a_short_document_of_many_long_types_is_refused() {
+    let document = amplified(1_000, 8 * 1024);
+    assert!(document.len() < 128 * 1024);
+    // Its references lead to less than is read, and its types are longer.
+    assert!(1_000 * 9 * 1024 < Limits::REACHED);
+    let error = Contract::read_any(&document).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
+    // A document that may be twice as long may have types twice as long.
+    let wider = Limits::new().bytes(Limits::BYTES * 2);
+    let error = Contract::read_any_within(&document, wider).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooLarge);
+}
+
+#[test]
+fn the_types_together_are_as_long_as_the_caller_says() {
+    let document = amplified(4, 64);
+    let (contract, _) = Contract::read_any(&document).unwrap();
+    assert_eq!(contract.types().count(), 4);
+    let together = long(&contract);
+    let just = Limits::new().types(together);
+    assert!(Contract::read_any_within(&document, just).is_ok());
+    let less = Limits::new().types(together - 1);
+    let error = Contract::read_any_within(&document, less).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""));
+
+    // So are those of a document this crate wrote, and those a contract is
+    // given after, beside the ones it holds.
+    let written = contract.openapi("Types", "1");
+    assert!(Contract::read_within(&written, just).is_ok());
+    let error = Contract::read_within(&written, less).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooLarge);
+    let note = crate::Described::new("Note", r#"{"type": "object"}"#);
+    let noted = |limits: Limits| {
+        let contract = contract.clone().within(limits);
+        contract.sending(crate::Delivery::with("noted", &note))
+    };
+    let more = together + length("Note", r#"{"type": "object"}"#);
+    assert!(noted(Limits::new().types(more)).is_ok());
+    let refused = noted(Limits::new().types(more - 1)).unwrap_err();
+    assert_eq!(refused.reason(), Kind::TooLarge);
+}
+
+#[test]
+fn what_is_read_again_once_a_type_is_left_out_is_charged_to_one_bound() {
+    // Two types that do not read, one after the other, beside one that does.
+    let good = r#"{"type":"object"}"#;
+    let bad = r#"{"type":"nope"}"#;
+    let components = format!(r#"{{"schemas": {{"Bad1": {bad}, "Bad2": {bad}, "Good": {good}}}}}"#);
+    let document = document("3.1.0", "{}", &components);
+    let second = length("Bad2", bad) + length("Good", good);
+    let third = length("Good", good);
+    let just = Limits::new().reached(second + third);
+    let (contract, skipped) = Contract::read_any_within(&document, just).unwrap();
+    assert_eq!((contract.types().count(), skipped.len()), (1, 2));
+    for less in [second + third - 1, second, second - 1] {
+        let error = Contract::read_any_within(&document, Limits::new().reached(less)).unwrap_err();
+        assert_eq!((error.reason(), error.at()), (Kind::TooLarge, ""), "{less}");
+    }
+}
+
+/// The dearest document at each of two limits, the second twice the first:
+/// what is allowed twice costs about twice, and not four times. It is timed,
+/// so it is run where it is asked for, and alone.
+#[test]
+#[ignore = "it measures time, which a busy machine does not keep"]
+fn a_document_costs_in_proportion_to_what_is_allowed() {
+    let took = |kibibytes: usize| {
+        // As many operations each time, whose names cost their square, and
+        // types as long together as the limit, but for their last kibibytes.
+        let document = amplified(256, kibibytes * 1024 - 256);
+        let limits = Limits::new().types(256 * kibibytes * 1024);
+        let fastest = (0..5).map(|_| {
+            let began = std::time::Instant::now();
+            assert!(Contract::read_any_within(&document, limits).is_ok());
+            began.elapsed()
+        });
+        fastest.min().unwrap()
+    };
+    let (one, two) = (took(8), took(16));
+    assert!(two < one * 3, "{one:?} and then {two:?}");
 }
 
 #[test]

@@ -190,9 +190,12 @@ Pointer and a reason named in snake case. Nothing is left out unsaid.
   operation out.
 - A document is a megabyte, 128 levels, 1024 operations and 1024 webhooks
   at most, unless its caller says otherwise: `read_any_within` and
-  `read_within` take `Limits`, and only the 128 levels stay. The components its references name are 32 megabytes at most,
-  each counted as often as it is named, so that one long component many
-  operations name is not read past that.
+  `read_within` take `Limits`, and only the 128 levels stay. The types
+  together are as long as the document may be (`Limits::types`), since a
+  schema many operations name is a type of each. The components its
+  references name are 32 megabytes at most, each counted as often as it is
+  named, so that one long component many operations name is not read past
+  that. The types read again once one is left out are counted with them.
 
 `diff` fails a change that breaks a client: an operation removed, a body
 newly read or of another type, an answer gone or of another type, a query
