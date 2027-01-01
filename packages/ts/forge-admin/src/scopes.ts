@@ -26,6 +26,7 @@ import {
 } from '@nightworksio/lunarlight-forge';
 import { checked, refused } from '@nightworksio/lunarlight-forge/family/answer';
 import { malformed } from '@nightworksio/lunarlight-forge/family/read';
+import { trimmed } from '@nightworksio/lunarlight-shared';
 
 import { tokenIn } from './permission.ts';
 
@@ -36,7 +37,7 @@ const SCOPES = 'X-OAuth-Scopes';
 const SCOPE = /^[!#-[\]-~]+$/u;
 
 /** What is not of a scope around one: spaces and tabs. */
-const AROUND = /^[ \t]+|[ \t]+$/gu;
+const AROUND = ' \t';
 
 /**
  * The scopes of a token, where its forge tells them.
@@ -75,10 +76,10 @@ export class TokenScopes {
             return new TokenScopes(undefined);
         }
         const listed = named.join(',');
-        if (listed.replaceAll(AROUND, '') === '') {
+        if (trimmed(listed, AROUND) === '') {
             return new TokenScopes([]);
         }
-        const scopes = listed.split(',').map((scope) => scope.replaceAll(AROUND, ''));
+        const scopes = listed.split(',').map((scope) => trimmed(scope, AROUND));
         if (!scopes.every((scope) => SCOPE.test(scope))) {
             throw malformed(SCOPES);
         }
