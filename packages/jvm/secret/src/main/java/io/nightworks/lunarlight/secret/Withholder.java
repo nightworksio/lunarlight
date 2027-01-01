@@ -205,7 +205,7 @@ public final class Withholder {
         }
         String value = safe.substring(at + 1);
         // A name with nothing after it opens a block.
-        if (Characters.trimmed(value).isEmpty() || isWithheld(value)) {
+        if (isWithheld(value)) {
             return safe;
         }
         String name = Characters.trimmed(safe.substring(0, at));
@@ -277,9 +277,42 @@ public final class Withholder {
         return words;
     }
 
-    /** Whether what stands after a separator is the marker an earlier pass left, or its front. */
+    /**
+     * Whether {@code value} holds nothing left to withhold: it is the marker an earlier pass left, or
+     * nothing at all.
+     *
+     * <p>It is the whole marker and never a front of it: a project words its own, and under a marker
+     * of {@code hidden}, {@code password: hid} holds a password. A marker an excerpt cut short is
+     * written whole again.
+     */
     private boolean isWithheld(String value) {
-        return marker.startsWith(Characters.trimmed(value));
+        String shown = Characters.trimmed(value);
+        return shown.isEmpty() || shown.equals(Characters.trimmed(marker));
+    }
+
+    /**
+     * The words of {@code line}, where the marker is part of one word, white space and all: read
+     * word by word, a marker of several words is withheld in half, and grows on every pass.
+     */
+    private List<String> wordsOf(String line) {
+        String mark = Characters.trimmed(marker);
+        List<String> words = new ArrayList<>();
+        int start = 0;
+        int at = 0;
+        while (at < line.length()) {
+            if (line.startsWith(mark, at)) {
+                at += mark.length();
+                continue;
+            }
+            if (Characters.isWhite(line.charAt(at))) {
+                words.add(line.substring(start, at));
+                start = at + 1;
+            }
+            at++;
+        }
+        words.add(line.substring(start));
+        words.removeIf(String::isEmpty);
+        return words;
     }
 
     private String withoutTokens(String text) {
@@ -574,7 +607,7 @@ public final class Withholder {
     /** A line of prose, with any credential in it withheld, and as it came where none was. */
     private String withheldWithin(String line) {
         List<String> safe = new ArrayList<>();
-        Iterator<String> words = words(line).iterator();
+        Iterator<String> words = wordsOf(line).iterator();
         boolean ended = false;
         while (words.hasNext() && !ended) {
             String word = words.next();
@@ -621,9 +654,7 @@ public final class Withholder {
         for (int at : new int[] {Math.min(colon, equals), Math.max(colon, equals)}) {
             if (at != NONE && SettingNames.isSecret(word.substring(0, at))) {
                 String value = word.substring(at + 1);
-                return value.isEmpty() || isWithheld(value)
-                        ? null
-                        : word.substring(0, at + 1) + marker;
+                return isWithheld(value) ? null : word.substring(0, at + 1) + marker;
             }
         }
         return null;

@@ -194,4 +194,12 @@ class WithholderTest {
             }
         }
     }
+
+    @Test
+    void aFrontOfAProjectsOwnMarkerIsAValue() {
+        Withholder hidden = Withholder.showing("hidden");
+        assertEquals("password: hidden", hidden.withheld("password: hid"));
+        assertEquals("refused: api_key=hidden", hidden.withheld("refused: api_key=h"));
+        assertEquals("password: hidden", hidden.withheld("password: hidden"));
+    }
 }
