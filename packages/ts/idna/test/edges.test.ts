@@ -17,9 +17,9 @@ test('a label ends in no hyphen, as it starts with none', () => {
     expect([read('abc-'), read('-abc'), read('a-bc')]).toEqual(['hyphen', 'hyphen', 'a-bc']);
 });
 
-test('a name is as long as DNS takes without the dot of its root', () => {
+test('a label is as long as DNS takes, and the dot of the root leaves one of no byte', () => {
     const [most, past] = ['a'.repeat(63), 'a'.repeat(64)];
-    expect([read(`${most}.`), read(`${past}.`)]).toEqual([`${most}.`, 'length']);
+    expect([read(most), read(past), read(`${most}.`)]).toEqual([most, 'length', 'length']);
     expect([read(''), read('.'), read('a..b')]).toEqual(['length', 'length', 'length']);
 });
 

@@ -18,7 +18,7 @@ import { Tables } from './table.ts';
  */
 export const MOST_LABEL_CHARACTERS = 4096;
 
-/** The most bytes DNS takes in a label, and in a name without its root's dot. */
+/** The most bytes DNS takes in a label, and in a name. */
 const DNS_LABEL_BYTES = 63;
 const DNS_NAME_BYTES = 253;
 
@@ -55,7 +55,10 @@ export interface Options {
      * joiners, are mapped as IDNA2003 mapped them, and the capital `ẞ` as `ß` is.
      */
     readonly transitionalProcessing: boolean;
-    /** Whether the name in ASCII is held to DNS's lengths: labels of 1 to 63 bytes, names to 253. */
+    /**
+     * Whether the name in ASCII is held to DNS's lengths: labels of 1 to 63 bytes, names to 253. The
+     * dot of its root ends a name in a label of no byte, which is refused.
+     */
     readonly verifyDnsLength: boolean;
 }
 
@@ -226,14 +229,13 @@ function check(tables: Tables, label: readonly number[], options: Options): void
 }
 
 /**
- * Whether a name written in ASCII is of the lengths DNS takes: its root's dot aside, 1 to 253
- * bytes, each label 1 to 63.
+ * Whether a name written in ASCII is of the lengths DNS takes: at most 253 bytes, and each label
+ * 1 to 63, the one after the dot of the root, which holds none, with them.
  */
 function dnsLength(name: string): boolean {
-    const bare = name.endsWith('.') ? name.slice(0, -1) : name;
     return (
-        bare.length <= DNS_NAME_BYTES &&
-        bare.split('.').every((label) => label.length >= 1 && label.length <= DNS_LABEL_BYTES)
+        name.length <= DNS_NAME_BYTES &&
+        name.split('.').every((label) => label.length >= 1 && label.length <= DNS_LABEL_BYTES)
     );
 }
 
