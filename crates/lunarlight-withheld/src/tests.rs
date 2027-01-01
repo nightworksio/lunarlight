@@ -880,6 +880,9 @@ fn a_strict_reading_withholds_what_only_may_be_a_credential() {
         ("/KeyBoard/x", "/KeyBoard/[REDACTED]"),
         ("/to_ken-s/x", "/to_ken-s/[REDACTED]"),
         ("/rsskey/token/x", "/rsskey/token/[REDACTED]"),
+        // What a segment withheld for the one before it may name in its turn is
+        // named by no reading, whichever part of it the word is in.
+        ("/rsskey/a%2Ftokenauth/x", "/rsskey/[REDACTED]/x"),
         (
             "/commit/0123456789abcdef0123456789abcdef01234567",
             "/commit/[REDACTED]",

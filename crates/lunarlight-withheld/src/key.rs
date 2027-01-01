@@ -555,21 +555,36 @@ fn is_words(piece: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        JOINTS, KEY_LENGTH, KEY_PREFIXES, Kinds, SHORTEST, either, grouped, key_pattern, literal,
+        JOINTS, KEY_LENGTH, KEY_PREFIXES, KeyPrefix, Kinds, SHORTEST, either, grouped, key,
+        key_pattern, literal,
     };
 
     #[test]
     fn the_prefixes_stand_in_the_order_of_their_bytes_and_none_twice() {
-        for pair in KEY_PREFIXES.windows(2) {
-            if let [one, two] = pair {
-                assert!(
-                    one.prefix < two.prefix,
-                    "{} before {}",
-                    one.prefix,
-                    two.prefix
-                );
-            }
+        for (one, two) in KEY_PREFIXES.iter().zip(KEY_PREFIXES.iter().skip(1)) {
+            assert!(
+                one.prefix < two.prefix,
+                "{} before {}",
+                one.prefix,
+                two.prefix
+            );
         }
+    }
+
+    #[test]
+    fn a_prefix_has_a_run_after_it_but_where_what_follows_is_said() {
+        let run = key("acme", "ac_", "_-", 24);
+        assert_eq!((run.vendor, run.prefix), ("acme", "ac_"));
+        assert_eq!(run.rest(), "[A-Za-z0-9_-]{24,}");
+        let digits = run.followed_by("[0-9]{9}");
+        assert_eq!(digits.rest(), "[0-9]{9}");
+        assert_eq!(
+            digits,
+            KeyPrefix {
+                follows: Some("[0-9]{9}"),
+                ..run
+            }
+        );
     }
 
     #[test]
