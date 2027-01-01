@@ -450,7 +450,10 @@ mod runner {
         let wait = retry
             .again(input.attempt, draw)
             .map(|wait| u64::try_from(wait.as_millis()).unwrap());
-        Ok(json!({ "wait_ms": wait, "said": retry.said(input.attempt) }))
+        Ok(json!({
+            "wait_ms": wait,
+            "said": retry.still_failing(input.attempt).map(|said| said.to_string()),
+        }))
     }
 
     fn read<T: for<'a> Deserialize<'a>>(input: Json) -> T {
@@ -476,7 +479,7 @@ mod runner {
                     "code": one.problem().code().as_str(),
                     "what": one.problem().what(),
                     "times": one.times(),
-                    "said": one.said(),
+                    "said": one.times_said().map(|said| said.to_string()),
                 })
             });
             Json::from(said.collect::<Vec<_>>())

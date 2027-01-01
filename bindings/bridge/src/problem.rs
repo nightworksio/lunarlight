@@ -423,7 +423,7 @@ pub fn folded(problems: &str) -> Result<String, Failure> {
                 "code": once.problem().code().as_str(),
                 "what": once.problem().what(),
                 "times": once.times(),
-                "said": once.said(),
+                "said": once.times_said().map(|said| said.to_string()),
             })
         })
         .collect();
@@ -516,7 +516,7 @@ pub fn retry(retry: &str) -> Result<String, Failure> {
         .again(given.attempt, draw)
         .map(|wait| u64::try_from(wait.as_millis()).unwrap_or(u64::MAX));
     Ok(written(
-        &json!({ "wait_ms": wait, "said": tries.said(given.attempt) }),
+        &json!({ "wait_ms": wait, "said": tries.still_failing(given.attempt).map(|said| said.to_string()) }),
     ))
 }
 

@@ -64,7 +64,8 @@ impl Retry {
     ///
     /// A `ValueError` where `attempts` is below 0 or past what 32 bits hold.
     pub fn said(&self, attempts: i64) -> Result<Option<String>, PhpException> {
-        Ok(self.0.said(count(attempts, "the attempts made")?))
+        let attempts = count(attempts, "the attempts made")?;
+        Ok(self.0.still_failing(attempts).map(|said| said.to_string()))
     }
 
     /// How a failure reads after `attempts` attempts, `still failing after 3
@@ -75,6 +76,6 @@ impl Retry {
     /// A `ValueError` where `attempts` is below 0 or past what 32 bits hold.
     pub fn still_failing(attempts: i64) -> Result<Option<String>, PhpException> {
         let attempts = count(attempts, "the attempts made")?;
-        Ok(lunarlight_problem::still_failing(attempts))
+        Ok(lunarlight_problem::still_failing(attempts).map(|said| said.to_string()))
     }
 }

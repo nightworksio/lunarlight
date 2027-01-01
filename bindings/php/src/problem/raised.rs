@@ -334,7 +334,7 @@ impl Repeated {
             .map(|one| Self {
                 problem: one.problem().clone(),
                 times: one.times(),
-                said: one.said(),
+                said: one.times_said().map(|said| said.to_string()),
             });
         Ok(folded.collect())
     }
