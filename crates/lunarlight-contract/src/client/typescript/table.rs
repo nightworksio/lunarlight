@@ -87,7 +87,6 @@ impl Table<'_> {
     /// opened as any string.
     fn ty<'s>(&'s self, written: &'s Type) -> New<'s> {
         match written {
-            Type::Any => New::String("any"),
             Type::Null => New::String("null"),
             Type::Boolean => New::String("boolean"),
             Type::Integer(_) => New::String("integer"),
@@ -111,8 +110,8 @@ impl Table<'_> {
             Type::Nullable(inner) => one("nullable", self.ty(inner)),
             Type::Named(name) => one("ref", New::String(name)),
             Type::Inline(inline) => one("shape", self.shape(inline)),
-            // A type the model reads and the client does not know holds any
-            // value.
+            // Any value, which a type the model reads and the client does not
+            // know holds too.
             _ => New::String("any"),
         }
     }
@@ -121,13 +120,12 @@ impl Table<'_> {
 /// `value` as JSON writes it.
 fn constant(value: &Constant) -> New<'_> {
     match value {
-        Constant::Null => New::Null,
         Constant::Bool(value) => New::Bool(*value),
         // Read from the schema's JSON, so written as JSON already.
         Constant::Number(written) => New::Raw(written),
         Constant::String(text) => New::String(text),
-        // A constant of a kind the client does not know is written as
-        // nothing.
+        // Nothing, which a constant of a kind the client does not know is
+        // written as too.
         _ => New::Null,
     }
 }
