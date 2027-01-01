@@ -296,4 +296,5 @@ test('a recording replaces a file only where the exchanges differ', () => {
     const failed = { ...one, answer: 'broken' as const };
     expect(sameExchange(failed, failed)).toBe(true);
     expect(sameExchange(failed, { ...one, answer: 'refused' })).toBe(false);
+    expect(sameExchange(failed, { ...failed, unconnected: 'untrusted' })).toBe(false);
 });

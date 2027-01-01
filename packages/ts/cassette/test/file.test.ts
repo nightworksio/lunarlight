@@ -219,6 +219,12 @@ test('a body is written as text, in Base64, or as why it is left out', () => {
     const failed = new Cassette([{ request: asked('https://a.example/'), answer: 'timed_out' }]);
     expect(failed.toJson()).toContain('"failure": "timed_out"\n');
     expect(Cassette.fromJson(failed.toJson()).exchanges[0]?.answer).toBe('timed_out');
+    const bare = asked('https://a.example/');
+    const beside = new Cassette([
+        { request: bare, answer: 'broken', unconnected: 'untrusted' },
+        { request: bare, answer: 'unconnected', unconnected: 'untrusted' },
+    ]);
+    expect(beside.toJson().match(/"unconnected": "untrusted"\n/gu)).toHaveLength(1);
     expect(Object.isFrozen(cassette.exchanges)).toBe(true);
 });
 

@@ -1,6 +1,6 @@
 import { trimmedEnd } from '@nightworksio/lunarlight-shared';
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
-import { malformed } from '@nightworksio/lunarlight-http';
+import { UNCONNECTED, type Unconnected, malformed } from '@nightworksio/lunarlight-http';
 import { messageOf } from '@nightworksio/lunarlight-said';
 import { type Secret, inspectedAs, withoutSecrets } from '@nightworksio/lunarlight-secret';
 
@@ -123,7 +123,7 @@ export class Recorder {
             // empty.
             const failed = failure(error);
             if (failed !== undefined) {
-                this.#exchanges[index] = this.#exchange(asked, failed, began);
+                this.#exchanges[index] = this.#exchange(asked, failed, began, unmade(error));
             }
             throw error;
         }
@@ -131,7 +131,12 @@ export class Recorder {
         return response;
     };
 
-    #exchange(request: Asked, answer: Answered | Failure, began: Date): Exchange {
+    #exchange(
+        request: Asked,
+        answer: Answered | Failure,
+        began: Date,
+        unconnected?: Unconnected,
+    ): Exchange {
         const took = this.#clock.now().getTime() - began.getTime();
         let latencyMs: number | undefined;
         if (this.#timing) {
@@ -139,7 +144,7 @@ export class Recorder {
             // holds took the longest it holds.
             latencyMs = Number.isNaN(took) ? 0 : Math.min(Math.max(took, 0), LONGEST);
         }
-        return { request, answer, latencyMs };
+        return { request, answer, unconnected, latencyMs };
     }
 
     /**
@@ -206,4 +211,10 @@ function failure(error: unknown): Failure | undefined {
     return (
         FAILURES.find((one) => one === kind) ?? (name === 'TimeoutError' ? 'timed_out' : 'broken')
     );
+}
+
+/** Why no connection was made, where `error` says so, as the http package's `HttpError` does. */
+function unmade(error: unknown): Unconnected | undefined {
+    const { unconnected } = (error ?? {}) as { unconnected?: unknown };
+    return UNCONNECTED.find((one) => one === unconnected);
 }

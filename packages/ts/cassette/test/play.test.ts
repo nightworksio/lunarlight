@@ -154,6 +154,28 @@ test('a name and a time are written where that was asked for', async () => {
     expect(longer.cassette().exchanges[0]?.request.url).toBe(`${NOTES}?[REDACTED:LONG]`);
 });
 
+test('why no connection was made is recorded and played back', async () => {
+    for (const [why, kept] of [
+        ['timed_out', 'timed_out'],
+        ['untrusted', 'untrusted'],
+        ['other', undefined],
+        ['unresolved', undefined],
+    ] as const) {
+        const down = Object.assign(new Error('down'), { kind: 'unconnected', unconnected: why });
+        const recorder = new Recorder(scripted(down), stopped());
+        await expect(recorder.fetch(NOTES)).rejects.toBe(down);
+        const made = recorder.cassette();
+        expect(made.exchanges[0]?.unconnected, why).toBe(kept);
+        expect(made.toJson().includes('"unconnected": '), why).toBe(kept !== undefined);
+        const played = new Replay(made).fetch(NOTES);
+        await expect(played).rejects.toMatchObject({
+            kind: 'unconnected',
+            unconnected: kept ?? 'other',
+        });
+    }
+    expect(new Unanswered('broken', 'cut off').unconnected).toBeUndefined();
+});
+
 test('a time that goes back is none, and one past what 32 bits hold the longest', async () => {
     for (const [step, latency] of [
         [-5, 0],

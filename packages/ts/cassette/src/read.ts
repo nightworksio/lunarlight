@@ -1,6 +1,6 @@
 import { counts, jsonMembers, longerThan, lower, utf8 } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
-import { hasLogin, malformed } from '@nightworksio/lunarlight-http';
+import { UNCONNECTED, hasLogin, malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
 import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
@@ -13,6 +13,7 @@ import {
     type Failure,
     type Header,
     type Recording,
+    why,
 } from './cassette.ts';
 import * as messages from './messages.ts';
 import { parsed } from './parse.ts';
@@ -318,7 +319,13 @@ function exchange(at: At): Exchange {
     const asked = request.field('method').text('method', method);
     const url = request.field('url').text('url', (one) => (isAddress(one) ? one : undefined));
     const latency = at.optional('latency_ms')?.number('milliseconds', 0xff_ff_ff_ff);
-    return { request: new Asked(asked, url, headers, body), answer, latencyMs: latency };
+    // The format gains reasons as the http package does, and a reader that refused one it does not
+    // know would refuse a file of its own version, so such a one is passed over, as a field it does
+    // not know is. Beside any other answer it says nothing.
+    const said = at.optional('unconnected')?.value;
+    const unconnected = UNCONNECTED.find((one) => one === said);
+    const made = { request: new Asked(asked, url, headers, body), answer, unconnected };
+    return { ...made, unconnected: why(made), latencyMs: latency };
 }
 
 function answered(response: At): Answered {
