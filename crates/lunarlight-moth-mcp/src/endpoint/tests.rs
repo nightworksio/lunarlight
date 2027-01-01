@@ -5,9 +5,9 @@ use http::{Request, StatusCode};
 use lunarlight_log::Line;
 use lunarlight_mcp::typed::{About, Input, McpError, Structured};
 use lunarlight_mcp::{Info, Limits};
-use lunarlight_moth::{App, Connection, Fails, Hold, RateLimits, StartError, TestHost, Unheld};
+use lunarlight_moth::{App, Fails, Hold, RateLimits, StartError, TestHost, Unheld};
 use lunarlight_store::{Limit, Limiter, Rate};
-use lunarlight_testkit::{FakeKv, StoppedClock, StoppedTimer, answered};
+use lunarlight_testkit::{FakeKv, StoppedClock, answered};
 
 use super::*;
 use crate::testing::{City, Forecast};
@@ -423,17 +423,9 @@ fn each_call_of_a_post_is_counted_by_the_rate_limit_and_none_past_it_is_made() {
 
 /// The events `host` answers `request` with, as they are written.
 fn streamed(host: &TestHost<(), lunarlight_moth::Held>, request: Request<Vec<u8>>) -> String {
-    let mut response = answered(host.answer(request)).unwrap();
+    let response = answered(host.answer(request)).unwrap();
     assert_eq!(response.status(), 200);
-    let Some(Connection::Events(events)) = Connection::taken(&mut response) else {
-        panic!("no stream");
-    };
-    let mut writing = events.writing(StoppedTimer::default());
-    let mut wrote = String::new();
-    while let Some(piece) = answered(writing.piece()).unwrap() {
-        wrote.push_str(std::str::from_utf8(&piece).unwrap());
-    }
-    wrote
+    String::from_utf8(response.into_body()).unwrap()
 }
 
 #[test]
