@@ -4,7 +4,7 @@ use lunarlight_said::Says as _;
 
 use super::*;
 
-const KINDS: [(Kind, &str); 29] = [
+const KINDS: [(Kind, &str); 31] = [
     (Kind::TrustedRoot, "trusted_root"),
     (Kind::Rule, "rule"),
     (Kind::Bundle, "bundle"),
@@ -12,6 +12,7 @@ const KINDS: [(Kind, &str); 29] = [
     (Kind::NoCertificate, "no_certificate"),
     (Kind::Certificate, "certificate"),
     (Kind::Content, "content"),
+    (Kind::Version, "version"),
     (Kind::NoEntry, "no_entry"),
     (Kind::Timestamp, "timestamp"),
     (Kind::Log, "log"),
@@ -28,6 +29,7 @@ const KINDS: [(Kind, &str); 29] = [
     (Kind::Subject, "subject"),
     (Kind::Claim, "claim"),
     (Kind::Entry, "entry"),
+    (Kind::EntryKind, "entry_kind"),
     (Kind::Signature, "signature"),
     (Kind::Digest, "digest"),
     (Kind::PayloadType, "payload_type"),
@@ -47,6 +49,7 @@ fn each_kind_has_a_name_and_a_sentence_of_its_own() {
             assert_eq!(error.to_string(), kind.to_string());
             assert_eq!(error.said().id(), format!("sigstore.kind.{name}"));
             assert!(error.source().is_none(), "{name}");
+            assert_eq!(error.identity(), None, "{name}");
             error.to_string()
         })
         .collect();

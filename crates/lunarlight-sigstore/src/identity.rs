@@ -276,22 +276,18 @@ impl Expected {
     }
 
     /// That `identity` is the one expected.
-    pub(crate) fn hold(&self, identity: &Identity) -> Result<(), Error> {
+    pub(crate) fn hold(&self, identity: &Identity) -> Result<(), Kind> {
         if !self.issuer.takes(identity.issuer()) {
-            return Err(Kind::Issuer.into());
+            return Err(Kind::Issuer);
         }
         if !self.subject.takes(identity.subject()) {
-            return Err(Kind::Subject.into());
+            return Err(Kind::Subject);
         }
         let claimed = self
             .claims
             .iter()
             .all(|(claim, rule)| identity.claim(*claim).is_some_and(|text| rule.takes(text)));
-        if claimed {
-            Ok(())
-        } else {
-            Err(Kind::Claim.into())
-        }
+        if claimed { Ok(()) } else { Err(Kind::Claim) }
     }
 }
 

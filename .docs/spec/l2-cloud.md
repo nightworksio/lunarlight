@@ -336,6 +336,13 @@ registries images and packages are published to; the others are in
 - A private instance is checked `without_a_log` and
   `without_certificate_transparency`, each said by name. An entry that is
   there is checked all the same.
+- Everything read counts by default. A caller takes less by name:
+  `Check::timed_by` (`TimeSource`), `entered_as` (`EntryKind`) and
+  `written_as` (`BundleVersion`, cosign's annotations among them). A time
+  that does not count is checked all the same.
+- A refused issuer, subject or claim gives the identity found,
+  `Error::identity`, and only where the signature holds in all else: a
+  certificate is public, and proves nothing beside another's signature.
 - `Check::message` is over bytes, `Check::statement` over a DSSE envelope
   whose in-toto subjects hold the `Artifact`, and `Check::image` over
   cosign's simple signing. `Statement::provenance` reads SLSA 0.2 and 1.

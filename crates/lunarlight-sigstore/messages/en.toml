@@ -32,6 +32,10 @@ message = "the signing certificate cannot be read"
 note = "A bundle is the file a signature travels in. It signs a file itself, or a statement about one."
 message = "the bundle signs another form of content than was asked for"
 
+[kind.version]
+note = "A bundle is the file a signature travels in. Whoever checks it chose the versions that count."
+message = "the bundle came as a version that does not count here"
+
 [kind.no_entry]
 note = "A transparency log is a public list every signature is entered in."
 message = "the signature is in no transparency log"
@@ -95,6 +99,10 @@ message = "the certificate says something else of the identity than expected"
 [kind.entry]
 note = "The log is a public list every signature is entered in."
 message = "the log's entry is not of this signature"
+
+[kind.entry_kind]
+note = "The log is a public list every signature is entered in. Whoever checks it chose the kinds of entry that count."
+message = "the log's entry is of a kind that does not count here"
 
 [kind.signature]
 note = "It is said of a signature that is not that of the content and the key."
@@ -201,6 +209,14 @@ message = "Something else was signed than what was asked about."
 [explained.content.todo]
 note = "An attestation is a signed statement about a file."
 message = "Ask for the signature of the file, or for the attestation, whichever it is."
+
+[explained.uncounted.what]
+note = "The signature is that of a program or a file."
+message = "The signature is of a form that does not count here."
+
+[explained.uncounted.todo]
+note = "Whoever checks the signature chose the forms that count."
+message = "Have it signed again in a form that counts, or let this one count too."
 
 [explained.unverifiable.what]
 note = "The signature is that of a program or a file."

@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 use crate::bundle::{Content, MOST_BUNDLE_BYTES};
 use crate::checkpoint::{MOST_PROOF_HASHES, checkpoint, proven};
+use crate::counted::EntryKind;
 use crate::error::{Error, Kind};
 use crate::read::{self, Int, bytes, hash_named, hash_of};
 use crate::root::{Log, TrustedRoot};
@@ -178,19 +179,15 @@ impl Entry {
         Timestamp::from_second(at).map_err(|_| refused())
     }
 
-    /// Whether it is of `content` as `certificate` signed it, `message`
-    /// being the bytes the signature is over.
-    pub(crate) fn is_of(
+    /// The kind it is of, where it is of `content` as `certificate` signed
+    /// it, `message` being the bytes the signature is over: nothing where a
+    /// part of it is not that of `content`'s.
+    pub(crate) fn of_signature(
         &self,
         content: &Content,
         certificate: &Certificate,
         message: &[u8],
-    ) -> bool {
-        self.told(content, certificate, message).is_some()
-    }
-
-    /// Nothing where a part of it is not that of `content`'s.
-    fn told(&self, content: &Content, certificate: &Certificate, message: &[u8]) -> Option<()> {
+    ) -> Option<EntryKind> {
         let body: Value = read::json(&self.body, MOST_BUNDLE_BYTES)?;
         let body = Body(&body);
         let (kind, version) = (body.text("/kind")?, body.text("/apiVersion")?);
@@ -200,6 +197,7 @@ impl Entry {
         }
         let told = match (kind, version, content) {
             ("hashedrekord", "0.0.1", Content::Message { .. }) => Told {
+                kind: EntryKind::HashedRekordV1,
                 hash: hash_named(body.text("/spec/data/hash/algorithm")?)?,
                 digest: decode_hex(body.text("/spec/data/hash/value")?)?,
                 over: message,
@@ -207,6 +205,7 @@ impl Entry {
                 certificate: body.pem("/spec/signature/publicKey/content")?,
             },
             ("hashedrekord", "0.0.2", _) => Told {
+                kind: EntryKind::HashedRekordV2,
                 hash: hash_of(body.text("/spec/hashedRekordV002/data/algorithm")?)?,
                 digest: body.bytes("/spec/hashedRekordV002/data/digest")?,
                 over: message,
@@ -217,6 +216,7 @@ impl Entry {
             ("dsse", "0.0.1", Content::Envelope { payload, .. }) => {
                 body.one("/spec/signatures")?;
                 Told {
+                    kind: EntryKind::Dsse,
                     hash: hash_named(body.text("/spec/payloadHash/algorithm")?)?,
                     digest: decode_hex(body.text("/spec/payloadHash/value")?)?,
                     over: payload,
@@ -232,6 +232,7 @@ impl Entry {
                 // The log wrote the envelope's base64 in base64 again.
                 let signature = body.bytes("/spec/content/envelope/signatures/0/sig")?;
                 Told {
+                    kind: EntryKind::Intoto,
                     hash: hash_named(body.text("/spec/content/payloadHash/algorithm")?)?,
                     digest: decode_hex(body.text("/spec/content/payloadHash/value")?)?,
                     over: payload,
@@ -244,12 +245,13 @@ impl Entry {
         let same = told.hash.digest(told.over) == told.digest
             && told.signature == content.signature()
             && told.certificate == certificate.der();
-        same.then_some(())
+        same.then_some(told.kind)
     }
 }
 
 /// What an entry's body says it is of.
 struct Told<'a> {
+    kind: EntryKind,
     hash: Hash,
     digest: Vec<u8>,
     /// What the digest is to be of.

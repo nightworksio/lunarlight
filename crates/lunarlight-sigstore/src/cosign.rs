@@ -12,6 +12,7 @@ use lunarlight_encoding::{decode_base64, decode_hex};
 use serde::Deserialize;
 
 use crate::bundle::{Bundle, Content, MOST_BUNDLE_BYTES, WrittenEnvelope};
+use crate::counted::BundleVersion;
 use crate::entry::{Entry, certificate_of};
 use crate::error::{Error, Kind};
 use crate::read;
@@ -142,7 +143,13 @@ fn annotated(annotations: &BTreeMap<String, String>, content: Content) -> Result
         None => Vec::new(),
         Some(written) => vec![timestamp(written).ok_or(Kind::Bundle)?],
     };
-    Bundle::with(&certificate, content, entries, stamps)
+    Bundle::with(
+        BundleVersion::Annotations,
+        &certificate,
+        content,
+        entries,
+        stamps,
+    )
 }
 
 /// The log's entry `written` writes, which comes with a promise and never

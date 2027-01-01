@@ -83,7 +83,7 @@ fn an_identity_is_held_to_its_issuer_its_name_and_each_claim() {
 
     let expected =
         |issuer: &str, subject: &str| Expected::new(Rule::exactly(issuer), Rule::exactly(subject));
-    let held = |expected: &Expected| expected.hold(&identity).map_err(|error| error.reason());
+    let held = |expected: &Expected| expected.hold(&identity);
     let right = expected("issuer", "subject");
     assert_eq!(held(&right), Ok(()));
     assert_eq!(held(&expected("other", "subject")), Err(Kind::Issuer));

@@ -57,6 +57,11 @@ impl Explain for Error {
                 messages::explained_untrusted(),
                 messages::explained_unverifiable_todo(),
             ),
+            Kind::Version | Kind::EntryKind => (
+                messages::explained_uncounted_what(),
+                messages::explained_untrusted(),
+                messages::explained_uncounted_todo(),
+            ),
             _ => (
                 messages::explained_other_what(),
                 messages::explained_untrusted(),
@@ -91,6 +96,8 @@ mod tests {
             (Kind::Ahead, "It was signed later"),
             (Kind::Content, "Something else was signed"),
             (Kind::Unverifiable, "The signature could not"),
+            (Kind::Version, "The signature is of a form"),
+            (Kind::EntryKind, "The signature is of a form"),
             (Kind::Signature, "The signature is not of"),
         ] {
             let error = Error::from(kind);
