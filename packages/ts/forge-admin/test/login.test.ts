@@ -7,7 +7,14 @@ import { kindOf } from '../../forge/test/thrown.ts';
 import { headerIn } from '../../http/src/index.ts';
 import { Secret } from '../../secret/src/index.ts';
 import { driven } from '../../tools/flows.ts';
-import { type Login, MOST_DISPLAY_NAME, MOST_LOGIN, login } from '../src/index.ts';
+import {
+    type Login,
+    MOST_DISPLAY_NAME,
+    MOST_LOGIN,
+    account,
+    accountById,
+    login,
+} from '../src/index.ts';
 import { urls } from './answer.ts';
 
 /** An account, as GitHub and Forgejo answer the token's own. */
@@ -99,5 +106,35 @@ describe("a token's login", () => {
         );
         expect(read(found)).toEqual([583_231, 'octocat', 'The Octocat']);
         expect(answers).toEqual([]);
+    });
+});
+
+describe('an account asked for', () => {
+    const answered = (status: number, body: string) => () =>
+        Promise.resolve({ status, headers: [], body });
+
+    test('is the one asked for among those a search lists, and never another', async () => {
+        const others = '[{"id": 1, "username": "root"}, {"id": 7, "username": "ANA"}]';
+        const gitlab = Api.gitlab();
+        expect((await account(gitlab, 'ana').run(answered(200, others)))?.id()).toBe(7);
+        expect(await account(gitlab, 'eve').run(answered(200, others))).toBeUndefined();
+        const all = '{"data": [{"id": 1, "login": "root"}, {"id": 7, "login": "ana"}]}';
+        const forgejo = Api.codeberg();
+        expect((await accountById(forgejo, 7).run(answered(200, all)))?.login()).toBe('ana');
+        expect(await accountById(forgejo, 2).run(answered(200, all))).toBeUndefined();
+    });
+
+    test('is nothing where there is none, and refused as the forge refuses it', async () => {
+        for (const api of [Api.github(), Api.gitlab(), Api.codeberg()]) {
+            expect(await account(api, 'ana').run(answered(404, '{}'))).toBeUndefined();
+            expect(await accountById(api, 7).run(answered(404, '{}'))).toBeUndefined();
+            await expect(account(api, 'ana').run(answered(403, '{}'))).rejects.toMatchObject({
+                kind: 'forbidden',
+            });
+            for (const bad of ['', '..', 'a/b']) {
+                expect(kindOf(() => account(api, bad))).toBe('bad_name');
+            }
+            expect(kindOf(() => accountById(api, -1))).toBe('bad_name');
+        }
     });
 });

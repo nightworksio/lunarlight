@@ -381,12 +381,18 @@ function granular(found: Members): GranularScope {
     };
 }
 
+/** The token `body` holds, as a {@link Get} reads one. */
+function token(_: Forge, body: string): TokenInfo {
+    return tokenIn(body);
+}
+
 /**
  * The token `body` holds.
  *
  * @throws {ForgeError} `malformed` where it is no token, or the day it expires is not one
+ * @internal
  */
-function token(_: Forge, body: string): TokenInfo {
+export function tokenIn(body: string): TokenInfo {
     const found = members(root(body));
     const expires = maybeText(found, 'expires_at');
     const scoped = maybe(found, 'granular_scopes');
