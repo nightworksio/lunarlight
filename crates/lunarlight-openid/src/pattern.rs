@@ -18,7 +18,7 @@ use lunarlight_glob::{Glob, Options};
 /// parts as each other wherever they match. The glob matches in time in
 /// proportion to the two lengths multiplied, whatever the pattern holds: a
 /// run of stars costs no more than one. A pattern longer than a glob may
-/// be, [`lunarlight_glob::MOST_BYTES`], matches no claim, so a rule that
+/// be, [`lunarlight_glob::BYTES`], matches no claim, so a rule that
 /// cannot be read lets nothing through.
 pub(crate) fn matches(pattern: &str, claim: &str) -> bool {
     Glob::with(pattern, Options::new().deep(false)).is_ok_and(|glob| glob.matches(claim))
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn a_pattern_longer_than_is_read_matches_nothing() {
-        let longest = "*".repeat(lunarlight_glob::MOST_BYTES);
+        let longest = "*".repeat(lunarlight_glob::BYTES);
         assert!(matches(&longest, "anything"));
         assert!(!matches(&format!("{longest}*"), "anything"));
     }

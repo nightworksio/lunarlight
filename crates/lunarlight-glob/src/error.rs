@@ -14,7 +14,7 @@ use crate::messages;
 #[non_exhaustive]
 pub enum Error {
     /// The glob is longer than its [`Limits`](crate::Limits) take,
-    /// [`MOST_BYTES`](crate::MOST_BYTES) unless the caller says otherwise.
+    /// [`BYTES`](crate::BYTES) unless the caller says otherwise.
     TooLong {
         /// How long the glob is, in bytes.
         length: usize,

@@ -10,20 +10,20 @@ use class::Class;
 /// say otherwise: the longest path Linux takes. A glob is written by a
 /// person, in a configuration, and one this long is not naming paths any
 /// more.
-pub const MOST_BYTES: usize = 4096;
+pub const BYTES: usize = 4096;
 
 /// The largest product of two globs' lengths, each in bytes and one more,
 /// that [`Glob::overlaps`] works out, unless the caller's [`Limits`] say
-/// otherwise: that of two globs of [`MOST_BYTES`] each, so that any two
+/// otherwise: that of two globs of [`BYTES`] each, so that any two
 /// globs the reader's own limits take are compared exactly.
-pub const MOST_PRODUCT: usize = 16_785_409;
+pub const PRODUCT: usize = 16_785_409;
 
 /// The most bytes a named slot takes of a path, unless the caller's
 /// [`Limits`] say otherwise: the longest name most file systems give a file,
 /// as a slot is part of one segment. The predicate a caller asks of a slot
 /// is asked of every text it may take, so the bound keeps that to a number
 /// for each character of the path.
-pub const MOST_SLOT: usize = 255;
+pub const SLOT: usize = 255;
 
 /// What stands for any run of characters within one segment.
 const STAR: char = '*';
@@ -74,16 +74,16 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// The reader's own limits: a glob of at most [`MOST_BYTES`], compared
+    /// The reader's own limits: a glob of at most [`BYTES`], compared
     /// with another where the product of their lengths, each one more, is
-    /// at most [`MOST_PRODUCT`], whose named slots take at most
-    /// [`MOST_SLOT`] bytes each.
+    /// at most [`PRODUCT`], whose named slots take at most
+    /// [`SLOT`] bytes each.
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            bytes: MOST_BYTES,
-            product: MOST_PRODUCT,
-            slot: MOST_SLOT,
+            bytes: BYTES,
+            product: PRODUCT,
+            slot: SLOT,
         }
     }
 
@@ -520,7 +520,7 @@ fn segment(
 ///
 /// Any other run of stars, `a**` or `***`, is one `*`.
 ///
-/// A glob holds at most [`MOST_BYTES`], unless its [`Limits`] say
+/// A glob holds at most [`BYTES`], unless its [`Limits`] say
 /// otherwise. Matching never backtracks: it walks
 /// the path once, keeping every place in the glob the path so far can have
 /// reached, so it takes time in proportion to the glob's length times the
@@ -559,7 +559,7 @@ impl Glob {
     ///
     /// # Errors
     ///
-    /// [`Error::TooLong`] where it is longer than [`MOST_BYTES`].
+    /// [`Error::TooLong`] where it is longer than [`BYTES`].
     pub fn new(text: &str) -> Result<Self, Error> {
         Self::with(text, Options::new())
     }

@@ -61,7 +61,7 @@ fn a_pattern_that_holds_nobody_to_anything_is_refused() {
     for pattern in ["", "*", "**", "*/*", "?*", "/"] {
         assert_eq!(refused(pattern), Kind::Rule, "{pattern}");
     }
-    let long = "a".repeat(lunarlight_glob::MOST_BYTES + 1);
+    let long = "a".repeat(lunarlight_glob::BYTES + 1);
     assert_eq!(refused(&long), Kind::Rule);
     assert!(Rule::like(&long[1..]).is_ok());
 }
