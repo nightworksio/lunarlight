@@ -285,8 +285,11 @@ namespace Lunarlight\Http {
         /**
          * A jar told the time by `clock`, a `Lunarlight\Clock\Clock` or a PSR-20 `ClockInterface`,
          * or PHP's own where it is left out, keeping cookies by `scope`, at most `perKey` for one
-         * origin and `total` in all, and refusing a `Domain` that is one of `publicSuffixes` or
-         * has one label.
+         * origin and `total` in all, and refusing a `Domain` that has one label or that the rules
+         * make a public suffix: those of the Public Suffix List the extension carries where
+         * `publicSuffixList` is true, and `publicSuffixes`, each a line of the list as its file
+         * writes it. A jar that keeps cookies by host takes the list: without it a `Domain` of
+         * `co.uk` is sent to every site under `co.uk`.
          *
          * @param list<string>|null $publicSuffixes
          * @throws TypeError where `clock` is no clock or a suffix no text, and a ValueError where a
@@ -298,6 +301,7 @@ namespace Lunarlight\Http {
             int $perKey = Jar::PER_KEY,
             int $total = Jar::TOTAL,
             ?array $publicSuffixes = null,
+            bool $publicSuffixList = false,
         ) {
         }
 
