@@ -3,7 +3,9 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{
+    Headers, Http, HttpError, Method, Request, Response, Streamed, StreamedHttp, UnansweredKind,
+};
 use lunarlight_secret::SecretText;
 
 use crate::StoppedTimer;
@@ -232,6 +234,13 @@ impl Http for ScriptedHttp {
     }
 }
 
+/// Each answer as it is scripted, its body in one piece.
+impl StreamedHttp for ScriptedHttp {
+    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
+        self.send(request).await.map(Streamed::from)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
@@ -422,6 +431,23 @@ mod tests {
         let raced = finished(timer.run(first(http.send(get(NOTES)), deadline)));
         assert_eq!(raced, Some(Ok(answer("[]"))), "the answer came first");
         assert_eq!(clock.now().as_second(), 50);
+        assert_eq!(http.finish(), Ok(()));
+    }
+
+    #[test]
+    fn an_answer_is_streamed_as_it_is_scripted() {
+        let http = ScriptedHttp::default()
+            .answering(Method::Get, NOTES, answer("[1]"))
+            .answering(Method::Get, NOTES, answer("[1]"))
+            .unreached(Method::Get, NOTES);
+        let mut streamed = finished(http.stream(get(NOTES))).unwrap();
+        assert_eq!(streamed.head().status, 200);
+        assert_eq!(finished(streamed.piece()), Ok(Some(b"[1]".to_vec())));
+        assert_eq!(finished(streamed.piece()), Ok(None));
+        let mut long = finished(http.stream(get(NOTES).at_most(2))).unwrap();
+        assert_eq!(finished(long.piece()).unwrap_err().kind(), "too_long");
+        let failed = finished(http.stream(get(NOTES))).unwrap_err();
+        assert_eq!(failed.unanswered(), UnansweredKind::Unconnected);
         assert_eq!(http.finish(), Ok(()));
     }
 

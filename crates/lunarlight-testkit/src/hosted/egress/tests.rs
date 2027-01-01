@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 use std::task::Poll;
 
-use lunarlight_http::{Headers, UnansweredKind};
+use lunarlight_http::{BodyPieces, Headers, Streamed, UnansweredKind};
 use lunarlight_port::poll_once;
 
 use super::*;
@@ -211,4 +211,113 @@ fn a_client_that_cannot_be_made_is_the_suite_s_answer() {
     };
     let said = poll_once(egress_conformance(client, SERVICE, HeaderBytes::Latin1));
     assert_eq!(said, Poll::Ready(Unkept::SpecialUse.to_string()));
+}
+
+impl StreamedHttp for Unlike {
+    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
+        self.send(request).await.map(Streamed::from)
+    }
+}
+
+/// What the suite of streamed bodies says of a client that answers as
+/// `made` does.
+fn streamed<H: StreamedHttp>(made: impl Fn(Policy) -> Result<H, Unkept>) -> Vec<String> {
+    let said = poll_once(streamed_conformance(made, SERVICE, HeaderBytes::Latin1));
+    let Poll::Ready(said) = said else {
+        panic!("the suite waited for a host that answers at once");
+    };
+    said.lines().map(str::to_owned).collect()
+}
+
+#[test]
+fn a_streamed_body_is_held_to_the_suite_of_whole_ones_and_to_arriving() {
+    let (whole, _) = ran(HeaderBytes::Latin1);
+    let said = streamed(|_| Ok(Unlike { listens: false }));
+    let (held, arriving) = said.split_at(said.len() - 3);
+    assert_eq!(held, whole.lines().collect::<Vec<_>>());
+    // Each is a body of one piece, whatever the service would have sent.
+    let length = "unlike GET None".len();
+    let handed = format!("a body handed over as it arrives: ({length}, \"{length} ended\")");
+    assert_eq!(
+        arriving,
+        [
+            handed,
+            format!("a body past the most that is read: ({length}, \"{length} ended\")"),
+            format!("a body that stops halfway: ({length}, \"{length} ended\")"),
+        ]
+    );
+}
+
+/// What the service does where a body arrives a piece at a time, and
+/// nothing else of it.
+struct Dripping {
+    /// Whether a body comes a byte at a time, and not in one piece.
+    parted: bool,
+}
+
+/// Pieces of one byte, `left` of them, and then the end, or silence.
+struct Drops {
+    left: usize,
+    silent: bool,
+    url: SecretText,
+}
+
+impl BodyPieces for Drops {
+    async fn piece(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
+        match (self.left.checked_sub(1), self.silent) {
+            (Some(left), _) => {
+                self.left = left;
+                Ok(Some(b"a".to_vec()))
+            }
+            (None, false) => Ok(None),
+            (None, true) => Err(HttpError::new(
+                UnansweredKind::TimedOut,
+                &self.url,
+                Policy::IDLE_PASSED,
+            )),
+        }
+    }
+}
+
+impl StreamedHttp for Dripping {
+    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
+        let url = request.url.expose().to_string();
+        let head = Response::new(200, Headers::new(), "").within(request.reads());
+        if url.ends_with("/trickling") && !self.parted {
+            let whole = Response::new(200, Headers::new(), "a".repeat(40));
+            return Ok(Streamed::from(whole.within(request.reads())));
+        }
+        let (left, silent) = match url.rsplit('/').next() {
+            Some("trickling") => (40, false),
+            Some("stalled") => (1, true),
+            _ => return Err(HttpError::new(UnansweredKind::Broken, &request.url, "no")),
+        };
+        let url = request.url;
+        Ok(Streamed::new(head, Drops { left, silent, url }))
+    }
+}
+
+#[test]
+fn a_body_that_arrives_as_it_is_sent_is_told_nothing_and_one_held_whole_is() {
+    let arrives = |line: &String| line.starts_with("a body ");
+    let said = streamed(|_| Ok(Dripping { parted: true }));
+    assert!(!said.iter().any(arrives), "{said:?}");
+    let said = streamed(|_| Ok(Dripping { parted: false }));
+    let wrong: Vec<_> = said.iter().filter(|line| arrives(line)).collect();
+    assert_eq!(
+        wrong,
+        ["a body handed over as it arrives: (40, \"40 ended\")"]
+    );
+}
+
+#[test]
+fn a_streamed_client_that_cannot_be_made_is_an_answer() {
+    let said = streamed(|policy| {
+        if policy.idle == BRIEF && policy.total.is_some() {
+            Err(Unkept::Roots)
+        } else {
+            Ok(Unlike { listens: false })
+        }
+    });
+    assert_eq!(said.last(), Some(&Unkept::Roots.to_string()));
 }
