@@ -145,9 +145,9 @@ pub struct Row<L> {
     /// table gives the reason.
     pub adapters: &'static [&'static str],
     /// The adapters of its own layer its tests run over, which it names as
-    /// dev-dependencies alone. Its rank is not counted from them: what a
-    /// test runs a crate over is no part of what it ships, so it stands no
-    /// higher for it. A normal or a build dependency on one is held as any
+    /// dev-dependencies alone, whatever the rank of each. Its rank is not
+    /// counted from them: what a test runs a crate over is no part of what
+    /// it ships, so it stands no higher for it. A normal or a build dependency on one is held as any
     /// other is.
     pub tested_over: &'static [&'static str],
     /// Whether it may hold `unsafe`, each block under a `// SAFETY:` line.
