@@ -128,6 +128,10 @@ fn a_configuration_that_could_not_hold_is_refused_when_it_is_built() {
             "{json}"
         );
     }
+}
+
+#[test]
+fn a_configuration_is_read_to_its_most_bytes_and_a_party_by_its_names() {
     let long = format!(
         r#"{{"id":"example.org","name":"{}","origins":["https://example.org"]}}"#,
         "n".repeat(MOST_CONFIGURATION_BYTES)
