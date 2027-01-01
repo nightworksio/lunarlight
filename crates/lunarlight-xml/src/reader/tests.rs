@@ -288,8 +288,8 @@ fn a_comment_holds_no_two_dashes() {
 }
 
 #[test]
-fn a_comment_holds_dashes_where_the_options_let_it() {
-    let options = Options::new(8).dashed_comments();
+fn a_lenient_reader_takes_dashes_in_a_comment() {
+    let options = Options::new(8).lenient();
     for (text, said) in [
         ("<!-- x -- y --><a/>", " x -- y "),
         ("<!--x---><a/>", "x-"),
@@ -301,8 +301,32 @@ fn a_comment_holds_dashes_where_the_options_let_it() {
         };
         assert_eq!(comment.as_str(), said, "{text}");
     }
-    // Nothing else is let: one without an end, or a late declaration.
-    for (text, at) in [("<a/><!-- -- ", 4), ("<a/><?xml?>", 4)] {
+    // One without an end is none.
+    assert_eq!(refused("<a/><!-- -- ", options), (Kind::Syntax, 4, 1));
+}
+
+#[test]
+fn a_lenient_reader_takes_white_space_before_the_declaration() {
+    let options = Options::new(8).lenient();
+    for text in [
+        "<?xml version='1.0'?><a/>",
+        " \t\r\n<?xml version='1.0'?><a/>",
+        "\u{feff}\n<?xml version='1.0'?><a/>",
+    ] {
+        let events = events_within(text, options).unwrap();
+        let declared = events.iter().any(|event| {
+            matches!(event, Event::Instruction(declaration)
+                if declaration.as_str() == "xml version='1.0'")
+        });
+        assert!(declared, "{text:?}");
+    }
+    // Nothing but white space may be before it, nor another name of it.
+    for (text, at) in [
+        ("<a/><?xml?>", 4),
+        ("<!-- --><?xml?><a/>", 8),
+        ("<?p?> <?xml?><a/>", 6),
+        (" <?XML?><a/>", 1),
+    ] {
         assert_eq!(refused(text, options), (Kind::Syntax, at, 1), "{text}");
     }
 }
