@@ -1,0 +1,75 @@
+// What a stream keeps of what it has looked through, as the front of what it holds is let go of.
+import { expect, test, vi } from 'vitest';
+
+import { Looked, aboveHeld } from '../src/above.ts';
+import { Redactor } from '../src/index.ts';
+import { Rules } from '../src/rules.ts';
+import { withScheme } from '../src/spared.ts';
+import { utf8 } from './texts.ts';
+
+test('what is let go of is forgotten, and the rest moves up by it', () => {
+    const looked = new Looked();
+    looked.found = [
+        { which: 0, range: [9, 12] },
+        { which: 1, range: [10, 13] },
+        { which: 2, range: [14, 15] },
+    ];
+    looked.above = [
+        [10, { start: 4 }],
+        [16, { start: 10 }],
+        [20, { start: 16 }],
+    ];
+    looked.read = 25;
+    looked.ended = 16;
+    looked.forget(10);
+    // What starts right where the rest does is of the rest.
+    expect(looked.found).toEqual([
+        { which: 1, range: [0, 3] },
+        { which: 2, range: [4, 5] },
+    ]);
+    expect(looked.above).toEqual([
+        [6, { start: 0 }],
+        [10, { start: 6 }],
+    ]);
+    expect([looked.read, looked.ended]).toEqual([15, 6]);
+    // Past what was read, nothing is known of the rest, and it is read from its start.
+    looked.forget(20);
+    expect([looked.found, looked.above, looked.read, looked.ended]).toEqual([[], [], 0, 0]);
+});
+
+test('a line is read for what it is to a body once, from any floor at its start or before it', () => {
+    const line = 'QUJD'.repeat(16);
+    const text = utf8(`first\n${line}\n`);
+    const looked = new Looked();
+    const held = aboveHeld(text, 0, text.length, looked);
+    expect(held.start).toBe(6);
+    expect(held.word?.length).toBe(64);
+    for (const floor of [0, 5, 6]) {
+        expect(aboveHeld(text, floor, text.length, looked), `${floor}`).toBe(held);
+    }
+    // From within the line it is another, and what is kept is the whole.
+    expect(aboveHeld(text, 8, text.length, looked)).toMatchObject({ start: 8, word: { length: 62 } });
+    expect(looked.above).toEqual([[text.length, held]]);
+    // The line before it is kept in front of it.
+    const first = aboveHeld(text, 0, 6, looked);
+    expect(looked.above).toEqual([
+        [6, first],
+        [text.length, held],
+    ]);
+});
+
+test('a word as long as a scheme that shares letters with it is none', () => {
+    for (const word of ['Search', 'bravos', 'Banic']) {
+        const text = utf8(`${word} T`);
+        expect(withScheme(text, [text.length - 1, text.length]), word).toBe(text.length - 1);
+    }
+});
+
+test('where each part of a text came from is told for the lines of a body alone', () => {
+    const places = vi.spyOn(Rules.prototype, 'places');
+    const stream = new Redactor().stream();
+    stream.push(utf8('a line\npassword=hunter2\n'));
+    stream.finish();
+    expect(places).toHaveBeenCalledTimes(0);
+    places.mockRestore();
+});
