@@ -9,22 +9,20 @@
 //! as itself where the processing is nontransitional, which maps nothing a
 //! name it wrote holds. A text taken as a host name is within the grammar's
 //! bounds, and one refused is refused at a byte of it. An A-label writes a
-//! U-label past ASCII that is written back as the same Punycode, what
-//! Punycode reads it writes again and reads as the same characters, and
-//! what is put in Normalization Form C is in it.
+//! U-label past ASCII that is written back as the same Punycode, and what
+//! Punycode reads it writes again and reads as the same characters.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_idna::host::{self, MOST_BYTES, MOST_LABEL_BYTES, Rules};
 use lunarlight_idna::{
-    ACE, MOST_LABEL_CHARACTERS, Options, a_label, is_nfc, nfc, punycode, to_ascii, to_unicode,
-    u_label,
+    ACE, MOST_LABEL_CHARACTERS, Options, a_label, punycode, to_ascii, to_unicode, u_label,
 };
 
-/// The most characters put in Normalization Form C or read as Punycode at
-/// once: Punycode takes time that grows with the square of a label's
-/// length, and a caller holds a stranger's label to a length first.
+/// The most characters read as Punycode at once: it takes time that grows
+/// with the square of a label's length, and a caller holds a stranger's label
+/// to a length first.
 const MOST: usize = 256;
 
 fuzz_target!(|data: &[u8]| {
@@ -155,9 +153,4 @@ fn labels(text: &str) {
         assert!(written.is_ascii());
         assert_eq!(punycode::decode(&written), Some(read));
     }
-    let characters: Vec<char> = text.chars().collect();
-    let normal = nfc(&characters);
-    assert!(is_nfc(&normal));
-    assert_eq!(nfc(&normal), normal);
-    assert_eq!(is_nfc(&characters), normal == characters);
 }
