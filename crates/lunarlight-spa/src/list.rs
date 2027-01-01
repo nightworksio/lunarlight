@@ -300,7 +300,7 @@ mod tests {
             form.map_err(|error| (error.reason(), error.subject().to_owned()))
         };
         let form = read(Some(b"a()")).unwrap();
-        assert_eq!(form.tag(), Form::new(&b"a()"[..]).tag());
+        assert_eq!(form.etag(), Form::new(&b"a()"[..]).etag());
         let named = |kind| (kind, "a.js".to_owned());
         assert_eq!(read(None).unwrap_err(), named(Kind::Missing));
         assert_eq!(read(Some(b"a")).unwrap_err(), named(Kind::Length));

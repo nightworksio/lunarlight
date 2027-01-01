@@ -8,8 +8,8 @@ use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
 use lunarlight_crypto::Digest;
-use lunarlight_http::EntityTag;
 use lunarlight_http::coding::{self, IDENTITY};
+use lunarlight_http::{EntityTag, Revision};
 use serde::{Deserialize, Serialize};
 
 use crate::answer::Kept;
@@ -48,8 +48,8 @@ impl Coding {
 
 /// The bytes of a file in one form, and their entity tag.
 ///
-/// The tag is the SHA-256 of the bytes, worked out the first time it is
-/// asked for and then kept. An app that is built again for each request, as
+/// The tag is the SHA-256 of the bytes, worked out and written the first time
+/// it is asked for and then kept. An app that is built again for each request, as
 /// on a host that makes an instance for each, so hashes the one file it
 /// answers with and not every file it has; one read from a list hashes none.
 ///
@@ -59,7 +59,24 @@ impl Coding {
 #[derive(Clone)]
 pub(crate) struct Form {
     bytes: Bytes,
-    tag: OnceLock<EntityTag>,
+    version: OnceLock<Version>,
+}
+
+/// What a [`Form`]'s tag makes of it: the version conditions are weighed
+/// against, and the tag as an answer's `ETag` writes it, lent to each.
+#[derive(Clone)]
+struct Version {
+    revision: Revision,
+    etag: String,
+}
+
+impl From<EntityTag> for Version {
+    fn from(tag: EntityTag) -> Self {
+        Self {
+            etag: tag.to_string(),
+            revision: Revision::new().tagged(tag),
+        }
+    }
 }
 
 /// The bytes of a [`Form`].
@@ -83,7 +100,7 @@ impl Form {
     pub(crate) fn new(bytes: impl Into<Cow<'static, [u8]>>) -> Self {
         Self {
             bytes: Bytes::from(bytes.into()),
-            tag: OnceLock::new(),
+            version: OnceLock::new(),
         }
     }
 
@@ -91,7 +108,7 @@ impl Form {
     pub(crate) fn tagged(bytes: Cow<'static, [u8]>, tag: EntityTag) -> Self {
         Self {
             bytes: Bytes::from(bytes),
-            tag: OnceLock::from(tag),
+            version: OnceLock::from(Version::from(tag)),
         }
     }
 
@@ -115,10 +132,21 @@ impl Form {
         }
     }
 
-    /// The tag, strong: two forms of one tag are the same bytes.
-    pub(crate) fn tag(&self) -> &EntityTag {
-        self.tag
-            .get_or_init(|| EntityTag::of_sha256(Digest::of(self.bytes()).as_bytes()))
+    /// The version it is, by its tag alone.
+    pub(crate) fn revision(&self) -> &Revision {
+        &self.version().revision
+    }
+
+    /// Its tag as an `ETag` writes it, strong: two forms of one tag are the
+    /// same bytes.
+    pub(crate) fn etag(&self) -> &str {
+        &self.version().etag
+    }
+
+    fn version(&self) -> &Version {
+        self.version.get_or_init(|| {
+            Version::from(EntityTag::of_sha256(Digest::of(self.bytes()).as_bytes()))
+        })
     }
 
     /// How many bytes there are.
@@ -254,11 +282,14 @@ mod tests {
     fn a_tag_is_the_digest_of_the_bytes_that_are_sent() {
         let form = Form::new(&b"plain"[..]);
         let digest = Digest::of(b"plain");
-        assert_eq!(form.tag(), &EntityTag::of_sha256(digest.as_bytes()));
+        let tag = EntityTag::of_sha256(digest.as_bytes());
+        assert_eq!(form.etag(), tag.to_string());
+        assert_eq!(form.revision().tag(), Some(&tag));
         assert_eq!(form.length(), 5);
         let known = EntityTag::of_sha256(&[7; 32]);
         let told = Form::tagged(Cow::Borrowed(b"plain"), known.clone());
-        assert_eq!((told.tag(), told.bytes()), (&known, &b"plain"[..]));
+        assert_eq!(told.etag(), known.to_string());
+        assert_eq!(told.bytes(), b"plain");
         assert_eq!(format!("{form:?}"), "Form { bytes: 5, .. }");
     }
 
