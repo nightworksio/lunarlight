@@ -266,6 +266,10 @@ private bounds, `new()` and `Default` giving the reader's own limits, a
 setter named after each bound and a `most_<bound>()` that answers it;
 `lunarlight-arch` holds both.
 
+A default of a `Limits` that is public by itself has the bound's name
+alone, `BYTES` or `DEPTH`, and the crate's `tables.json` holds them all
+under `LIMITS`.
+
 One convention is kept by review, with no rule
 of its own: a reader of bytes checks its length bound before it decodes,
 while a reader of a header never refuses for its bytes but skips the entry.
