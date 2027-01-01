@@ -1,0 +1,919 @@
+[typos.title]
+message = "Spelling"
+state = "reviewed"
+source = "3274f56423878d35"
+
+[typos.holds]
+message = "typos vindt geen spelfout"
+state = "reviewed"
+source = "bea4a865981d9a73"
+
+[typos.broken]
+message = "typos vindt een spelfout"
+state = "reviewed"
+source = "25ee4f2fcb4d2265"
+
+[typos.means]
+message = "een woord is verkeerd gespeld, of typos kent een woord niet dat het nog niet is geleerd"
+state = "reviewed"
+source = "e414d33eafd46486"
+
+[typos.todo]
+message = "verbeter het woord, of leer het aan typos in de configuratie ervan"
+state = "reviewed"
+source = "00dea52e5d73b72c"
+
+[actionlint.title]
+message = "Workflows"
+state = "reviewed"
+source = "e2073645cb0dbbdd"
+
+[actionlint.holds]
+message = "actionlint vindt elke workflow in orde"
+state = "reviewed"
+source = "7608a11af593a4bd"
+
+[actionlint.broken]
+message = "actionlint vindt een fout in een workflow"
+state = "reviewed"
+source = "d05c37ba616a6e3b"
+
+[actionlint.means]
+message = "een workflow mislukt of doet iets anders waar actionlint dat aanwijst"
+state = "reviewed"
+source = "e89763003809d56e"
+
+[actionlint.todo]
+message = "herstel wat actionlint noemt"
+state = "reviewed"
+source = "b9dc0d27da48cbac"
+
+[zizmor.title]
+message = "Beveiliging van workflows"
+state = "reviewed"
+source = "3a071f94c4118b8b"
+
+[zizmor.holds]
+message = "zizmor vindt geen zwakke plek in de workflows"
+state = "reviewed"
+source = "8c253f3f38da42a4"
+
+[zizmor.broken]
+message = "zizmor vindt een zwakke plek in een workflow"
+state = "reviewed"
+source = "6e8fadf44a7ca34e"
+
+[zizmor.means]
+message = "een workflow kan tegen de repository worden gebruikt waar zizmor dat aanwijst"
+state = "reviewed"
+source = "a877653d9950663e"
+
+[zizmor.todo]
+message = "herstel wat zizmor noemt, of zet er in de workflow bij waarom het geen zwakke plek is"
+state = "reviewed"
+source = "2b1d649c08f48048"
+
+[shellcheck.title]
+message = "Scripts"
+state = "reviewed"
+source = "8d0e6b4ab60543cf"
+
+[shellcheck.holds]
+message = "shellcheck vindt elk script dat git volgt in orde"
+state = "reviewed"
+source = "dda3762d3d0b27d4"
+
+[shellcheck.broken]
+message = "shellcheck vindt een fout in een script"
+state = "reviewed"
+source = "39700d7f4979d560"
+
+[shellcheck.means]
+message = "een script doet iets anders waar shellcheck dat aanwijst"
+state = "reviewed"
+source = "8f1dfae74df84d58"
+
+[shellcheck.todo]
+message = "herstel wat shellcheck noemt"
+state = "reviewed"
+source = "09381125d378ff2b"
+
+[gitleaks.title]
+message = "Geheimen"
+state = "reviewed"
+source = "d8707d411d997657"
+
+[gitleaks.holds]
+message = "gitleaks vindt geen geheim in de gelezen commits"
+state = "reviewed"
+source = "da18a68d73b11f40"
+
+[gitleaks.broken]
+message = "gitleaks vindt een geheim in een commit"
+state = "reviewed"
+source = "c1cb62ba147b48e8"
+
+[gitleaks.means]
+message = "een inloggegeven staat in de geschiedenis, waar iedereen die de repository kan lezen het kan lezen, hoe latere commits het bestand ook hebben gewijzigd"
+state = "reviewed"
+source = "b7661d871db21f18"
+
+[gitleaks.todo]
+message = "trek het inloggegeven in en geef een nieuw uit, en haal het daarna uit de geschiedenis, of leg gitleaks in .gitleaks.toml uit waarom het er geen is"
+state = "reviewed"
+source = "1e51291496317763"
+
+[deny.title]
+message = "Verboden pakketten, licenties en bronnen"
+state = "reviewed"
+source = "334124b4c6a5f768"
+
+[deny.holds]
+message = "cargo deny vindt elke afhankelijkheid toegestaan: niet verboden, met een goede licentie en uit een goede bron"
+state = "reviewed"
+source = "f327688d134fa3c0"
+
+[deny.broken]
+message = "cargo deny vindt een afhankelijkheid die de configuratie niet toestaat"
+state = "reviewed"
+source = "f2ac3d080b128c26"
+
+[deny.means]
+message = "een afhankelijkheid is verboden, heeft een licentie die niet is toegestaan of komt uit een bron die niet wordt vertrouwd"
+state = "reviewed"
+source = "8e0f2641d2964d93"
+
+[deny.todo]
+message = "vervang de afhankelijkheid, of sta haar toe in deny.toml met de reden erbij"
+state = "reviewed"
+source = "f35864f5dd291751"
+
+[advisories.title]
+message = "Beveiligingsadviezen"
+state = "reviewed"
+source = "36fae4a9786f2381"
+
+[advisories.holds]
+message = "geen lockbestand dat git volgt noemt een afhankelijkheid met een beveiligingsadvies, of een die is ingetrokken"
+state = "reviewed"
+source = "3b063a33cb316155"
+
+[advisories.broken]
+message = "een lockbestand noemt een afhankelijkheid met een beveiligingsadvies, of een die is ingetrokken"
+state = "reviewed"
+source = "cf1922b611ed1e2b"
+
+[advisories.means]
+message = "een afhankelijkheid waarmee het project wordt gebouwd heeft een bekende zwakke plek, of is ingetrokken"
+state = "reviewed"
+source = "0f9e6fae66808fb1"
+
+[advisories.todo]
+message = "werk de afhankelijkheid bij, of negeer het beveiligingsadvies in deny.toml met de reden erbij"
+state = "reviewed"
+source = "328efdba07ac6cae"
+
+[suite.title]
+message = "Testsuite"
+state = "reviewed"
+source = "9c21005014a9eea8"
+
+[suite.holds]
+message = "cargo llvm-cov voert de testsuite uit en schrijft het rapport"
+state = "reviewed"
+source = "96787b6b54d1fb9d"
+
+[suite.broken]
+message = "cargo llvm-cov mislukt"
+state = "reviewed"
+source = "1007fa74613537f2"
+
+[suite.means]
+message = "een test mislukt, of de testsuite kan niet worden gemeten, dus de dekking is onbekend"
+state = "reviewed"
+source = "cb648fa94afc5caa"
+
+[suite.todo]
+message = "zorg dat de testsuite slaagt onder cargo llvm-cov"
+state = "reviewed"
+source = "6d98f22ea885cd4e"
+
+[mutants.title]
+message = "Mutanten"
+state = "reviewed"
+source = "39a30eca48f0d447"
+
+[mutants.holds]
+message = "de tests vangen elke gekozen mutant"
+state = "reviewed"
+source = "64350f317efe71ba"
+
+[mutants.broken]
+message = "een mutant die de tests niet vangen blijft over"
+state = "reviewed"
+source = "d17c2c7f804d516b"
+
+[mutants.means]
+message = "code waarvan geen test een wijziging opmerkt, wordt door geen test gehouden aan wat zij moet doen, of de testsuite mislukt of duurt te lang zonder mutant"
+state = "reviewed"
+source = "347b09bcadaef256"
+
+[mutants.todo]
+message = "schrijf een test die elke genoemde mutant vangt, of verwijder de code die hij wijzigt"
+state = "reviewed"
+source = "af9a12daabbc3174"
+
+[fuzz.title]
+message = "Fuzzing"
+state = "reviewed"
+source = "1baf2fe2d8bfbd60"
+
+[fuzz.holds]
+message = "elk fuzzdoel heeft zijn tijd gedraaid en hield stand"
+state = "reviewed"
+source = "9160f2e1211ee7e5"
+
+[fuzz.broken]
+message = "een fuzzdoel vond invoer waar het niet tegen kan, of kreeg er geen"
+state = "reviewed"
+source = "a6dfa9797188ebc2"
+
+[fuzz.means]
+message = "invoer die een vreemde kan sturen laat de code crashen, slaat alarm of duurt te lang, of een doel heeft niets getest"
+state = "reviewed"
+source = "e5dd41440376bcbf"
+
+[fuzz.todo]
+message = "herstel wat de invoer in fuzz/artifacts laat zien, en bewaar de invoer als test"
+state = "reviewed"
+source = "8c1252820e340957"
+
+[title.commands]
+message = "De opdrachten van het project"
+state = "reviewed"
+source = "66dd0ca707fe84a7"
+
+[title.catalogs]
+message = "De catalogi"
+state = "reviewed"
+source = "baf89ce0674c663e"
+
+[title.together]
+message = "De catalogi samen"
+state = "reviewed"
+source = "b4b178021c415b24"
+
+[title.cassettes]
+message = "De cassettes"
+state = "reviewed"
+source = "d6a5cf6511dae5f5"
+
+[title.sought]
+message = "De geheimen"
+state = "reviewed"
+source = "e210db31de48ecc9"
+
+[title.vectors]
+message = "Vectoren"
+state = "reviewed"
+source = "20bded12116dc181"
+
+[title.installing]
+message = "Installeren"
+state = "reviewed"
+source = "8749b1693f749411"
+
+[title.coverage]
+message = "Dekking"
+state = "reviewed"
+source = "523487a5de21adb5"
+
+[missing.what]
+message = "{$program} staat in geen enkele map van het PATH"
+state = "reviewed"
+source = "14b377012f8083b9"
+
+[missing.means]
+message = "{$what}: dit kan niet worden gecontroleerd"
+state = "reviewed"
+source = "3f02edc506839043"
+
+[missing.todo]
+message = "installeer {$program}"
+state = "reviewed"
+source = "14d41a1949cd1619"
+
+[unpinned.what]
+message = "de {$program} op het PATH zegt een andere versie te zijn dan de {$version} die het manifest vastlegt"
+state = "reviewed"
+source = "f3539e45247baa0d"
+
+[unpinned.means]
+message = "de controlesom was die van een andere versie: vergeleken wordt de versie die een hulpmiddel zegt te zijn"
+state = "reviewed"
+source = "7d5724212b572a93"
+
+[unpinned.todo]
+message = "installeer de {$program} die het manifest vastlegt"
+state = "reviewed"
+source = "e1c4a1af646a4609"
+
+[command.passes]
+message = "`{$command}` slaagt"
+state = "reviewed"
+source = "a27ae068a9386057"
+
+[command.fails]
+message = "`{$command}` mislukt"
+state = "reviewed"
+source = "376af79b9f35419c"
+
+[command.means]
+message = "de eigen controle van het project klopt niet"
+state = "reviewed"
+source = "abf46a08d8e05fbc"
+
+[command.todo]
+message = "zorg dat die slaagt"
+state = "reviewed"
+source = "d9ff9ca3fba51d76"
+
+[late.what]
+message = "het was na {$seconds :integer useGrouping=never} s niet klaar en is beëindigd"
+state = "reviewed"
+source = "d9bca8c55d3219d3"
+
+[late.means]
+message = "wat het controleert is niet bekend: het hangt, of duurt langer dan het mocht"
+state = "reviewed"
+source = "a0c14e5984627b34"
+
+[late.todo]
+message = "lees wat het als laatste schreef, en herstel wat hangt of geef --timeout meer seconden"
+state = "reviewed"
+source = "7b30c1dbf29a72ab"
+
+[workflows.none]
+message = "het project heeft geen .github/workflows om te lezen"
+state = "reviewed"
+source = "4d9b08a66c0c7f98"
+
+[scripts.none]
+message = "git volgt geen script"
+state = "reviewed"
+source = "29cebc5c4e6f8e60"
+
+[scripts.unlisted.what]
+message = "git kan de scripts die het volgt niet opsommen"
+state = "reviewed"
+source = "cc4b8b0270e1a632"
+
+[scripts.unlisted.means]
+message = "de scripts worden niet gecontroleerd"
+state = "reviewed"
+source = "15cc241bd2961ac8"
+
+[repository.todo]
+message = "voer de controle uit in een git-repository"
+state = "reviewed"
+source = "211aeaac2380b108"
+
+[coverage.unread]
+message = "de testsuite is mislukt, dus de dekking wordt niet gelezen"
+state = "reviewed"
+source = "44a4cf6de6e815e6"
+
+[coverage.gone.what]
+message = "de testsuite heeft geen rapport achtergelaten in {$file}"
+state = "reviewed"
+source = "6d1c13d53184947f"
+
+[coverage.gone.means]
+message = "de dekking kan niet worden gelezen"
+state = "reviewed"
+source = "9ea9cba2daa399ca"
+
+[coverage.gone.todo]
+message = "schrijf het lcov-rapport waar --report het noemt"
+state = "reviewed"
+source = "12b50a97995af97a"
+
+[coverage.holds]
+message = "de testsuite voert minstens {$floor}% van de regels uit"
+state = "reviewed"
+source = "b093aa9a6a818426"
+
+[coverage.below.what]
+message = "de testsuite voert minder dan {$floor}% van de regels uit"
+state = "reviewed"
+source = "9d1bf7231a50f4d5"
+
+[coverage.below.means]
+message = "een regel die geen test uitvoert, wordt door geen test gehouden aan wat hij moet doen"
+state = "reviewed"
+source = "abd1f5d2da54dabc"
+
+[coverage.below.todo]
+message = "test elke genoemde regel, of verwijder hem"
+state = "reviewed"
+source = "00f4d68d9bdcfede"
+
+[vectors.holds]
+message = "de runner beantwoordt elke vector van {$component}"
+state = "reviewed"
+source = "347c5be1b7ee84de"
+
+[vectors.broken.what]
+message = "de runner beantwoordt de vectoren van {$component} niet zoals ze zeggen"
+state = "reviewed"
+source = "a4c0048ac0f95bba"
+
+[vectors.broken.means]
+message = "het project geeft een ander antwoord dan elke andere implementatie van het onderdeel, of meldt wat het uitvoerde anders dan vectors/README.md zegt"
+state = "reviewed"
+source = "4ea4a3acfad899f4"
+
+[vectors.broken.todo]
+message = "laat elk genoemd geval slagen, en meld elk geval één keer"
+state = "reviewed"
+source = "ec3ee798913a5a6e"
+
+[install.holds]
+message = "{$tool} is geïnstalleerd zoals vastgelegd"
+state = "reviewed"
+source = "309257422f08b636"
+
+[install.broken.what]
+message = "{$tool} kan niet worden geïnstalleerd zoals vastgelegd"
+state = "reviewed"
+source = "8c6a039ea72158c4"
+
+[install.broken.means]
+message = "jq, curl of tar staat niet op het PATH, het manifest kent dit hulpmiddel niet, de download is mislukt, of wat is gedownload is niet wat de vastgelegde SHA-256 zegt"
+state = "reviewed"
+source = "0716fedbe02e405f"
+
+[install.broken.todo]
+message = "zet op het PATH wat de uitvoer noemt, noem een hulpmiddel dat het manifest vastlegt, of leg het releasebestand vast dat het noemt"
+state = "reviewed"
+source = "e99005a63b9eb213"
+
+[catalogs.none]
+message = "git kent geen messages/catalog.toml in het project"
+state = "reviewed"
+source = "5f7f94d48eedff60"
+
+[catalogs.agree]
+message = "elke Engelse tekst wordt in elke taal op één manier gezegd"
+state = "reviewed"
+source = "fe0d8a2916628646"
+
+[catalogs.differ.what]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{{$count :integer useGrouping=never} plaats waar hetzelfde Engels op twee manieren wordt gezegd}}
+* {{{$count :integer useGrouping=never} plaatsen waar hetzelfde Engels op twee manieren wordt gezegd}}
+"""
+state = "reviewed"
+source = "8178b01271d5821d"
+
+[catalogs.differ.means]
+message = "iemand leest een andere zin voor hetzelfde, al naargelang welk deel van het programma het zei"
+state = "reviewed"
+source = "fe49c48783691e11"
+
+[catalogs.differ.todo]
+message = "vertaal elk zoals de andere catalogus dat doet, of houd het paar apart in catalog.toml en zeg waarom"
+state = "reviewed"
+source = "005d165c0bffe9a8"
+
+[catalogs.unlisted.what]
+message = "git kan de catalogi van het project niet opsommen"
+state = "reviewed"
+source = "d0086327bf6eda9f"
+
+[catalogs.unlisted.means]
+message = "er wordt geen bericht gecontroleerd"
+state = "reviewed"
+source = "10a2dfa79a4e4a8e"
+
+[catalog.holds]
+message = "elk bericht klopt in elke taal"
+state = "reviewed"
+source = "e1350a8efc23609b"
+
+[catalog.faulty.what]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{{$count :integer useGrouping=never} plaats in de catalogus klopt niet}}
+* {{{$count :integer useGrouping=never} plaatsen in de catalogus kloppen niet}}
+"""
+state = "reviewed"
+source = "3055111b5c1eb879"
+
+[catalog.faulty.means]
+message = "iemand zou iets anders te horen krijgen dan bedoeld, of niets"
+state = "reviewed"
+source = "2f5bcaac79a333fd"
+
+[catalog.faulty.todo]
+message = "verbeter elke genoemde plaats"
+state = "reviewed"
+source = "4532d1fda055327f"
+
+[catalog.left.what]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{{$count :integer useGrouping=never} plaats moet nog worden vertaald}}
+* {{{$count :integer useGrouping=never} plaatsen moeten nog worden vertaald}}
+"""
+state = "reviewed"
+source = "7c1fa732989dfb9d"
+
+[catalog.left.means]
+message = "elk ervan wordt in het Engels getoond tot het klaar is"
+state = "reviewed"
+source = "904e3cf850ea6953"
+
+[catalog.left.todo]
+message = "vertaal wat ontbreekt of verouderd is, en laat een lezer van de taal het goedkeuren"
+state = "reviewed"
+source = "59b9580175368828"
+
+[catalog.unread.what]
+message = "de catalogus kan niet worden gelezen"
+state = "reviewed"
+source = "fd22072610d04a29"
+
+[catalog.unread.means]
+message = "geen van de berichten wordt gecontroleerd"
+state = "reviewed"
+source = "6f557d7f4bb8cd83"
+
+[catalog.unread.todo]
+message = "verbeter het bestand waar het dat zegt"
+state = "reviewed"
+source = "27f148f62e97d14f"
+
+[catalog.dropped.what]
+message = "een id dat de catalogus had bij {$since} staat nergens"
+state = "reviewed"
+source = "3dd4818a12e853b7"
+
+[catalog.dropped.means]
+message = "een logboek of een oudere client kan een id bevatten dat niets uitlegt"
+state = "reviewed"
+source = "14aaed3d8d1767dd"
+
+[catalog.dropped.todo]
+message = "zet elk ervan onder [retired] in catalog.toml, met de opvolger"
+state = "reviewed"
+source = "db5bf521e6e2071b"
+
+[catalog.before.what]
+message = "de catalogus kan niet worden gelezen zoals hij was bij {$since}"
+state = "reviewed"
+source = "ca90fbf747b905f2"
+
+[catalog.before.means]
+message = "of er sindsdien een id is weggevallen, is niet bekend"
+state = "reviewed"
+source = "a4c006c15d4bccf7"
+
+[catalog.before.todo]
+message = "noem een latere commit na --since"
+state = "reviewed"
+source = "e1d0bd8b39d2da45"
+
+[catalog.unasked.what]
+message = "git kan de catalogus niet lezen zoals hij was"
+state = "reviewed"
+source = "3181442ccd37d319"
+
+[catalog.unasked.todo]
+message = "haal de commit op die na --since is genoemd, met de tag"
+state = "reviewed"
+source = "bd5e6cd779e0ffa7"
+
+[code.outside.what]
+message = "de catalogus noemt een codebestand dat niet van het project is"
+state = "reviewed"
+source = "150cafa2f37854bd"
+
+[code.outside.means]
+message = "het bestand wordt niet gelezen en niet geschreven"
+state = "reviewed"
+source = "3e19c7f9daefc795"
+
+[code.outside.todo]
+message = "noem een bestand van de repository dat geen link is, vanuit de map boven de catalogus"
+state = "reviewed"
+source = "08ec3444a6abda37"
+
+[code.theirs.what]
+message = "een bestand waar de code van de berichten naartoe gaat, is niet uit een catalogus geschreven"
+state = "reviewed"
+source = "010647b0c6a82933"
+
+[code.theirs.means]
+message = "het blijft zoals het is, en de code wordt niet geschreven"
+state = "reviewed"
+source = "f6cd8c15e9ad2d68"
+
+[code.theirs.todo]
+message = "noem een ander bestand in catalog.toml, of maak dit leeg als niemand het nodig heeft"
+state = "reviewed"
+source = "bba5cda642a5cf1e"
+
+[code.unwritten.what]
+message = "de code van de berichten kan niet worden geschreven"
+state = "reviewed"
+source = "48d50386f8745263"
+
+[code.unwritten.means]
+message = "de code zegt iets anders dan de catalogus"
+state = "reviewed"
+source = "2868335806f815e9"
+
+[code.unwritten.todo]
+message = "zorg dat de opdracht het bestand mag schrijven"
+state = "reviewed"
+source = "15d9376584866d67"
+
+[code.edited.what]
+message = "de code naast de catalogus is niet wat er van de berichten wordt geschreven"
+state = "reviewed"
+source = "bbe9335670f4da40"
+
+[code.edited.means]
+message = "het programma zegt iets anders dan de catalogus"
+state = "reviewed"
+source = "f42536b08f283366"
+
+[code.edited.todo]
+message = "voer `lunarlight-check messages --write` uit, en commit wat het schrijft"
+state = "reviewed"
+source = "eacf2681acf55c11"
+
+[cassettes.unsought.what]
+message = "{$variables} bevat geen geheim waarnaar kan worden gezocht"
+state = "reviewed"
+source = "0d0e4f5c51ff7315"
+
+[cassettes.unsought.means]
+message = "er wordt geen cassette op gelezen: een taak die het geheim niet krijgt, zoals die van een fork, kan niet bewijzen dat de cassettes er geen bevatten"
+state = "reviewed"
+source = "7190ab2c384a5d04"
+
+[cassettes.unsought.todo]
+message = "geef de taak het geheim onder die naam"
+state = "reviewed"
+source = "c70b91ea23a03c2f"
+
+[cassettes.none]
+message = "git kent geen .cassette- of .json-bestand onder {$directory}"
+state = "reviewed"
+source = "8750ec7d50db6a80"
+
+[cassettes.hold]
+message = "geen van de {$count :integer useGrouping=never} cassettes onder {$directory} bevat een geheim"
+state = "reviewed"
+source = "ffb682dbc067351d"
+
+[cassettes.leak.what]
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{{$count :integer useGrouping=never} plaats in een cassette bevat een geheim, of kan niet worden gelezen}}
+* {{{$count :integer useGrouping=never} plaatsen in de cassettes bevatten een geheim, of kunnen niet worden gelezen}}
+"""
+state = "reviewed"
+source = "0f2e0a049a78ed1b"
+
+[cassettes.leak.means]
+message = "een cassette wordt gecommit, waar iedereen die de repository kan lezen leest wat erin staat"
+state = "reviewed"
+source = "6c9d9e9040b1f630"
+
+[cassettes.leak.todo]
+message = "trek elk gevonden inloggegeven in en geef een nieuw uit, en neem de cassette daarna opnieuw op terwijl de opschoner het geheim krijgt, of haal de waarde er met de hand uit"
+state = "reviewed"
+source = "c7bd27723bcaa710"
+
+[cassettes.unlisted.what]
+message = "git kan de cassettes van het project niet opsommen"
+state = "reviewed"
+source = "515cc32a3a748969"
+
+[cassettes.unlisted.means]
+message = "er wordt geen cassette doorzocht"
+state = "reviewed"
+source = "e3990835d9539a2a"
+
+[options.no_tier]
+message = "er is geen groep controles genoemd"
+state = "reviewed"
+source = "200cacaf001e53cc"
+
+[options.unknown_tier]
+message = "`{$name}` is geen groep controles die dit kent"
+state = "reviewed"
+source = "56490d1ae1767d2d"
+
+[options.unknown_option]
+message = "`{$option}` is geen optie van `{$tier}`"
+state = "reviewed"
+source = "ed926d4b58ec4c73"
+
+[options.meant]
+message = "{$reason}; bedoelde je `{$meant}`?"
+state = "reviewed"
+source = "869d901e13f2723f"
+
+[options.no_value]
+message = "{$option} noemt geen {$what}"
+state = "reviewed"
+source = "eeed93a3b3a23d33"
+
+[options.not_a_commit]
+message = "`{$commit}` is geen commit: de naam van een commit begint niet met `-`"
+state = "reviewed"
+source = "c56e1655ecc670ac"
+
+[options.not_seconds]
+message = "`{$number}` is geen aantal seconden: dat is een geheel getal boven nul"
+state = "reviewed"
+source = "17f864f58d54e446"
+
+[options.not_a_floor]
+message = "`{$floor}` is geen ondergrens: dat is een aandeel in procenten van 0 tot 100"
+state = "reviewed"
+source = "388dbe3ba8266b29"
+
+[options.not_a_language]
+message = "`{$language}` is geen taal die dit spreekt: het spreekt `en` en `nl`"
+state = "reviewed"
+source = "c810ea5ef13d3052"
+
+[options.not_a_variable]
+message = "--secret-from noemt geen variabele: een naam is een letter of `_`, gevolgd door letters, cijfers en `_`; het geheim wordt aan de taak gegeven, en hier wordt de variabele ervan genoemd"
+state = "reviewed"
+source = "bc078d73e0cd0d39"
+
+[options.no_command]
+message = "`--` geeft `{$tier}` geen opdracht"
+state = "reviewed"
+source = "594cc3b2ab351c65"
+
+[options.takes_no_command]
+message = "`{$tier}` neemt geen opdracht"
+state = "reviewed"
+source = "6ce338c1b68b4577"
+
+[options.lacks]
+message = "`{$tier}` krijgt {$what}"
+state = "reviewed"
+source = "7da3ec415754fe50"
+
+[names.command]
+message = "opdracht"
+state = "reviewed"
+source = "5d347fd948b66308"
+
+[names.commit]
+message = "commit"
+state = "reviewed"
+source = "9505cacb7c710ed1"
+
+[names.commits]
+message = "commits"
+state = "reviewed"
+source = "0268601667e2d61d"
+
+[names.file]
+message = "bestand"
+state = "reviewed"
+source = "3b9c358f36f0a31b"
+
+[names.language]
+message = "taal"
+state = "reviewed"
+source = "a4ef304ba42a200b"
+
+[names.number]
+message = "getal"
+state = "reviewed"
+source = "12886f9d00055adf"
+
+[names.share]
+message = "aandeel"
+state = "reviewed"
+source = "c3bc45ac352fe43f"
+
+[names.variable]
+message = "variabele"
+state = "reviewed"
+source = "3b325109deb02ebf"
+
+[needs.runner]
+message = "geen --runner"
+state = "reviewed"
+source = "4de3201ae262dcf7"
+
+[needs.component]
+message = "geen onderdeel na `--`"
+state = "reviewed"
+source = "d00bf20e5ac220fc"
+
+[needs.directory]
+message = "geen map na `--`"
+state = "reviewed"
+source = "bcf660ea323c9b6b"
+
+[needs.tool]
+message = "geen hulpmiddel na `--`"
+state = "reviewed"
+source = "4513328fb4c3a3dd"
+
+[manifest.json]
+message = "het manifest is geen JSON: {$reason}"
+state = "reviewed"
+source = "f5d8821e638f11c0"
+
+[manifest.no_tools]
+message = "het manifest heeft geen `tools`-object"
+state = "reviewed"
+source = "f6ff761acae2a0db"
+
+[manifest.incomplete]
+message = "de vastlegging van {$tool} heeft geen {$what}"
+state = "reviewed"
+source = "172b7a1946dc6f25"
+
+[manifest.build]
+message = "de build van {$tool} voor {$platform} heeft geen {$what}"
+state = "reviewed"
+source = "5c2cf2b07c20546a"
+
+[lacks.version]
+message = "versie"
+state = "reviewed"
+source = "5ca4f3850ccc331a"
+
+[lacks.digest]
+message = "SHA-256 van 64 hexadecimale cijfers in kleine letters"
+state = "reviewed"
+source = "3af0d3c5aa04d917"
+
+[lacks.platforms]
+message = "object met de build van elk ander systeem als `platforms`"
+state = "reviewed"
+source = "2bbfb56b87aabc5f"
+
+[run.unread]
+message = "{$file} kan niet worden gelezen: {$reason}"
+state = "reviewed"
+source = "c638c6707ac4dd70"
+
+[run.unwritten]
+message = "{$file} kan niet worden geschreven: {$reason}"
+state = "reviewed"
+source = "f3a497477d35a4da"
+
+[run.unopened]
+message = "{$file} kan niet worden geopend: {$reason}"
+state = "reviewed"
+source = "6f1c9d228bae9342"
+
+[run.unsaid]
+message = "de standaarduitvoer kan niet worden geschreven: {$reason}"
+state = "reviewed"
+source = "ce741d26f090cb1b"
+
+[run.manifest]
+message = "{$file}: {$reason}"
+state = "reviewed"
+source = "b54378d8ce0c0909"
+
+[run.kit_manifest]
+message = "het manifest van de kit: {$reason}"
+state = "reviewed"
+source = "e2c3daf76268ef26"
+
+[run.stopped]
+message = "de controles zijn gestopt voor ze klaar waren"
+state = "reviewed"
+source = "007073cb226632c7"
+
+[run.unpacked]
+message = "de scripts van de kit kunnen niet worden uitgepakt onder {$directory}: {$reason}"
+state = "reviewed"
+source = "2b2dd9e9fa830baa"
+
+[usage]
+message = "gebruik: lunarlight-check <groep> [--manifest <bestand>] [--sarif <bestand>] [--code-quality <bestand>] [--timeout <seconden>] [--language <taal>] [<optie>...]\n  smoke [--no-typos] [--no-workflows] [-- <opdracht>...]\n  test [-- <opdracht>...]\n  coverage [--floor <procent>] [--report <bestand>] [-- <opdracht>...]\n  mutants [--base <commit>] [-- <opdracht> <argument>...]\n  fuzz [--seconds <seconden>] [--base <commit>]\n  supply-chain\n  secrets [--log-opts <opties>]\n  vectors --runner <opdracht> [--directory <map>] -- <onderdeel>...\n  messages [--write] [--strict] [--since <commit>] [-- <map>...]\n  cassettes [--secret-from <variabele>...] -- <map>...\n  install -- <hulpmiddel>..."
+state = "reviewed"
+source = "04e1c0e4e56fbc8a"

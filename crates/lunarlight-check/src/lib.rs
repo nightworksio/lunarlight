@@ -3,7 +3,7 @@
 //! kit's reusable workflows by the same name, run as the kit runs it.
 //!
 //! ```text
-//! lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [<option>...]
+//! lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [--language <language>] [<option>...]
 //! ```
 //!
 //! # smoke
@@ -269,6 +269,19 @@
 //! from the release's address, or takes a file from the commit of
 //! Lunarlight it pins, as the presets' README shows.
 //!
+//! # What it speaks
+//!
+//! The command says what it found, how it is written and why it could not run
+//! in English or in Dutch. The language is asked for outright: by `--language`,
+//! `en` or `nl`, or else by the variable `LUNARLIGHT_CHECK_LANGUAGE`. Where
+//! neither names one it is English, whatever the machine is set to. One it does
+//! not speak is refused.
+//!
+//! What a program reads is the same in both: the id of a check, its status, a
+//! finding's fingerprint, the exit code, and every tier and option. So is what a
+//! check shows beside its finding, such as what a tool wrote and the places it
+//! names, which is in the words it was written in.
+//!
 //! # What it found
 //!
 //! What a tier found is one `lunarlight-doctor` report:
@@ -315,7 +328,8 @@
 //! read, a manifest it cannot read, or a summary or log it cannot write.
 //!
 //! It is a program above every layer of components, and names `ci`,
-//! `doctor`, `catalog`, `cassette`, `http`, `redact` and `secret`. Reaching
+//! `doctor`, `catalog`, `cassette`, `http`, `locale`, `redact`, `said` and
+//! `secret`. Reaching
 //! the host is its purpose: it reads its arguments, its environment, the
 //! manifest and the cassettes, starts the tools, each with the PATH it was
 //! found on, and writes the summary and the log.
@@ -337,12 +351,19 @@ mod messages;
 mod mutants;
 mod options;
 mod output;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod refusals;
 mod secrets;
 mod smoke;
+mod speech;
 mod suite;
 mod supply_chain;
 mod tools;
 mod vectors;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod words;
 
 use std::ffi::OsStr;
 use std::fmt::Display;
@@ -353,21 +374,24 @@ use std::sync::mpsc::sync_channel;
 
 use lunarlight_ci::{Ci, Job, Variables, inert};
 use lunarlight_doctor::{ExitCodes, Report};
+use lunarlight_said::{Message, Said};
 
 use live::MOST_WAITING;
+use speech::Speech;
 
 pub use cassettes::{Cassettes, cassettes};
 pub use coverage::{Coverage, coverage};
 pub use fuzz::{Fuzz, fuzz};
 pub use install::{Install, install};
 pub use kit::Kit;
-pub use manifest::{KIT, Manifest, ManifestError, Pin};
+pub use manifest::{KIT, Lacks, Manifest, ManifestError, Pin};
 pub use messages::{Messages, messages};
 pub use mutants::{MUTATE, Mutants, mutants};
-pub use options::{Options, OptionsError, Tier, USAGE, options};
+pub use options::{Named, Needed, Options, OptionsError, Tier, options, usage};
 pub use output::MOST_OUTPUT;
 pub use secrets::{History, secrets};
 pub use smoke::{NAME, Smoke, smoke};
+pub use speech::SPOKEN;
 pub use suite::{SUITE, Test, test};
 pub use supply_chain::supply_chain;
 pub use tools::{MOST_ANSWER, Ran, Tools};
@@ -377,11 +401,23 @@ pub use vectors::{Vectors, vectors};
 /// found. The report's own codes are [`ExitCodes::FAILURES`].
 pub const UNREAD: u8 = 2;
 
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`: what the command says, in each
+/// language it speaks.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
+
 /// One run of the command: `arguments` after the program's name, read in
 /// the job `variables` describe, over the project in `directory`, where a
 /// file an argument names is resolved too. The report goes to `out`, and
 /// what each tool writes, as it writes it, to `err`, and why nothing could
 /// be checked. It answers the code the process exits with.
+///
+/// Everything it says is in the language `--language` names, or else the
+/// job's variable [`SPOKEN`], and in English where neither names one.
 pub fn run<S: AsRef<str>>(
     arguments: &[S],
     variables: &Variables,
@@ -389,7 +425,25 @@ pub fn run<S: AsRef<str>>(
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> u8 {
-    match checked(arguments, variables, directory, out, err) {
+    let read = options(arguments);
+    let asked = match &read {
+        Ok(options) => options.language.as_deref(),
+        Err(_) => speech::named(arguments),
+    };
+    let (speech, read) = match Speech::of(asked.or_else(|| variables.get(SPOKEN))) {
+        Ok(speech) => (speech, read),
+        // What is wrong with the rest of the arguments is said first.
+        Err(unspoken) => (Speech::default(), read.and(Err(unspoken))),
+    };
+    let checked = match read {
+        Ok(options) => checked(&options, &speech, variables, directory, out, err),
+        Err(error) => Err(format!(
+            "{}\n{}",
+            speech.told(&error),
+            speech.told(&usage())
+        )),
+    };
+    match checked {
         Ok(code) => code,
         Err(why) => {
             // Where even this cannot be written there is nowhere left to say
@@ -401,24 +455,32 @@ pub fn run<S: AsRef<str>>(
 }
 
 /// The run, or why it could not look or write.
-fn checked<S: AsRef<str>>(
-    arguments: &[S],
+fn checked(
+    options: &Options,
+    speech: &Speech,
     variables: &Variables,
     directory: &Path,
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> Result<u8, String> {
-    let options = options(arguments).map_err(|error| format!("{error}\n{USAGE}"))?;
+    let unwritten = |file: &str, error: std::io::Error| {
+        speech.told(&refusals::run_unwritten(file, &error.to_string()))
+    };
+    let unsaid = |error: std::io::Error| speech.told(&refusals::run_unsaid(&error.to_string()));
     let (name, text) = match &options.manifest {
-        None => ("the kit's manifest".to_owned(), KIT.to_owned()),
+        None => (None, KIT.to_owned()),
         Some(named) => {
             let file = directory.join(named);
+            let name = file.display().to_string();
             let text = std::fs::read_to_string(&file)
-                .map_err(|error| format!("{} cannot be read: {error}", file.display()))?;
-            (file.display().to_string(), text)
+                .map_err(|error| speech.told(&refusals::run_unread(&name, &error.to_string())))?;
+            (Some(name), text)
         }
     };
-    let manifest = Manifest::parse(&text).map_err(|error| format!("{name}: {error}"))?;
+    let manifest = Manifest::parse(&text).map_err(|error| match &name {
+        Some(file) => speech.told(&refusals::run_manifest(file, &error)),
+        None => speech.told(&refusals::run_kit_manifest(&error)),
+    })?;
     let (log, told) = sync_channel(MOST_WAITING);
     let tools = Tools::new(
         OsStr::new(variables.get("PATH").unwrap_or_default()),
@@ -443,38 +505,40 @@ fn checked<S: AsRef<str>>(
             // was found.
             let _ = err.write_all(lines.as_bytes()).and_then(|()| err.flush());
         }
-        let stopped = "the checks stopped before they were done".to_owned();
-        tier.join().unwrap_or(Err(stopped))
+        tier.join()
+            .unwrap_or_else(|_| Err(refusals::run_stopped()))
+            .map_err(|why| speech.told(&why))
     })?;
+    let say = |said: &Said<'_>| speech.say(said);
+    let report = report.translated(&say);
     // The report quotes what tools wrote, and the log of a CI runs a line
     // that reads as one of its commands; its own commands are written past
     // this, as annotations.
-    write(
-        out,
-        "the standard output",
-        inert(&report.text().to_string()),
-    )?;
+    write(out, inert(&report.text().translated(&say))).map_err(unsaid)?;
     let job = Job::read(variables);
     if let Some(job) = &job {
         if matches!(
             job.ci(),
             Ci::GithubActions | Ci::ForgejoActions | Ci::GiteaActions
         ) {
-            write(out, "the standard output", report.github())?;
+            write(out, report.github()).map_err(unsaid)?;
         }
         if let Some(summary) = job.summary_file() {
             let mut file = OpenOptions::new()
                 .create(true)
                 .append(true)
                 .open(summary)
-                .map_err(|error| format!("{summary} cannot be opened: {error}"))?;
-            write(&mut file, summary, report.markdown())?;
+                .map_err(|error| {
+                    speech.told(&refusals::run_unopened(summary, &error.to_string()))
+                })?;
+            write(&mut file, report.markdown().translated(&say))
+                .map_err(|error| unwritten(summary, error))?;
         }
     }
     if let Some(sarif) = &options.sarif {
         let file = directory.join(sarif);
         std::fs::write(&file, report.sarif().to_string())
-            .map_err(|error| format!("{} cannot be written: {error}", file.display()))?;
+            .map_err(|error| unwritten(&file.display().to_string(), error))?;
     }
     if let Some(code_quality) = &options.code_quality {
         let file = directory.join(code_quality);
@@ -482,7 +546,7 @@ fn checked<S: AsRef<str>>(
         // project points at none, so each is put at the pipeline's own.
         let issues = report.code_quality().unplaced_at(".gitlab-ci.yml");
         std::fs::write(&file, issues.to_string())
-            .map_err(|error| format!("{} cannot be written: {error}", file.display()))?;
+            .map_err(|error| unwritten(&file.display().to_string(), error))?;
     }
     Ok(report.exit_code(ExitCodes::FAILURES))
 }
@@ -495,7 +559,7 @@ fn found(
     manifest: &Manifest,
     variables: &Variables,
     text: &str,
-) -> Result<Report, String> {
+) -> Result<Report, Message<'static>> {
     let kit = || unpacked(variables, text);
     Ok(match tier {
         Tier::Smoke(asked) => smoke(tools, manifest, asked),
@@ -514,16 +578,16 @@ fn found(
 
 /// The kit's scripts, unpacked for this run into the job's directory of
 /// temporary files, or why they could not be.
-fn unpacked(variables: &Variables, manifest: &str) -> Result<Kit, String> {
+fn unpacked(variables: &Variables, manifest: &str) -> Result<Kit, Message<'static>> {
     let under = variables
         .get("RUNNER_TEMP")
         .or_else(|| variables.get("TMPDIR"))
         .unwrap_or("/tmp");
     Kit::unpack(Path::new(under), manifest)
-        .map_err(|error| format!("the kit's scripts cannot be unpacked under {under}: {error}"))
+        .map_err(|error| refusals::run_unpacked(under, &error.to_string()).into_owned())
 }
 
-/// `what` written to `to`, which `name` names where it cannot be.
-fn write(to: &mut impl Write, name: &str, what: impl Display) -> Result<(), String> {
-    write!(to, "{what}").map_err(|error| format!("{name} cannot be written: {error}"))
+/// `what` written to `to`.
+fn write(to: &mut impl Write, what: impl Display) -> std::io::Result<()> {
+    write!(to, "{what}")
 }

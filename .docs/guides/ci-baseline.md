@@ -387,6 +387,10 @@ It reads the job through `lunarlight-ci` and reports through
 - SARIF, where `--sarif` names a file;
 - GitLab's Code Quality report, where `--code-quality` names one.
 
+It says them in English, or in Dutch where `--language nl` or the variable
+`LUNARLIGHT_CHECK_LANGUAGE` asks for it. Ids, fingerprints and exit codes are
+the same in both.
+
 It exits 1 where a check failed, and 2 where it could not look or could
 not write what it found.
 

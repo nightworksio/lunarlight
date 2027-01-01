@@ -21,8 +21,8 @@ use lunarlight_http::withheld::{carries, masked};
 use lunarlight_redact::Gate;
 use lunarlight_secret::Secret;
 
-use crate::Tools;
 use crate::checks::{failed, missing};
+use crate::{Tools, words};
 
 /// The extensions of a cassette's file: its own, which Lunarlight's tests
 /// name theirs with, and JSON's, which it is written in.
@@ -67,15 +67,11 @@ pub fn cassettes(tools: &Tools, variables: &Variables, cassettes: &Cassettes) ->
     }
     if !unread.is_empty() {
         let finding = Finding::warn(
-            format!(
-                "{} holds no secret that can be looked for",
-                unread.join(", ")
-            ),
-            "no cassette is read for it: a job that is not handed the secret, as one of a \
-             fork, cannot prove the cassettes hold none",
-            "hand the job the secret under that name",
+            words::cassettes_unsought_what(&unread.join(", ")),
+            words::cassettes_unsought_means(),
+            words::cassettes_unsought_todo(),
         );
-        report.push("cassettes", "The secrets", finding);
+        report.push("cassettes", words::title_sought(), finding);
     }
     for directory in &cassettes.directories {
         let finding = read(tools, directory, &sought);
@@ -91,9 +87,7 @@ fn read(tools: &Tools, directory: &str, sought: &[Sought<'_>]) -> Finding {
         Err(unlisted) => return *unlisted,
     };
     if files.is_empty() {
-        return Finding::skip(format!(
-            "git knows no .cassette or .json file below {directory}"
-        ));
+        return Finding::skip(words::cassettes_none(directory));
     }
     let mut found = Vec::new();
     for file in &files {
@@ -105,20 +99,12 @@ fn read(tools: &Tools, directory: &str, sought: &[Sought<'_>]) -> Finding {
         );
     }
     if found.is_empty() {
-        return Finding::ok(format!(
-            "no cassette of the {} below {directory} holds a secret",
-            files.len()
-        ));
+        return Finding::ok(words::cassettes_hold(files.len(), directory));
     }
-    let what = match found.len() {
-        1 => "1 place in a cassette holds a secret, or cannot be read".to_owned(),
-        count => format!("{count} places in the cassettes hold a secret, or cannot be read"),
-    };
     Finding::fail(
-        what,
-        "a cassette is committed, where anyone who can read the repository reads what it holds",
-        "revoke each credential found and issue a new one, then record the cassette again with \
-         the secret handed to its scrubber, or take the value out by hand",
+        words::cassettes_leak_what(found.len()),
+        words::cassettes_leak_means(),
+        words::cassettes_leak_todo(),
     )
     .shown("places", found.join("\n"))
 }
@@ -206,13 +192,13 @@ fn files(tools: &Tools, directory: &str) -> Result<Vec<String>, Box<Finding>> {
             .map(|extension| format!(":(glob){directory}/**/*.{extension}")),
     );
     let Some(ran) = tools.run("git", &words) else {
-        return Err(Box::new(missing("git", "The cassettes")));
+        return Err(Box::new(missing("git", &words::title_cassettes())));
     };
     let Some(listed) = ran.answer() else {
         let unlisted = Finding::fail(
-            "git cannot list the project's cassettes",
-            "no cassette is looked through",
-            "run the check in a git repository",
+            words::cassettes_unlisted_what(),
+            words::cassettes_unlisted_means(),
+            words::repository_todo(),
         );
         return Err(Box::new(failed(unlisted, &ran)));
     };

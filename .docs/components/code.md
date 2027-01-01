@@ -186,7 +186,7 @@ The quality baseline of a project that builds on Lunarlight, as one
 command, each tier the kit's reusable workflow of the same name:
 
 ```text
-lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [<option>...]
+lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [--language <language>] [<option>...]
 ```
 
 The tiers are `smoke`, `test`, `coverage`, `mutants`, `fuzz`,

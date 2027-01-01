@@ -20,6 +20,7 @@ fn the_smoke_tier_alone_runs_every_check_against_the_kit_s_manifest() {
             sarif: None,
             code_quality: None,
             timeout: None,
+            language: None,
             tier: smoke(true, true, &[]),
         })
     );
@@ -39,6 +40,8 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
             "gl-code-quality.json",
             "--timeout",
             "3600",
+            "--language",
+            "nl",
             "--no-typos",
             "--no-workflows",
             "--",
@@ -50,6 +53,7 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
             sarif: Some("smoke.sarif".to_owned()),
             code_quality: Some("gl-code-quality.json".to_owned()),
             timeout: Some(Duration::from_secs(3600)),
+            language: Some("nl".to_owned()),
             tier: smoke(false, false, &["cargo fmt --check", "--sarif"]),
         })
     );
@@ -114,6 +118,7 @@ fn what_cannot_be_read_says_why() {
         (&["smoke", "--sarif"], "--sarif names no file"),
         (&["smoke", "--code-quality"], "--code-quality names no file"),
         (&["smoke", "--timeout"], "--timeout names no number"),
+        (&["smoke", "--language"], "--language names no language"),
         (
             &["test", "--timeout", "0"],
             "`0` is no number of seconds: it is a whole number above nought",

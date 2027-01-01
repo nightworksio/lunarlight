@@ -9,11 +9,11 @@ use std::path::{Path, PathBuf};
 use lunarlight_catalog::{
     Catalog, Code, Finding as Found, Limits, SETTINGS, SOURCE, agreed, check, dropped,
 };
-use lunarlight_doctor::{Finding, Report};
+use lunarlight_doctor::{Finding, Report, Status};
 
-use crate::Tools;
 use crate::checks::{failed, missing};
 use crate::tools::Ran;
+use crate::{Tools, words};
 
 /// What the messages tier does with which catalogs.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -45,13 +45,13 @@ pub fn messages(tools: &Tools, messages: &Messages) -> Report {
     let catalogs = match catalogs(tools, &messages.directories) {
         Ok(catalogs) => catalogs,
         Err(unlisted) => {
-            report.push("messages", "The catalogs", *unlisted);
+            report.push("messages", words::title_catalogs(), *unlisted);
             return report;
         }
     };
     if catalogs.is_empty() {
-        let none = "git knows no messages/catalog.toml in the project";
-        report.push("messages", "The catalogs", Finding::skip(none));
+        let none = Finding::skip(words::catalogs_none());
+        report.push("messages", words::title_catalogs(), none);
     }
     let project = project(tools);
     let mut known = Vec::new();
@@ -69,7 +69,7 @@ pub fn messages(tools: &Tools, messages: &Messages) -> Report {
     }
     if known.len() > 1 {
         let known: Vec<&Catalog> = known.iter().collect();
-        report.push("messages", "The catalogs together", together(&known));
+        report.push("messages", words::title_together(), together(&known));
     }
     report
 }
@@ -79,12 +79,12 @@ pub fn messages(tools: &Tools, messages: &Messages) -> Report {
 fn together(catalogs: &[&Catalog]) -> Finding {
     let found = agreed(catalogs);
     if found.is_empty() {
-        return Finding::ok("each English text is said one way in each language");
+        return Finding::ok(words::catalogs_agree());
     }
     let differ = Finding::fail(
-        format!("{} of one English said two ways", counted(found.len())),
-        "a person reads another sentence for the same thing, by which part of the program said it",
-        "translate each as the other catalog does, or keep the pair apart in catalog.toml and say why",
+        words::catalogs_differ_what(found.len()),
+        words::catalogs_differ_means(),
+        words::catalogs_differ_todo(),
     );
     differ.shown("found", listed(&found))
 }
@@ -129,13 +129,13 @@ fn catalogs(
         catalogs.insert(directory.to_owned(), Vec::new());
     }
     let Some(ran) = tools.run("git", &words) else {
-        return Err(Box::new(missing("git", "The catalogs")));
+        return Err(Box::new(missing("git", &words::title_catalogs())));
     };
     let Some(listed) = ran.answer() else {
         let unlisted = Finding::fail(
-            "git cannot list the project's catalogs",
-            "no message is checked",
-            "run the check in a git repository",
+            words::catalogs_unlisted_what(),
+            words::catalogs_unlisted_means(),
+            words::repository_todo(),
         );
         return Err(Box::new(failed(unlisted, &ran)));
     };
@@ -178,25 +178,25 @@ fn held(
     }
     let codes = catalog.code().map_err(|found| {
         let faulty = Finding::fail(
-            format!("{} of what the catalog says is wrong", counted(found.len())),
-            "a person would be told something else than was meant, or nothing",
-            "correct each place named",
+            words::catalog_faulty_what(found.len()),
+            words::catalog_faulty_means(),
+            words::catalog_faulty_todo(),
         );
         Box::new(faulty.shown("found", listed(&found)))
     })?;
     code(root, &place, &codes, messages.write)?;
     let left: Vec<Found> = check(catalog);
     if left.is_empty() {
-        return Ok(Finding::ok("every message holds in every language"));
+        return Ok(Finding::ok(words::catalog_holds()));
     }
-    let what = format!("{} left to a translator", counted(left.len()));
-    let means = "each is shown in English until it is done";
-    let todo = "translate what is missing or stale, and have a reader of the language approve it";
-    let said = if messages.strict {
-        Finding::fail(what, means, todo)
+    let status = if messages.strict {
+        Status::Fail
     } else {
-        Finding::warn(what, means, todo)
+        Status::Warn
     };
+    let said = Finding::said(status, words::catalog_left_what(left.len()))
+        .with_means(words::catalog_left_means())
+        .with_todo(words::catalog_left_todo());
     Ok(said.shown("found", listed(&left)))
 }
 
@@ -256,9 +256,9 @@ fn kept(tools: &Tools, directory: &str, now: &Catalog, since: &str) -> Result<()
         return Ok(());
     }
     let gone = Finding::fail(
-        format!("an id the catalog had at {since} is listed nowhere"),
-        "a log or an older client may hold an id nothing explains",
-        "list each under [retired] in catalog.toml, with its successor",
+        words::catalog_dropped_what(since),
+        words::catalog_dropped_means(),
+        words::catalog_dropped_todo(),
     );
     Err(Box::new(gone.shown("found", listed(&found))))
 }
@@ -266,9 +266,9 @@ fn kept(tools: &Tools, directory: &str, now: &Catalog, since: &str) -> Result<()
 /// Why the catalog cannot be read as it was at `since`, which `error` says.
 fn as_it_was(since: &str, error: String) -> Box<Finding> {
     let unread = Finding::fail(
-        format!("the catalog cannot be read as it was at {since}"),
-        "whether an id was dropped since is not known",
-        "name a later commit after --since",
+        words::catalog_before_what(since),
+        words::catalog_before_means(),
+        words::catalog_before_todo(),
     );
     Box::new(unread.shown("error", error))
 }
@@ -276,14 +276,14 @@ fn as_it_was(since: &str, error: String) -> Box<Finding> {
 /// What git answers `words` with.
 fn asked(tools: &Tools, words: &[&str]) -> Result<String, Box<Finding>> {
     let ran = tools.run("git", words);
-    let ran = ran.ok_or_else(|| Box::new(missing("git", "The catalogs")))?;
+    let ran = ran.ok_or_else(|| Box::new(missing("git", &words::title_catalogs())))?;
     if let Some(answer) = ran.answer() {
         return Ok(answer.to_owned());
     }
     let unanswered = Finding::fail(
-        "git cannot read the catalog as it was",
-        "whether an id was dropped since is not known",
-        "fetch the commit named after --since, with its tag",
+        words::catalog_unasked_what(),
+        words::catalog_before_means(),
+        words::catalog_unasked_todo(),
     );
     Err(Box::new(failed(unanswered, &ran)))
 }
@@ -302,9 +302,9 @@ fn code(project: &Path, place: &Path, codes: &[Code], write: bool) -> Result<(),
         let file = home.join(code.file());
         if !is_within(project, &file) {
             let outside = Finding::fail(
-                "the catalog names a file of code that is not the project's",
-                "the file is neither read nor written",
-                "name a file of the repository that is no link, from the directory above the catalog",
+                words::code_outside_what(),
+                words::code_outside_means(),
+                words::code_outside_todo(),
             );
             return Err(Box::new(outside.shown("file", code.file())));
         }
@@ -316,17 +316,17 @@ fn code(project: &Path, place: &Path, codes: &[Code], write: bool) -> Result<(),
             let held = held.unwrap_or_default();
             if !held.is_empty() && !Code::is_written(&String::from_utf8_lossy(&held)) {
                 let theirs = Finding::fail(
-                    "a file the code of the messages goes to was not written from a catalog",
-                    "it is left as it is, and the code is not written",
-                    "name another file in catalog.toml, or empty this one if nobody needs it",
+                    words::code_theirs_what(),
+                    words::code_theirs_means(),
+                    words::code_theirs_todo(),
                 );
                 return Err(Box::new(theirs.shown("file", code.file())));
             }
             std::fs::write(&file, code.text()).map_err(|error| {
                 let unwritten = Finding::fail(
-                    "the code of the messages cannot be written",
-                    "the code says something else than the catalog",
-                    "make the file one the command may write",
+                    words::code_unwritten_what(),
+                    words::code_unwritten_means(),
+                    words::code_unwritten_todo(),
                 );
                 Box::new(unwritten.shown("error", format!("{}: {error}", code.file())))
             })?;
@@ -338,9 +338,9 @@ fn code(project: &Path, place: &Path, codes: &[Code], write: bool) -> Result<(),
         return Ok(());
     }
     let edited = Finding::fail(
-        "the code beside the catalog is not what its messages are written as",
-        "the program says something else than the catalog",
-        "run `lunarlight-check messages --write`, and commit what it writes",
+        words::code_edited_what(),
+        words::code_edited_means(),
+        words::code_edited_todo(),
     );
     Err(Box::new(edited.shown("files", other.join("\n"))))
 }
@@ -360,9 +360,9 @@ fn is_within(project: &Path, file: &Path) -> bool {
 /// Why a catalog is not read, which `error` says.
 fn unread(error: String) -> Box<Finding> {
     let unread = Finding::fail(
-        "the catalog cannot be read",
-        "none of its messages is checked",
-        "correct the file where it says",
+        words::catalog_unread_what(),
+        words::catalog_unread_means(),
+        words::catalog_unread_todo(),
     );
     Box::new(unread.shown("error", error))
 }
@@ -371,12 +371,4 @@ fn unread(error: String) -> Box<Finding> {
 fn listed(found: &[Found]) -> String {
     let lines: Vec<String> = found.iter().map(ToString::to_string).collect();
     lines.join("\n")
-}
-
-/// `count` places, as a sentence begins with them.
-fn counted(count: usize) -> String {
-    match count {
-        1 => "1 place".to_owned(),
-        _ => format!("{count} places"),
-    }
 }

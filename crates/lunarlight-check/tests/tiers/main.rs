@@ -11,6 +11,8 @@ mod fuzz;
 #[cfg(test)]
 mod install;
 #[cfg(test)]
+mod language;
+#[cfg(test)]
 mod messages;
 #[cfg(test)]
 mod mutants;

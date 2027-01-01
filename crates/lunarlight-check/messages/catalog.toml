@@ -1,0 +1,13 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "check"
+
+[[written]]
+language = "rust"
+file = "src/words.rs"
+without = ["lacks", "manifest", "names", "needs", "options", "run", "usage"]
+
+# Why the command cannot run.
+[[written]]
+language = "rust"
+file = "src/refusals.rs"
+groups = ["lacks", "manifest", "names", "needs", "options", "run", "usage"]

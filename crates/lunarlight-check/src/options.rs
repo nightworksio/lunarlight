@@ -1,27 +1,21 @@
 //! What the command line asks for.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_named::{Budget, nearest};
+use lunarlight_said::Message;
 
-use crate::{Cassettes, Coverage, Fuzz, History, Install, Messages, Mutants, Smoke, Test, Vectors};
+use crate::{
+    Cassettes, Coverage, Fuzz, History, Install, Messages, Mutants, Smoke, Test, Vectors, refusals,
+};
 
 /// How the command is written: the options every tier takes, then each
-/// tier's own.
-pub const USAGE: &str =
-    "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [<option>...]
-  smoke [--no-typos] [--no-workflows] [-- <command>...]
-  test [-- <command>...]
-  coverage [--floor <percent>] [--report <file>] [-- <command>...]
-  mutants [--base <commit>] [-- <command> <argument>...]
-  fuzz [--seconds <seconds>] [--base <commit>]
-  supply-chain
-  secrets [--log-opts <options>]
-  vectors --runner <command> [--directory <directory>] -- <component>...
-  messages [--write] [--strict] [--since <commit>] [-- <directory>...]
-  cassettes [--secret-from <variable>...] -- <directory>...
-  install -- <tool>...";
+/// tier's own. Its words are a message, and what is typed is the same in
+/// every language.
+#[must_use]
+pub const fn usage() -> Message<'static> {
+    refusals::usage()
+}
 
 /// The tiers this checks.
 const TIERS: [&str; 11] = [
@@ -39,7 +33,16 @@ const TIERS: [&str; 11] = [
 ];
 
 /// The options every tier takes.
-const COMMON: [&str; 4] = ["--manifest", "--sarif", "--code-quality", "--timeout"];
+const COMMON: [&str; 5] = [
+    "--manifest",
+    "--sarif",
+    "--code-quality",
+    "--timeout",
+    LANGUAGE,
+];
+
+/// The option that names the language the command speaks.
+pub(crate) const LANGUAGE: &str = "--language";
 
 /// What one run is asked to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,6 +58,9 @@ pub struct Options {
     pub code_quality: Option<String>,
     /// How long each tool may run before it is ended, if it has a bound.
     pub timeout: Option<Duration>,
+    /// The language the command speaks, as it was written, or nothing where
+    /// the arguments name none. Whether there is one is for the run to say.
+    pub language: Option<String>,
     /// The tier run, with what it is asked to run.
     pub tier: Tier,
 }
@@ -87,8 +93,8 @@ pub enum Tier {
     Install(Install),
 }
 
-/// Why the arguments cannot be read. Its `Display` is the sentence alone;
-/// [`USAGE`] says how the command is written.
+/// Why the arguments cannot be read. Its `Display` is the sentence alone, in
+/// English; [`usage`] says how the command is written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum OptionsError {
@@ -114,8 +120,8 @@ pub enum OptionsError {
     NoValue {
         /// The option.
         option: &'static str,
-        /// What it names: `file`, `commit`, `number`.
-        names: &'static str,
+        /// What it names.
+        names: Named,
     },
     /// The word is no commit, since it starts with `-`.
     NotACommit(String),
@@ -123,6 +129,8 @@ pub enum OptionsError {
     NotSeconds(String),
     /// The word is no share in percent.
     NotAFloor(String),
+    /// The word is no language the command speaks.
+    NotALanguage(String),
     /// What `--secret-from` names is no variable's name. The word is not
     /// held: where it is no name, it may be the secret itself.
     NotAVariable,
@@ -140,9 +148,71 @@ pub enum OptionsError {
     Lacks {
         /// The tier.
         tier: &'static str,
-        /// What it lacks, such as `no --runner`.
-        what: &'static str,
+        /// What it lacks.
+        what: Needed,
     },
+}
+
+/// What an option names with the word after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Named {
+    /// A command.
+    Command,
+    /// A commit.
+    Commit,
+    /// Several commits, as `git log` takes them.
+    Commits,
+    /// A file, or a directory.
+    File,
+    /// A language.
+    Language,
+    /// A number.
+    Number,
+    /// A share in percent.
+    Share,
+    /// A variable of the job.
+    Variable,
+}
+
+impl Named {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Command => refusals::names_command(),
+            Self::Commit => refusals::names_commit(),
+            Self::Commits => refusals::names_commits(),
+            Self::File => refusals::names_file(),
+            Self::Language => refusals::names_language(),
+            Self::Number => refusals::names_number(),
+            Self::Share => refusals::names_share(),
+            Self::Variable => refusals::names_variable(),
+        }
+    }
+}
+
+/// What a tier cannot run without.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Needed {
+    /// The runner, by `--runner`.
+    Runner,
+    /// A component after `--`.
+    Component,
+    /// A directory after `--`.
+    Directory,
+    /// A tool after `--`.
+    Tool,
+}
+
+impl Needed {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Runner => refusals::needs_runner(),
+            Self::Component => refusals::needs_component(),
+            Self::Directory => refusals::needs_directory(),
+            Self::Tool => refusals::needs_tool(),
+        }
+    }
 }
 
 impl OptionsError {
@@ -158,6 +228,7 @@ impl OptionsError {
             Self::NotACommit(_) => "not_a_commit",
             Self::NotSeconds(_) => "not_seconds",
             Self::NotAFloor(_) => "not_a_floor",
+            Self::NotALanguage(_) => "not_a_language",
             Self::NotAVariable => "not_a_variable",
             Self::NoCommand { .. } => "no_command",
             Self::TakesNoCommand { .. } => "takes_no_command",
@@ -166,53 +237,44 @@ impl OptionsError {
     }
 }
 
-impl fmt::Display for OptionsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl OptionsError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::NoTier => f.write_str("no tier is named"),
-            Self::UnknownTier { name, meant: near } => {
-                write!(f, "`{name}` is no tier this checks")?;
-                meant(f, *near)
+            Self::NoTier => refusals::options_no_tier(),
+            Self::UnknownTier { name, meant } => {
+                meaning(refusals::options_unknown_tier(name), *meant)
             }
             Self::UnknownOption {
                 tier,
                 option,
-                meant: near,
-            } => {
-                write!(f, "`{option}` is no option of `{tier}`")?;
-                meant(f, *near)
+                meant,
+            } => meaning(refusals::options_unknown_option(option, tier), *meant),
+            Self::NoValue { option, names } => {
+                refusals::options_no_value(option, &names.message()).into_owned()
             }
-            Self::NoValue { option, names } => write!(f, "{option} names no {names}"),
-            Self::NotACommit(named) => write!(
-                f,
-                "`{named}` is no commit: a commit's name does not start with `-`"
-            ),
-            Self::NotSeconds(named) => write!(
-                f,
-                "`{named}` is no number of seconds: it is a whole number above nought"
-            ),
-            Self::NotAFloor(named) => write!(
-                f,
-                "`{named}` is no floor: it is a share in percent from 0 to 100"
-            ),
-            Self::NotAVariable => f.write_str(
-                "--secret-from names no variable: a name is a letter or `_`, then letters, \
-                 digits and `_`; the secret is handed to the job, and its variable named here",
-            ),
-            Self::NoCommand { tier } => write!(f, "`--` hands `{tier}` no command"),
-            Self::TakesNoCommand { tier } => write!(f, "`{tier}` takes no command"),
-            Self::Lacks { tier, what } => write!(f, "`{tier}` is handed {what}"),
+            Self::NotACommit(named) => refusals::options_not_a_commit(named),
+            Self::NotSeconds(named) => refusals::options_not_seconds(named),
+            Self::NotAFloor(named) => refusals::options_not_a_floor(named),
+            Self::NotALanguage(named) => refusals::options_not_a_language(named),
+            Self::NotAVariable => refusals::options_not_a_variable(),
+            Self::NoCommand { tier } => refusals::options_no_command(tier),
+            Self::TakesNoCommand { tier } => refusals::options_takes_no_command(tier),
+            Self::Lacks { tier, what } => {
+                refusals::options_lacks(tier, &what.message()).into_owned()
+            }
         }
     }
 }
 
-/// Ends a sentence with the word it most likely `meant`, if there is one.
-fn meant(f: &mut fmt::Formatter<'_>, meant: Option<&str>) -> fmt::Result {
+/// `reason`, with the word it most likely `meant` after it, if there is one.
+fn meaning(reason: Message<'_>, meant: Option<&str>) -> Message<'static> {
     match meant {
-        Some(meant) => write!(f, "; did you mean `{meant}`?"),
-        None => Ok(()),
+        Some(meant) => refusals::options_meant(&reason, meant).into_owned(),
+        None => reason.into_owned(),
     }
 }
+
+lunarlight_said::says!(OptionsError);
 
 impl std::error::Error for OptionsError {}
 
@@ -258,16 +320,14 @@ impl Tier {
     }
 
     /// What the tier is not handed and cannot run without.
-    const fn lacks(&self) -> Option<&'static str> {
+    const fn lacks(&self) -> Option<Needed> {
         match self {
-            Self::Vectors(vectors) if vectors.runner.is_none() => Some("no --runner"),
-            Self::Vectors(vectors) if vectors.components.is_empty() => {
-                Some("no component after `--`")
-            }
+            Self::Vectors(vectors) if vectors.runner.is_none() => Some(Needed::Runner),
+            Self::Vectors(vectors) if vectors.components.is_empty() => Some(Needed::Component),
             Self::Cassettes(cassettes) if cassettes.directories.is_empty() => {
-                Some("no directory after `--`")
+                Some(Needed::Directory)
             }
-            Self::Install(install) if install.tools.is_empty() => Some("no tool after `--`"),
+            Self::Install(install) if install.tools.is_empty() => Some(Needed::Tool),
             _ => None,
         }
     }
@@ -303,10 +363,10 @@ impl Tier {
                 coverage.report = file("--report", words.next())?;
             }
             (Self::History(history), "--log-opts") => {
-                history.log_opts = Some(word("--log-opts", "commits", words.next())?);
+                history.log_opts = Some(word("--log-opts", Named::Commits, words.next())?);
             }
             (Self::Vectors(vectors), "--runner") => {
-                vectors.runner = Some(word("--runner", "command", words.next())?);
+                vectors.runner = Some(word("--runner", Named::Command, words.next())?);
             }
             (Self::Vectors(vectors), "--directory") => {
                 vectors.directory = file("--directory", words.next())?;
@@ -393,6 +453,7 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, OptionsError> 
         sarif: None,
         code_quality: None,
         timeout: None,
+        language: None,
         tier,
     };
     while let Some(word) = words.next() {
@@ -405,6 +466,9 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, OptionsError> 
             "--timeout" => {
                 let most = seconds("--timeout", words.next())?;
                 options.timeout = Some(Duration::from_secs(u64::from(most)));
+            }
+            LANGUAGE => {
+                options.language = Some(self::word(LANGUAGE, Named::Language, words.next())?);
             }
             "--" => options
                 .tier
@@ -422,11 +486,7 @@ pub fn options<S: AsRef<str>>(arguments: &[S]) -> Result<Options, OptionsError> 
 }
 
 /// The word after `option`, which names one of `names`.
-fn word(
-    option: &'static str,
-    names: &'static str,
-    named: Option<&str>,
-) -> Result<String, OptionsError> {
+fn word(option: &'static str, names: Named, named: Option<&str>) -> Result<String, OptionsError> {
     named
         .map(str::to_owned)
         .ok_or(OptionsError::NoValue { option, names })
@@ -434,7 +494,7 @@ fn word(
 
 /// The seconds `option` names, a whole number above nought.
 fn seconds(option: &'static str, named: Option<&str>) -> Result<u32, OptionsError> {
-    let named = word(option, "number", named)?;
+    let named = word(option, Named::Number, named)?;
     match named.parse() {
         Ok(seconds) if seconds > 0 => Ok(seconds),
         _ => Err(OptionsError::NotSeconds(named)),
@@ -444,7 +504,7 @@ fn seconds(option: &'static str, named: Option<&str>) -> Result<u32, OptionsErro
 /// The commit `option` names. A word that starts with `-` is refused: git
 /// is handed it where it takes a commit, and would read it as an option.
 fn commit(option: &'static str, named: Option<&str>) -> Result<String, OptionsError> {
-    let named = word(option, "commit", named)?;
+    let named = word(option, Named::Commit, named)?;
     if named.starts_with('-') {
         return Err(OptionsError::NotACommit(named));
     }
@@ -456,7 +516,7 @@ fn commit(option: &'static str, named: Option<&str>) -> Result<String, OptionsEr
 /// written on the command line, where a log and a listing of processes
 /// show it.
 fn variable(named: Option<&str>) -> Result<String, OptionsError> {
-    let named = word("--secret-from", "variable", named)?;
+    let named = word("--secret-from", Named::Variable, named)?;
     let mut characters = named.chars();
     let first = characters
         .next()
@@ -470,7 +530,7 @@ fn variable(named: Option<&str>) -> Result<String, OptionsError> {
 
 /// The floor `--floor` names, a share in percent from 0 to 100.
 fn floor(named: Option<&str>) -> Result<String, OptionsError> {
-    let named = word("--floor", "share", named)?;
+    let named = word("--floor", Named::Share, named)?;
     match named.parse::<f64>() {
         Ok(share) if (0.0..=100.0).contains(&share) => Ok(named),
         _ => Err(OptionsError::NotAFloor(named)),
@@ -479,7 +539,7 @@ fn floor(named: Option<&str>) -> Result<String, OptionsError> {
 
 /// The file `option` names, which is the word after it.
 fn file(option: &'static str, named: Option<&str>) -> Result<String, OptionsError> {
-    word(option, "file", named)
+    word(option, Named::File, named)
 }
 
 #[cfg(test)]
