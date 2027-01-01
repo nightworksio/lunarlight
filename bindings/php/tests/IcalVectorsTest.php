@@ -257,13 +257,13 @@ final class IcalVectorsTest extends VectorsTestCase
     {
         return [
             'type' => strtolower($period->kind->value),
-            'from' => self::exactly($period->fromNanoseconds) ?? self::instant($period->from),
-            'until' => self::exactly($period->untilNanoseconds) ?? self::instant($period->until),
+            'from' => self::nanosecond($period->fromNanoseconds) ?? self::instant($period->from),
+            'until' => self::nanosecond($period->untilNanoseconds) ?? self::instant($period->until),
         ];
     }
 
     /** The instant `nanoseconds` from 1970 names, as the vectors write one, or nothing for none. */
-    private static function exactly(?int $nanoseconds): ?string
+    private static function nanosecond(?int $nanoseconds): ?string
     {
         if ($nanoseconds === null) {
             return null;
