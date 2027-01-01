@@ -492,6 +492,9 @@ fn raw(object: &str, unmarked: &str) -> Result<Box<RawValue>, lunarlight_json::E
         .map_err(|_| lunarlight_json::Error::new(lunarlight_json::Kind::Unexpected, object, 0))
 }
 
+/// `json`, which is JSON, with the space between its tokens taken out and
+/// every other character kept: inside a string a space is part of the
+/// value, and a quote that a backslash escapes does not end it.
 fn compacted(json: &str) -> String {
     let mut out = String::with_capacity(json.len());
     let (mut quoted, mut escaped) = (false, false);
