@@ -460,7 +460,7 @@ impl Rules {
         self.meant(claims)?;
         let until = self.timely(claims, now)?;
         if let Some(max_age) = self.max_age {
-            let signed_in = claims.get("auth_time").and_then(instant);
+            let signed_in = claims.get("auth_time").and_then(claimed_instant);
             let latest = signed_in.map(|at| {
                 at.saturating_add(whole_seconds(max_age))
                     .saturating_add(whole_seconds(self.leeway))
