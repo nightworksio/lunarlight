@@ -6,10 +6,11 @@ use std::ptr;
 
 use lunarlight_bridge::cloudevents as bridge;
 use lunarlight_c::cloudevents::{
-    lunarlight_cloudevents_checked, lunarlight_cloudevents_message, lunarlight_cloudevents_received,
+    lunarlight_cloudevents_checked, lunarlight_cloudevents_each, lunarlight_cloudevents_message,
+    lunarlight_cloudevents_received,
 };
 
-use super::surface::cloudevents::{checked, message, received};
+use super::surface::cloudevents::{checked, each, message, received};
 use super::{NOT_UTF8, UNREAD, answered, declined, said, unplaced};
 
 /// The least event, as its parts.
@@ -29,6 +30,12 @@ fn each_call_answers_as_the_bridge_s() {
     let refused = received(HEADERS, b"", "{}");
     assert!(refused.is_err());
     assert_eq!(refused, bridge::received(HEADERS, b"", "{}"));
+
+    let batch = [b"[", DOCUMENT, b",1]"].concat();
+    let judged = each(&batch, "{}");
+    assert!(judged.is_ok());
+    assert_eq!(judged, bridge::each(&batch, "{}"));
+    assert_eq!(each(b"1", "{}"), bridge::each(b"1", "{}"));
 
     assert_eq!(checked(EVENT), Ok(EVENT.to_owned()));
     let unnamed = r#"{"id":"","source":"/s","type":"t"}"#;
@@ -54,6 +61,11 @@ fn a_request_that_is_no_text_is_refused() {
             let (at, len) = (empty.as_ptr(), empty.len());
             // SAFETY: the bytes are lent for the call.
             unsafe { lunarlight_cloudevents_received(at, len, at, len, bad, bad_len, out, failure) }
+        }),
+        answered(|out, failure| {
+            let (at, len) = (empty.as_ptr(), empty.len());
+            // SAFETY: the bytes are lent for the call.
+            unsafe { lunarlight_cloudevents_each(at, len, bad, bad_len, out, failure) }
         }),
         answered(|out, failure| {
             // SAFETY: the bytes are lent for the call.
@@ -94,6 +106,10 @@ fn an_answer_with_nowhere_to_go_is_refused() {
     unplaced(|failure| {
         // SAFETY: the bytes are lent for the call.
         unsafe { lunarlight_cloudevents_received(at, len, at, len, at, len, None, failure) }
+    });
+    unplaced(|failure| {
+        // SAFETY: the bytes are lent for the call.
+        unsafe { lunarlight_cloudevents_each(at, len, at, len, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: the bytes are lent for the call.
