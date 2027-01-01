@@ -79,15 +79,32 @@ builds() {
   rm -rf "$scratch"
 }
 
-# Whether the sanitizer tells of a read of `of`'s memory after it was let go of.
+# Whether the sanitizer tells of a read of `of`'s memory after it was let go of,
+# and where it does not, all there is to read of why: what PHP said as it
+# loaded the plant, how it ended, and what was written.
 told() {
-  local of="$1" planted="${scratch}/planted-${1}.so"
+  local of="$1" into="${scratch}/planted-${1}" status=0 file
+  mkdir "$into"
   rustc "+${toolchain}" --edition 2024 --crate-type cdylib --crate-name planted --target "$host" \
     -Zsanitizer=address --check-cfg 'cfg(of, values("rust", "php"))' --cfg "of=\"${of}\"" \
-    -o "$planted" bindings/php/tests/planted/after_free.rs
-  ASAN_OPTIONS="${quiet}:log_path=${scratch}/planted-${of}" php -n -d "extension=${planted}" -r '' || true
-  if ! cat "${scratch}/planted-${of}".* 2>/dev/null | grep -q 'heap-use-after-free'; then
-    echo "php: the sanitizer told nothing of a read of ${of}'s memory after it was let go of, so it would tell nothing of the suite's" >&2
+    -o "${into}/planted.so" bindings/php/tests/planted/after_free.rs
+  ASAN_OPTIONS="${quiet}:log_path=${into}/told" php -n -d display_errors=1 -d display_startup_errors=1 \
+    -d "extension=${into}/planted.so" -r '' > "${into}/said" 2>&1 || status=$?
+  # grep reads the files itself: of a pipe it would close its end at the first
+  # match, and what filled it would fail the pipeline.
+  if ! grep -qs 'heap-use-after-free' "${into}"/told.*; then
+    {
+      echo "php: the sanitizer told nothing of a read of ${of}'s memory after it was let go of, so it would tell nothing of the suite's"
+      echo "php: PHP exited with ${status}, and said:"
+      cat "${into}/said"
+      echo "php: the files there are:"
+      ls -l "$into"
+      for file in "${into}"/told.*; do
+        [[ -f "$file" ]] || continue
+        echo "php: ${file##*/} says:"
+        cat "$file"
+      done
+    } >&2
     exit 1
   fi
 }
