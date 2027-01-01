@@ -64,8 +64,8 @@ The reasons a line is skipped:
 | `too_many_owners` | all | names more owners than `owners`, before an inline comment on GitHub. On GitLab the owners are counted as found, each once, so one word may count as several; a heading whose default owners are more than `owners` is skipped too. |
 | `negated` | GitHub | has a pattern starting with `!`. |
 | `escaped_comment` | GitHub | has a pattern starting with `\#`. |
-| `class` | GitHub | has a pattern holding `[`. |
-| `escape` | GitHub | has a pattern holding `\`. |
+| `class` | GitHub | has a pattern holding a `[` with no `\` before it. |
+| `escape` | GitHub | has a pattern holding a `\` before anything but a space, a tab, `\`, `#`, `[` or `]`. |
 | `no_path` | GitHub | has a pattern with an empty segment, such as `/` or `a//b`. |
 | `not_an_owner` | GitHub | names an owner that is no `@login`, `@org/team` or email address. |
 | `no_owner` | Forgejo | has a pattern alone, or names no owner Forgejo reads. |
@@ -109,7 +109,8 @@ line ending in `\n`:
   it is negated, its pattern as `read/` gives it, and each owner after a
   space, as the owner is written above;
 - on Forgejo, a `\` before each `\`, `#` and space of a pattern or an
-  owner, and on GitLab a pattern as the file wrote it, escapes and all;
+  owner, and on GitHub and GitLab a pattern as the file wrote it, escapes
+  and all;
 - on GitLab, a heading, `[Name]`, `^[Name]` for an optional section,
   `[Name][2]` for two approvals, before each entry under another than the
   entry before it, the section named as the forge keeps it, and the

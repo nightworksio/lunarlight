@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/github/escapes",
+  "input": {
+    "forge": "github",
+    "file": "/my\\ docs/ @a\nread\\\tme @b\n\\[a\\]\\#b\\\\c @c\nends\\\\ @d\nx\\\n"
+  },
+  "expect": {
+    "ok": {
+      "written": "/my\\ docs/ @a\nread\\\tme @b\n\\[a\\]\\#b\\\\c @c\nends\\\\ @d\n"
+    }
+  }
+}

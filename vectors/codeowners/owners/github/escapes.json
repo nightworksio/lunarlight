@@ -1,0 +1,67 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/escapes",
+  "input": {
+    "forge": "github",
+    "file": "* @a\n/my\\ docs/ @b\nread\\\tme @c\n\\[a\\]\\#b\\\\c @d\n",
+    "paths": [
+      "my docs/a.md",
+      "my\\ docs/a.md",
+      "my",
+      "x/read\tme",
+      "[a]#b\\c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@b"
+          ],
+          "path": "my docs/a.md"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "my\\ docs/a.md"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "my"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@c"
+          ],
+          "path": "x/read\tme"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@d"
+          ],
+          "path": "[a]#b\\c"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

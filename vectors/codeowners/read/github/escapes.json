@@ -1,0 +1,77 @@
+{
+  "component": "codeowners",
+  "case": "read/github/escapes",
+  "input": {
+    "forge": "github",
+    "file": "/my\\ docs/ @a\nread\\\tme @b\n\\[a\\]\\#b\\\\c @c\nends\\\\ @d\nx\\\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@a"
+            }
+          ],
+          "pattern": "/my\\ docs/",
+          "section": null
+        },
+        {
+          "approvals": 0,
+          "line": 2,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@b"
+            }
+          ],
+          "pattern": "read\\\tme",
+          "section": null
+        },
+        {
+          "approvals": 0,
+          "line": 3,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@c"
+            }
+          ],
+          "pattern": "\\[a\\]\\#b\\\\c",
+          "section": null
+        },
+        {
+          "approvals": 0,
+          "line": 4,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@d"
+            }
+          ],
+          "pattern": "ends\\\\",
+          "section": null
+        }
+      ],
+      "sections": [],
+      "skipped": [
+        {
+          "line": 5,
+          "reason": "escape"
+        }
+      ]
+    }
+  }
+}
