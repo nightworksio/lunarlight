@@ -607,6 +607,14 @@ impl Turns for Scripted {
         std::future::ready(Ok(Kept::default()))
     }
 
+    fn forget(
+        &self,
+        _: &[String],
+        _: Timestamp,
+    ) -> impl Future<Output = Result<u64, String>> + Send {
+        std::future::ready(Ok(0))
+    }
+
     fn lasts(&self) -> bool {
         true
     }

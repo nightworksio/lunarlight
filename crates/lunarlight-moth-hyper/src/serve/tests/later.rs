@@ -117,7 +117,9 @@ async fn telling_the_work_left_undone_that_hangs_is_cut_and_said() {
         .post("/leave", |leave: Leave| async move {
             leave
                 .place()?
-                .leave("stuck", std::future::pending(), |_| std::future::pending());
+                .leave("stuck", std::future::pending::<()>(), |_| {
+                    std::future::pending()
+                });
             Ok::<_, Refusal>("left")
         })
         .unwrap();
