@@ -34,6 +34,7 @@ export const pulls: Family = {
         'comments',
         'label_events',
         'pushes',
+        'pull_commits',
         'reviews',
         'approve',
         'merge',
