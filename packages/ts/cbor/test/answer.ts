@@ -4,8 +4,15 @@
 
 import { hex } from '@nightworksio/lunarlight-encoding';
 
-import { type Fields, fields, hexBytes, text } from '../../tools/vectors.ts';
-import { CborError, Document, type Item, Limits } from '../src/index.ts';
+import {
+    type Fields,
+    type Places,
+    fields,
+    hexBytes,
+    placesNamed,
+    text,
+} from '../../tools/vectors.ts';
+import { Document, type Item, Limits } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -29,10 +36,8 @@ export function answer(input: Fields): unknown {
     }
 }
 
-/** The places a refusal names beside its kind: the byte, where it names one. */
-export function places(error: unknown): Readonly<Record<string, unknown>> {
-    return error instanceof CborError && error.at !== undefined ? { at: error.at } : {};
-}
+/** What a refusal names beside its kind: the byte, where it names one, and the limit it is of. */
+export const places: Places = placesNamed('at', 'most');
 
 /** A document, as a vector writes it. */
 function read(document: Document): unknown {

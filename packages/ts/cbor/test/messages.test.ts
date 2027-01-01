@@ -1,5 +1,6 @@
 // Each message this package says, its English, its id and what of it leaves as JSON: the text of a
 // failure is held where it fails, and the id and the arguments are what a client reads instead.
+import type * as said from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
 import { CborError } from '../src/error.ts';
@@ -35,6 +36,18 @@ test.each([
     [messages.unsorted(), "a map's key is written before the key it follows", 'cbor.unsorted', {}],
     [messages.duplicateKey(), "a map's key is written twice", 'cbor.duplicate_key', {}],
     [messages.trailing(), 'something follows the item', 'cbor.trailing', {}],
+    ...[
+        ['bytes', messages.partBytes, 'byte'] as const,
+        ['levels', messages.partLevels, 'level'] as const,
+        ['items', messages.partItems, 'item'] as const,
+    ].flatMap(([name, part, one]) =>
+        [1, 2].map((most): [said.Message, string, string, unknown] => [
+            part(messages.depth(), most),
+            `a map or an array is nested deeper than is read, which is ${most} ${most === 1 ? one : `${one}s`}`,
+            `cbor.part.${name}`,
+            { what: { id: 'cbor.depth', arguments: {} }, most },
+        ]),
+    ),
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
