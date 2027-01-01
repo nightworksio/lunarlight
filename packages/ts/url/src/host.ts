@@ -3,6 +3,7 @@
 
 import { hexDigit, percentDecode } from '@nightworksio/lunarlight-encoding';
 import { type IdnaError, toAscii } from '@nightworksio/lunarlight-idna';
+import { lossy } from '@nightworksio/lunarlight-shared';
 
 import { UrlError } from './error.ts';
 import { encoded } from './percent.ts';
@@ -27,9 +28,6 @@ export interface Host {
 
 /** The empty host, as `file:///` and `sc://` have. */
 export const EMPTY_HOST: Host = { kind: 'empty', text: '' };
-
-/** A text's UTF-8 read back, a byte that is none written as U+FFFD, a byte order mark kept. */
-const DECODER = new TextDecoder('utf-8', { ignoreBOM: true });
 
 /** What no host may hold (section 3.5). */
 const FORBIDDEN_IN_HOST = /[\x00\t\n\r #/:<>?@[\\\]^|]/u;
@@ -77,7 +75,7 @@ export function hostOf(input: string, opaque: boolean): Host {
     if (input === '') {
         throw new UrlError('empty_host');
     }
-    const ascii = domainToAscii(DECODER.decode(percentDecode(input)));
+    const ascii = domainToAscii(lossy(percentDecode(input)));
     if (endsInANumber(ascii)) {
         return { kind: 'ipv4', text: ipv4(ascii) };
     }
