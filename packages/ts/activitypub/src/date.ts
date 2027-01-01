@@ -64,7 +64,8 @@ class Cursor {
         const digits = this.rest.slice(0, count);
         this.at += count;
         const value = Number(digits);
-        let whole = digits.length === count;
+        // A place past the end of the text holds no digit either.
+        let whole = true;
         for (let index = 0; whole && index < count; index += 1) {
             whole = isDigit(digits.charCodeAt(index));
         }

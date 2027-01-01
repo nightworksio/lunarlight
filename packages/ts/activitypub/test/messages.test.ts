@@ -22,6 +22,12 @@ test.each([
         'activitypub.kind.too_deep',
         {},
     ],
+    [
+        messages.kindKeyless(),
+        "the delivery's signature names no key",
+        'activitypub.kind.keyless',
+        {},
+    ],
     [messages.kindNotJson(), 'the document is not JSON', 'activitypub.kind.not_json', {}],
     [
         messages.kindRepeated(),

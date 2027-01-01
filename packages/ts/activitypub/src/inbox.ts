@@ -204,7 +204,7 @@ export class Inbox {
         const most = this.#bounds.most;
         // A field that names no signature, or that cannot be read, is refused for that as the
         // signature is looked for.
-        const label = message.firstLabel(request.headers, most) ?? '';
+        const label = message.firstLabel(request.headers, most);
         const presented = message.Presented.find(request.headers, label, most);
         const alg = presented.input.alg();
         // An HMAC among them is keyed by a secret both sides hold, and an actor publishes none.
@@ -241,9 +241,7 @@ export class Inbox {
             switch (lower(name)) {
                 case '(request-target)':
                     components.push({ name: '@method' });
-                    if (whole) {
-                        components.push({ name: '@target-uri' });
-                    } else {
+                    if (!whole) {
                         components.push({ name: '@path' });
                         if (query) {
                             components.push({ name: '@query' });
@@ -265,10 +263,9 @@ export class Inbox {
             }
         }
         if (bodied) {
-            // A body is covered through either digest: `Content-Digest`, and a `Digest` where the
-            // signature covers that alone.
-            const signs =
-                input.covers({ name: 'digest' }) && !input.covers({ name: 'content-digest' });
+            // A body is covered through either digest: a `Digest` where the signature covers that,
+            // and `Content-Digest` is demanded of any other.
+            const signs = input.covers({ name: 'digest' });
             components.push({ name: signs ? 'digest' : 'content-digest' });
         }
         return { components, created, expires };

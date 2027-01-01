@@ -351,8 +351,7 @@ function authorityOf(scheme: string, authority: string): string {
         try {
             url = Url.parse(`${scheme}://${authority}/`);
         } catch {
-            // `Url.parse` throws a `UrlError` alone, for what is no URL.
-            url = undefined;
+            // `Url.parse` throws a `UrlError` alone, for what is no URL, and then there is none.
         }
     }
     const host = url?.hostStr();
@@ -541,11 +540,14 @@ export class Presented {
         return this.input.keyid();
     }
 
-    /** The signature under `label` among those `headers` carry, each field read within `most` bytes. */
-    static find(headers: Headers, label: string, most: number): Presented {
+    /**
+     * The signature under `label` among those `headers` carry, each field read within `most` bytes:
+     * under no label there is none.
+     */
+    static find(headers: Headers, label: string | undefined, most: number): Presented {
         const inputs = fieldDictionary(headers, SIGNATURE_INPUT, most);
-        const member = inputs.get(label);
-        if (member === undefined || !('items' in member)) {
+        const member = label === undefined ? undefined : inputs.get(label);
+        if (label === undefined || member === undefined || !('items' in member)) {
             throw ActivityPubError.signature('unsigned', messages.shownUnsigned());
         }
         const input = Input.fromInnerList(member);
