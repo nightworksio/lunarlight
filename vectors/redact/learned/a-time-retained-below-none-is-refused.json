@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "learned/a-time-retained-below-none-is-refused",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "retained": -1
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "request"
+  }
+}

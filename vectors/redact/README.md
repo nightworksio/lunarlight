@@ -445,10 +445,17 @@ turns it off; `at` is not used with it.
 | `keep` | Holds a `value` (and `name`) for good, and each of its lines; where it carries `expires`, as `keep_until` holds it. | null |
 | `keep_until` | Holds it, and each of its lines, until `margin` past `expires`. | null |
 | `sent` | Holds each `secret` of a list of `plain` and `secret` pieces until `retained` after now; one whose expiry is known, and each of its lines, as `keep_until` holds it. | null |
-| `at` | Sets the clock. | null |
+| `at` | Sets the clock, and where it is null sets it past the last instant a timestamp holds, and has the values read it once. | null |
 | `crowded` | How many are held where more than `many` are, said once each time it becomes so. | a number or null |
 | `many` | How many values are many: `many`, or 4096 where `learned` leaves it out, which `tables.json` holds as `MANY_VALUES`. | a number |
 | `text` | Redacts a text. | `text` and `report` |
+
+A clock past the last instant there is lets no value go. An engine that reads
+the host's clock itself takes such a time for none, and one that is told the
+time refuses it, which a runner checks at an `at` of null.
+
+A `margin` or a `retained` below 0 is no length of time, and is refused with
+`request`, before any step.
 
 What `learned` holds is how the values are held, and is said before the first
 step: no step changes it. A surface that sets it on the values themselves

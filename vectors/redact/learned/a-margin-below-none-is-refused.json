@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "learned/a-margin-below-none-is-refused",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "margin": -60
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "request"
+  }
+}
