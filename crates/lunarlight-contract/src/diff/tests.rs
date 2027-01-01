@@ -510,7 +510,7 @@ fn a_change_within_an_object_of_one_member_written_in_place_is_seen() {
     let before = contract([Operation::put("set", "/setting").body::<Setting>()]);
     let after = contract([Operation::put("set", "/setting").body::<SettingRetyped>()]);
     let found = changes(&before, &after);
-    assert_eq!(found, [("Setting|0.size".to_owned(), "retyped", true)]);
+    assert_eq!(found, [("Setting|size.size".to_owned(), "retyped", true)]);
 }
 
 typed!(

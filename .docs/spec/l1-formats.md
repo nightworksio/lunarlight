@@ -772,9 +772,13 @@ in [L1 names](l1-names.md), the readers of archives in
   a value no longer taken, a closed object, or a field gone where the
   members beside the fields are closed or typed narrower than any value
   breaks a writer; a type, field or value added, or a variant added to a
-  tagged union, breaks neither. An untagged union is compared option by
-  option, and one with an option more or fewer is retyped, since an
-  option added can change which one a value is read as.
+  tagged union, breaks neither.
+- An untagged union whose options each have a key of their own, as `open`
+  reads one, is compared by those keys, wherever each option is written: one
+  added breaks neither, and one taken out both. An object is at `|key`, and
+  a string at ` = "string"`. Any other is compared option by option, at
+  `|n`, and one with an option more or fewer is retyped, since an option
+  added can change which one a value is read as.
 - The official JSON Schema Test Suite's cases for 2020-12 are vectors,
   a vector of each case, which expects the suite's answers or the refusal
   of a keyword not taken.
