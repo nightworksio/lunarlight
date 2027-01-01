@@ -125,7 +125,7 @@ mod app {
         assert_eq!(migrating.lists()[1].migrations().list().len(), 1);
         assert_eq!(
             format!("{migrating:?}"),
-            "Migrating { steps: [Step { name: \"leases\", .. }, Step { name: \"counted\", .. }], lists: [Listed { history: \"app\", .. }, Listed { history: \"queues\", .. }] }"
+            "Migrating { steps: [Step { name: \"leases\", .. }, Step { name: \"counted\", .. }], lists: [Listed { history: \"app\", .. }, Listed { history: \"queues\", .. }], .. }"
         );
         // A command runs each step again, and reads and runs each list
         // through its runner, without the application's starting.

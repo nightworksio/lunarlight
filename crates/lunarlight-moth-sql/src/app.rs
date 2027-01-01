@@ -173,7 +173,7 @@ impl fmt::Debug for Migrating {
         f.debug_struct("Migrating")
             .field("steps", &self.steps)
             .field("lists", &self.lists)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
