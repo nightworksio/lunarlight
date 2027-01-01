@@ -350,7 +350,7 @@ mod tests {
         let running = Arc::clone(&ran);
         let unpolled = Running::Unstarted(move || {
             running.store(true, Ordering::SeqCst);
-            Err(Unrun::Late)
+            Err::<Ran, _>(Unrun::Late)
         });
         drop(unpolled);
         thread::sleep(LOOKS);
