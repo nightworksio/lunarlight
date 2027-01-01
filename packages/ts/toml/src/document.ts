@@ -77,6 +77,11 @@ interface Held {
     table: Table | undefined;
     /** The items of an array or of an array of tables. */
     readonly items: number[];
+    /**
+     * Where a header that passes through it goes on: itself, or the last item of an array of
+     * tables, which is made with its first.
+     */
+    through: number;
     /** The first character that names it: its key's, or an item's own. */
     readonly at: number;
     /** Where its value is written; empty for a table no value writes. */
@@ -181,6 +186,7 @@ class Reader {
             shape: 'table',
             table: table('root', 0, start),
             items: [],
+            through: 0,
             at: start,
             value: [start, start],
             line: undefined,
@@ -254,6 +260,7 @@ class Reader {
             shape,
             table: held,
             items: [],
+            through: index,
             at,
             value: [at, at],
             line: undefined,
@@ -267,9 +274,10 @@ class Reader {
 
     /** Another item of the array of tables `tables`, named at `at`. */
     item(tables: number, at: number): number {
-        const { items } = this.node(tables);
-        const index = this.add(tables, String(items.length), at, 'table', table('item', 0));
-        items.push(index);
+        const held = this.node(tables);
+        const index = this.add(tables, String(held.items.length), at, 'table', table('item', 0));
+        held.items.push(index);
+        held.through = index;
         return index;
     }
 
@@ -285,16 +293,11 @@ class Reader {
                 this.child(at, step.key) ??
                 this.add(at, step.key, step.start, 'table', table('implicit', 0));
             const held = this.named(named, step);
-            if (held.shape === 'tables') {
-                // An array of tables is made with its first item, and each item is added after the
-                // last, so the last is the greatest. It is read alone, as the crate reads it: a
-                // header through an array of many items costs no more than one through one.
-                at = held.items.slice(-1).reduce((_, last) => last, named);
-            } else if (held.table !== undefined && held.table.how !== 'inline') {
-                at = named;
-            } else {
+            const opens = held.table !== undefined && held.table.how !== 'inline';
+            if (held.shape !== 'tables' && !opens) {
                 throw twice(step.start);
             }
+            at = held.through;
         }
         const child = this.child(at, last.key);
         if (child === undefined) {
