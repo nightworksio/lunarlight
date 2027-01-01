@@ -31,6 +31,7 @@ use crate::feature::FeatureRefusal;
 use crate::forms::Forms;
 use crate::handler::Answering;
 use crate::incoming::Incoming;
+use crate::lasting::Lasting;
 use crate::later::{Leave, Place, need};
 use crate::messages;
 #[cfg(feature = "compression")]
@@ -418,6 +419,10 @@ impl Idempotent {
     /// the application's, and one that finds none is `503` with nothing done. One that
     /// waits for the first holds none meanwhile.
     ///
+    /// A platform that cuts the work of a client that hung up, as Workers does, is
+    /// asked to wait for it by what its host put beside the request, a
+    /// [`Lasting`].
+    ///
     /// Once its client is gone, the work has the deadline of the `Later`, and the
     /// grace of a host that stops. Work cut by either leaves its key held, which the
     /// log says. So does a process that is killed. An application handed no `Later`
@@ -576,9 +581,13 @@ impl Idempotent {
                 Err(refusal) => return refusal.answer(),
             };
             let logger = incoming.logger().clone();
+            // The host is told before the key is looked up, as the client may go
+            // while it is.
+            let lasting = incoming.extensions().get::<Lasting>();
+            let lasts = lasting.filter(|_| place.is_some()).map(Lasting::lasts);
             let attempt = Arc::clone(self).attempt(Arc::clone(&asked), incoming, Arc::clone(&run));
             let came = match place {
-                Some(place) => Finishing::new(attempt, place, logger).await,
+                Some(place) => Finishing::new(attempt, place, lasts, logger).await,
                 None => attempt.await,
             };
             let (told, back) = match came {

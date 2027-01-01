@@ -9,7 +9,7 @@ use lunarlight_port::{all, poll_once};
 use lunarlight_testkit::StoppedTimer;
 
 use super::*;
-use crate::{Later, Logger, Then, Wake};
+use crate::{Lasting, Later, Logger, Then, Wake};
 
 /// How long the tests' work takes, where it takes any.
 const TAKES: Duration = Duration::from_secs(3);
@@ -204,6 +204,91 @@ fn work_goes_on_where_its_client_goes_away_and_its_answer_is_there_when_it_asks_
     let again = answered(&app, leaving(&leave));
     assert_eq!(again.body(), b"receipt 1");
     assert_eq!(bench.times(), 1);
+}
+
+/// The futures a host was handed to wait for.
+type Waited = Arc<Mutex<Vec<Boxed<'static, ()>>>>;
+
+/// `request`, of a host that waits for what lasts, and what it was handed.
+fn lasting(mut request: Request<Vec<u8>>) -> (Request<Vec<u8>>, Waited) {
+    let waited = Waited::default();
+    let waits = Arc::clone(&waited);
+    let lasting = Lasting::new(move |work| waits.lock().unwrap().push(work));
+    request.extensions_mut().insert(lasting);
+    (request, waited)
+}
+
+/// Whether each future `waited` holds is over.
+fn over(waited: &Waited) -> Vec<bool> {
+    let mut waited = waited.lock().unwrap();
+    let over = waited
+        .iter_mut()
+        .map(|work| poll_once(work.as_mut()).is_ready());
+    over.collect()
+}
+
+#[test]
+fn a_host_is_told_of_work_that_goes_on_and_waits_until_it_is_done_or_let_go_of() {
+    let bench = Bench::default();
+    let app = bench.slow(bench.idempotent().finishing(), |_| "done");
+    let (app, leave) = finishing(&bench, app);
+    let (request, waited) = lasting(leaving(&leave));
+    {
+        let mut answer = Box::pin(app.answer(request));
+        assert!(poll_once(answer.as_mut()).is_pending());
+        assert_eq!(over(&waited), [false]);
+        bench.timer().ran(answer.as_mut()).unwrap();
+        assert_eq!(over(&waited), [true], "it is done");
+    }
+    let (mut request, waited) = lasting(leaving(&leave));
+    let key = HeaderValue::from_static("b");
+    request.headers_mut().insert(HEADER, key);
+    assert!(poll_once(app.answer(request)).is_pending());
+    assert_eq!(over(&waited), [true], "the host let go of it");
+}
+
+#[test]
+fn a_host_is_told_before_the_key_is_looked_up_and_not_where_no_place_is_left() {
+    let bench = Bench::default();
+    let app = bench.app(bench.idempotent().finishing(), |_| "done");
+    let (app, leave) = finishing(&bench, app);
+    let held = leave.place().unwrap();
+    let (request, waited) = lasting(leaving(&leave));
+    assert_eq!(kind(&answered(&app, request)), "busy");
+    assert!(over(&waited).is_empty());
+    drop(held);
+    bench.kv.fail_next(StoreError::unavailable("down"));
+    let (request, waited) = lasting(leaving(&leave));
+    assert_eq!(
+        refusal(&answered(&app, request)),
+        refused(503, "unavailable")
+    );
+    assert_eq!(over(&waited), [true]);
+}
+
+#[test]
+fn a_host_is_told_of_no_other_request() {
+    let bench = Bench::default();
+    let told = |app: &App<()>, leave: &Leave, method, keys: &[&str]| {
+        let mut request = sending(method, "/work", keys, "5 EUR");
+        request.extensions_mut().insert(leave.clone());
+        let (request, waited) = lasting(request);
+        assert_eq!(answered(app, request).body(), b"done");
+        over(&waited).len()
+    };
+    let optional = bench.idempotent().optional();
+    let app = bench.app(optional.finishing(), |_| "done");
+    let (app, leave) = finishing(&bench, app);
+    assert_eq!(told(&app, &leave, Method::POST, &[]), 0, "it has no key");
+    assert_eq!(
+        told(&app, &leave, Method::PUT, &["a"]),
+        0,
+        "it asks for none"
+    );
+    assert_eq!(told(&app, &leave, Method::POST, &["a"]), 1);
+    let app = bench.app(bench.process(2), |_| "done");
+    let (app, leave) = finishing(&bench, app);
+    assert_eq!(told(&app, &leave, Method::POST, &["b"]), 0, "none goes on");
 }
 
 #[test]

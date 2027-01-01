@@ -622,6 +622,7 @@ mod incoming;
 mod jobs;
 mod json;
 mod keyed;
+mod lasting;
 mod later;
 #[cfg(feature = "limit")]
 mod limit;
@@ -698,6 +699,7 @@ pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
 pub use jobs::{Fired, JobError, LOOK_EVERY, next_look};
 pub use json::Json;
+pub use lasting::Lasting;
 pub use later::{Busy, Later, Leave, Place, Undone, Unfinished};
 #[cfg(feature = "limit")]
 pub use limit::{Fails, RateLimits};
