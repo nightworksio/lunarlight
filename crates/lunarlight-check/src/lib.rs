@@ -154,7 +154,14 @@
 //! where an id the catalog had there is neither a message nor listed as
 //! retired. The checkout has to hold that commit.
 //!
-//! It names each catalog a check of its own, and needs git alone.
+//! Where it reads more than one catalog, it holds them together too: an
+//! English text two of them say is put into each language one way. A
+//! catalog keeps a pair apart under `[apart]` where a language must say the
+//! two otherwise, with the reason; a pair that is said alike, or is of two
+//! Englishes, fails.
+//!
+//! It names each catalog a check of its own, and the catalogs together one
+//! more, and needs git alone.
 //!
 //! # cassettes
 //!
