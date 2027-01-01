@@ -190,6 +190,13 @@ mod processes {
     fn crashed(directory: &Path, step: usize, record: &[u8]) -> u64 {
         std::fs::remove_dir_all(directory).unwrap();
         std::fs::create_dir(directory).unwrap();
+        // As a claim makes it, whatever the umask: where others may put a name,
+        // a file with two of them is refused.
+        #[cfg(unix)]
+        {
+            let own = std::os::unix::fs::PermissionsExt::from_mode(0o700);
+            std::fs::set_permissions(directory, own).unwrap();
+        }
         let hidden = directory.join(".1._.7.0.writing");
         let named = directory.join("1");
         match step {
