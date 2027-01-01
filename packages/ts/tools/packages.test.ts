@@ -209,6 +209,12 @@ test.each(components)('the package of %s needs only the components below it', (c
     }
 });
 
+// npm warns whoever installs a package on an older Node than it names, and the Node every package
+// promises is the one the gate runs on.
+test.each(components)('the package of %s names the Node it is tested on', (component) => {
+    expect(manifest(component)['engines']).toEqual(manifest('.')['engines']);
+});
+
 const requirements: readonly [string, string, string, unknown, string | undefined][] = [
     [
         'a component in a lower layer',
