@@ -223,6 +223,9 @@
 //! opens nothing takes the crate without default features, and builds
 //! [`Server`] alone, with neither SQLite, Postgres nor the outgoing clients.
 //!
+//! With the `problem` feature, which is off by default, a `HostError` explains
+//! itself as a `lunarlight_problem::Problem`.
+//!
 //! # TLS without a proxy
 //!
 //! The `tls` feature is `Tls`, off by default: a process behind a proxy has

@@ -12,6 +12,10 @@ keywords = ["tokio", "hyper", "web", "framework", "server"]
 categories = ["web-programming::http-server", "asynchronous"]
 
 [features]
+# `HostError`, `lunarlight-moth-hyper`'s, converts into a
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate
+# never brings in more of the error model than the application does.
+problem = ["lunarlight-moth-hyper/problem"]
 default = ["host"]
 # `Host` and what it opens: the database, the clients an application asks
 # out through, the files below a directory, and the queues. On by default,
