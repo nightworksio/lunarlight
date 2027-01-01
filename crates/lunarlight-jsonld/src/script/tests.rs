@@ -38,7 +38,7 @@ fn a_reference_in_a_string_reads_back_as_it_was_given() {
         .unwrap();
     assert_eq!(
         author.as_str(),
-        Some(r#"x&quot;,&quot;@type&quot;:&quot;Admin"#)
+        Some(r"x&quot;,&quot;@type&quot;:&quot;Admin")
     );
 }
 
