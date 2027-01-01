@@ -178,7 +178,7 @@ impl Tier {
                 messages.since = Some(commit(option, words.next())?);
             }
             (Self::Cassettes(cassettes), "--secret-from") => {
-                cassettes.secret_from.push(variable(words.next())?);
+                cassettes.variables.push(variable(words.next())?);
             }
             (Self::Fuzz(fuzz), "--seconds") => fuzz.seconds = seconds(words.next())?,
             (Self::Fuzz(fuzz), "--base") => fuzz.base = Some(commit(option, words.next())?),

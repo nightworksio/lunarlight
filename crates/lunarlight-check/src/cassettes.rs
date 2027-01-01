@@ -33,7 +33,7 @@ pub struct Cassettes {
     /// The variables of the job whose values no cassette may hold, by their
     /// names. A value is never kept here: it is read from the job as the
     /// tier runs.
-    pub secret_from: Vec<String>,
+    pub variables: Vec<String>,
     /// The directories of the cassettes, relative to the directory checked.
     /// Every `.cassette` and `.json` file git knows below one is a cassette.
     pub directories: Vec<String>,
@@ -54,7 +54,7 @@ pub fn cassettes(tools: &Tools, variables: &Variables, cassettes: &Cassettes) ->
     let mut report = Report::new("lunarlight-check cassettes");
     let mut sought = Vec::new();
     let mut unread = Vec::new();
-    for variable in &cassettes.secret_from {
+    for variable in &cassettes.variables {
         let value = variables.get(variable).map(str::trim);
         let value = value.filter(|value| !value.is_empty());
         // One value is looked for by each gate, so a value too long for

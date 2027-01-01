@@ -425,14 +425,14 @@ fn the_cassettes_tier_reads_the_variables_of_its_secrets_and_its_directories() {
     assert_eq!(
         read.tier,
         Tier::Cassettes(Cassettes {
-            secret_from: vec!["API_TOKEN".to_owned(), "_KEY2".to_owned()],
+            variables: vec!["API_TOKEN".to_owned(), "_KEY2".to_owned()],
             directories: vec!["tests/cassettes".to_owned(), "fixtures".to_owned()],
         })
     );
     assert_eq!(
         options(&["cassettes", "--", "tests"]).map(|read| read.tier),
         Ok(Tier::Cassettes(Cassettes {
-            secret_from: Vec::new(),
+            variables: Vec::new(),
             directories: vec!["tests".to_owned()],
         }))
     );
