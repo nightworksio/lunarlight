@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "received/shown/refused-to-take-away-a-name-that-is-no-token",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ]
+    ],
+    "shown": {
+      "without": [
+        "Accept:"
+      ]
+    }
+  },
+  "expect": {
+    "error": "name"
+  }
+}

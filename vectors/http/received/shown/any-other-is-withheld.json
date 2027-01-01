@@ -1,0 +1,44 @@
+{
+  "component": "http",
+  "case": "received/shown/any-other-is-withheld",
+  "input": {
+    "headers": [
+      [
+        "X-Served-By",
+        "edge-3"
+      ],
+      [
+        "Server",
+        "nginx"
+      ],
+      [
+        "Set-Cookie",
+        "a=b"
+      ],
+      [
+        "Authorization",
+        "Bearer given"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "X-Served-By",
+        "[REDACTED]"
+      ],
+      [
+        "Server",
+        "[REDACTED]"
+      ],
+      [
+        "Set-Cookie",
+        "[REDACTED]"
+      ],
+      [
+        "Authorization",
+        "[REDACTED]"
+      ]
+    ]
+  }
+}

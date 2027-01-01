@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "received/shown/refused-an-empty-name",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ]
+    ],
+    "shown": {
+      "with": [
+        ""
+      ]
+    }
+  },
+  "expect": {
+    "error": "name"
+  }
+}

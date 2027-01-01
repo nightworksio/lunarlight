@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "received/shown/refused-proxy-authorization",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ]
+    ],
+    "shown": {
+      "with": [
+        "proxy-authorization"
+      ]
+    }
+  },
+  "expect": {
+    "error": "credential"
+  }
+}
