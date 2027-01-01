@@ -79,7 +79,7 @@ async fn a_job_an_answer_wakes_is_run_and_the_answer_says_nothing_of_it() {
 async fn a_stop_names_the_job_an_answer_woke_whose_instant_has_not_come() {
     let (ran, mut running) = mpsc::unbounded_channel();
     // The first of January 2100.
-    let far = UNIX_EPOCH + Duration::from_secs(4_102_444_800);
+    let far = UNIX_EPOCH + Duration::from_hours(1_139_568);
     let said = woken(waking(far, ran), Through::App, async {}).await;
     assert_eq!(
         said,
