@@ -507,7 +507,7 @@ fn a_spelling_goes_where_its_value_may_for_as_long_as_it_may() {
         assert_eq!(spelled.expires(), value.expires());
         assert!(spelled.expires().is_some());
     };
-    held(&spelled("url", &value).unwrap());
+    held(&spelled("base64url", &value).unwrap());
     let every = spellings(&value, true).unwrap();
     assert_ne!(every.len(), 0);
     every.iter().for_each(held);
