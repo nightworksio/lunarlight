@@ -15,6 +15,8 @@ pub(crate) struct Records<'a> {
     pub(crate) user: Option<u64>,
     pub(crate) group: Option<u64>,
     pub(crate) modified: Option<Time>,
+    /// The name of a sparse file, which its path is not.
+    pub(crate) sparse_name: Option<&'a [u8]>,
     /// Whether a record is one of GNU's about a sparse file, whose bytes
     /// are laid out as this reader does not read them.
     pub(crate) sparse: bool,
@@ -46,7 +48,12 @@ pub(crate) fn read(data: &[u8]) -> Option<Records<'_>> {
             b"uid" => records.user = decimal(value, u64::MAX),
             b"gid" => records.group = decimal(value, u64::MAX),
             b"mtime" => records.modified = time(value),
-            key if key.starts_with(b"GNU.sparse.") => records.sparse = true,
+            key if key.starts_with(b"GNU.sparse.") => {
+                records.sparse = true;
+                if key == b"GNU.sparse.name" {
+                    records.sparse_name = Some(value).filter(|name| !name.is_empty());
+                }
+            }
             _ => {}
         }
         rest = rest.get(length..)?;

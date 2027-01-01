@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Kind, Limits, Names, header, read};
+use crate::{Kind, Limits, Names, Others, header, read};
 
 fn file<'a>(path: &str, bytes: &'a [u8]) -> Entry<'a> {
     Entry::file(path, 0o644, bytes).unwrap()
@@ -32,7 +32,8 @@ fn what_is_written_is_read_as_it_was() {
     let archive = write(&entries);
 
     assert_eq!(archive.len() % BLOCK, 0);
-    assert_eq!(read(&archive, Limits::new()), Ok(entries));
+    let told = Limits::new().others(Others::Told);
+    assert_eq!(read(&archive, told), Ok(entries));
 }
 
 #[test]

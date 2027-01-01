@@ -203,6 +203,10 @@ impl Unpacker {
             Step::Next => State::Block,
             Step::Ended => State::Ended,
             Step::Past(size) => past(size.saturating_add(padding(size))),
+            Step::Other(head, size) => {
+                parts.push(Part::Entry(head));
+                past(size.saturating_add(padding(size)))
+            }
             Step::Record(record, size) => State::Record(record, size),
             Step::Entry(head) => {
                 let size = head.size;

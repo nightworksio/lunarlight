@@ -7,7 +7,7 @@
 //! that says more of the next one.
 
 use crate::header::{self, BLOCK, Header, Type};
-use crate::{EntryKind, Head, Kind, Limits, Owner, Time, path, pax};
+use crate::{EntryKind, Head, Kind, Limits, Others, Owner, Time, path, pax};
 
 /// What the headers before an entry say of it.
 #[derive(Default)]
@@ -22,8 +22,10 @@ struct Said {
     user: Option<u64>,
     group: Option<u64>,
     modified: Option<Time>,
-    /// Whether it is a sparse file as GNU's pax records write one.
+    /// Whether it is a sparse file as GNU's pax records write one, and the
+    /// name they give it.
     sparse: bool,
+    sparse_name: Option<Vec<u8>>,
     /// Whether any header was read that an entry is to follow.
     owed: bool,
 }
@@ -47,6 +49,9 @@ pub(crate) enum Step {
     Ended,
     /// An entry, whose bytes follow, filled to a whole block.
     Entry(Head),
+    /// An entry that holds so many bytes, filled to a whole block, which
+    /// follow and are read past.
+    Other(Head, u64),
     /// So many bytes follow, filled to a whole block, that are handed to
     /// [`Machine::record`].
     Record(Record, u64),
@@ -67,6 +72,9 @@ pub(crate) struct Machine {
     /// Whether the last block was an empty one.
     blank: bool,
     said: Said,
+    /// How many bytes follow the header of a sparse file, while the blocks it
+    /// goes on in are read.
+    sparse: Option<u64>,
 }
 
 /// [`BLOCK`], as the sizes of an archive are counted.
@@ -86,6 +94,7 @@ impl Machine {
             entries: 0,
             blank: false,
             said: Said::default(),
+            sparse: None,
         }
     }
 
@@ -114,6 +123,13 @@ impl Machine {
 
     /// What the next `block` says.
     pub(crate) fn block(&mut self, block: &[u8]) -> Result<Step, Kind> {
+        if let Some(size) = self.sparse {
+            if header::goes_on(block, true) {
+                return Ok(Step::Next);
+            }
+            self.sparse = None;
+            return Ok(Step::Past(size));
+        }
         if self.blank {
             // One empty block alone is an archive cut short in its end.
             return if header::blank(block) && !self.said.owed {
@@ -130,6 +146,16 @@ impl Machine {
         let header = header::read(block)?;
         let record = match header.kind {
             Type::Entry(kind) => return self.entry(&header, kind),
+            Type::Sparse => {
+                let step = self.entry(&header, EntryKind::Other)?;
+                return Ok(match step {
+                    Step::Other(head, size) if header::goes_on(block, false) => {
+                        self.sparse = Some(size);
+                        Step::Other(head, 0)
+                    }
+                    step => step,
+                });
+            }
             Type::Pax => Record::Pax,
             Type::Global => Record::Global,
             Type::LongName => Record::LongName,
@@ -148,13 +174,12 @@ impl Machine {
     /// it.
     fn entry(&mut self, header: &Header<'_>, kind: EntryKind) -> Result<Step, Kind> {
         let said = std::mem::take(&mut self.said);
-        if said.sparse {
-            return Err(Kind::Unsupported);
-        }
+        let kind = if said.sparse { EntryKind::Other } else { kind };
         // pax's path is read before GNU's, whichever came first: a writer
         // of both means the same file by them.
         let raw = said
-            .path
+            .sparse_name
+            .or(said.path)
             .or(said.long)
             .unwrap_or_else(|| header.path().into_owned());
         // The first tar had no type for a directory, and named one with a
@@ -171,7 +196,7 @@ impl Machine {
         // says a size is refused, and no two readers find other entries in
         // one archive.
         let size = said.size.unwrap_or(header.size);
-        if kind != EntryKind::File && size != 0 {
+        if !matches!(kind, EntryKind::File | EntryKind::Other) && size != 0 {
             return Err(Kind::Header);
         }
         let path = path::read(&raw, self.limits)?;
@@ -184,6 +209,10 @@ impl Machine {
                 Err(Kind::EmptyPath)
             };
         };
+        let plain = matches!(kind, EntryKind::File | EntryKind::Directory);
+        if !plain && self.limits.which_others() == Others::Refused {
+            return Err(Kind::Unsupported);
+        }
         let most = self.limits.most_entries();
         if self.entries >= most {
             return Err(Kind::TooManyEntries { most });
@@ -191,14 +220,19 @@ impl Machine {
         self.entries = self.entries.saturating_add(1);
         let owner = said.user.or(header.user).zip(said.group.or(header.group));
         let whole = header.modified.and_then(|seconds| Time::new(seconds, 0));
-        Ok(Step::Entry(Head {
+        let head = Head {
             path,
             kind,
             mode: header.mode,
             owner: owner.map(|(user, group)| Owner { user, group }),
             modified: said.modified.or(whole),
-            size,
-        }))
+            size: if kind == EntryKind::Other { 0 } else { size },
+        };
+        Ok(if kind == EntryKind::Other {
+            Step::Other(head, size)
+        } else {
+            Step::Entry(head)
+        })
     }
 
     /// Reads `data`, which a header is followed by, as the `record` it is.
@@ -221,6 +255,9 @@ impl Machine {
             said.group = records.group.or(said.group);
             said.modified = records.modified.or(said.modified);
             said.sparse |= records.sparse;
+            if let Some(name) = records.sparse_name {
+                said.sparse_name = Some(name.to_vec());
+            }
             said.owed = true;
         }
         Ok(())

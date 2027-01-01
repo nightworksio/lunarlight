@@ -43,6 +43,10 @@ impl<'a> Reader<'a> {
                 let bytes = self.data(head.size)?;
                 entries.push(Entry { head, bytes });
             }
+            Step::Other(head, size) => {
+                self.data(size)?;
+                entries.push(Entry { head, bytes: &[] });
+            }
             Step::Record(record, size) => machine.record(record, self.data(size)?)?,
             Step::Past(size) => {
                 self.data(size)?;

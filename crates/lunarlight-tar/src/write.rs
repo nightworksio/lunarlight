@@ -30,6 +30,8 @@ const fn flag(kind: EntryKind) -> u8 {
         EntryKind::BlockDevice => b'4',
         EntryKind::Directory => b'5',
         EntryKind::Fifo => b'6',
+        // None is written: what it held was never read.
+        EntryKind::Other => b'Z',
     }
 }
 
@@ -159,8 +161,12 @@ fn records(head: &Head, name: &[u8], owner: Owner, time: Time) -> Vec<u8> {
 }
 
 /// What goes before the bytes of the entry `head` is of: its header, after a
-/// pax header where that does not hold all that is said of it.
+/// pax header where that does not hold all that is said of it. Nothing goes
+/// before one that was read past, which is not written.
 fn before(head: &Head) -> Vec<u8> {
+    if head.kind == EntryKind::Other {
+        return Vec::new();
+    }
     let mut name = head.path.clone();
     if head.kind == EntryKind::Directory {
         name.push(b'/');
@@ -239,7 +245,9 @@ impl Packer {
     }
 
     /// Begins the entry `head` is of, and answers what goes before its bytes.
-    /// As many as it [says](Head::size) follow, by [`push`](Self::push).
+    /// As many as it [says](Head::size) follow, by [`push`](Self::push). An
+    /// entry of [`EntryKind::Other`] is left out, as [`write`](crate::write())
+    /// leaves it out.
     ///
     /// # Errors
     ///
@@ -308,6 +316,9 @@ impl Packer {
 /// more than 100 bytes, an owner past seven octal digits, and a time that is
 /// before 1970 or not whole. An entry is as it was made or read, so the same
 /// entries are always the same bytes. A link is written with no target.
+///
+/// An entry of [`EntryKind::Other`] that was read is left out: what it held was
+/// read past.
 #[must_use]
 pub fn write(entries: &[Entry<'_>]) -> Vec<u8> {
     let mut archive = Vec::new();

@@ -30,8 +30,9 @@
 //! - The path that is told is held to that rule as well as the one that
 //!   was written: `./C:x` is `C:x` without its `.`, a place on a drive, and
 //!   is refused. So a path told here is told as itself when read again.
-//! - A link, a device and a pipe are told as what they are, and nothing
-//!   is read through one: no link is followed and none is made here, and
+//! - A link, a device and a pipe are told as what they are, where the
+//!   caller asks for them, and refuse the archive where not. Nothing is
+//!   read through one: no link is followed and none is made here, and
 //!   a link's target is not read at all. What to do with one is the
 //!   caller's. One that says a size, as a directory named with a `/` may,
 //!   is refused: GNU tar passes the bytes it says over and Python reads
@@ -59,10 +60,16 @@
 //!
 //! # What is not read
 //!
-//! A sparse file, a multi-volume archive and any type of entry this
-//! reader does not know the layout of are refused as
-//! [`Kind::Unsupported`]: a reader that guesses how many blocks such an
-//! entry takes reads the next header from the middle of a file.
+//! An archive that holds anything but files and directories is refused as
+//! [`Kind::Unsupported`]: a link, a device, a pipe, a sparse file, or a type of
+//! entry of the writer's own. Where [`Limits::others`] asks for
+//! [`Others::Told`] each is told instead, as an [`Entry`] with its path and its
+//! [`EntryKind`] and nothing it holds. So none is left out in silence, and one
+//! whose path leaves the directory refuses the archive either way.
+//!
+//! What an entry of a type this reader does not know holds is read past by the
+//! size it says, as POSIX asks. Another reader may know better, and find other
+//! entries after it.
 //!
 //! A checksum is the sum of the header's bytes as unsigned numbers, which
 //! is what POSIX says and every current writer writes. A link's target is
@@ -134,7 +141,7 @@ mod write;
 
 pub use entry::{Entry, EntryKind, Head, Owner, Time};
 pub use error::{Error, Kind};
-pub use limits::{Limits, Names};
+pub use limits::{Limits, Names, Others};
 pub use read::read;
 pub use stream::{Part, Unpacker};
 pub use write::{Packer, write};

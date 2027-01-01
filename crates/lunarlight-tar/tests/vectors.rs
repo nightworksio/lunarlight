@@ -5,7 +5,9 @@
 //! `input` holds `archive_hex`, the archive's bytes in hex, and may hold
 //! any of `entries`, `entry_bytes`, `total_bytes`, `path_bytes`, `depth` and
 //! `header_bytes`, the limit of that name; one it does not hold is the
-//! reader's own. `names` is `bytes` where a name may be no text.
+//! reader's own. `names` is `bytes` where a name may be no text, and `others`
+//! is `told` where an entry that is neither a file nor a directory is told and
+//! does not refuse the archive.
 //!
 //! `expect` is `{ "ok": [ … ] }`, every entry in order as `{ "path",
 //! "kind", "mode", "size", "user", "group", "seconds", "nanos", "hex" }`: its
@@ -36,8 +38,8 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_tar::{
-        Entry, EntryKind, Error, Head, Kind, Limits, Names, Owner, Packer, Part, Time, Unpacker,
-        read, write,
+        Entry, EntryKind, Error, Head, Kind, Limits, Names, Others, Owner, Packer, Part, Time,
+        Unpacker, read, write,
     };
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
@@ -55,6 +57,7 @@ mod runner {
         depth: Option<usize>,
         header_bytes: Option<u64>,
         names: Option<String>,
+        others: Option<String>,
     }
 
     /// What a vector's `entries` is: the most entries its archive is read
@@ -139,7 +142,7 @@ mod runner {
             Ok(entries) => {
                 let archive = write(&entries);
                 assert_eq!(packed(&entries), archive);
-                let any = Limits::new().names(Names::Bytes);
+                let any = Limits::new().names(Names::Bytes).others(Others::Told);
                 assert_eq!(read(&archive, any), Ok(entries));
                 json!({ "ok": { "archive_hex": hex(&archive) } })
             }
@@ -166,6 +169,11 @@ mod runner {
                     None => own.which_names(),
                     Some("bytes") => Names::Bytes,
                     Some(other) => panic!("{other} are no names"),
+                })
+                .others(match self.others.as_deref() {
+                    None => own.which_others(),
+                    Some("told") => Others::Told,
+                    Some(other) => panic!("{other} is not done with others"),
                 })
         }
     }

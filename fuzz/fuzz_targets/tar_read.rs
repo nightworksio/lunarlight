@@ -20,7 +20,7 @@
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_tar::{
-    Entry, EntryKind, Error, Head, Limits, Names, Owner, Part, Time, Unpacker, read, write,
+    Entry, EntryKind, Error, Head, Limits, Names, Others, Owner, Part, Time, Unpacker, read, write,
 };
 
 /// One entry to write.
@@ -151,7 +151,8 @@ fuzz_target!(|input: Input| {
         .path_bytes(usize::from(input.path_bytes))
         .depth(usize::from(input.depth))
         .header_bytes(u64::from(input.header_bytes))
-        .names(Names::Bytes);
+        .names(Names::Bytes)
+        .others(Others::Told);
     let cut = usize::from(input.cut).max(1);
     let entries: Vec<Entry<'_>> = input.parts.iter().filter_map(entry).collect();
     let mut written = write(&entries);
@@ -159,7 +160,8 @@ fuzz_target!(|input: Input| {
     let any = Limits::new()
         .path_bytes(usize::MAX)
         .depth(usize::MAX)
-        .names(Names::Bytes);
+        .names(Names::Bytes)
+        .others(Others::Told);
     assert_eq!(read(&written, any), Ok(entries));
     for (at, bits) in &input.changes {
         let at = usize::from(*at) % written.len();

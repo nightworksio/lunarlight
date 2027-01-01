@@ -13,7 +13,8 @@ pub(crate) const MODE: u32 = 0o7777;
 ///
 /// A link, a device and a pipe are told as what they are and nothing more:
 /// this crate makes none of them and follows none, and what to do with one
-/// is the caller's.
+/// is the caller's. An archive that holds one is refused unless the caller
+/// asks for them, by [`Limits::others`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum EntryKind {
@@ -31,11 +32,15 @@ pub enum EntryKind {
     BlockDevice,
     /// A named pipe.
     Fifo,
+    /// Anything else, which this crate cannot give what it holds: a sparse
+    /// file, a label, a part of a file another archive goes on with, or a
+    /// type of the writer's own. It is read past, and none is written.
+    Other,
 }
 
 impl EntryKind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::File,
         Self::Directory,
         Self::HardLink,
@@ -43,6 +48,7 @@ impl EntryKind {
         Self::CharacterDevice,
         Self::BlockDevice,
         Self::Fifo,
+        Self::Other,
     ];
 
     /// The kind's name, in `snake_case`: the one it has in every language,
@@ -57,6 +63,7 @@ impl EntryKind {
             Self::CharacterDevice => "character_device",
             Self::BlockDevice => "block_device",
             Self::Fifo => "fifo",
+            Self::Other => "other",
         }
     }
 }
@@ -194,8 +201,12 @@ impl Head {
     /// # Errors
     ///
     /// Where `path` is not one an entry has, by the [`Kind`] an archive
-    /// that names it is refused by.
+    /// that names it is refused by, and [`Kind::Unsupported`] for
+    /// [`EntryKind::Other`], which is not written.
     pub fn of(path: impl AsRef<[u8]>, kind: EntryKind, mode: u32) -> Result<Self, Kind> {
+        if kind == EntryKind::Other {
+            return Err(Kind::Unsupported);
+        }
         // A path that is written is as long and as deep as it is, and any
         // name a disk holds: the limits are a reader's.
         let any = Limits::new()
@@ -287,7 +298,8 @@ impl Head {
         self.modified
     }
 
-    /// How many bytes it holds: none for anything but a file.
+    /// How many bytes of it are answered: none for anything but a file. An
+    /// entry of [`EntryKind::Other`] may hold some, which are read past.
     #[must_use]
     pub const fn size(&self) -> u64 {
         self.size
@@ -433,7 +445,8 @@ mod tests {
                 "symbolic_link",
                 "character_device",
                 "block_device",
-                "fifo"
+                "fifo",
+                "other"
             ]
         );
         for kind in EntryKind::ALL {

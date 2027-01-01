@@ -460,7 +460,10 @@ impl Directory {
             None => archive,
         };
         // No path names what is no text, whatever the limits let through.
-        let limits = how.limits.names(lunarlight_tar::Names::Text);
+        let limits = how
+            .limits
+            .names(lunarlight_tar::Names::Text)
+            .others(lunarlight_tar::Others::Told);
         let entries = lunarlight_tar::read(archive, limits)?;
         let (steps, passed_over) = plan(&entries, into, how)?;
         let mut unpacked = Unpacked {
