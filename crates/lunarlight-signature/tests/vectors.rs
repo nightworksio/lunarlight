@@ -385,7 +385,7 @@ mod runner {
                 ..cavage::Demands::new(&[])
             };
             let met = shown
-                .meets(&demands, request, &FakeClock::at(Timestamp::UNIX_EPOCH))
+                .meets(&demands, request, &StoppedClock::at(Timestamp::UNIX_EPOCH))
                 .map_err(|why| why.kind())?;
             now(met.verify(
                 &RustCrypto::new(FakeRandom::seeded(7)),
@@ -475,7 +475,7 @@ mod runner {
             ..proof::Demands::new(shown.purpose())
         };
         let met = shown
-            .meets(&demands, &FakeClock::at(Timestamp::UNIX_EPOCH))
+            .meets(&demands, &StoppedClock::at(Timestamp::UNIX_EPOCH))
             .map_err(|why| why.kind())?;
         let key = key(input);
         now(met.verify(&RustCrypto::new(FakeRandom::seeded(7)), key.verifying()))

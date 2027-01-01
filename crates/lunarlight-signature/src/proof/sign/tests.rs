@@ -7,7 +7,7 @@ use lunarlight_crypto::{Jwk, PrivateKey, PublicKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_json::Limits;
 use lunarlight_testkit::vectors::unhex;
-use lunarlight_testkit::{FakeClock, FakeRandom};
+use lunarlight_testkit::{FakeRandom, StoppedClock};
 
 use super::*;
 use crate::proof::tests::{METHOD_ID, SIGNATURE_HEX, SIGNED, UNSIGNED, options};
@@ -17,7 +17,7 @@ use crate::testing::now;
 /// The proof as it meets demands of nothing but its purpose, when the W3C
 /// made it.
 fn met(shown: &Shown) -> Met<'_> {
-    let made = FakeClock::at("2023-02-24T23:36:38Z".parse().unwrap());
+    let made = StoppedClock::at("2023-02-24T23:36:38Z".parse().unwrap());
     shown.meets(&Demands::new(shown.purpose()), &made).unwrap()
 }
 

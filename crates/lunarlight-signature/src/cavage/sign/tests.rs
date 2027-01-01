@@ -6,7 +6,7 @@ use std::error::Error as _;
 use lunarlight_crypto::Curve;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
-use lunarlight_testkit::{FakeClock, FakeRandom};
+use lunarlight_testkit::{FakeRandom, StoppedClock};
 
 use super::*;
 use crate::cavage::tests::{DATE_SENT, DIGEST_SENT, request};
@@ -43,7 +43,7 @@ fn signed(
 /// The signature `headers` carry as it meets demands of nothing but when
 /// it was signed, at the time the request was sent.
 fn met<'p>(presented: &'p Presented, headers: &Headers) -> Met<'p> {
-    let sent = FakeClock::at("2027-01-15T08:00:00Z".parse().unwrap());
+    let sent = StoppedClock::at("2027-01-15T08:00:00Z".parse().unwrap());
     presented
         .meets(&Demands::new(&[]), &request(headers), &sent)
         .unwrap()
@@ -344,7 +344,7 @@ fn a_signature_that_meets_its_demands_is_verified_after_the_request_is_gone() {
     let input = Input::new("k", COVERED);
     let headers = signed(&input, Algorithm::RsaPkcs1Sha256, key.signing().unwrap()).unwrap();
     let presented = Presented::find(&headers, Bounds::new()).unwrap();
-    let sent = FakeClock::at("2027-01-15T08:00:00Z".parse().unwrap());
+    let sent = StoppedClock::at("2027-01-15T08:00:00Z".parse().unwrap());
     let met = presented
         .meets(&Demands::new(&[]), &request(&headers), &sent)
         .unwrap();
