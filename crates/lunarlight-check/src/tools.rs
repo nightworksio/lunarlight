@@ -329,11 +329,11 @@ mod tests {
         }
     }
 
-    fn slow(bytes: &[u8]) -> Option<Slow> {
-        Some(Slow {
+    fn slow(bytes: &[u8]) -> Slow {
+        Slow {
             bytes: bytes.to_vec(),
             interrupted: false,
-        })
+        }
     }
 
     /// `count` bytes, each other than the one before it.
@@ -346,10 +346,10 @@ mod tests {
     #[test]
     fn a_stream_as_long_as_is_kept_whole_is_kept_whole_and_one_byte_more_is_not() {
         let text = bytes(5000);
-        let kept = Stream::read(slow(&text), 5000).unwrap();
+        let kept = Stream::read(Some(slow(&text)), 5000).unwrap();
         assert_eq!(kept.whole(), Some(text.as_slice()));
         assert_eq!(kept.tail(), text.as_slice());
-        let kept = Stream::read(slow(&text), 4999).unwrap();
+        let kept = Stream::read(Some(slow(&text)), 4999).unwrap();
         assert_eq!(kept.whole(), None);
         assert!(kept.first.is_empty(), "what is not whole is let go of");
         assert_eq!(kept.tail(), text.as_slice());
@@ -360,12 +360,12 @@ mod tests {
     #[test]
     fn of_a_long_stream_the_last_bytes_alone_are_kept() {
         let text = bytes(TAIL_BYTES * 5 + 7);
-        let kept = Stream::read(slow(&text), 0).unwrap();
+        let kept = Stream::read(Some(slow(&text)), 0).unwrap();
         assert_eq!(kept.read, text.len());
         assert_eq!(kept.whole(), None);
         assert_eq!(kept.tail(), &text[text.len() - TAIL_BYTES..]);
         assert!(kept.last.len() <= TAIL_BYTES * 2);
-        assert!(kept.first.is_empty());
+        assert_eq!(kept.first.len(), 0);
     }
 
     /// A reader that fails.
