@@ -47,7 +47,5 @@ export function pullCommits(repository: Repository, number: number): Listing<Com
         const commits = items(root(body)).map((node) => Commit.read(forge, node));
         return [commits, commits.length];
     });
-    return repository.forge() === 'github'
-        ? listing.endingAt(GITHUB_MOST_PULL_COMMITS)
-        : listing;
+    return repository.forge() === 'github' ? listing.endingAt(GITHUB_MOST_PULL_COMMITS) : listing;
 }
