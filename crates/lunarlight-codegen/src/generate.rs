@@ -322,7 +322,9 @@ impl Generator {
     ///   what is put in it later. A text read out of it prints, and so does
     ///   `dict(held)`, which is plain.
     ///
-    /// Both take the text that is shown, as `marker`.
+    /// Both take the text that is shown, as `marker`. Both hide a marked member
+    /// by its name too, wherever it turns up in the value, as a service that is
+    /// newer than the client may send it in a place the schema does not say.
     ///
     /// PHP's shapes are types for phpstan alone, with no such copy beside
     /// them, so there a model that holds a secret is refused all the same.

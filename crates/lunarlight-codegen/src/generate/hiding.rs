@@ -6,36 +6,50 @@
 //! is hidden as what it was made with, and each dict and list in it hides its
 //! own, for one that is read out of it. Nothing here calls itself, as a value
 //! nests as deep as whoever sent it likes.
+//!
+//! A marked member is hidden by its name as well as at its place: a service
+//! that is newer than the client sends it in an object no type here names, or
+//! in another place, and what is hidden in vain is told more easily than what
+//! was shown.
 
 /// The lines of it.
 pub(super) const HIDING: &str = r##"def _hiding(shape: str, value: object, marker: str = "[REDACTED]") -> _typing.Any:
     """`value`, of the type named `shape`, held so that no text of it says a secret.
 
-    Each dict and list of it that may hold one is a copy, a `_HiddenDict` or a
-    `_HiddenList`. Either is read, compared, changed and written as JSON as the dict
-    or the list it is, and prints `marker` in place of each secret: by `repr`, `str`,
-    an f-string, `%r`, a log's line and `pprint`, and in what holds it, such as a
-    list, a dataclass or an exception. So do its `items()` and `values()`, a copy of
-    it, a pickled one too, and what is put in it later. Put the member that is the
-    tag of a union in first: what is put in before it is hidden as any variant would.
+    Each dict and list of it is a copy, a `_HiddenDict` or a `_HiddenList`. Either is
+    read, compared, changed and written as JSON as the dict or the list it is, and
+    prints as `_redacted` has it: by `repr`, `str`, an f-string, `%r`, a log's line,
+    `pprint` and the variables of a traceback, and in what holds it, such as a list, a
+    dataclass or an exception. So do its `items()` and `values()`, a copy of it, a
+    pickled one too, and what is put in it later. Put the member that is the tag of a
+    union in first: what is put in before it is hidden as any variant would.
+
+    One made by its type alone, as `dataclasses.asdict` makes each, is not told what it
+    holds: it hides each member any type of the package marks by name, and in a list
+    each text, where any type marks the items of one. The values of a map that are
+    secrets under any name are hidden by that of the map, and not in it alone. Its
+    marker is `[REDACTED]`.
 
     What is read out of it is the value itself: a text or a number prints as it is,
     and so does what is made plain, by `dict(held)`, `{**held}`, `list(held)` or
     `json.dumps(held)`. A tuple is left as it is and prints whole by itself. A `shape`
-    that `_HIDDEN` has no paths of is a `KeyError`.
+    that `_HIDDEN` has no paths of is a `KeyError`: `shape in _HIDDEN` tells.
     """
-    paths = _HIDDEN[shape]
+    paths = _marked(shape)
     return _held(value, paths, marker) if isinstance(value, (dict, list)) else value
 
 
 def _redacted(shape: str, value: object, marker: str = "[REDACTED]") -> _typing.Any:
     """A copy of `value`, of the type named `shape`, to print: each secret is `marker`.
 
-    Where a secret may be in a value and no path fits what the value is, all of it is
-    `marker`. What no type names, as an unknown member, is copied as it is. A `shape`
-    that `_HIDDEN` has no paths of is a `KeyError`.
+    A member the type marks, or a type within it, is hidden by its name too, wherever it
+    turns up: in an object no type names, in one that moved, and where the type has a
+    member of that name that is none. Where a secret may be in a value and no path fits
+    what the value is, all of it is `marker`, and so is each item of a tuple that holds
+    one. What else no type names is copied as it is. A `shape` that `_HIDDEN` has no
+    paths of is a `KeyError`.
     """
-    return _shown(value, _HIDDEN[shape], marker)
+    return _shown(value, _marked(shape), marker)
 
 
 class _HiddenDict(dict[str, _typing.Any]):
@@ -46,12 +60,14 @@ class _HiddenDict(dict[str, _typing.Any]):
     def __init__(
         self,
         value: _typing.Any = (),
-        paths: _abc.Iterable[str] = (),
+        paths: _abc.Iterable[str] | None = None,
         marker: str = "[REDACTED]",
     ) -> None:
         super().__init__(value)
-        self._paths = _named(paths)
         self._marker = marker
+        self._paths = _named(frozenset(paths or ()))
+        if paths is None:
+            _feed(self, None, _anywhere(*_HIDDEN) | _paths_of(value))
 
     def __repr__(self) -> str:
         return _text(self)
@@ -149,12 +165,16 @@ class _HiddenList(list[_typing.Any]):
     def __init__(
         self,
         value: _abc.Iterable[_typing.Any] = (),
-        paths: _abc.Iterable[str] = (),
+        paths: _abc.Iterable[str] | None = None,
         marker: str = "[REDACTED]",
     ) -> None:
         super().__init__(value)
-        self._paths = _named(paths)
         self._marker = marker
+        self._paths = _named(frozenset(paths or ()))
+        if paths is None:
+            # A list has no names to tell its secrets by, and a text in it may be one.
+            bare = ["/#/="] if any("/#" in end for end in _ends(*_HIDDEN)) else []
+            _feed(self, None, _anywhere(*_HIDDEN).union(bare, _paths_of(value)))
 
     def __repr__(self) -> str:
         return _text(self)
@@ -253,7 +273,7 @@ def _feed(
             held = into[key]
             if not isinstance(held, (dict, list)):
                 continue
-            beneath = _named(_beneath(found, _step(into, key)))
+            beneath = _beneath(found, _step(into, key))
             if beneath <= _paths_of(held):
                 continue
             once = (id(held), beneath)
@@ -341,7 +361,7 @@ def _keys(held: _typing.Any) -> _abc.Iterable[_typing.Any]:
 
 
 def _step(held: object, key: object) -> str:
-    return _part(key) if isinstance(held, dict) else f"#{key}"
+    return _part(key) if isinstance(held, dict) else "#"
 
 
 def _set(into: _typing.Any, key: _typing.Any, value: object) -> None:
@@ -357,68 +377,167 @@ def _paths_of(held: object) -> frozenset[str]:
     return frozenset()
 
 
-def _named(paths: _abc.Iterable[str]) -> frozenset[str]:
-    """`paths` with those of a type in place of its name, and any item for one."""
+def _marked(shape: str) -> frozenset[str]:
+    """The paths of `shape`, and of each member marked in it, wherever that turns up."""
+    return _HIDDEN[shape] | _anywhere(shape)
+
+
+@_functools.cache
+def _anywhere(*shapes: str) -> frozenset[str]:
+    """`/**` before the last name of each path of `shapes`, and what follows that name."""
+    return frozenset(f"/**{end}" for named, end in _ends(*shapes) if named)
+
+
+@_functools.cache
+def _ends(*shapes: str) -> frozenset[tuple[bool, str]]:
+    """Each path of `shapes` and of the types within, from its last name on.
+
+    One of no name is whole, and told by its first part. One that goes on with a type
+    is left out where each secret of that has a name, whose own end is there.
+    """
+    found: set[tuple[bool, str]] = set()
+    seen: set[str] = set()
+    left = list(shapes)
+    while left:
+        shape = left.pop()
+        if shape in seen:
+            continue
+        seen.add(shape)
+        for path in _HIDDEN[shape]:
+            named, end = _end(path)
+            _, goes_on, within = path.partition("@")
+            if goes_on:
+                left.append(within)
+            if not goes_on or _unnamed(within):
+                found.add((named, end))
+    return frozenset(found)
+
+
+def _unnamed(shape: str) -> bool:
+    """Whether a value of `shape` may hold a secret that no member's name leads to."""
+    seen: set[str] = set()
+    left = [shape]
+    while left:
+        shape = left.pop()
+        if shape in seen:
+            continue
+        seen.add(shape)
+        for path in _HIDDEN[shape]:
+            if not _end(path)[0]:
+                _, goes_on, within = path.partition("@")
+                if not goes_on:
+                    return True
+                left.append(within)
+    return False
+
+
+def _end(path: str) -> tuple[bool, str]:
+    """Whether `path` has a name in it, and `path` from the last one on."""
+    parts = path.split("/")
+    for at in range(len(parts) - 1, 0, -1):
+        if not parts[at].startswith(("*", "#", "?", "@")):
+            return True, "/" + "/".join(parts[at:])
+    return False, path
+
+
+@_functools.lru_cache(1024)
+def _named(paths: frozenset[str]) -> frozenset[str]:
+    """`paths` with those of a type in place of its name."""
     found: set[str] = set()
     named: set[str] = set()
     left = list(paths)
     while left:
         path = left.pop()
-        if path.startswith("/@"):
-            if path not in named:
-                named.add(path)
-                left += _HIDDEN[path[2:]]
-        elif path.startswith("/#"):
-            _, slash, rest = path[1:].partition("/")
-            found.add(f"/#{slash}{rest}")
-        else:
+        if not path.startswith("/@"):
             found.add(path)
+        elif path not in named:
+            named.add(path)
+            left += _HIDDEN[path[2:]]
     return frozenset(found)
 
 
 def _open(
-    value: object, paths: _abc.Iterable[str], early: bool = False
+    value: object, paths: frozenset[str], early: bool = False
 ) -> frozenset[str] | None:
     """Those of `paths` that go on in `value`, or `None` where all of it is a secret.
 
-    It is so too where it is not what they say it is. Where it is `early`, its tag may
-    still be put in it, and until then it is taken for each of its variants.
+    It is so too where it is not what they say it is, and where there is nothing in
+    place of a list or a map of secrets. After `/**` a path goes on from any member of
+    its name, at any depth, and `/=` is a value that holds no other. Where it is
+    `early`, its tag may still be put in it, and until then it is taken for each of its
+    variants.
     """
+    holds = isinstance(value, (dict, list, tuple))
+    left = [paths]
     found: set[str] = set()
-    named: set[str] = set()
-    left = list(paths)
+    anywhere: set[str] = set()
     while left:
-        path = left.pop()
-        if not path:
+        parted = _parted(left.pop())
+        if "" in parted.ends or ("=" in parted.ends and not holds):
             return None
-        step, slash, rest = path[1:].partition("/")
-        if step.startswith("@"):
-            if step not in named:
-                named.add(step)
-                left += _HIDDEN[step[1:]]
-        elif not step.startswith("?"):
-            found.add(path)
-        elif value is not None and _told(value, step[1:], early):
-            left.append(slash + rest)
-    if value is None or not found:
-        return frozenset()
+        anywhere |= parted.anywhere
+        found |= parted.found
+        for asked, rest in parted.asked if value is not None else ():
+            if _told(value, asked, early):
+                left.append(frozenset([rest]))
+    if not found or (value is None and all(_end(path)[0] for path in found)):
+        return frozenset(anywhere)
     listed = isinstance(value, (list, tuple))
     fits = frozenset(path for path in found if path.startswith("/#") == listed)
-    return fits if fits and (listed or isinstance(value, dict)) else None
+    return fits | anywhere if fits and holds else None
 
 
+class _Parted(_typing.NamedTuple):
+    """Paths by what they ask of a value: see `_open`."""
+
+    ends: frozenset[str]
+    anywhere: frozenset[str]
+    asked: frozenset[tuple[str, str]]
+    found: frozenset[str]
+
+
+@_functools.lru_cache(1024)
+def _parted(paths: frozenset[str]) -> _Parted:
+    """`paths` by the first part of each, with those of a type in place of its name."""
+    ends: set[str] = set()
+    anywhere: set[str] = set()
+    asked: set[tuple[str, str]] = set()
+    found: set[str] = set()
+    for path in _named(paths):
+        step, slash, rest = path[1:].partition("/")
+        if path in ("", "/="):
+            ends.add(path[1:])
+        elif step == "**":
+            anywhere.add(path)
+        elif step.startswith("?"):
+            asked.add((step[1:], slash + rest))
+        else:
+            found.add(path)
+    return _Parted(
+        frozenset(ends), frozenset(anywhere), frozenset(asked), frozenset(found)
+    )
+
+
+@_functools.lru_cache(1024)
 def _beneath(paths: frozenset[str] | None, step: str) -> frozenset[str]:
     """What is left of `paths`, or of a secret's, past the `step` to what is held."""
     if paths is None:
         return frozenset([""])
-    parted = (path[1:].partition("/") for path in paths)
-    return frozenset(slash + rest for name, slash, rest in parted if _names(name, step))
+    found: set[str] = set()
+    for path in paths:
+        if path.startswith("/**"):
+            found.add(path)
+            path = path[3:]
+        name, slash, rest = path[1:].partition("/")
+        if _names(name, step):
+            found.add(slash + rest)
+    return _named(frozenset(found))
 
 
 def _names(part: str, step: str) -> bool:
     if part.startswith("*"):
         return step not in part.split("!")[1:]
-    return part == step or (part == "#" and step.startswith("#"))
+    return part == step or (step == "#" and part.startswith("#"))
 
 
 def _told(value: object, asked: str, early: bool) -> bool:

@@ -135,6 +135,7 @@ fn table(plan: &Plan, hidden: &Hidden) -> String {
     writer.line("from __future__ import annotations");
     writer.blank();
     writer.line("import copy as _copy");
+    writer.line("import functools as _functools");
     writer.line("import types as _types");
     writer.line("import typing as _typing");
     writer.line("from collections import abc as _abc");
