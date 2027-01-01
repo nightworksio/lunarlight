@@ -70,6 +70,41 @@ export function explainedCredentialTodo(): said.Sentence {
     return new said.Sentence('http.explained.credential.todo', 'Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says.');
 }
 
+/** A service is what a request was sent to. */
+export function explainedServiceUnasked(): said.Sentence {
+    return new said.Sentence('http.explained.service.unasked', 'Nothing was asked of the service.');
+}
+
+/** A service is what a request was sent to. */
+export function explainedServiceUnused(): said.Sentence {
+    return new said.Sentence('http.explained.service.unused', 'Nothing the service answered was used.');
+}
+
+/** A service is what a request was sent to. */
+export function explainedServiceUnansweredWhat(): said.Sentence {
+    return new said.Sentence('http.explained.service.unanswered.what', 'The service did not answer.');
+}
+
+/** The request is the one sent to a service. */
+export function explainedServiceUnansweredMeans(): said.Sentence {
+    return new said.Sentence('http.explained.service.unanswered.means', 'The request may or may not have reached it.');
+}
+
+/** A service is what a request was sent to. */
+export function explainedServiceUnansweredTodo(): said.Sentence {
+    return new said.Sentence('http.explained.service.unanswered.todo', 'Check that the service can be reached from here, then try again.');
+}
+
+/** The answer is the service's. */
+export function explainedServiceUnreadWhat(): said.Sentence {
+    return new said.Sentence('http.explained.service.unread.what', "The service's answer cannot be read.");
+}
+
+/** A service is what a request was sent to. */
+export function explainedServiceUnreadTodo(): said.Sentence {
+    return new said.Sentence('http.explained.service.unread.todo', 'Try again later, and report the service if it answers the same.');
+}
+
 /** The service is what a request was sent to. The reason is the program's own words, in English. */
 export function unansweredUnsendable(url: string, reason: string): said.Message {
     return new said.Message('http.unanswered.unsendable', `${url} cannot be sent as it is written: ${reason}`, [
@@ -127,6 +162,14 @@ export function answerStatus(fault: said.Message, status: number | bigint): said
     return new said.Message('http.answer.status', `${fault.english} (${status})`, [
         said.publicly('fault', said.nested(fault.said)),
         said.publicly('status', said.whole(status)),
+    ]);
+}
+
+/** The fault is a message of its own. What is said is what the service answered of it, in its own words. */
+export function answerSaid(fault: said.Message, said_: string): said.Message {
+    return new said.Message('http.answer.said', `${fault.english}: ${said_}`, [
+        said.publicly('fault', said.nested(fault.said)),
+        said.privately('said', said.text(said_)),
     ]);
 }
 

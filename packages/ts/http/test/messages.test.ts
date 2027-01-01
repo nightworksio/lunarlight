@@ -64,6 +64,48 @@ test.each([
         {},
     ],
     [
+        messages.explainedServiceUnasked(),
+        'Nothing was asked of the service.',
+        'http.explained.service.unasked',
+        {},
+    ],
+    [
+        messages.explainedServiceUnused(),
+        'Nothing the service answered was used.',
+        'http.explained.service.unused',
+        {},
+    ],
+    [
+        messages.explainedServiceUnansweredWhat(),
+        'The service did not answer.',
+        'http.explained.service.unanswered.what',
+        {},
+    ],
+    [
+        messages.explainedServiceUnansweredMeans(),
+        'The request may or may not have reached it.',
+        'http.explained.service.unanswered.means',
+        {},
+    ],
+    [
+        messages.explainedServiceUnansweredTodo(),
+        'Check that the service can be reached from here, then try again.',
+        'http.explained.service.unanswered.todo',
+        {},
+    ],
+    [
+        messages.explainedServiceUnreadWhat(),
+        "The service's answer cannot be read.",
+        'http.explained.service.unread.what',
+        {},
+    ],
+    [
+        messages.explainedServiceUnreadTodo(),
+        'Try again later, and report the service if it answers the same.',
+        'http.explained.service.unread.todo',
+        {},
+    ],
+    [
         messages.traceparentMalformed(),
         'the traceparent is not of the form W3C Trace Context writes',
         'http.traceparent.malformed',
@@ -176,6 +218,12 @@ test.each([
         'within (503)',
         'http.answer.status',
         { fault: { id: 'acme.within', arguments: {} }, status: 503 },
+    ],
+    [
+        messages.answerSaid(within, 'x-said'),
+        'within: x-said',
+        'http.answer.said',
+        { fault: { id: 'acme.within', arguments: {} }, said: null },
     ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);

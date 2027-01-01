@@ -200,6 +200,12 @@ export {
     rangeAnswer,
     rangeReceived,
 } from './range.ts';
+export {
+    explainedUnanswered,
+    explainedUnasked,
+    explainedUnread,
+    explainedUnused,
+} from './explained.ts';
 export { isIri, isIriReference, isUri, isUriReference, isUriTemplate } from './grammar.ts';
 export { type Parts, resolve, split } from './reference.ts';
 export {
@@ -224,6 +230,7 @@ export {
     mediaTypeOf,
     nextPageAsWrittenOf,
     nextPageOf,
+    quotedAfter,
     rateLimitRemainingOf,
     rateLimitWait,
     rateLimited,

@@ -334,8 +334,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised near 1,900 for what each error says.
     // Raised for W3C Trace Context's `traceparent` and `tracestate`, with the ids of a trace and a
     // span. Raised for the set of received headers that are shown, and for a credential told in the
-    // value of one.
-    http: 40_200,
+    // value of one. Raised for what a service said quoted after a client's own message, and the
+    // sentences every client explains alike.
+    http: 40_900,
     // The Public Suffix List, whole, and its lines: near all of it is the list, as the crate's `psl`
     // feature is.
     'http/psl': 39_000,
