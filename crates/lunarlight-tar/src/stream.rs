@@ -62,7 +62,7 @@ enum State {
 /// ```
 /// use lunarlight_tar::{Entry, Limits, Part, Unpacker, write};
 ///
-/// let archive = write(&[Entry::file("notes.txt", 0o644, b"one line\n")?]);
+/// let archive = write(&[Entry::file("notes.txt", 0o644, b"one line\n").unwrap()]);
 /// let mut unpacker = Unpacker::new(Limits::new());
 /// let mut held = Vec::new();
 /// for piece in archive.chunks(100) {

@@ -211,11 +211,13 @@ fn before(head: &Head) -> Vec<u8> {
 /// use lunarlight_tar::{Entry, Head, Packer, write};
 ///
 /// let mut packer = Packer::new();
-/// let mut archive = packer.entry(&Head::file("notes.txt", 0o644, 10)?)?;
+/// let head = Head::file("notes.txt", 0o644, 10).unwrap();
+/// let mut archive = packer.entry(&head)?;
 /// archive.extend(packer.push(b"one ")?);
 /// archive.extend(packer.push(b"line \n")?);
 /// archive.extend(packer.finish()?);
-/// assert_eq!(archive, write(&[Entry::file("notes.txt", 0o644, b"one line \n")?]));
+/// let whole = Entry::file("notes.txt", 0o644, b"one line \n").unwrap();
+/// assert_eq!(archive, write(&[whole]));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Default)]
