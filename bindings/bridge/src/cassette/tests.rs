@@ -80,6 +80,31 @@ fn a_body_that_is_no_text_is_held_in_base64_and_one_left_out_says_why() {
 }
 
 #[test]
+fn why_no_connection_was_made_is_in_the_detail_where_the_cassette_says() {
+    let one = |why: Option<&str>| {
+        let mut failed = json!({
+            "request": { "method": "GET", "url": "https://api.example/", "headers": [],
+                         "body": { "text": [] } },
+            "failure": "unconnected",
+        });
+        if let Some(why) = why {
+            failed["unconnected"] = why.into();
+        }
+        failed
+    };
+    let file = json!({ "version": 1, "exchanges": [one(Some("untrusted")), one(None)] });
+    let cassette = Cassette::read(&file.to_string(), "{}").unwrap();
+    let replay = Replay::new(&cassette, "{}").unwrap();
+    let request = json!({ "method": "GET", "url": "https://api.example/" }).to_string();
+    for told in [Some("untrusted"), None] {
+        let refused = replay.send(&request, &[]).unwrap_err();
+        assert_eq!(refused.kind, "unconnected");
+        let detail = refused.detail.get("unconnected");
+        assert_eq!(detail.and_then(Value::as_str), told);
+    }
+}
+
+#[test]
 fn a_file_that_is_no_cassette_says_why_and_what_it_meant() {
     let refused = Cassette::read("[", "{}").unwrap_err();
     assert_eq!(refused.kind, "not_json");
