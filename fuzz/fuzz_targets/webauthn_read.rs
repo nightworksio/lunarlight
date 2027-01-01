@@ -38,9 +38,9 @@ use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey, decode_b
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::answered;
 use lunarlight_webauthn::{
-    AndroidAttest, AppAttest, AppKey, Attestation, AuthenticationResponse, AuthenticatorData,
-    Ceremony, CredentialRecord, KeyDescription, MOST_ID_BYTES, MetadataService, Models, RegistrationResponse,
-    RelyingParty,
+    Anchor, AndroidAttest, AppAttest, AppKey, Attestation, AuthenticationResponse,
+    AuthenticatorData, Ceremony, CredentialRecord, KeyDescription, MOST_ID_BYTES, MetadataService,
+    Models, Overdue, RegistrationResponse, RelyingParty, Revocation,
 };
 
 /// Why a ceremony that has not answered at once is a finding: nothing here
@@ -242,8 +242,19 @@ fuzz_target!(|case: Case| {
     let url = SecretText::plain("https://mds.example/");
     let service = MetadataService::new(url, "mds.example", &[root]).expect("a service");
     // No list answers for a certificate, so no metadata is taken.
-    let checked = answered(service.check(&Yes, &case.json, &[], None, now)).expect(WAITED);
+    let none = Revocation::Lists(&[]);
+    let checked = answered(service.check(&Yes, &case.json, none, None, now)).expect(WAITED);
     assert!(checked.is_err());
+    // With every check a caller may do without left out, what is taken is
+    // kept and read again as it was.
+    let loose = service
+        .anchored_at(Anchor::NameAndKey)
+        .overdue(Overdue::Allowed);
+    let checked = loose.check(&Yes, &case.json, Revocation::Unchecked, None, now);
+    if let Ok(models) = answered(checked).expect(WAITED) {
+        let again = Models::from_json(models.to_json().as_bytes());
+        assert!(again.is_err() || again.as_ref() == Ok(&models));
+    }
 
     let _ = AndroidAttest::from_json(&case.json);
     let check = AndroidAttest::from_json(android_attest().as_bytes()).expect("an Android check");
