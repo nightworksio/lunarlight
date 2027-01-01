@@ -1,5 +1,5 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { Days, MOST_BYTES, Part, ScheduleError, Weekly } from '../src/index.ts';
@@ -27,6 +27,24 @@ function stretch(window: Weekly, at: string): [string, string] {
     }
     return [found.start.toISOString(), found.end.toISOString()];
 }
+
+test('a run named many times is placed as often as one named once', () => {
+    // How often a zone is read through `Intl` to answer the stretch of `text`.
+    const read = (text: string): number => {
+        const window = Weekly.parse(text, 'Europe/Amsterdam');
+        const parts = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+        const found = stretch(window, '2026-01-05T08:30:00Z');
+        const times = parts.mock.calls.length;
+        parts.mockRestore();
+        expect(found).toEqual(['2026-01-05T08:00:00.000Z', '2026-01-05T09:00:00.000Z']);
+        return times;
+    };
+    const once = 'Mon 09:00-10:00';
+    expect(read(Array.from({ length: 50 }, () => once).join(';'))).toBe(read(once));
+    // Two that overlap are one too, whichever ends last.
+    expect(read('Mon 09:00-09:40;Mon 09:20-10:00')).toBe(read(once));
+    expect(read('Mon 09:00-10:00;Mon 09:20-09:40')).toBe(read(once));
+});
 
 test("the days a stretch is looked for are the crate's", () => {
     const table = tables('schedule');
