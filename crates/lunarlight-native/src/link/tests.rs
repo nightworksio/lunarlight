@@ -241,7 +241,36 @@ async fn a_proxy_whose_certificate_is_not_trusted_is_told_nothing() {
             .starts_with("TLS with the proxy could not be agreed"),
         "{refused}"
     );
+    assert_eq!(unconnected(&refused), UnconnectedKind::Untrusted);
     assert_eq!(asked.await.unwrap().0, "");
+}
+
+#[test]
+fn a_connection_not_made_says_why_by_any_of_its_causes() {
+    let refused = || rustls::Error::InvalidCertificate(rustls::CertificateError::UnknownIssuer);
+    let late = || io::Error::from(io::ErrorKind::TimedOut);
+    let wrapped = |error| io::Error::other(Unagreed(io::Error::other(Unagreed(error))));
+    for (error, why) in [
+        (io::Error::other(refused()), UnconnectedKind::Untrusted),
+        (
+            wrapped(io::Error::new(io::ErrorKind::InvalidData, refused())),
+            UnconnectedKind::Untrusted,
+        ),
+        (late(), UnconnectedKind::TimedOut),
+        (wrapped(late()), UnconnectedKind::TimedOut),
+        (
+            io::Error::from(io::ErrorKind::ConnectionRefused),
+            UnconnectedKind::Other,
+        ),
+        (
+            io::Error::other(rustls::Error::NoCertificatesPresented),
+            UnconnectedKind::Other,
+        ),
+        (wrapped(io::Error::other("no")), UnconnectedKind::Other),
+    ] {
+        assert_eq!(unconnected(&error), why, "{error}");
+    }
+    assert_eq!(unconnected(&refused()), UnconnectedKind::Untrusted);
 }
 
 #[tokio::test]

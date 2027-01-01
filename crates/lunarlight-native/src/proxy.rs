@@ -18,7 +18,8 @@
 //! From the environment, a connection that carries `http:` or `ws:` goes
 //! through `HTTP_PROXY`'s proxy, and any other through `HTTPS_PROXY`'s,
 //! each in either case and each falling back on `ALL_PROXY`'s; an empty
-//! value names none. Where `REQUEST_METHOD` is set this runs as a CGI
+//! value names none, and one without a scheme, as `proxy.example:3128`, an
+//! `http` proxy. Where `REQUEST_METHOD` is set this runs as a CGI
 //! program, whose environment holds each header of the request it serves
 //! as `HTTP_` and its name, so `HTTP_PROXY` there is what a request's
 //! `Proxy` header said and is not read; `http_proxy` is. `NO_PROXY`, or
@@ -31,7 +32,7 @@
 
 use std::fmt;
 
-use lunarlight_egress::{Policy, Proxy};
+use lunarlight_egress::{Policy, Proxy, environment_proxy};
 use lunarlight_http::base::{host_and_port, unbracketed};
 use lunarlight_http::host::unrooted;
 use lunarlight_ip::Range;
@@ -99,7 +100,10 @@ impl Proxies {
                 };
                 let http = named(http).or_else(|| all.clone());
                 let https = named(&["HTTPS_PROXY", "https_proxy"]).or(all);
-                let proxied = |url: String| read(policy, &SecretText::secret(Secret::new(url)));
+                let proxied = |written: String| {
+                    let written = Secret::new(written);
+                    read(policy, &environment_proxy(written.expose()))
+                };
                 let bypassed = ["NO_PROXY", "no_proxy"]
                     .into_iter()
                     .find_map(&environment)
@@ -187,8 +191,9 @@ pub struct Proxied {
 }
 
 impl Proxied {
-    /// Its URL, as it was given, a user and a password in it: for a client
-    /// that reads a proxy's URL itself.
+    /// Its URL, a user and a password in it, as the policy was given it or as
+    /// the environment writes it with its scheme: for a client that reads a
+    /// proxy's URL itself.
     #[must_use]
     pub const fn url(&self) -> &SecretText {
         &self.url
