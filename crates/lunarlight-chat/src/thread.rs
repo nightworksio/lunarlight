@@ -15,6 +15,7 @@ use crate::vendor::{
     MOST_DISCORD_ALLOWED_MENTIONS, MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_EMBED_CHARS,
     MOST_DISCORD_THREAD_NAME_CHARS, MOST_SLACK_SECTION_CHARS, Vendor,
 };
+use crate::verbatim;
 use crate::write::{self, Ids};
 
 /// What a title that is cut short ends with.
@@ -312,7 +313,8 @@ impl Target {
     /// with as they say, and the post is cut into at most as many messages
     /// as they allow, [`MOST_PARTS`](crate::MOST_PARTS) unless they say
     /// otherwise. The profile's own limits, lengths and last resort are
-    /// not asked.
+    /// not asked, and nothing of it is for a target that is sent a text
+    /// [as it stands](Self::apprise_at).
     ///
     /// ```
     /// use lunarlight_chat::{Post, Target, Vendor};
@@ -458,20 +460,28 @@ impl Target {
                     }
                     _ => url.to_owned(),
                 };
-                profile
-                    .convert(&format!("<{url}>"))
+                let shown = if self.verbatim() {
+                    url.clone()
+                } else {
+                    format!("<{url}>")
+                };
+                self.converted(profile, &shown)
                     .map(|written| (url, written))
             })
             .transpose()
             .map_err(|error| Error::unreadable(&error, vendor))?;
         let footer = post
             .footer_text()
-            .map(|markdown| profile.convert(markdown))
+            .map(|markdown| self.converted(profile, markdown))
             .transpose()
             .map_err(|error| Error::unreadable(&error, vendor))?;
         Ok(Head {
             vendor,
-            title: profile.literal(&plain),
+            title: if self.verbatim() {
+                verbatim::as_it_stands(&plain)
+            } else {
+                profile.literal(&plain)
+            },
             plain,
             link,
             footer,
@@ -511,13 +521,17 @@ impl Target {
     /// # Errors
     ///
     /// As [`cut`](Self::cut), for the text, where the limits are not
-    /// lenient.
+    /// lenient, and for a text sent as it stands, [`Kind::TooNarrow`]
+    /// alone.
     pub(crate) fn chunked(
         &self,
         profile: &Profile,
         markdown: &str,
         fits: impl Fn(&Message, Part) -> bool,
     ) -> Result<(Vec<Message>, Option<lunarlight_markdown::Kind>), Error> {
+        if self.verbatim() {
+            return Ok((verbatim::cut(markdown, self.vendor, fits)?, None));
+        }
         if self.limits.is_lenient() {
             let written = profile.chunk_fitting_or_literal(markdown, fits);
             let literal = written.refused().map(lunarlight_markdown::Error::reason);

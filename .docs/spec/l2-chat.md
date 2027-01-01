@@ -391,8 +391,19 @@ others are in [L2 engines](l2.md).
 - Its `404`, and the `204` of a server up to version 1.2, is `gone`, as
   nobody was notified. Its `424` is `refused` and never one to send again
   of itself: some services were notified.
+- An Apprise API may be posted to at an address as it is given
+  (`apprise_at`), its stateless `/notify` or a proxy's path: `title`,
+  `body` and `type`, with no `format`, so the post's text goes out as it
+  stands, nothing escaped. `to_services` names the services by their URLs,
+  each a secret, in a sealed body.
 - A plain webhook (`json_webhook`) is sent the crate's own object: `title`,
   `text` in plain text, `link`, `time`, `marker` and `route`, and a later
   message its `text` alone. It is bounded by the caller's limits alone, and
-  signed by nothing.
+  signed by nothing. It may carry a bearer's token or a login beside its
+  URL.
+- A `Payload` is a JSON body the caller writes, sent to such a webhook byte
+  for byte by `request_json`. It is made of a value, whose texts are
+  escaped, or of JSON already written, held to 1 MiB, 64 deep, no key twice
+  and no byte order mark (`bad_payload`). A refusal that is `transient` may
+  be sent again, and a receiver that took it before it failed is told twice.
 - Vectors under `vectors/chat/`, from each vendor's pages and answers.

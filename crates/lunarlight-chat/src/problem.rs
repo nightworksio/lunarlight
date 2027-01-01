@@ -17,6 +17,14 @@ const UNPOSTED: &str = "The chat did not take the message, and no one reads it."
 /// What it means that a delivery was not read: nothing it asks is done.
 const UNHEARD: &str = "Nothing it asks is done, and no answer is sent.";
 
+/// What happened, what it means and what to do, where a body the caller
+/// wrote is not one that is sent.
+const UNWRITTEN: (&str, &str, &str) = (
+    "The body is not JSON a receiver is sent.",
+    UNASKED,
+    "Write the body with a JSON writer, each key of an object once, with no byte order mark before it, nested at most 64 deep and at most 1 MiB long.",
+);
+
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
@@ -52,6 +60,7 @@ impl Explain for Error {
                 UNASKED,
                 "Start the profile from the vendor's own and change only how it looks: its marks to one or two of *, _ or ~, its bullet, tasks and rule to spaces, -, *, +, _, =, ., ,, ;, ?, ^, % and signs such as dashes, bullets, arrows, mathematical operators, box drawing, shapes, dingbats and emoji, and its fences only where the vendor's fences code.",
             ),
+            Kind::BadPayload => UNWRITTEN,
             Kind::Markdown => (
                 "The post's Markdown cannot be read.",
                 UNASKED,
@@ -152,6 +161,7 @@ mod tests {
             (Error::new(Kind::NoTitle), "The post's title", UNASKED),
             (Error::new(Kind::BadLink), "The post's title", UNASKED),
             (Error::new(Kind::BadMarker), "The post's title", UNASKED),
+            (Error::new(Kind::BadPayload), "The body is not", UNASKED),
             (
                 Error::of(Kind::BadMention, Vendor::Teams),
                 "The post mentions",

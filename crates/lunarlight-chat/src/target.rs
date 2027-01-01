@@ -43,7 +43,9 @@ const DISCORD_AGENT: &str = concat!(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Way {
     /// An incoming webhook, whose URL is the credential: Slack's,
-    /// Discord's, or a Teams Workflows webhook.
+    /// Discord's, or a Teams Workflows webhook; or a whole URL the caller
+    /// gave, of whatever takes JSON or of an Apprise API, which may be
+    /// guarded beside it, by the target's `guard`.
     Webhook {
         /// The webhook's URL; none for one that is not addressed, which
         /// no request is written to.
@@ -86,7 +88,7 @@ pub(crate) enum Way {
     },
 }
 
-/// What a guarded topic is reached with.
+/// What a guarded topic or receiver is reached with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Access {
     /// An access token, checked when it was given.
@@ -340,6 +342,11 @@ pub struct Target {
     /// The client token a Gotify server's notices are read back with,
     /// which its application's token does not do.
     pub(crate) reader: Option<Credential>,
+    /// What a whole URL the caller gave is guarded by, where it is.
+    pub(crate) guard: Option<Access>,
+    /// The services an Apprise API at an address is told to notify, each a
+    /// URL that holds its credential.
+    pub(crate) services: Vec<Secret<String>>,
 }
 
 impl Target {
@@ -364,6 +371,8 @@ impl Target {
             team: None,
             shown: Shown::Origin,
             reader: None,
+            guard: None,
+            services: Vec::new(),
         }
     }
 
@@ -843,7 +852,8 @@ impl Target {
         self.vendor
     }
 
-    /// Whether it is reached through an incoming webhook.
+    /// Whether it is reached through an incoming webhook, or at another
+    /// whole URL the caller gave.
     #[must_use]
     pub const fn is_webhook(&self) -> bool {
         matches!(self.way, Way::Webhook { .. })

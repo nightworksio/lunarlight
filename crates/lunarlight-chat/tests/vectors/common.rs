@@ -4,6 +4,10 @@
 //! A `target` and a `post` are read here as the head of `vectors.rs` says
 //! them, for every module that answers a kind or a call.
 //!
+//! An `apprise` target that names `webhook` in place of `base` and `place`
+//! is posted to at that address, and a `webhook` one that names `token`
+//! carries it as a bearer's.
+//!
 //! A Teams bot's `target` that has no `token` is one not signed in, whose
 //! requests carry no `Authorization`.
 //!
@@ -25,6 +29,7 @@
 //!   with;
 //! - `tags`: what each ntfy notice is tagged with, or which services an
 //!   Apprise API notifies;
+//! - `urls`: the services an Apprise API at an address is told to notify;
 //! - `tone`: `info`, `success`, `warning` or `failure`, what each notice
 //!   through an Apprise API tells of;
 //! - `threaded`: whether a Teams bot posts each message after the first in
@@ -70,6 +75,7 @@ pub(crate) struct Aimed {
     user: Option<String>,
     password: Option<String>,
     client: Option<String>,
+    urls: Option<Vec<String>>,
     tags: Option<Vec<String>>,
     tone: Option<String>,
     marking: Option<String>,
@@ -329,6 +335,7 @@ fn place(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
             aimed.base.as_deref().unwrap_or_default(),
             secret(aimed.place.take()),
         )?,
+        (Vendor::Apprise, Some(url)) => Target::apprise_at(secret(Some(url)))?,
         (Vendor::Webhook, Some(url)) => Target::json_webhook(secret(Some(url)))?,
         (other, None) => panic!("{other:?} is reached through a webhook alone"),
         (other, Some(_)) => panic!("{other:?} has no webhook"),
@@ -355,6 +362,13 @@ pub(crate) fn target(mut aimed: Aimed) -> Result<Target, Error> {
     target = noted(target, aimed.user.as_deref(), aimed.password, aimed.tone)?;
     if let Some(tags) = &aimed.tags {
         target = target.tags(tags)?;
+    }
+    if let (Vendor::Webhook, Some(token)) = (vendor, aimed.token.take()) {
+        target = target.signed(Secret::new(token))?;
+    }
+    if let Some(urls) = aimed.urls {
+        let urls: Vec<_> = urls.into_iter().map(Secret::new).collect();
+        target = target.to_services(&urls)?;
     }
     if let Some(client) = aimed.client {
         target = target.reading_with(Secret::new(client))?;

@@ -29,7 +29,8 @@ pub enum Kind {
     /// A channel, a room or a topic is not one the vendor names: empty,
     /// longer than [`MOST_PLACE_BYTES`](crate::MOST_PLACE_BYTES) or, for an
     /// ntfy topic, [`MOST_NTFY_TOPIC_BYTES`](crate::MOST_NTFY_TOPIC_BYTES),
-    /// or not written as the vendor writes its ids.
+    /// or not written as the vendor writes its ids; or a service an Apprise
+    /// API is told to notify is not one URL.
     BadPlace,
     /// A token holds a byte that is not printable ASCII or a space, or a
     /// space at an end, or is empty: its header cannot carry it as it is
@@ -126,6 +127,11 @@ pub enum Kind {
     /// rule that could mention anyone or link, as
     /// `lunarlight_markdown::chat::Profile::held_to` refuses it.
     BadProfile,
+    /// A body a caller wrote is not JSON, nests too deep, has a key twice
+    /// in an object, begins with a byte order mark or is longer than
+    /// [`MOST_PAYLOAD_BYTES`](crate::MOST_PAYLOAD_BYTES), of which
+    /// [`Error::sizes`] says by how much.
+    BadPayload,
 }
 
 impl Kind {
@@ -167,6 +173,7 @@ impl Kind {
             Self::BadName => "bad_name",
             Self::TooManyChoices => "too_many_choices",
             Self::BadProfile => "bad_profile",
+            Self::BadPayload => "bad_payload",
         }
     }
 }
@@ -220,6 +227,7 @@ impl fmt::Display for Kind {
                 "more choices, options or commands are given than the vendor takes"
             }
             Self::BadProfile => "the profile does not keep what the vendor's own profile keeps",
+            Self::BadPayload => "the body is not JSON that says one thing within its bounds",
         })
     }
 }
@@ -368,7 +376,8 @@ impl Error {
     /// link button opens or the id an action names is, and the most it
     /// may be.
     ///
-    /// For [`Kind::TooNarrow`], how long what does not fit is and how long
+    /// For [`Kind::BadPayload`], how many bytes a body too long is. For
+    /// [`Kind::TooNarrow`], how long what does not fit is and how long
     /// it may be, each as the vendor counts the bound it passes: a title
     /// that keeps no grapheme beside its `…`, a field of the vendor's own,
     /// such as a Slack section or a Discord message's content, or the

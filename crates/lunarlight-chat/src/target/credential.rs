@@ -54,11 +54,14 @@ impl Target {
     /// The same target, each request carrying `token` in place of the one
     /// it carried, or of none: a bot that was not signed in, a token that
     /// ran out and was asked for again. Everything else the target was
-    /// told is kept, so a thread it cut is one it sends.
+    /// told is kept, so a thread it cut is one it sends. A target that
+    /// [takes JSON](Self::json_webhook) carries it beside its URL, as a
+    /// bearer's.
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] for a webhook, whose URL is its credential,
+    /// [`Kind::Unsupported`] for a chat's webhook, whose URL is its
+    /// credential,
     /// and for an Apprise API, which takes a [login](Self::logged_in);
     /// [`Kind::BadToken`] as [`slack`](Self::slack).
     pub fn signed(self, token: Secret<String>) -> Result<Self, Error> {
@@ -66,7 +69,11 @@ impl Target {
         if vendor == Vendor::Apprise {
             return Err(Error::of(Kind::Unsupported, vendor));
         }
-        // A webhook takes no token, whatever is given as one.
+        if vendor == Vendor::Webhook {
+            let guard = Some(Access::Token(carried(token, vendor)?));
+            return Ok(Self { guard, ..self });
+        }
+        // A chat's webhook takes no token, whatever is given as one.
         let way = match (self.way, carried(token, vendor)) {
             (Way::Webhook { .. }, _) => return Err(Error::of(Kind::Unsupported, vendor)),
             (_, Err(refused)) => return Err(refused),
@@ -89,7 +96,8 @@ impl Target {
     /// in place of the token or the login it carried, or of none: an ntfy
     /// server takes a user's own name and password as it takes a token
     /// (<https://docs.ntfy.sh/publish/#username-password>), and an Apprise
-    /// API that asks for a login takes nothing else.
+    /// API that asks for a login takes nothing else. A target that
+    /// [takes JSON](Self::json_webhook) takes either.
     ///
     /// ```
     /// use lunarlight_chat::Target;
@@ -110,19 +118,26 @@ impl Target {
     /// name there, or either holds a control character.
     pub fn logged_in(self, user: &str, password: &Secret<String>) -> Result<Self, Error> {
         let vendor = self.vendor;
-        let Way::Topic { base, topic, .. } = self.way else {
+        if !matches!(vendor, Vendor::Ntfy | Vendor::Apprise | Vendor::Webhook) {
             return Err(Error::of(Kind::Unsupported, vendor));
-        };
+        }
         let login = Authorization::basic_header(user, password)
             .ok_or_else(|| Error::of(Kind::BadToken, vendor))?;
         let access = Some(Access::Login(login));
-        Ok(Self {
-            way: Way::Topic {
-                base,
-                topic,
-                access,
+        Ok(match self.way {
+            Way::Topic { base, topic, .. } => Self {
+                way: Way::Topic {
+                    base,
+                    topic,
+                    access,
+                },
+                ..self
             },
-            ..self
+            way => Self {
+                way,
+                guard: access,
+                ..self
+            },
         })
     }
 
@@ -176,7 +191,9 @@ impl Target {
     /// ([`teams_webhook_unaddressed`](Self::teams_webhook_unaddressed),
     /// [`slack_webhook_unaddressed`](Self::slack_webhook_unaddressed)), or
     /// one its chat issued anew. Everything else the target was told is
-    /// kept, so a thread it cut is one it sends.
+    /// kept, so a thread it cut is one it sends, and a token or a login it
+    /// carries beside its URL goes to the new one: a secret bound to hosts
+    /// goes to no other.
     ///
     /// # Errors
     ///
