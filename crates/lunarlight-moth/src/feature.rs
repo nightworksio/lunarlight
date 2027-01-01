@@ -69,6 +69,7 @@ struct Said {
     status: StatusCode,
     sentence: Worded,
     cause: Option<&'static str>,
+    reason: Option<String>,
     headers: HeaderMap,
     explained: Explained,
     members: Vec<(&'static str, String)>,
@@ -177,6 +178,7 @@ impl FeatureRefusal {
             status,
             sentence: Worded::Plain(refused.to_string()),
             cause: None,
+            reason: None,
             headers: HeaderMap::new(),
             explained: Explained::Said([
                 messages::feature_other_what(),
@@ -194,6 +196,18 @@ impl FeatureRefusal {
     #[must_use]
     pub fn because(mut self, cause: Option<&'static str>) -> Self {
         self.0.cause = cause;
+        self
+    }
+
+    /// The same, its log line saying `reason` after the cause it names: the
+    /// component's own sentence, which may say what its cause does not, such
+    /// as what a store it asked answered. Its answer and its `Debug` never
+    /// say it, and the line passes through the application's redactor.
+    ///
+    /// Where no cause is named, [`because`](Self::because), it is not said.
+    #[must_use]
+    pub fn reasoned(mut self, reason: impl fmt::Display) -> Self {
+        self.0.reason = Some(reason.to_string());
         self
     }
 
@@ -344,13 +358,14 @@ impl FeatureRefusal {
         &self.0.members
     }
 
-    /// Its sentence, and beside it the component's reason where its crate
-    /// names one: what the application's log holds of it, and a problem's
-    /// detail.
+    /// Its sentence, and beside it the component's cause where its crate
+    /// names one, with its own sentence where that was given: what the
+    /// application's log holds of it, and a problem's detail.
     pub(crate) fn detailed(&self) -> String {
-        match self.0.cause {
-            Some(cause) => format!("{} ({cause})", self.english()),
-            None => self.english().to_owned(),
+        match (self.0.cause, &self.0.reason) {
+            (Some(cause), Some(reason)) => format!("{} ({cause}: {reason})", self.english()),
+            (Some(cause), None) => format!("{} ({cause})", self.english()),
+            (None, _) => self.english().to_owned(),
         }
     }
 }
@@ -362,6 +377,7 @@ impl PartialEq for FeatureRefusal {
             && self.0.status == other.0.status
             && self.0.sentence == other.0.sentence
             && self.0.cause == other.0.cause
+            && self.0.reason == other.0.reason
             && self.0.headers == other.0.headers
             && self.0.explained == other.0.explained
             && self.0.members == other.0.members
@@ -446,6 +462,23 @@ mod tests {
         assert_eq!(
             format!("{refused:?}"),
             r#"FeatureRefusal { kind: "no_pass", status: 401, cause: Some("expired"), .. }"#
+        );
+    }
+
+    #[test]
+    fn a_reason_is_said_in_the_log_beside_its_cause_and_nowhere_else() {
+        let refused = unseen().reasoned("the store said no");
+        assert_eq!(
+            refused.detailed(),
+            "the request carries no pass (expired: the store said no)"
+        );
+        assert_eq!(refused.to_string(), "the request carries no pass");
+        assert!(!format!("{refused:?}").contains("store"), "{refused:?}");
+        assert_ne!(refused, unseen());
+        let uncaused = FeatureRefusal::new(Unseen, "no_pass", StatusCode::FORBIDDEN);
+        assert_eq!(
+            uncaused.reasoned("the store said no").detailed(),
+            "the request carries no pass"
         );
     }
 
