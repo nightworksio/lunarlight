@@ -72,6 +72,7 @@ use crate::messages;
 use crate::capped::Capped;
 use crate::field::{self, Reading};
 use crate::media::MediaType;
+use crate::repeated;
 
 /// The media type of a form posted in parts, without its boundary.
 pub const MEDIA: &str = "multipart/form-data";
@@ -370,13 +371,7 @@ impl Multipart {
     /// named, or nothing where each is named once.
     #[must_use]
     pub fn repeated(&self) -> Option<&str> {
-        self.parts.iter().enumerate().find_map(|(at, part)| {
-            let later = self.parts.get(at.saturating_add(1)..).unwrap_or_default();
-            later
-                .iter()
-                .any(|other| other.name == part.name)
-                .then_some(part.name.as_str())
-        })
+        repeated::first(self.parts.iter().map(|part| part.name.as_str()))
     }
 }
 
