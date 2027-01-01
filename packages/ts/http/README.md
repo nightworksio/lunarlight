@@ -374,7 +374,13 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   `tooLongClause` as every package's error for an answer too long words
   it: `, which is 1 byte`, `, which is N bytes`, or nothing where the
   response names no limit. `aroundAnswer` puts the limit and the status around
-  a client's own message, so its error keeps them as arguments.
+  a client's own message, so its error keeps them as arguments, and
+  `quotedAfter` what the service said after it, private.
+- What the error of every client explains alike: `explainedUnasked` and
+  `explainedUnused` are what a refusal means before the request is sent and
+  after it, and `explainedUnanswered` and `explainedUnread` the three
+  sentences of a service that did not answer and of an answer that cannot be
+  read.
 - `HttpError` is nothing answering a request, by the way it went unanswered:
   `unsent` says the request never left, `refusedBeforeSending` that it was
   refused before it left, which asking again does not mend, `connected`

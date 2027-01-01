@@ -3,10 +3,15 @@ import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import {
-    aroundAnswer,
     CallError,
+    aroundAnswer,
+    explainedUnanswered,
+    explainedUnasked,
+    explainedUnread,
+    explainedUnused,
     httpRequest,
     jsonBodyOf,
+    quotedAfter,
     tooLongClause,
     withJson,
 } from '../src/index.ts';
@@ -119,6 +124,33 @@ test('a client puts the limit and the status around its own message', () => {
     ]);
     // A client that reads an answer however long it is names no limit.
     expect(aroundAnswer(reason, { mostBytes: Number.POSITIVE_INFINITY })).toBe(reason);
+});
+
+test('what a service said is quoted last, and is private', () => {
+    const reason = new Message('acme.reason', 'refused');
+    expect(quotedAfter(reason, undefined)).toBe(reason);
+    expect(quotedAfter(reason, '')).toBe(reason);
+    const said = quotedAfter(reason, 'no scope');
+    expect(said.english).toBe('refused: no scope');
+    expect(JSON.stringify(said.said)).toBe(
+        '{"id":"http.answer.said","arguments":{"fault":{"id":"acme.reason","arguments":{}},"said":null}}',
+    );
+});
+
+test('what every client explains alike is said of the service', () => {
+    const unused = 'Nothing the service answered was used.';
+    expect(explainedUnasked().english).toBe('Nothing was asked of the service.');
+    expect(explainedUnused().english).toBe(unused);
+    expect(explainedUnanswered().map(({ english }) => english)).toEqual([
+        'The service did not answer.',
+        'The request may or may not have reached it.',
+        'Check that the service can be reached from here, then try again.',
+    ]);
+    expect(explainedUnread().map(({ english }) => english)).toEqual([
+        "The service's answer cannot be read.",
+        unused,
+        'Try again later, and report the service if it answers the same.',
+    ]);
 });
 
 test('an answer too long names the limit its client read it within, not the one asked for', () => {
