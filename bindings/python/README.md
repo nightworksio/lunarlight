@@ -5,7 +5,8 @@ Bindings: the engines of Lunarlight as a Python extension,
 over.
 
 Every engine is reached through `lunarlight-bridge`, the surface of JSON
-and bytes that every binding is a layer over, and this crate is the glue
+and bytes that every binding to a host that cannot call a crate is a
+layer over, and this crate is the glue
 between it and Python. It is built with `pyo3` against the stable ABI of
 Python 3.11 (abi3): one wheel for each platform serves every Python from
 3.11 on.
@@ -77,8 +78,8 @@ Each component is behind a feature of its name, as in the bridge:
 
 A secret itself is not carried: it is a value of Python's own, which the
 `lunarlight-secret` package holds. Its value crosses only where an
-engine reads it, as bytes in a list handed beside the request, whose
-JSON names it by its place, `{ "secret": 0 }`. The module holds it as the
+engine reads it, as bytes in a list handed beside the request, whose JSON
+names it by its place, `{ "secret": 0 }`. The module holds it as the
 bridge's secret handle from there, and no credential is written into
 JSON.
 
