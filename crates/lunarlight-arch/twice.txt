@@ -193,10 +193,3 @@ crates/lunarlight-problem/src/lines.rs:tests::<Packed as ByteReason>::placed
 # either test would prove something else.
 crates/lunarlight-queue/src/kept/tests/entries.rs:<Turns as Kv>::set_if
 crates/lunarlight-workflow/src/engine/tests/leases.rs:<Yielding as Kv>::set_if
-
-# Kept apart: the build scripts of the two extensions a host loads, each of
-# a workspace of its own that is built where no other crate of this
-# repository is at hand: by a wheel's source distribution, and by PIE. A
-# build script can call no crate that is not published beside it.
-bindings/php/build.rs:main
-bindings/python/build.rs:main
