@@ -17,3 +17,17 @@ file = "src/messages.rs"
 language = "typescript"
 file = "../../packages/ts/webhook/src/messages.ts"
 groups = ["refused", "seen", "timing", "unsigned"]
+
+# Messages whose English another catalog says too, and a language says
+# otherwise on purpose.
+[apart."timing.backward"]
+from = "openid.timing.backward"
+because = "It is said of a delivery, which is a \"hij\" in Dutch; the other is said of a token, a \"het\"."
+
+[apart."timing.no_expiry"]
+from = "openid.timing.no_expiry"
+because = "It is said of a delivery, which is a \"hij\" in Dutch; the other is said of a token, a \"het\"."
+
+[apart."timing.no_issue"]
+from = "openid.timing.no_issue"
+because = "It is said of a delivery, which is a \"hij\" in Dutch; the other is said of a token, a \"het\"."
