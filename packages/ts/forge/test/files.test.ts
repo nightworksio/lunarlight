@@ -569,7 +569,7 @@ describe("GitHub's branch moved to a commit of several files", () => {
     ])('is settled by where it is where that is not said (%#)', (move, read, kind, said) => {
         const { asked, failed } = moved(response(200, standingAt('h1')), move, read);
         expect(asked).toEqual([GRAPHQL, GRAPHQL, GRAPHQL]);
-        expect(failed).toMatchObject({ kind, said });
+        expect(failed).toMatchObject({ kind, answered: said });
         // The status is the first answer's where its error stands, and none where the read tells.
         expect((failed as ForgeError).status).toBe(said === undefined ? undefined : move.status);
     });
