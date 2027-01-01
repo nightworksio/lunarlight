@@ -15,8 +15,8 @@ import {
 } from '../src/xml.ts';
 
 /** Every event of `text`, read at a depth of `depth`, to its end. */
-function events(text: string, depth = 64): Event[] {
-    const reader = new Reader(text, depth);
+function events(text: string, depth = 64, lenient?: boolean): Event[] {
+    const reader = new Reader(text, depth, lenient);
     const read: Event[] = [];
     for (let event = reader.read(); !('eof' in event); event = reader.read()) {
         read.push(event);
@@ -36,9 +36,9 @@ function root(text: string): Element {
 }
 
 /** What `text` is refused with, and where. */
-function refused(text: string, depth = 64): [Refusal['kind'], number] {
+function refused(text: string, depth = 64, lenient?: boolean): [Refusal['kind'], number] {
     try {
-        events(text, depth);
+        events(text, depth, lenient);
     } catch (error) {
         if (error instanceof Refusal) {
             return [error.kind, error.at];
@@ -156,9 +156,70 @@ test('XML that is not well-formed is malformed', () => {
         ['<a><!-- x</a>', 3],
         ['<a><?x</a>', 3],
         ['<a><![CDATA[x</a>', 3],
+        ['<a><!-- x -- y --></a>', 10],
+        ['<a><!--x---></a>', 8],
+        ['\ufeff<!----x--><a/>', 5],
+        // A character XML does not allow in it is refused before its dashes are.
+        ['<a><!-- -- \u0001--></a>', 11],
+        ['<a><!-- -- --></a>\u0001', 8],
+        ['<a><?xml version="1.0"?></a>', 3],
+        ['<!-- c --><?xml version="1.0"?><a/>', 10],
+        [' <?xml version="1.0"?><a/>', 1],
+        ['<?XML version="1.0"?><a/>', 0],
+        ['<a><??></a>', 3],
+        ['<a><? x?></a>', 3],
+        ['<a><?1 x?></a>', 3],
+        ['<a><?b?c ?></a>', 3],
     ] as const) {
         expect(refused(text), text).toEqual(['malformed', at]);
     }
+});
+
+test('a comment and an instruction are read as XML writes them', () => {
+    for (const text of [
+        '<!----><a/>',
+        '<!-- - - --><a/>',
+        '<!---x--><a/>',
+        '<?xml version="1.0"?><a/>',
+        '\ufeff<?xml\nversion="1.0"?><a/>',
+        '<?xml-stylesheet href="a"?><a/>',
+        '<a><?xmlish?></a>',
+        '<?p?><a/>',
+    ]) {
+        expect(
+            events(text).some((event) => 'start' in event),
+            text,
+        ).toBe(true);
+    }
+});
+
+test('a lenient reader takes white space before the declaration and dashes in a comment', () => {
+    for (const text of [
+        ' \t\r\n<?xml version="1.0"?><a/>',
+        '\ufeff\n<?xml version="1.0"?><a/>',
+        '<!-- x -- y --><a/>',
+        '<!--x---><a/>',
+    ]) {
+        expect(
+            events(text, 64, true).some((event) => 'start' in event),
+            text,
+        ).toBe(true);
+    }
+    for (const [text, at] of [
+        ['<a/><!-- -- ', 4],
+        ['<a/><?xml?>', 4],
+        ['<!-- --><?xml?><a/>', 8],
+        ['<?p?> <?xml?><a/>', 6],
+        [' <?XML?><a/>', 1],
+    ] as const) {
+        expect(refused(text, 64, true), text).toEqual(['malformed', at]);
+    }
+});
+
+test('a byte order mark is passed over and counted', () => {
+    expect(events('\ufeff<a/>')[0]).toMatchObject({ start: { start: 1, inner: 5 } });
+    expect(refused('\ufeff')).toEqual(['no_root', 1]);
+    expect(refused('\ufeff\ufeff<a/>')).toEqual(['malformed', 1]);
 });
 
 test('a character is allowed where XML allows it, a pair of surrogates among them', () => {
