@@ -31,6 +31,11 @@ func refused(err error) (string, bool) {
 		errors.As(err, &said)
 		return said.Kind(), true
 	}
+	// A setting of the values learned that the engine cannot take.
+	var said *lunarlight.Error
+	if errors.As(err, &said) && said.Kind() == lunarlight.Request {
+		return said.Kind(), true
+	}
 	return "", false
 }
 
@@ -329,6 +334,14 @@ func step(learned *redact.Learned, now *time.Time, what string, one any) (any, e
 		}
 		return nil, learned.Sent(context.Background(), text)
 	case "at":
+		if one == nil {
+			// Past the last instant the engine reads: what reads it is refused.
+			*now = time.Unix(1_000_000_000_000, 0)
+			if _, _, err := learned.Crowded(context.Background()); err == nil {
+				return nil, errors.New("a time past the last there is was told")
+			}
+			return nil, nil
+		}
 		at, err := moment(one)
 		*now = at
 		return nil, err

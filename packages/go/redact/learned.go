@@ -68,8 +68,12 @@ func NewLearned(ctx context.Context, shortest uint32, options ...Option) (*Learn
 func (l *Learned) Close() { l.handle.Close() }
 
 // millis is moment as milliseconds since the Unix epoch, as the engine
-// reads an instant.
+// reads an instant. One past the year 9999 is past every instant the engine
+// reads, and its microseconds may be past what a whole number holds.
 func millis(moment time.Time) float64 {
+	if moment.Year() > 9999 {
+		return math.Inf(1)
+	}
 	return float64(moment.UnixMicro()) / 1000
 }
 
@@ -105,7 +109,8 @@ func (l *Learned) derived(ctx context.Context, name string, args func(f *native.
 }
 
 // Timed is the same, letting go of a value by read, which is read before
-// each call that may let one go. A read that is nil is [Learned.ForGood].
+// each call that may let one go. A read that is nil is [Learned.ForGood]. A
+// time past the year 9999 is refused by that call, and lets no value go.
 func (l *Learned) Timed(ctx context.Context, read func() time.Time) (*Learned, error) {
 	// The engine says whether that may still be set.
 	timed, err := l.derived(ctx, "lunarlight_learned_told", func(f *native.Frame) []native.Arg {
@@ -124,14 +129,16 @@ func (l *Learned) ForGood(ctx context.Context) (*Learned, error) {
 	return l.Timed(ctx, nil)
 }
 
-// Margin is the same, holding a value margin past its expiry.
+// Margin is the same, holding a value margin past its expiry. One below none
+// is refused.
 func (l *Learned) Margin(ctx context.Context, margin time.Duration) (*Learned, error) {
 	return l.derived(ctx, "lunarlight_learned_margin", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.F64(margin.Seconds())}
 	})
 }
 
-// Retained is the same, holding a value that was only sent for retained.
+// Retained is the same, holding a value that was only sent for retained. One
+// below none is refused.
 func (l *Learned) Retained(ctx context.Context, retained time.Duration) (*Learned, error) {
 	return l.derived(ctx, "lunarlight_learned_retained", func(f *native.Frame) []native.Arg {
 		return []native.Arg{f.F64(retained.Seconds())}
