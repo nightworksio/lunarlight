@@ -136,7 +136,7 @@ fn rust_sends_each_operation_through_the_caller_s_transport() {
     let files = written(Language::Rust);
     assert_eq!(
         text(&files, "mod.rs"),
-        "// Generated from a Moth application's contract. Edit the application, not this file.\n\npub mod client;\nmod finite;\npub mod types;\n"
+        "// Generated from an API's contract. Edit what describes the API, not this file.\n\npub mod client;\nmod finite;\npub mod types;\n"
     );
     let client = text(&files, "client.rs");
     assert!(client.contains(
@@ -173,7 +173,7 @@ fn rust_writes_no_helper_it_does_not_call() {
     assert!(!client.contains("fn query_"));
     assert_eq!(
         text(&files, "types/mod.rs"),
-        "// Generated from a Moth application's contract. Edit the application, not this file.\n"
+        "// Generated from an API's contract. Edit what describes the API, not this file.\n"
     );
     let files = Client::new(Language::Rust).files(&Contract::new()).unwrap();
     assert!(!text(&files, "client.rs").contains("impl<T: Transport>"));
@@ -273,7 +273,7 @@ fn python_sends_each_operation_through_the_caller_s_transport() {
     let files = written(Language::Python);
     assert_eq!(
         text(&files, "__init__.py"),
-        "# Generated from a Moth application's contract. Edit the application, not this file.\n\nfrom .client import Client as Client\nfrom .client import ClientError as ClientError\nfrom .client import Transport as Transport\n"
+        "# Generated from an API's contract. Edit what describes the API, not this file.\n\nfrom .client import Client as Client\nfrom .client import ClientError as ClientError\nfrom .client import Transport as Transport\n"
     );
     let client = text(&files, "client.py");
     assert!(client.contains("ensure_ascii=False, allow_nan=False,"));
