@@ -59,7 +59,6 @@ function isRadix(text: string): boolean {
     return RADIXES.some(
         ([prefix, base]) =>
             text.slice(0, prefix.length).toLowerCase() === prefix &&
-            text.length > prefix.length &&
             Array.from(text.slice(prefix.length)).every((digit) => base.includes(digit)),
     );
 }
