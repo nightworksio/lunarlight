@@ -80,7 +80,7 @@ impl IdempotencyRefused {
     }
 
     /// What happened, what it means and what to do.
-    const fn sentences(self) -> [Sentence<'static>; 3] {
+    pub(super) const fn sentences(self) -> [Sentence<'static>; 3] {
         match self {
             Self::Missing => [
                 messages::feature_idempotency_missing_what(),

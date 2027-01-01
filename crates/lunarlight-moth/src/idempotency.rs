@@ -35,6 +35,7 @@ use crate::handler::Answering;
 use crate::incoming::Incoming;
 use crate::lasting::Lasting;
 use crate::later::{Leave, Place, need};
+use crate::log::Logger;
 #[cfg(feature = "compression")]
 use crate::packed::left_plain;
 use crate::panics::{Panicked, caught};
@@ -296,10 +297,9 @@ pub struct Idempotent {
     /// What `caller` takes is wired to.
     wired: fn() -> Wiring,
     optional: bool,
-    rolls_back: bool,
+    /// What frees its key beside an answer that did nothing.
+    frees: Frees,
     finishing: bool,
-    /// Whether work that broke off frees its key.
-    frees: bool,
     /// Whether an answer that says `no-store` is kept.
     keeps_no_store: bool,
     /// How long one sent again waits for the first.
@@ -309,13 +309,22 @@ pub struct Idempotent {
     bounds: Option<Bounds>,
 }
 
+/// What frees a key beside an answer that did nothing.
+#[derive(Clone, Copy, Default)]
+struct Frees {
+    /// An answer that failed for the server's fault.
+    failed: bool,
+    /// Work that broke off.
+    broken: bool,
+}
+
 /// What it lets past and frees: the store and whom it finds a caller by
 /// show as nothing.
 impl fmt::Debug for Idempotent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Idempotent")
             .field("optional", &self.optional)
-            .field("rolls_back", &self.rolls_back)
+            .field("rolls_back", &self.frees.failed)
             .field("finishing", &self.finishing)
             .field("waiting", &self.waiting)
             .finish_non_exhaustive()
@@ -347,9 +356,8 @@ impl Idempotent {
             caller: Box::new(caller),
             wired: E::wiring,
             optional: false,
-            rolls_back: false,
+            frees: Frees::default(),
             finishing: false,
-            frees: false,
             keeps_no_store: false,
             waiting: Duration::ZERO,
             again: None,
@@ -404,7 +412,7 @@ impl Idempotent {
     /// something done, whatever its own database rolled back.
     #[must_use]
     pub fn rolling_back(mut self) -> Self {
-        self.rolls_back = true;
+        self.frees.failed = true;
         self
     }
 
@@ -421,7 +429,7 @@ impl Idempotent {
     /// the same store, and once the process ended, its key is held until its end.
     #[must_use]
     pub const fn freeing_broken(mut self) -> Self {
-        self.frees = true;
+        self.frees.broken = true;
         self
     }
 
@@ -611,7 +619,7 @@ impl Idempotent {
         let asked = Arc::new(Asked {
             request: told_by.map(|told_by| told_by(&caller, &incoming)),
             bounds: own.map(|own| own.once),
-            frees: self.frees,
+            frees: self.frees.broken,
             caller,
             key,
         });
@@ -684,7 +692,7 @@ impl Idempotent {
             }
         };
         let carried = Carried::of(incoming.parts()).cloned();
-        let writes = self.again.is_some() || self.frees;
+        let writes = self.again.is_some() || self.frees.broken;
         let writing = writes.then(|| Writing::of(incoming.parts())).flatten();
         let waits = incoming.extensions().get::<Waits>().cloned();
         let work = async { self.held(run(incoming), &claim, waits, &logger).await };
@@ -807,7 +815,7 @@ impl Idempotent {
             } else {
                 Done::Unkept
             }
-        } else if status.is_client_error() || (self.rolls_back && status.is_server_error()) {
+        } else if status.is_client_error() || (self.frees.failed && status.is_server_error()) {
             Done::Undone
         } else {
             Done::Unsettled
@@ -822,7 +830,7 @@ impl Idempotent {
         carried: Option<&Carried>,
         writing: Option<&Writing>,
     ) -> Done {
-        if !self.frees {
+        if !self.frees.broken {
             return Done::Unsettled;
         }
         let response = written_as(answered, writing);
