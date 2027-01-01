@@ -303,7 +303,7 @@ state = "draft"
 source = "5f50d062c9d33cd7"
 
 [explained.later.todo]
-message = "Verstuur het bericht opnieuw zodra de gevraagde wachttijd voorbij is."
+message = "Stuur het bericht opnieuw zodra de gevraagde wachttijd voorbij is."
 state = "draft"
 source = "70ffb4b6bed86299"
 
