@@ -13,7 +13,8 @@
 //! Every calendar's events are expanded within a year, with a lookup that
 //! knows a zone by every name of even length: the expansion answers at
 //! most its bound of occurrences, each in the window, in the order they
-//! start, or is refused on a line. Every rule an event has writes in its
+//! start, and passes over an event that cannot be read, saying why and on
+//! which line. Every rule an event has writes in its
 //! one spelling and reads back as the same rule, and the bytes read as a
 //! rule are refused or read back as themselves.
 //!
