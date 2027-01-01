@@ -563,7 +563,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [native, cassette, cloudevents, doctor, egress, locale, messageformat, problem, redact, secret, statement, trace, webhook]
+        package: [native, cassette, cloudevents, doctor, egress, locale, messageformat, openid, problem, redact, secret, statement, trace, webhook]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
