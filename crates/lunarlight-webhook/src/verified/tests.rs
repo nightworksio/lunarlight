@@ -49,7 +49,7 @@ fn checked(claims: &Value) -> IdToken {
     let signer = RustCrypto::new(FakeRandom::seeded(7));
     let public = match signer.public_half(&private).unwrap().material() {
         lunarlight_crypto::Material::Ed25519(key) => key.to_vec(),
-        _ => unreachable!("the key is an Ed25519 key"),
+        _ => panic!("the key is an Ed25519 key"),
     };
     let part = |value: &Value| encode_base64url(&serde_json::to_vec(value).unwrap());
     let head = json!({ "alg": "EdDSA", "kid": "one" });
