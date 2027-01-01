@@ -71,11 +71,57 @@ impl<R> fmt::Debug for At<R> {
     }
 }
 
-/// The records [`Records::update_together`] changes: one [`At`], or a pair
-/// or a triple of them, each of a type of its own.
+/// The records [`Records::update_together`] changes: one [`At`], a pair or a
+/// triple of them, each of a type of its own, or a list of any of these.
 ///
 /// More than three are a pair or a triple that holds another, as
 /// `(a, (b, c, d))`, and are handed over and answered in the same shape.
+///
+/// How many there are may be known only as the program runs: a `Vec` or a
+/// slice holds as many of one shape as there are, and may stand in a pair or
+/// a triple, or hold one. What was read is handed over as a `Vec` in its
+/// order, and answered by a `Vec` of changes as long. One of another length
+/// is refused as [`RecordError::Unmatched`], with nothing written.
+///
+/// ```
+/// use lunarlight_store::{At, Change, MemoryKv, RecordError, Records};
+///
+/// /// Gives each of `people`, an id and a name, that name, where nobody has
+/// /// any of them: all are named, or nobody is.
+/// async fn all_named(
+///     records: &Records<MemoryKv>,
+///     people: &[(&str, &str)],
+/// ) -> Result<bool, RecordError> {
+///     let at = |kind: &str, of: &str| At::<String>::new([kind.to_owned(), of.to_owned()]);
+///     let pairs: Vec<_> = people
+///         .iter()
+///         .map(|(id, name)| (at("people", id), at("names", name)))
+///         .collect();
+///     let mut free = false;
+///     records
+///         .update_together(&pairs, |held| {
+///             free = held.iter().all(|(_, holder)| holder.is_none());
+///             let changes = people.iter().map(|&(id, name)| {
+///                 if free {
+///                     (Change::Keep(name.to_owned()), Change::Keep(id.to_owned()))
+///                 } else {
+///                     (Change::Leave, Change::Leave)
+///                 }
+///             });
+///             changes.collect()
+///         })
+///         .await?;
+///     Ok(free)
+/// }
+///
+/// # let asked = lunarlight_testkit::answered(async {
+/// let records = Records::new(MemoryKv::new());
+/// assert!(all_named(&records, &[("7", "ada"), ("8", "grace")]).await?);
+/// assert!(!all_named(&records, &[("9", "joan"), ("10", "ada")]).await?);
+/// # Ok::<_, RecordError>(())
+/// # });
+/// # asked.unwrap().unwrap();
+/// ```
 pub trait Several: sealed::Sealed {
     /// The records as they were read, `None` in the place of each that is
     /// not there.
@@ -106,7 +152,8 @@ pub trait Several: sealed::Sealed {
     /// # Errors
     ///
     /// [`RecordError::Unwritable`] at the place of the first that is kept and
-    /// cannot be written as bytes.
+    /// cannot be written as bytes, and [`RecordError::Unmatched`] where the
+    /// changes of a list are not as many as it holds.
     fn writes(
         &self,
         changes: &Self::Changes,
@@ -200,6 +247,70 @@ impl<A: Several, B: Several, C: Several> Several for (A, B, C) {
         let second = self.1.writes(&changes.1, expected)?;
         let third = self.2.writes(&changes.2, expected)?;
         Ok([first, second, third].concat())
+    }
+}
+
+impl<S: Several> sealed::Sealed for [S] {}
+
+/// As many as the slice holds, which may be none.
+impl<S: Several> Several for [S] {
+    type Held = Vec<S::Held>;
+    type Changes = Vec<S::Changes>;
+
+    fn keys(&self) -> Vec<Vec<String>> {
+        self.iter().flat_map(Several::keys).collect()
+    }
+
+    fn read(
+        &self,
+        held: &mut dyn Iterator<Item = (usize, Option<Stamped>)>,
+    ) -> Result<Self::Held, RecordError> {
+        self.iter().map(|several| several.read(held)).collect()
+    }
+
+    fn writes(
+        &self,
+        changes: &Self::Changes,
+        expected: &mut dyn Iterator<Item = (usize, Option<Versionstamp>)>,
+    ) -> Result<Vec<Write>, RecordError> {
+        if changes.len() != self.len() {
+            return Err(RecordError::Unmatched {
+                listed: self.len(),
+                given: changes.len(),
+            });
+        }
+        let mut writes = Vec::new();
+        for (several, changes) in self.iter().zip(changes) {
+            writes.extend(several.writes(changes, expected)?);
+        }
+        Ok(writes)
+    }
+}
+
+impl<S: Several> sealed::Sealed for Vec<S> {}
+
+/// As the slice of it.
+impl<S: Several> Several for Vec<S> {
+    type Held = Vec<S::Held>;
+    type Changes = Vec<S::Changes>;
+
+    fn keys(&self) -> Vec<Vec<String>> {
+        self.as_slice().keys()
+    }
+
+    fn read(
+        &self,
+        held: &mut dyn Iterator<Item = (usize, Option<Stamped>)>,
+    ) -> Result<Self::Held, RecordError> {
+        self.as_slice().read(held)
+    }
+
+    fn writes(
+        &self,
+        changes: &Self::Changes,
+        expected: &mut dyn Iterator<Item = (usize, Option<Versionstamp>)>,
+    ) -> Result<Vec<Write>, RecordError> {
+        self.as_slice().writes(changes, expected)
     }
 }
 
@@ -342,16 +453,30 @@ impl<K: Kv> Records<K> {
     /// takes at once, is found only as the store is asked to write it. It
     /// refuses the whole batch, and that is not tried again.
     ///
+    /// How many records a call may change is the store's bound, and a caller
+    /// with more of them than [`Kv::together`] says has two ways. What must
+    /// change together goes in fewer records. What need not is split into
+    /// lists the store takes, each of them all or none and none of them with
+    /// the next, in an order a later run can finish where a run stopped
+    /// between two.
+    ///
+    /// A list of no records reads nothing and writes nothing, over any
+    /// store: `change` is asked once, with an empty list, and what it answers
+    /// is the answer.
+    ///
     /// # Errors
     ///
     /// As [`update`](Self::update) says, for any one of the records, and
     /// with none of them written. One that cannot be read or written is told
     /// by [`RecordError::place`], its place among the keys of `several`.
     ///
+    /// [`RecordError::Unmatched`] where `change` answers a list of another
+    /// length than it was handed, which is not tried again.
+    ///
     /// [`RecordError::Unsettled`] where the store did not answer the batch
     /// and the records do not tell whether it was kept: all of it was, or
     /// none.
-    pub async fn update_together<S: Several>(
+    pub async fn update_together<S: Several + ?Sized>(
         &self,
         several: &S,
         mut change: impl FnMut(S::Held) -> S::Changes,
@@ -382,6 +507,9 @@ impl<K: Kv> Records<K> {
                 return Err(RecordError::Unsettled(batch.failed.clone()));
             }
             let writes = writes?;
+            if writes.is_empty() {
+                return Ok(changes);
+            }
             let writes_any = changing(&writes).next().is_some();
             match (self.kv.write_together(writes).await, before) {
                 (Ok(Together::Written(_)), _) => return Ok(changes),

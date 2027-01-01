@@ -653,6 +653,223 @@ mod several {
         assert_eq!(unread.unwrap_err().place(), Some(3));
     }
 
+    /// A count and its note, for each of `names`.
+    fn noted_counts(names: &[&str]) -> Vec<(At<Count>, At<String>)> {
+        let pairs = names.iter().map(|name| {
+            let note = vec!["notes".to_owned(), (*name).to_owned()];
+            (At::new(key(name)), At::new(note))
+        });
+        pairs.collect()
+    }
+
+    /// Each count one more, and a note of how many there were.
+    fn counted(held: Vec<(Option<Count>, Option<String>)>) -> Vec<(Change<Count>, Change<String>)> {
+        let counted = held.into_iter().map(|(count, _)| {
+            let count = count.map_or(0, |count| count.0);
+            (
+                Change::Keep(Count(count + 1)),
+                Change::Keep(format!("of {count}")),
+            )
+        });
+        counted.collect()
+    }
+
+    #[test]
+    fn a_list_of_pairs_is_handed_over_and_changed_in_its_order() {
+        let records = Records::new(Scripted::of([]).writing(6));
+        records.kv().put("b", Some("7"));
+        let pairs = noted_counts(&["a", "b", "c"]);
+        let mut handed = Vec::new();
+        let made = done(sendable(records.update_together(&pairs, |held| {
+            handed.clone_from(&held);
+            counted(held)
+        })));
+        let made = made.unwrap();
+        assert_eq!(made.len(), 3);
+        assert_eq!(made[1].0, Change::Keep(Count(8)));
+        assert_eq!(handed, [(None, None), (Some(Count(7)), None), (None, None)]);
+        for (pair, count) in pairs.iter().zip([1, 8, 1]) {
+            assert_eq!(done(records.get(pair.0.key())), Ok(Some(Count(count))));
+            let note = Some(format!("of {}", count - 1));
+            assert_eq!(done(records.get(pair.1.key())), Ok(note));
+        }
+        assert_eq!(pairs.keys(), pairs[..].keys());
+        // A slice is a list as well, and so is one of records alone.
+        let slice = done(records.update_together(&pairs[1..], counted)).unwrap();
+        assert_eq!(slice.len(), 2);
+        assert_eq!(records.kv().holds("b").as_deref(), Some("9"));
+        assert_eq!(records.kv().holds("a").as_deref(), Some("1"));
+        let alone = [At::<Count>::new(key("a")), At::<Count>::new(key("c"))];
+        let removed = done(records.update_together(&alone[..], |held| {
+            assert_eq!(held, [Some(Count(1)), Some(Count(2))]);
+            vec![Change::Remove, Change::Leave]
+        }));
+        assert_eq!(removed, Ok(vec![Change::Remove, Change::Leave]));
+        assert_eq!(records.kv().holds("a"), None);
+    }
+
+    #[test]
+    fn a_list_stands_beside_other_records_and_its_places_go_on_from_theirs() {
+        let records = Records::new(FakeKv::default());
+        let several = (
+            At::<Count>::new(key("all")),
+            noted_counts(&["a", "b"]),
+            vec![vec![At::<String>::new(key("x"))], Vec::new()],
+        );
+        let made = done(records.update_together(&several, |(all, each, lists)| {
+            assert_eq!((all, &lists), (None, &vec![vec![None], Vec::new()]));
+            let each = counted(each);
+            (
+                Change::Keep(Count(2)),
+                each,
+                vec![vec![Change::Remove], Vec::new()],
+            )
+        }));
+        assert!(made.is_ok(), "{made:?}");
+        assert_eq!(done(records.get(&key("all"))), Ok(Some(Count(2))));
+        assert_eq!(done(records.get(&key("b"))), Ok(Some(Count(1))));
+
+        let large = done(records.update_together(&several, |_| {
+            let leave = || (Change::Leave, Change::Leave);
+            let large = (Change::Keep(Count(100)), Change::Leave);
+            (
+                Change::Leave,
+                vec![leave(), large],
+                vec![vec![Change::Leave], Vec::new()],
+            )
+        }));
+        let unwritable = large.unwrap_err();
+        assert_eq!(
+            (unwritable.kind(), unwritable.place()),
+            ("unwritable", Some(3))
+        );
+        done(records.keep(&key("b"), &"many".to_owned())).unwrap();
+        let unread = done(records.update_together(&several, |_| panic!("it was asked")));
+        let unreadable = unread.unwrap_err();
+        assert_eq!(
+            (unreadable.kind(), unreadable.place()),
+            ("unreadable", Some(3))
+        );
+    }
+
+    #[test]
+    fn a_list_answered_by_one_of_another_length_writes_nothing_and_is_not_asked_again() {
+        for given in [0, 1, 3] {
+            let records = Records::new(Scripted::of([]).writing(4));
+            let mut asked = 0;
+            let leave = |_| (Change::Keep(Count(1)), Change::Keep(String::new()));
+            let made = done(records.update_together(&noted_counts(&["a", "b"]), |_| {
+                asked += 1;
+                (0..given).map(leave).collect()
+            }));
+            assert_eq!(made, Err(RecordError::Unmatched { listed: 2, given }));
+            assert_eq!(asked, 1);
+            assert_eq!(records.kv().calls(), ["get"; 4]);
+        }
+        // It is the list that is answered so which is told, wherever it is.
+        let nested = (
+            At::<Count>::new(key("a")),
+            vec![vec![At::<Count>::new(key("b"))]],
+        );
+        let records = Records::new(FakeKv::default());
+        let made = done(records.update_together(&nested, |_| {
+            (
+                Change::Keep(Count(1)),
+                vec![vec![Change::Leave, Change::Leave]],
+            )
+        }));
+        let unmatched = RecordError::Unmatched {
+            listed: 1,
+            given: 2,
+        };
+        assert_eq!(made, Err(unmatched));
+        assert_eq!(done(records.get::<Count>(&key("a"))), Ok(None));
+    }
+
+    /// No record is to be held or changed, so it takes no store that writes
+    /// keys together, and none that answers.
+    #[test]
+    fn a_list_of_none_is_asked_once_and_reads_and_writes_nothing() {
+        for most in [0, 3] {
+            let records = Records::new(Scripted::of([]).writing(most));
+            let mut asked = 0;
+            let made = done(records.update_together(&noted_counts(&[]), |held| {
+                asked += 1;
+                counted(held)
+            }));
+            assert_eq!(made, Ok(Vec::new()));
+            assert_eq!(asked, 1);
+            let more =
+                done(records.update_together(&Vec::<At<Count>>::new(), |_| vec![Change::Leave]));
+            let unmatched = RecordError::Unmatched {
+                listed: 0,
+                given: 1,
+            };
+            assert_eq!(more, Err(unmatched));
+            assert_eq!(records.kv().calls(), [""; 0]);
+        }
+    }
+
+    #[test]
+    fn a_list_is_held_to_what_the_store_writes_together_by_every_record_of_it() {
+        let pairs = noted_counts(&["a", "b"]);
+        let records = Records::new(Scripted::of([]).writing(3));
+        let refused = done(records.update_together(&pairs, |_| panic!("it was asked")));
+        let why = "the store writes at most 3 keys together, and was given 4";
+        assert_eq!(refused, Err(RecordError::Store(StoreError::refused(why))));
+        assert_eq!(records.kv().calls(), [""; 0]);
+        let records = Records::new(Scripted::of([]).writing(4));
+        assert!(done(records.update_together(&pairs, counted)).is_ok());
+    }
+
+    #[test]
+    fn a_long_list_is_changed_together_and_one_key_twice_in_it_is_found() {
+        let names: Vec<String> = (0..5_000).map(|number| number.to_string()).collect();
+        let mut names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let records = Records::new(MemoryKv::new());
+        let made = done(records.update_together(&noted_counts(&names), counted));
+        assert_eq!(made.unwrap().len(), 5_000);
+        assert_eq!(done(records.get(&key("4999"))), Ok(Some(Count(1))));
+        // The first once more, at the end.
+        names.push("0");
+        let twice =
+            done(records.update_together(&noted_counts(&names), |_| panic!("it was asked")));
+        let why = StoreError::refused("a batch writes each key once");
+        assert_eq!(twice, Err(RecordError::Store(why)));
+    }
+
+    #[test]
+    fn a_list_of_which_one_record_moved_is_read_and_asked_for_again_whole() {
+        let records = Records::new(Scripted::of([Next::Race("b", Some("7"))]).writing(4));
+        let mut handed = Vec::new();
+        let made = done(records.update_together(&noted_counts(&["a", "b"]), |held| {
+            handed.push((held[0].0, held[1].0));
+            counted(held)
+        }));
+        assert!(made.is_ok(), "{made:?}");
+        assert_eq!(handed, [(None, None), (None, Some(Count(7)))]);
+        assert_eq!(records.kv().holds("a").as_deref(), Some("1"));
+        assert_eq!(records.kv().holds("b").as_deref(), Some("8"));
+    }
+
+    /// The first batch may still land, whatever the second answer was.
+    #[test]
+    fn a_list_answered_short_after_a_batch_went_unanswered_is_unsettled() {
+        let records = Records::new(Scripted::of([Next::Fail(away())]).writing(4));
+        records.kv().put("a", Some("1"));
+        let mut asked = 0;
+        let made = done(records.update_together(&noted_counts(&["a", "b"]), |held| {
+            asked += 1;
+            if asked == 1 {
+                counted(held)
+            } else {
+                Vec::new()
+            }
+        }));
+        assert_eq!(made, unsettled());
+        assert_eq!(asked, 2);
+    }
+
     #[test]
     fn a_record_is_read_with_its_versionstamp_and_a_change_of_it_held_to_that() {
         let kv = FakeKv::default();
