@@ -348,7 +348,8 @@ fn a_gnu_long_name_names_the_entry_after_it_and_pax_s_path_is_read_before_it() {
         entry(b"././@LongLink", b'K', b"/etc/passwd\0"),
         entry(b"link", b'2', b""),
     ]);
-    assert_eq!(paths(&linked, limits), Ok(vec!["link".to_owned()]));
+    let told = limits.others(Others::Told);
+    assert_eq!(paths(&linked, told), Ok(vec!["link".to_owned()]));
 }
 
 #[test]
@@ -411,7 +412,7 @@ fn an_archive_holds_as_many_entries_as_its_limit_and_no_more() {
     let whole = archive(&[
         entry(b"a", b'0', b""),
         entry(b"b", b'5', b""),
-        entry(b"c", b'2', b""),
+        entry(b"c", b'0', b""),
     ]);
     for most in [3, 4] {
         let read = read(&whole, Limits::new().entries(most)).unwrap();
@@ -457,7 +458,7 @@ fn an_entry_holds_as_many_bytes_as_its_limit_and_no_more() {
 fn the_entries_hold_as_many_bytes_together_as_their_limit_and_no_more() {
     let whole = archive(&[
         entry(b"a", b'0', b"abc"),
-        entry(b"l", b'2', b""),
+        entry(b"l", b'5', b""),
         entry(b"b", b'0', b"def"),
     ]);
     for most in [6, 7] {
