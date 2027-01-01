@@ -237,6 +237,21 @@ impl<'a> Walk<'a> {
         self.rule
     }
 
+    /// The same bounds over every directory, with no name and no rule it
+    /// passes over one by: what is handed to a thread that outlives what
+    /// those borrow, and is told them anew there.
+    #[must_use]
+    pub const fn passing_over_none(self) -> Walk<'static> {
+        Walk {
+            deep: self.deep,
+            depth: self.depth,
+            most: self.most,
+            page: self.page,
+            passed: &[],
+            rule: None,
+        }
+    }
+
     /// Whether it passes over a directory named `name`.
     fn passes_over(self, name: &str) -> bool {
         self.passed.contains(&name) || self.rule.is_some_and(|rule| rule.passes_over(name))

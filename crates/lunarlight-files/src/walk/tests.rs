@@ -443,6 +443,8 @@ fn a_rule_passes_over_directories_beside_the_names() {
     };
     let walk = Walk::deep().within_depth(3);
     let dotted = walk.passing_over_by(PassingRule::DOTTED);
+    let named = dotted.passing_over(&["vendor"]);
+    assert_eq!(named.passing_over_none(), walk);
     assert_eq!(walk.passed_over_by(), None);
     assert_eq!(dotted.passed_over_by(), Some(PassingRule::DOTTED));
     assert_eq!((dotted.depth(), dotted.passed_over().len()), (3, 0));
