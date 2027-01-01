@@ -44,6 +44,10 @@ final class ShownVectorsTest extends VectorsTestCase
                 static fn(string $hex): string => Shown::bytes((string) hex2bin($hex)),
             ),
             $input->has('columns') => self::answers($input->texts('columns'), Shown::columns(...)),
+            $input->has('default_ignorable') => self::answers(
+                $input->texts('default_ignorable'),
+                Shown::isDefaultIgnorable(...),
+            ),
             default => self::answers($input->texts('shown'), Shown::value(...)),
         };
     }

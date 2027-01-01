@@ -138,5 +138,15 @@ namespace Lunarlight\Shown {
         public static function isInvisible(#[SensitiveParameter] string $character): bool
         {
         }
+
+        /**
+         * Whether Unicode lets a reader pass over `character`, one character in UTF-8, as if it were
+         * not there, by its property `Default_Ignorable_Code_Point`: for a caller that refuses a
+         * name in which two readers could see two different texts. Nothing here escapes by it: it
+         * holds every variation selector, U+FE0F in an ordinary emoji among them.
+         */
+        public static function isDefaultIgnorable(#[SensitiveParameter] string $character): bool
+        {
+        }
     }
 }
