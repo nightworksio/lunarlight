@@ -187,7 +187,7 @@ impl<'a> Walk<'a> {
             self.another()?;
             return self.redacted(value, depth);
         };
-        if !(marked && self.removed(&name, &scalar, &answered)?) {
+        if !(marked && self.removed(&name, &scalar, &answered)) {
             self.another()?;
         }
         self.report.add_beyond(&fired, &alone);
@@ -197,7 +197,7 @@ impl<'a> Walk<'a> {
     /// Whether the marker that stands under `name`, `answered`, stands there
     /// because a key removed `value`, which is then not read and does not
     /// count, and not because the rules over text left nothing else of it.
-    fn removed(&self, name: &str, value: &Value, answered: &Value) -> Result<bool, PhpException> {
+    fn removed(&self, name: &str, value: &Value, answered: &Value) -> bool {
         let Value::String(written) = value else {
             // No rule over text writes the marker for a number, a boolean
             // or nothing.
