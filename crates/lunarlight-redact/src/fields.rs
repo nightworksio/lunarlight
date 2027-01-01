@@ -770,7 +770,8 @@ fn is_note(text: &[u8], property: bool) -> bool {
 
 /// Where the last word of the `value` in `line` starts, which may be a flag, and its
 /// last byte is, which may be the sign of a key. Not where a quote ends the value and
-/// a word with it: it is a part of a text.
+/// the line, or a mark of a list does after it: it is a part of a text. Before a blank
+/// the quote may as well begin one.
 fn ending_of(line: &[u8], value: Range<usize>) -> (usize, Option<usize>) {
     let start = value.start;
     let after = line.get(value.end..).unwrap_or_default();
@@ -783,7 +784,10 @@ fn ending_of(line: &[u8], value: Range<usize>) -> (usize, Option<usize>) {
     let flag = scan::back(word, |byte| {
         byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-')
     });
-    let quoted = matches!(after.first(), Some(b'"' | b'\'')) && is_apart(after.get(1));
+    let next = after.get(1);
+    let quoted = matches!(after.first(), Some(b'"' | b'\''))
+        && is_apart(next)
+        && !next.copied().is_some_and(is_space);
     let sign = (!quoted).then(|| start.saturating_add(last).saturating_sub(1));
     (start.saturating_add(flag), sign)
 }
