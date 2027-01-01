@@ -149,7 +149,10 @@ fn the_words_are_read_before_the_status() {
     assert_eq!(kind(Service::Google, 403, &rate), Kind::RateLimited);
     assert_eq!(kind(Service::DeepL, 529, &json!({})), Kind::RateLimited);
     // DeepL's own statuses are DeepL's alone.
-    assert_eq!(kind(Service::LibreTranslate, 456, &json!({})), Kind::Rejected);
+    assert_eq!(
+        kind(Service::LibreTranslate, 456, &json!({})),
+        Kind::Rejected
+    );
     assert_eq!(kind(Service::Azure, 529, &json!({})), Kind::ServerError);
     // Azure's code is Azure's alone.
     let coded = json!({ "error": { "code": 403_001, "message": "Spent" } });
