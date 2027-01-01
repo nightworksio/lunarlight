@@ -1,4 +1,7 @@
-//! The title of a link or an image written over more than one line.
+//! The title of a link or an image written over more than one line, and a
+//! link whose text starts with a `^` and an image.
+//!
+//! # A title over more than one line
 //!
 //! The parser stops the process on a title with a space or a tab before one
 //! of its line ends, as in `[a](b "c ` over `d")`. Wrapping a paragraph
@@ -44,6 +47,31 @@
 //!   refused where an image may start before it in its paragraph. A link's
 //!   title is not searched, and an image's on one line is read.
 
+//!
+//! # A link whose text starts with a `^` and an image
+//!
+//! With GitHub's additions, `[^` may start the reference of a footnote.
+//! Where a link follows instead, as in `[^![a](b)](c)`, the parser puts the
+//! `^` back at the start of the link's text, by an edit straight after the
+//! `[^`. Where an image starts at that very place its edit is there too, the
+//! `^` ends up within the image, and the parser stops the process.
+//!
+//! Only an image can have an edit there. What else may start at that place
+//! and be edited there is a link, a footnote's reference and a bracket that
+//! starts nothing: the first two leave the `[^` around them no link, and the
+//! last is taken out by its own edit, which comes after the `^`. Emphasis
+//! and addresses are read once all of that is done. So the shape is `[^![`,
+//! these four bytes and no others, with a link from the first bracket.
+//!
+//! The same two parses tell it. The `^` is handed over as a `%`, a mark that
+//! means nothing, as a `^` does anywhere but after a bracket, and is no
+//! part of a label's name there, as no name holds a `[`. A `!` before the
+//! bracket is one too, since `![` starts an image unless a `^` follows. First every one is, which
+//! tells the links, and then theirs alone, whose text has the `^` put back.
+//! In an image's description neither can be told, as the tree has its text
+//! alone: unless that shows every bracket, as where they are code, the
+//! document is refused as [`Kind::UnclearLink`].
+
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -73,7 +101,10 @@ struct Title {
     blanks: Range<usize>,
 }
 
-/// What may be each title of a text.
+/// What is handed over for the `^` of `[^![`, and for a `!` before that.
+const MARK: &str = "%";
+
+/// What may be each title of a text, and each link that starts with `[^![`.
 #[derive(Debug)]
 pub(crate) struct Titles<'t> {
     text: &'t str,
@@ -81,6 +112,8 @@ pub(crate) struct Titles<'t> {
     blanks: Vec<Range<usize>>,
     /// In the order of the brackets before them.
     found: Vec<Title>,
+    /// Where the `^` is of each `[^![` in a text.
+    carets: Vec<usize>,
 }
 
 impl<'t> Titles<'t> {
@@ -103,17 +136,22 @@ impl<'t> Titles<'t> {
             text,
             found: titles(text, &blanks),
             blanks,
+            carets: Vec::new(),
         };
-        let addressed = if parser().constructs.gfm_autolink_literal {
+        let constructs = parser().constructs;
+        if constructs.gfm_label_start_footnote {
+            titles.carets = carets(text);
+        }
+        let addressed = if constructs.gfm_autolink_literal {
             addressed(text, &titles.found)
         } else {
             Vec::new()
         };
-        if titles.doubtful() || !addressed.is_empty() {
+        if titles.doubtful() || !addressed.is_empty() || !titles.carets.is_empty() {
             let blocks = blocks(text, parser, options)?;
             let images: Vec<usize> = text.match_indices("![").map(|(at, _)| at).collect();
             let image = |title: &&&Title| {
-                block(&blocks, title).is_some_and(|block| {
+                block(&blocks, &(title.label..title.end)).is_some_and(|block| {
                     let before = block.start..title.label;
                     !numbers(&images, |at| *at, &before).is_empty()
                 })
@@ -121,7 +159,12 @@ impl<'t> Titles<'t> {
             if let Some(title) = addressed.iter().find(image) {
                 return Err(Error::new(Kind::UnclearTitle, text, title.label));
             }
-            titles.found.retain(|title| block(&blocks, title).is_some());
+            titles
+                .found
+                .retain(|title| block(&blocks, &(title.label..title.end)).is_some());
+            titles
+                .carets
+                .retain(|at| block(&blocks, &(*at..*at)).is_some());
         }
         if !titles.doubtful() {
             titles.found.clear();
@@ -137,25 +180,32 @@ impl<'t> Titles<'t> {
         self.found.iter().any(|title| !title.blanks.is_empty())
     }
 
-    /// The text without the blanks that end a line of what may be a title.
+    /// The text without the blanks that end a line of what may be a title,
+    /// and with another mark for the `^` of what may be a link.
     pub(crate) fn cut(&self) -> Cut<'t> {
-        Cut::of(self.text, self.without(self.found.iter()))
+        Cut::of(
+            self.text,
+            self.without(self.found.iter()),
+            self.carets.clone(),
+        )
     }
 
-    /// The text without the blanks that end a line of what is a title, as
-    /// `root` tells, the tree of [`Self::cut`], or none where that is the
-    /// same text.
+    /// The text as [`Self::cut`] has it for what is a title and what is a
+    /// link alone, as `root` tells, the tree of that one, or none where it
+    /// is the same text.
     ///
     /// # Errors
     ///
     /// [`Kind::UnclearTitle`] at the bracket before what may be a title of
-    /// a link in an image's description, or one of two of the image.
+    /// a link in an image's description, or one of two of the image, and
+    /// [`Kind::UnclearLink`] at what may be a link in one.
     pub(crate) fn told(&self, root: &Node, cut: &Cut<'_>) -> Result<Option<Cut<'t>>, Error> {
         let mut ending: BTreeMap<usize, Vec<&Title>> = BTreeMap::new();
         for title in &self.found {
             ending.entry(title.end).or_default().push(title);
         }
         let mut real = Vec::new();
+        let mut links = Vec::new();
         let mut unclear = None;
         tree::walk(root, |node, _| {
             let whole = cut.written(&span(node).unwrap_or_default());
@@ -163,6 +213,12 @@ impl<'t> Titles<'t> {
                 let titles = ending.get(&whole.end).into_iter().flatten();
                 titles.copied().filter(move |title| title.label >= from)
             };
+            let caret = whole.start.saturating_add(1);
+            if matches!(node, Node::Link(_) | Node::LinkReference(_))
+                && self.carets.binary_search(&caret).is_ok()
+            {
+                links.push(caret);
+            }
             match node {
                 Node::Link(link) => {
                     // Its text ends at the first bracket after all it holds.
@@ -185,16 +241,39 @@ impl<'t> Titles<'t> {
                     let mut held = self.found.get(held).into_iter().flatten();
                     let held =
                         held.find(|title| title.end <= whole.end && !title.blanks.is_empty());
-                    unclear = unclear.or(held.map(|title| title.label));
+                    let title = held.map(|title| (Kind::UnclearTitle, title.label));
+                    let link = self.described(node, &whole);
+                    unclear = unclear.or(title).or(link);
                 }
                 _ => {}
             }
         });
-        if let Some(at) = unclear {
-            return Err(Error::new(Kind::UnclearTitle, self.text, at));
+        if let Some((kind, at)) = unclear {
+            return Err(Error::new(kind, self.text, at));
         }
         let told = self.without(real.into_iter());
-        Ok((told.len() < cut.left_out.len()).then(|| Cut::of(self.text, told)))
+        let all = told.len() == cut.left_out.len() && links.len() == cut.carets.len();
+        Ok((!all).then(|| Cut::of(self.text, told, links)))
+    }
+
+    /// The first bracket within `image`, which is at `whole`, that may start
+    /// a link with a `^` and an image, if one may.
+    ///
+    /// None does where the description shows every bracket of the image but
+    /// the first, as a link shows none of its own. A character reference
+    /// could be one more that is shown.
+    fn described(&self, image: &Node, whole: &Range<usize>) -> Option<(Kind, usize)> {
+        let alt = match image {
+            Node::Image(image) => &image.alt,
+            Node::ImageReference(image) => &image.alt,
+            _ => return None,
+        };
+        let within = self.carets.get(numbers(&self.carets, |at| *at, whole))?;
+        let written = self.text.get(whole.clone())?;
+        let brackets = |text: &str| text.matches('[').count();
+        let shown = brackets(alt).saturating_add(1) == brackets(written) && !written.contains('&');
+        let first = within.first().filter(|_| !shown)?;
+        Some((Kind::UnclearLink, first.saturating_sub(1)))
     }
 
     /// Where the blanks are that end a line of `titles`, each once and in
@@ -213,22 +292,31 @@ impl<'t> Titles<'t> {
     }
 }
 
-/// A text without some of its blanks, each of which ended a line.
+/// A text without some of its blanks, each of which ended a line, and with
+/// [`MARK`] for some of its `^`s.
 #[derive(Debug)]
 pub(crate) struct Cut<'t> {
+    written: &'t str,
     text: Cow<'t, str>,
     /// Where each run of blanks was in what is left, and how many bytes are
     /// left out up to the end of it.
     left_out: Vec<(usize, usize)>,
+    /// Where each `^` is, in the text as written, that is handed over as
+    /// [`MARK`].
+    carets: Vec<usize>,
 }
 
 impl<'t> Cut<'t> {
-    /// `text` without `blanks`, which are in order.
-    fn of(text: &'t str, blanks: Vec<Range<usize>>) -> Self {
+    /// `text` without `blanks`, and with [`MARK`] at `carets`, both in
+    /// order.
+    fn of(written: &'t str, blanks: Vec<Range<usize>>, carets: Vec<usize>) -> Self {
+        let text = marked(written, &carets);
         if blanks.is_empty() {
             return Self {
-                text: Cow::Borrowed(text),
+                written,
+                text,
                 left_out: Vec::new(),
+                carets,
             };
         }
         let mut left = String::with_capacity(text.len());
@@ -241,8 +329,10 @@ impl<'t> Cut<'t> {
         }
         left.push_str(text.get(from..).unwrap_or_default());
         Self {
+            written,
             text: Cow::Owned(left),
             left_out,
+            carets,
         }
     }
 
@@ -276,8 +366,9 @@ impl<'t> Cut<'t> {
     ///
     /// Only a title has blanks left out, where no node starts or ends, and
     /// they end their line. So no line, and no column of a node, is another.
+    /// Each link that starts with a `^` and an image has its `^` again.
     pub(crate) fn restore(&self, root: &mut Node) {
-        if self.left_out.is_empty() {
+        if self.left_out.is_empty() && self.carets.is_empty() {
             return;
         }
         let mut pending = vec![root];
@@ -289,9 +380,74 @@ impl<'t> Cut<'t> {
             for (_, at) in stops(node) {
                 *at = self.place(*at);
             }
+            let children = node.children_mut().map(Vec::as_mut_slice);
+            self.unmark(children.unwrap_or_default());
             pending.extend(node.children_mut().into_iter().flatten());
         }
     }
+
+    /// Puts back what is handed over as [`MARK`] among `siblings`, which are
+    /// where they are in what is left: the `^`
+    /// that starts a link's text, and the `!` that ends the text before it.
+    ///
+    /// Each is a byte the parser reads as text, and the link starts where
+    /// one ends, so they are the first and the last of theirs.
+    fn unmark(&self, siblings: &mut [Node]) {
+        let mut before: Option<&mut Node> = None;
+        for node in siblings {
+            let start = self.place(span(node).unwrap_or_default().start);
+            let linked = matches!(node, Node::Link(_) | Node::LinkReference(_))
+                && self.carets.binary_search(&start.saturating_add(1)).is_ok();
+            if linked {
+                let written = self.written.get(..start).unwrap_or_default();
+                if let (Some(Node::Text(text)), true) = (before, written.ends_with('!')) {
+                    text.value.pop();
+                    text.value.push('!');
+                }
+                let children = node.children_mut().map(Vec::as_mut_slice);
+                if let Some([Node::Text(text), ..]) = children {
+                    text.value.replace_range(..MARK.len(), "^");
+                }
+            }
+            before = Some(node);
+        }
+    }
+}
+
+/// `text` with [`MARK`] for each `^` at `carets`, which are in order, and
+/// for the `!` before its bracket.
+fn marked<'t>(text: &'t str, carets: &[usize]) -> Cow<'t, str> {
+    if carets.is_empty() {
+        return Cow::Borrowed(text);
+    }
+    let mut marked = String::with_capacity(text.len());
+    let mut from = 0;
+    for caret in carets {
+        let before = text.get(from..*caret).unwrap_or_default();
+        match before.strip_suffix("![") {
+            Some(before) => marked.extend([before, MARK, "["]),
+            None => marked.push_str(before),
+        }
+        marked.push_str(MARK);
+        from = caret.saturating_add(MARK.len());
+    }
+    marked.push_str(text.get(from..).unwrap_or_default());
+    Cow::Owned(marked)
+}
+
+/// Where the `^` is of each `[^![` in `text` that an image may start in. A
+/// `^` after it starts a footnote's reference instead.
+fn carets(text: &str) -> Vec<usize> {
+    text.match_indices("^![")
+        .filter(|(at, start)| {
+            let (before, rest) = text.split_at(*at);
+            let image = rest
+                .get(start.len()..)
+                .is_some_and(|rest| !rest.starts_with('^'));
+            before.ends_with('[') && image
+        })
+        .map(|(at, _)| at)
+        .collect()
 }
 
 /// Where each slice of an expression or an import of `node` is, beside
@@ -321,8 +477,8 @@ fn held(attributes: &mut [AttributeContent]) -> Vec<&mut (usize, usize)> {
         .collect()
 }
 
-/// Where each paragraph and heading of `text` is, in the order they are
-/// written.
+/// Where each paragraph, heading and cell of a table of `text` is, in the
+/// order they are written.
 ///
 /// Nothing in text is read, so the parser cannot stop on a title, and no
 /// construct in text changes where a block is.
@@ -334,7 +490,10 @@ fn blocks(
     let root = parsed(text, &|| without_text(parser()), options)?;
     let mut found = Vec::new();
     tree::walk(&root, |node, _| {
-        if matches!(node, Node::Paragraph(_) | Node::Heading(_)) {
+        if matches!(
+            node,
+            Node::Paragraph(_) | Node::Heading(_) | Node::TableCell(_)
+        ) {
             found.extend(span(node));
         }
     });
@@ -342,12 +501,11 @@ fn blocks(
     Ok(found)
 }
 
-/// Which of `blocks`, which are in order, `title` is in, with the bracket
-/// before it and the one after.
-fn block<'b>(blocks: &'b [Range<usize>], title: &Title) -> Option<&'b Range<usize>> {
-    let after = blocks.partition_point(|block| block.start <= title.label);
+/// Which of `blocks`, which are in order, all of `part` is in.
+fn block<'b>(blocks: &'b [Range<usize>], part: &Range<usize>) -> Option<&'b Range<usize>> {
+    let after = blocks.partition_point(|block| block.start <= part.start);
     let block = blocks.get(..after)?.last()?;
-    (title.end <= block.end).then_some(block)
+    (part.end <= block.end).then_some(block)
 }
 
 /// Each of `titles` that is over more than one line of `text` and holds

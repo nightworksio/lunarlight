@@ -63,17 +63,21 @@ impl Document {
 /// image's title over more than one line with an email address in it, with
 /// GitHub's additions.
 ///
+/// With GitHub's additions, a link whose text starts with a `^` and an
+/// image is read too, and refused as [`Kind::UnclearLink`] where an image's
+/// description may hold one.
+///
 /// # Errors
 ///
 /// [`Kind::TooLarge`] for a text longer than the limits allow, before
 /// anything else is read. [`Kind::TooDeep`] for a line that opens more
 /// containers than the depth, or a tree deeper than it.
 /// [`Kind::OpenBlock`], [`Kind::LooseUnderline`], [`Kind::UnendedTable`],
-/// [`Kind::UnclearTitle`] and [`Kind::Crossing`] as above, and
-/// [`Kind::Syntax`] for MDX the parser refuses, and, where a panic unwinds,
-/// for any text the parser panics on that no guard knows yet. Every other
-/// text is Markdown: without MDX, only the four shapes the parser stops on
-/// are refused for what is written in them.
+/// [`Kind::UnclearTitle`], [`Kind::UnclearLink`] and [`Kind::Crossing`] as
+/// above, and [`Kind::Syntax`] for MDX the parser refuses, and, where a
+/// panic unwinds, for any text the parser panics on that no guard knows yet.
+/// Every other text is Markdown: without MDX, only the five shapes the
+/// parser stops on are refused for what is written in them.
 pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
     parse_as(text, options, &|| options.parser())
 }

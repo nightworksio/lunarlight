@@ -37,6 +37,11 @@ pub(crate) const fn kind_unclear_title() -> Message<'static> {
     Message::plain("markdown.kind.unclear_title", "whether a text after a link's address is its title cannot be told here")
 }
 
+/// An image's description is the text shown where the image is not.
+pub(crate) const fn kind_unclear_link() -> Message<'static> {
+    Message::plain("markdown.kind.unclear_link", "whether an image's description holds a link that starts with an image cannot be told")
+}
+
 /// The front matter is a part above the text that holds settings, such as its title.
 pub(crate) const fn kind_front_matter() -> Message<'static> {
     Message::plain("markdown.kind.front_matter", "the front matter is not written in its language")
@@ -227,6 +232,12 @@ pub(crate) const fn explained_todo_unended_table() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_unclear_title() -> Sentence<'static> {
     Sentence::plain("markdown.explained.todo.unclear_title", "Write the title after that place on one line, or take the link out of the image's description.")
+}
+
+/// An image's description is the text shown where the image is not. What is in backquotes is written so and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_unclear_link() -> Sentence<'static> {
+    Sentence::plain("markdown.explained.todo.unclear_link", "Take the `^` or the link out of the image's description at that place.")
 }
 
 /// The front matter is a part above the text that holds settings, such as its title.

@@ -476,6 +476,7 @@ fn each_blank_is_left_out_once_whichever_titles_overlap() {
         text,
         blanks: ending(text),
         found: [1..4, 0..1, 2..3, 3..4].map(title).to_vec(),
+        carets: Vec::new(),
     };
     let cut = titles.cut();
     assert_eq!(cut.text(), "a\nb\nc\nd\ne");
@@ -497,4 +498,92 @@ fn what_is_refused_is_where_it_is_written() {
         let error = parse(text, &mdx()).expect_err("it is refused");
         assert_eq!((error.reason(), error.at()), (kind, at), "{text:?}");
     }
+}
+
+#[test]
+fn a_link_that_starts_with_a_caret_and_an_image_is_read() {
+    for (text, held) in [
+        ("[^![a](b)](c)", ["^", "a"].as_slice()),
+        ("[^![]()]()", &["^", ""]),
+        ("[^![a](b) d](c)", &["^", "a", " d"]),
+        ("[^![a][r]][r]\n\n[r]: u", &["^"]),
+        ("# [^![a](b)](c)", &["^", "a"]),
+        ("|a|\n|-|\n|[^![b](c)](d)|", &["a", "^", "b"]),
+        // No image starts, and the `^` is text all the same.
+        ("[^![]]()", &["^![]"]),
+        // The `!` before it starts no image.
+        ("x![^![a](b)](c)", &["x!", "^", "a"]),
+        ("%[^![a](b)](c)", &["%", "^", "a"]),
+        ("[^![^![a](b)](c)](d)", &["[^!", "^", "a", "](d)"]),
+        // Beside what is code, and what is no link.
+        (
+            "`![^![` [^![a](b)](c) [^![a](b) d",
+            &["![^![", " ", "^", "a", " [^", "a", " d"],
+        ),
+        // With a title whose blanks are left out.
+        (
+            "[a](b \"c \nd\") [^![a](b)](c)",
+            &["c\nd", "a", " ", "^", "a"],
+        ),
+        ("[^![a](b \"c \nd\")](c)", &["^", "a", "c\nd"]),
+    ] {
+        assert_eq!(held_in(text, &gfm()), held, "{text:?}");
+    }
+    let places = |text: &str| {
+        let mut found = Vec::new();
+        tree::walk(read(text, &gfm()).tree(), |node, _| {
+            found.push(node.position().cloned());
+        });
+        found
+    };
+    // Where nothing stands for the `^`, each node is at the same place.
+    assert_eq!(places("x![^![a](b)](c)\td"), places("x-[-![a](b)](c)\td"));
+    // Without footnotes, nothing is handed over as another mark.
+    as_the_parser("[^![a](b)](c)", &Options::new());
+}
+
+#[test]
+fn what_stands_for_a_caret_is_told_of_each() {
+    for (text, found, as_handed) in [
+        ("[^![a", [1].as_slice(), "[%![a"),
+        ("x![^![a [^![", &[3, 9], "x%[%![a [%!["),
+        ("[^![^![", &[4], "[^%[%!["),
+        ("^![ [^!a [^ ![ [a![", &[], "^![ [^!a [^ ![ [a!["),
+    ] {
+        let carets = carets(text);
+        assert_eq!(carets, found, "{text:?}");
+        assert_eq!(marked(text, &carets), as_handed);
+    }
+    let options = gfm();
+    let parser = || options.parser();
+    let text = "`[^![` [^![a](b)](c)";
+    let titles = Titles::find(text, &parser, &options).expect("it is clear");
+    let cut = titles.cut();
+    let root = parsed(cut.text(), &parser, &options).expect("it is read");
+    let told = titles.told(&root, &cut).expect("it is clear");
+    assert_eq!(told.as_ref().map(Cut::text), Some("`[^![` [%![a](b)](c)"));
+    // In a code block nothing stands for one.
+    let text = "~~~\n[^![a](b)](c)\n~~~";
+    let titles = Titles::find(text, &parser, &options).expect("it is clear");
+    assert_eq!(titles.cut().text(), text);
+}
+
+#[test]
+fn a_link_in_an_image_s_description_that_starts_with_an_image_is_refused() {
+    for (text, at) in [
+        ("![[^![a](b)](c)](d)", 2),
+        ("x ![e [^![a](b)](c)][r]\n\n[r]: u", 6),
+        // What it shows could be another's, or none's.
+        ("![`[^![` [^![a](b)![](c)](e)](d)", 3),
+        ("![&#91;&#91; [^![a](b)](c)](d)", 13),
+    ] {
+        let error = parse(text, &gfm()).expect_err("it is refused");
+        assert_eq!(
+            (error.reason(), error.at()),
+            (Kind::UnclearLink, at),
+            "{text:?}"
+        );
+    }
+    assert_eq!(held_in("![`[^![`](a)", &gfm()), ["[^![",]);
+    assert_eq!(held_in("![a](b) `[^![`", &gfm()), ["a", " ", "[^!["]);
 }
