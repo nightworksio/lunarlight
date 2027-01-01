@@ -1,13 +1,11 @@
 //! What a queue writes in its store, and how it is read back: a message, an
 //! entry of the index of those that wait, and the mark of one that is done.
 
+use lunarlight_store::due::{digits, instant};
+
 use super::MARK;
 use crate::name::MessageId;
 use crate::tries::{Aside, AsideKind};
-
-/// The bit that turns the order of instants into that of their digits: with it
-/// flipped, the earliest instant is the least number.
-const SIGN: u64 = 1 << 63;
 
 /// Where a message stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,10 +109,10 @@ impl Due {
     pub(super) fn parts(&self) -> [String; 4] {
         let id = self.id.as_str().to_owned();
         [
-            instant(self.at),
-            instant(self.sent_at),
+            digits(self.at),
+            digits(self.sent_at),
             id,
-            instant(self.claims),
+            digits(self.claims),
         ]
     }
 
@@ -125,34 +123,12 @@ impl Due {
             return None;
         };
         Some(Self {
-            at: read_instant(at)?,
-            sent_at: read_instant(sent_at)?,
+            at: instant(at)?,
+            sent_at: instant(sent_at)?,
             id: MessageId::new(id).ok()?,
-            claims: read_instant(claims)?,
+            claims: instant(claims)?,
         })
     }
-}
-
-/// `at` as sixteen lower-case hexadecimal digits, which every store orders as
-/// the instants are ordered: they are of one length, and are letters and
-/// digits, which a store's name of a key keeps as they are.
-pub(super) fn instant(at: i64) -> String {
-    let number = at.cast_unsigned() ^ SIGN;
-    format!("{number:016x}")
-}
-
-/// The instant `digits` is, where [`instant`] wrote them: any other way of
-/// writing it would stand elsewhere in the store's order.
-pub(super) fn read_instant(digits: &str) -> Option<i64> {
-    let is_written = digits.len() == 16
-        && digits
-            .bytes()
-            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'));
-    if !is_written {
-        return None;
-    }
-    let number = u64::from_str_radix(digits, 16).ok()?;
-    Some((number ^ SIGN).cast_signed())
 }
 
 /// The id of the message whose key is `key`, under `under`, where it is one:
