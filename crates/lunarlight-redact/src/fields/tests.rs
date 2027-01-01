@@ -412,14 +412,19 @@ fn a_tag_and_an_anchor_stand_before_a_value() {
         ("!a) b", true, vec![], 0),
         ("!a] b", true, vec![], 0),
         ("!a &b} c", true, vec!["a"], 3),
-        // Nor in what ends a key.
-        ("&a: b", true, vec![], 0),
-        ("!a= b", true, vec![], 0),
+        // One that ends as a key does is one of the two, but where it is a key.
+        ("&a: b", true, vec!["a:"], 4),
+        ("!a= b", true, vec!["a="], 4),
+        ("!a &key: b", true, vec!["a"], 3),
         ("", true, vec![], 0),
     ] {
-        let (found, start) = fields.properties(text.as_bytes(), ends, false);
-        let found: Vec<_> = found.into_iter().map(|word| &text[word]).collect();
-        assert_eq!((found, start), (words, at), "{text}");
+        let read = fields.properties(text.as_bytes(), ends, false, |end| {
+            text[..end].ends_with("key:")
+        });
+        let found: Vec<_> = read.words.into_iter().map(|word| &text[word]).collect();
+        assert_eq!((found, read.at), (words, at), "{text}");
+        let stop = text.find("key:").map(|key| key + 4);
+        assert_eq!(read.stop, stop, "{text}");
     }
 }
 

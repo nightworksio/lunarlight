@@ -287,9 +287,11 @@ fn a_secret_in_what_is_handed_over_never_shows_however_a_shell_reads_it() {
         "$X\"", "${X\"", "\"\\", "'\\", "b\"", "$'", "\"\"a", "\"$(",
     ];
     // And what ends a word somewhere, or begins or ends a name, a list or a sentence.
-    const PIECES: [&str; 37] = [
+    const PIECES: [&str; 41] = [
         "\"", "'", "\\", "$(", ")", "`", " ", "  ", "\t", "a", "b1", "$X", "<<<", "|", ";", ":",
-        "=",
+        "=", ",", "]", "}", "[", "{", "(", "&", "<", ">", "#", "!", "-", "--", ".", "/", "?", "%",
+        "@", "_", "n", // What may be an anchor, a tag or a key, and a note behind one.
+        "&a:", "!x=", "&a=", ": # ",
     ];
     let redactor = standard();
     let mut state = 7_u32;
@@ -301,7 +303,7 @@ fn a_secret_in_what_is_handed_over_never_shows_however_a_shell_reads_it() {
         let mut text = format!("{}{}", HANDED[draw(10)], BEGUN[draw(18)]);
         let mut some = |text: &mut String| {
             for _ in 0..draw(6) {
-                text.push_str(PIECES[draw(37)]);
+                text.push_str(PIECES[draw(PIECES.len())]);
             }
         };
         some(&mut text);
@@ -439,6 +441,53 @@ fn a_flag_is_read_behind_what_looks_like_an_anchor_and_glued_to_a_list() {
     assert_eq!(
         redactor.text("password: &base -s3cret"),
         "password: &base [REDACTED]"
+    );
+}
+
+/// A word that begins as an anchor or a tag and ends as a key may be the value, or what
+/// is before it.
+#[test]
+fn a_word_that_begins_as_an_anchor_and_ends_as_a_key_hides_what_is_after_it_and_goes() {
+    const SIGNED: [&str; 9] = [
+        "&a: ",
+        "!x= ",
+        "&a= ",
+        "&a:",
+        "!x=",
+        "!a &b: ",
+        "&token: ",
+        "!token= ",
+        "&password: ",
+    ];
+    let redactor = standard();
+    let gone = |line: &str| {
+        let shown = redactor.text(line).into_owned();
+        assert!(!shown.contains("zqxjkv"), "{line}\n{shown}");
+    };
+    for key in [
+        "password: ",
+        "\"password\": ",
+        "api_key: ",
+        "- token: ",
+        "DB_PASSWORD: ",
+    ] {
+        for signed in SIGNED {
+            for end in ["", " # note", ": # note", "= # note"] {
+                gone(&format!("{key}{signed}zqxjkv{end}"));
+            }
+        }
+        for end in [": ", "= "] {
+            for begin in ["", "&", "!"] {
+                gone(&format!("{key}{begin}zqxjkv0{end}# zqxjkv1"));
+            }
+            gone(&format!("{key}&zqxjkv0{end}zqxjkv1"));
+        }
+        // Each of them may be the value of the one before.
+        gone(&format!("{key}&token: --password zqxjkv"));
+    }
+    assert_eq!(
+        redactor.text("password: &base: |"),
+        "password: &[REDACTED] |"
     );
 }
 
