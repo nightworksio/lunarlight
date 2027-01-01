@@ -196,6 +196,28 @@ fn a_check_is_numbered_by_the_id_its_forge_gives_it() {
 }
 
 #[test]
+fn github_s_check_runs_are_listed_without_the_statuses() {
+    let github = Api::github().repository("a/b").unwrap();
+    let runs = r#"{"total_count":1,"check_runs":[{"id":4,"name":"build","status":"completed","conclusion":"success"}]}"#;
+    let (urls, found) = asked(github.check_runs("feat/x").unwrap(), &[(200, runs)]);
+    assert_eq!(
+        urls,
+        ["GET https://api.github.com/repos/a/b/commits/feat%2Fx/check-runs?per_page=100"]
+    );
+    let listed = found.unwrap().unwrap();
+    assert!(listed.whole());
+    assert_eq!(listed.items()[0].id(), Some(4));
+    assert_eq!(listed.items()[0].state(), CheckState::Passed);
+    let (_, gone) = asked(github.check_runs("c1").unwrap(), &[(404, "")]);
+    assert_eq!(gone.unwrap(), None);
+    assert_eq!(github.check_runs("..").unwrap_err().reason(), Kind::BadName);
+    for other in [Api::gitlab(), Api::codeberg()] {
+        let refused = other.repository("a/b").unwrap().check_runs("c1");
+        assert_eq!(refused.unwrap_err().reason(), Kind::Unsupported);
+    }
+}
+
+#[test]
 fn a_gitlab_pipeline_s_own_checks_are_asked_by_its_id() {
     let gitlab = Api::gitlab().project(7).unwrap();
     let jobs = r#"[{"id":31,"name":"test","status":"success"}]"#;

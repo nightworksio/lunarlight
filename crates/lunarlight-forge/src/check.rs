@@ -792,7 +792,7 @@ impl Repository {
         let size = self.api().read_within().page_on(self.forge());
         let (runs, statuses) = match self.forge() {
             Forge::GitHub => (
-                Some(format!("/commits/{sha}/check-runs?per_page={size}")),
+                Some(self.runs_of(&sha)),
                 format!("/commits/{sha}/status?per_page={size}"),
             ),
             Forge::GitLab => (
@@ -807,6 +807,34 @@ impl Repository {
             statuses,
         }
         .checking())
+    }
+
+    /// The flow that lists GitHub's check runs of the commit `sha`, or of a
+    /// branch or a tag, the most recent ones, in the order GitHub lists
+    /// them, without the statuses [`checks`](Self::checks) asks for after
+    /// them: for a caller that reads what GitHub Actions and other apps
+    /// report alone, at one request less. What only a status says is not
+    /// among them, so they do not say that a commit passed.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`](crate::Kind::Unsupported) on GitLab and Forgejo,
+    /// which have statuses alone; and
+    /// [`Kind::BadName`](crate::Kind::BadName) where `sha` is empty, `.` or
+    /// `..`, or longer than is read.
+    pub fn check_runs(&self, sha: &str) -> Result<List<Check>, Error> {
+        if self.forge() != Forge::GitHub {
+            return Err(Error::new(crate::Kind::Unsupported));
+        }
+        let tail = self.runs_of(&segment(sha)?);
+        Ok(List::new(self, &tail, runs))
+    }
+
+    /// Where GitHub lists the check runs of the commit `sha`, escaped, below
+    /// the repository.
+    fn runs_of(&self, sha: &str) -> String {
+        let size = self.api().read_within().page_on(Forge::GitHub);
+        format!("/commits/{sha}/check-runs?per_page={size}")
     }
 
     /// The flow that reads the checks of the commit `sha` that the GitLab
