@@ -30,4 +30,10 @@ final class Moving implements ClockInterface
     {
         $this->at = new DateTimeImmutable($at);
     }
+
+    /** Tells an instant past the year 9999 from now on, which no engine reads. */
+    public function movePast(): void
+    {
+        $this->at = $this->at->setTimestamp(1_000_000_000_000);
+    }
 }

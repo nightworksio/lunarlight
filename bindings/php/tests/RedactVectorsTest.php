@@ -28,6 +28,8 @@ use Lunarlight\Tests\Support\VectorsTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use stdClass;
+use TypeError;
+use ValueError;
 
 /**
  * Every vector under `vectors/redact/`, answered by the extension's classes as the crate's own
@@ -83,7 +85,7 @@ final class RedactVectorsTest extends VectorsTestCase
                 ]],
                 $input->has('gate') => self::gated($input),
                 $input->has('alike') => ['ok' => self::compared($input->object('alike'))],
-                $input->has('learned') => ['ok' => self::learning($input)],
+                $input->has('learned') => self::learning($input),
                 default => self::redacted($input),
             };
         } catch (InvalidRule $refused) {
@@ -430,9 +432,9 @@ final class RedactVectorsTest extends VectorsTestCase
 
     /**
      * The answer of each step to values learned as `input` says, by a clock that each `at` step
-     * sets.
+     * sets, or the refusal of how they are to be held.
      *
-     * @return list<mixed>
+     * @return array<string, mixed>
      *
      * @throws InvalidRule
      */
@@ -451,20 +453,27 @@ final class RedactVectorsTest extends VectorsTestCase
         if ($given->has('many')) {
             $learned->crowdedPast($given->number('many'));
         }
-        if ($given->has('margin')) {
-            $learned->margin($given->real('margin'));
-        }
-        if ($given->has('retained')) {
-            $learned->retained($given->real('retained'));
+        try {
+            if ($given->has('margin')) {
+                $learned->margin($given->real('margin'));
+            }
+            if ($given->has('retained')) {
+                $learned->retained($given->real('retained'));
+            }
+        } catch (ValueError) {
+            // A length of time the values cannot be held for, before any step is taken.
+            self::assertSame([], $input->any('steps'));
+
+            return ['error' => 'request'];
         }
         if ($given->any('spelled') === true) {
             $learned->spelled();
         }
 
-        return array_map(
+        return ['ok' => array_map(
             static fn(Input $step): mixed => self::step($learned, $clock, $step),
             $input->objects('steps'),
-        );
+        )];
     }
 
     /**
@@ -493,7 +502,7 @@ final class RedactVectorsTest extends VectorsTestCase
                 SecretText::empty(),
             ));
         } elseif ($step->has('at')) {
-            ($clock ?? self::fail('a clock is set where there is none'))->move($step->text('at'));
+            self::moved($learned, $clock ?? self::fail('a clock is set where there is none'), $step->maybe('at'));
         } else {
             return match (true) {
                 $asked['crowded'] => $learned->crowded(),
@@ -505,6 +514,26 @@ final class RedactVectorsTest extends VectorsTestCase
         }
 
         return null;
+    }
+
+    /**
+     * Sets `clock` to `at`, or past the last instant the engine reads where it is null: what reads
+     * that is refused, and lets no value go.
+     */
+    private static function moved(Learned $learned, Moving $clock, ?string $at): void
+    {
+        if ($at !== null) {
+            $clock->move($at);
+
+            return;
+        }
+        $clock->movePast();
+        try {
+            $learned->crowded();
+        } catch (TypeError) {
+            return;
+        }
+        self::fail('a time past the last there is was told');
     }
 
     /**

@@ -17,12 +17,13 @@
 
 use std::cell::OnceCell;
 use std::num::NonZeroUsize;
+use std::time::Duration;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use lunarlight_redact::LearnedBuilder;
 
 use super::given::not_text;
@@ -170,8 +171,8 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `seconds` is no length of time, and once a value is
-    /// learned.
+    /// A `ValueError` where `seconds` is no length of time, one below none
+    /// among them, and once a value is learned.
     pub fn margin(
         self_: &ZendClassObject<Learned>,
         seconds: f64,
@@ -186,8 +187,8 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `seconds` is no length of time, and once a value is
-    /// learned.
+    /// A `ValueError` where `seconds` is no length of time, one below none
+    /// among them, and once a value is learned.
     pub fn retained(
         self_: &ZendClassObject<Learned>,
         seconds: f64,
@@ -381,11 +382,13 @@ fn counted(count: u32, what: &str) -> Result<NonZeroUsize, PhpException> {
 ///
 /// # Errors
 ///
-/// A `ValueError` where it is no number, or is longer than a duration can
-/// be. The words are the extension's own: jiff's would carry the words of
-/// every error jiff has into the build.
-fn duration(seconds: f64) -> Result<SignedDuration, PhpException> {
-    SignedDuration::try_from_secs_f64(seconds).map_err(|_| {
-        failure::value_error("the seconds are no duration: not a number, or past what one holds")
+/// A `ValueError` where it is no number, is below none, or is longer than a
+/// duration can be: a margin below none would let a value go before it
+/// expires.
+fn duration(seconds: f64) -> Result<Duration, PhpException> {
+    Duration::try_from_secs_f64(seconds).map_err(|_| {
+        failure::value_error(
+            "the seconds are no duration: not a number, below none, or past what one holds",
+        )
     })
 }
