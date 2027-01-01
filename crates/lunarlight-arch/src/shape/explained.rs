@@ -1,10 +1,10 @@
-//! SPEC 2.1, principle 5: every public error of a component converts into a
+//! SPEC 2.1, principle 5: every public error of a crate converts into a
 //! `Problem`, and nothing forces the crate of problems on a crate's user.
 //!
 //! A caller that maps each error it meets to a `Problem` meets an error
 //! with no conversion as a hole it fills by hand, in words of its own. So a
-//! core crate, a backend or a runtime adapter with a public error has a
-//! feature named `problem` that turns on the optional crate of problems, and
+//! crate with a public error, whether a core crate, a backend, an adapter or a
+//! host, has a feature named `problem` that turns on the optional crate of problems, and
 //! each of its public errors implements `Explain`.
 //!
 //! A crate of a layer below the crate of problems cannot name it, so the
@@ -17,7 +17,7 @@ use std::path::Path;
 use crate::source::{Finding, Rule, read};
 use crate::workspace::{Kind, Package, ReadError, Workspace};
 
-use super::{Component, Implemented, Item, implemented, is_error};
+use super::{Crate, Implemented, Item, implemented, is_error};
 
 /// The crate of problems, by its name without the table's prefix: the crate
 /// that declares `Explain`, and the feature of a crate that converts its
@@ -27,7 +27,7 @@ const PROBLEM: &str = "problem";
 /// The trait that converts an error into a `Problem`.
 const EXPLAIN: &str = "Explain";
 
-/// The components whose errors need no conversion, each by its name
+/// The crates whose errors need no conversion, each by its name
 /// without the table's prefix, with the reason.
 pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
     (
@@ -38,13 +38,29 @@ pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
         PROBLEM,
         "it defines the model: `Explain` and `Problem` are its own, and an error of a problem's own making has nothing to convert into",
     ),
+    (
+        "bridge",
+        "what it answers a binding with is a failure of another crate's, which that crate explains",
+    ),
+    (
+        "php",
+        "its errors are classes of PHP's, whose users read what is explained from the class",
+    ),
+    (
+        "check",
+        "it is a command: whoever runs it reads its errors where it prints them, and no program maps one",
+    ),
+    (
+        "shots",
+        "it is a command: whoever runs it reads its errors where it prints them, and no program maps one",
+    ),
 ];
 
-/// Every place a component's public errors are not explained.
+/// Every place a crate's public errors are not explained.
 ///
 /// A crate of the table's prefix and [`PROBLEM`] is the crate of problems;
 /// a workspace without one has nothing to explain into, and nothing is
-/// found. A crate in [`UNEXPLAINED`] is passed over.
+/// found. A crate in [`UNEXPLAINED`] is passed over, and so is tooling.
 ///
 /// The `impl`s are matched to an error by the type's last name, so two
 /// public errors of one crate that share a name are explained by one
@@ -58,23 +74,20 @@ pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
 /// When a crate's source or manifest cannot be read.
 pub(super) fn findings(
     workspace: &Workspace,
-    components: &[Component<'_>],
+    crates: &[Crate<'_>],
     prefix: &str,
 ) -> Result<Vec<Finding>, ReadError> {
     let problem = format!("{prefix}{PROBLEM}");
-    let Some(explaining) = components
-        .iter()
-        .find(|component| component.package.name == problem)
-    else {
+    let Some(explaining) = crates.iter().find(|read| read.package.name == problem) else {
         return Ok(Vec::new());
     };
     let (explainer, rank) = (explaining.package, explaining.row.rank);
     let mut found = Vec::new();
-    for Component {
+    for Crate {
         package,
         row,
         items,
-    } in components
+    } in crates
     {
         let short = package.name.strip_prefix(prefix).unwrap_or(&package.name);
         if UNEXPLAINED.iter().any(|(name, _)| *name == short) {
@@ -140,7 +153,7 @@ fn unexplained(errors: &[&Item], items: &[&Item], place: &str) -> Vec<Finding> {
         .collect()
 }
 
-/// What is wrong with a component's `problem` feature: it is missing, it
+/// What is wrong with a crate's `problem` feature: it is missing, it
 /// does not turn on the crate of problems, or it turns on more than that
 /// and the same feature of the crate's dependencies.
 fn featured(
