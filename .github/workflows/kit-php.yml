@@ -315,6 +315,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
           NAME: ${{ inputs.caller }}-mutants-ledger
+          WORKFLOW_REF: ${{ github.workflow_ref }}
           PULL_HEAD: ${{ github.event.pull_request.head.sha }}
           PULL_BRANCH: ${{ github.head_ref }}
         run: '"${KIT}/.github/scripts/kit-ledger.sh" "$NAME" "${RUNNER_TEMP}/ledger"'

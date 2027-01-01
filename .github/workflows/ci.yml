@@ -331,16 +331,17 @@ jobs:
       mutants-list: .github/scripts/mutants.sh --list
       mutants: .github/scripts/mutants.sh --in-place
       mutants-reached: .github/scripts/affected.py --mutants rust "$BASE"
+      mutants-proven-by: .github/workflows/whole.yml
       # The shared vectors through every implementation that exists
       # (vectors/README.md), so Node and pnpm are here too, and an engine
       # changed without its vectors fails, against the last commit where
       # `rust / vectors` passed or a pull request's base. A forced push with
       # no green run in reach leaves nothing to compare with, and fails
-      # rather than pass unread. `just vectors-touched` runs
-      # the rule against origin/main. A crate that passes by a commit's
-      # waiver alone has its mutants of the change tested against its
-      # vectors runner (vectors-waived.sh), and each that survives is named
-      # in the summary: a line no vector reads, which the waiver vouches for.
+      # rather than pass unread: `just vectors-touched`, against origin/main. A
+      # crate that passes by a commit's waiver alone has its mutants of the
+      # change tested against its vectors runner (vectors-waived.sh), and each
+      # that survives is named in the summary: a line no vector reads, which the
+      # waiver vouches for.
       vectors-directory: vectors
       vectors-setup: node-modules
       vectors-tools: cargo-nextest cargo-mutants wasm-opt

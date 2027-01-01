@@ -131,6 +131,10 @@ on:
         description: A command, run at the repository's root, that reads BASE, the commit an earlier run of the pull request checked, and prints what the change since can make a mutant's tests answer otherwise, each line the start of a path as the mutants name their files, `.` for every one; what the earlier run proved of any other file is not tested again. Empty for everything whenever anything changed
         type: string
         default: ""
+      mutants-proven-by:
+        description: The file of the workflow, such as `.github/workflows/whole.yml`, that mutates elsewhere on a schedule and keeps what it proved as `<caller>-mutants-ledger-proven`, which a push takes off what it carries; empty for none
+        type: string
+        default: ""
       mutants-minutes:
         description: How long a shard's command may take, well within the job's 120 minutes, so what it found is kept either way
         type: number
@@ -371,6 +375,8 @@ jobs:
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
           NAME: ${{ inputs.caller }}-mutants-ledger
           FALLBACK: ${{ steps.bases.outputs.mutants }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          PROVEN_BY: ${{ inputs.mutants-proven-by }}
           PULL_HEAD: ${{ github.event.pull_request.head.sha }}
           PULL_BRANCH: ${{ github.head_ref }}
         run: '"${KIT}/.github/scripts/kit-ledger.sh" "$NAME" "${RUNNER_TEMP}/ledger"'

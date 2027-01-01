@@ -276,6 +276,7 @@ jobs:
       mutants-per-shard: 60
       mutants-minutes: 105
       mutants-reached: .github/scripts/affected.py --mutants php "$BASE"
+      mutants-proven-by: .github/workflows/whole.yml
 
   # nightworksio/lunarlight's adapters held to the bar of the rest, by the
   # kit's PHP tiers (kit-php.yml), `package / <tier>` in a run: every line
