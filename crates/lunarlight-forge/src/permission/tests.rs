@@ -58,8 +58,8 @@ fn levels_are_named_and_ordered_the_least_first() {
 #[test]
 fn a_permission_is_asked_by_login_and_on_gitlab_by_id() {
     assert_eq!(
-        url(github().permission("octo cat").unwrap()),
-        "https://api.github.com/repos/a/b/collaborators/octo%20cat/permission"
+        url(github().permission("octo[bot]").unwrap()),
+        "https://api.github.com/repos/a/b/collaborators/octo%5Bbot%5D/permission"
     );
     assert_eq!(
         url(forgejo().permission("a").unwrap()),
@@ -160,8 +160,8 @@ fn a_token_s_own_access_is_read_from_the_repository() {
 fn an_account_s_id_is_read_by_its_login() {
     let gitlab = Api::gitlab();
     assert_eq!(
-        url(gitlab.user_id("Some One").unwrap()),
-        "https://gitlab.com/api/v4/users?username=Some+One"
+        url(gitlab.user_id("Some.One").unwrap()),
+        "https://gitlab.com/api/v4/users?username=Some.One"
     );
     assert_eq!(
         url(Api::github().user_id("octocat").unwrap()),
@@ -179,7 +179,7 @@ fn an_account_s_id_is_read_by_its_login() {
     );
     let hub = answered(Api::github().user_id("a").unwrap(), 200, r#"{"id": 9}"#);
     assert_eq!(hub.unwrap(), Some(9));
-    for refused in ["", "..", "a/b"] {
+    for refused in ["", "..", "a/b", "a b"] {
         assert_eq!(gitlab.user_id(refused).unwrap_err().reason(), Kind::BadName);
     }
 }

@@ -157,7 +157,7 @@ fn an_account_is_read_by_its_login_or_its_number_where_each_forge_tells_one() {
         }
         let (_, refused) = asked(api.account(login).unwrap(), &[(403, "{}")]);
         assert_eq!(refused.unwrap_err().reason(), Kind::Forbidden);
-        for bad in ["", "..", "a/b"] {
+        for bad in ["", "..", "a/b", "a b"] {
             let refused = api.account(bad).map(|_| ()).unwrap_err();
             assert_eq!(refused.reason(), Kind::BadName, "{bad}");
         }

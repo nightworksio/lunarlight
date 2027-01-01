@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-open-pulls-of-a-login-that-adds-a-qualifier",
+  "input": {
+    "forge": "github",
+    "call": {
+      "open_pulls": {
+        "user": "acme user:victim"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

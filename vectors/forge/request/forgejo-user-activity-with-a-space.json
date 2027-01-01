@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-user-activity-with-a-space",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "activity": {
+        "user": "octo cat"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

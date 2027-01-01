@@ -443,12 +443,15 @@ impl Repository {
     /// [`Kind::Unsupported`] on GitLab, which reads a member by its id, as
     /// [`member_access`](Self::member_access) asks; and [`Kind::BadName`]
     /// where `login` is empty, `.` or `..`, longer than is read, or holds a
-    /// `/`.
+    /// character no login of the forge has, as [`Api::user`] says.
     pub fn permission(&self, login: &str) -> Result<Get<Permission>, Error> {
         if self.forge() == Forge::GitLab {
             return Err(Error::new(Kind::Unsupported));
         }
-        let tail = format!("/collaborators/{}/permission", login_segment(login)?);
+        let tail = format!(
+            "/collaborators/{}/permission",
+            login_segment(self.forge(), login)?
+        );
         Ok(Get::new(self.forge(), self.get(&tail), permission))
     }
 
@@ -480,9 +483,10 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadName`] where `login` is empty, `.` or `..`, longer than
-    /// is read, or holds a `/`.
+    /// is read, or holds a character no login of the forge has, as
+    /// [`user`](Self::user) says.
     pub fn user_id(&self, login: &str) -> Result<Get<u64>, Error> {
-        let named = login_segment(login)?;
+        let named = login_segment(self.forge(), login)?;
         let url = match self.forge() {
             Forge::GitLab => format!("{}/users?username={}", self.base(), queried(login)?),
             Forge::GitHub | Forge::Forgejo => format!("{}/users/{named}", self.base()),
