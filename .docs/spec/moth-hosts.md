@@ -550,11 +550,19 @@ in from JavaScript.
   TLS in place, it goes on over TLS with a trusted certificate that names
   the host, or the connection is ended: bytes received and not read, a read
   that waits and a handshake that fails each end it. `outward(app)` is a
-  `connect`, and a `fetch` for Node, that reach addresses out on the
-  internet alone, by `egress`'s rules, which the module exports as
+  `connect`, and a `fetch` for Node and Deno, that reach addresses out on
+  the internet alone, by `egress`'s rules, which the module exports as
   `mothPublic`. A host is looked up once, refused where any of its
   addresses is internal, and connected to at one of those, which is judged
-  again once connected; `fetch` does so at each redirect.
+  again once connected; `fetch` does so at each redirect. In Bun that
+  `fetch` refuses every request by name, as it is not known that Bun's
+  `node:http` sends over the connection it is handed. An application takes
+  both `fetch`es as ports of their own names, by `Ports::http` and
+  `Ports::http_named`.
+- **An object's one alarm.** A class that extends the one of `object.js` may
+  use the alarm too. The wakes set it only for sooner than it is, and never
+  clear it, and its `alarm` answers the jobs it ran and when the next wake is
+  due.
 - **One application for each set of ports.** `host(app, ports)` of
   `fetch.js` is one, made by the class `Moth` the module exports, and the
   JavaScript keeps it: a Worker calls it once for its isolate, and a

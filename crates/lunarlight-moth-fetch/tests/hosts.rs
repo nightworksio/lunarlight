@@ -29,8 +29,28 @@ fn the_same_module_is_served_as_a_worker_inside_workerd() {
     clippy::disallowed_types,
     reason = "node runs the sockets of sockets.js"
 )]
-fn a_connection_turns_to_tls_or_ends_and_one_outward_reaches_allowed_addresses_alone() {
-    lunarlight_testkit::conforms_in_node!("tests/sockets.mjs").unwrap();
+fn in_node_a_connection_turns_to_tls_or_ends_and_an_outward_one_reaches_allowed_addresses() {
+    lunarlight_testkit::conforms_in_node!("tests/sockets.mjs", "node").unwrap();
+}
+
+#[test]
+#[ignore = "it needs node, deno and openssl"]
+#[expect(
+    clippy::disallowed_types,
+    reason = "deno runs the sockets of sockets.js"
+)]
+fn in_deno_a_connection_turns_to_tls_or_ends_and_an_outward_one_reaches_allowed_addresses() {
+    lunarlight_testkit::conforms_in_node!("tests/sockets.mjs", "deno").unwrap();
+}
+
+#[test]
+#[ignore = "it needs node, bun and openssl"]
+#[expect(
+    clippy::disallowed_types,
+    reason = "bun runs the sockets of sockets.js"
+)]
+fn in_bun_a_connection_turns_to_tls_or_ends_and_an_outward_fetch_is_refused() {
+    lunarlight_testkit::conforms_in_node!("tests/sockets.mjs", "bun").unwrap();
 }
 
 #[test]

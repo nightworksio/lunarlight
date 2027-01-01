@@ -21,6 +21,20 @@
 // - A job has 1,024 wakes waiting at most, and one more is not kept, which is said.
 // - An alarm that could not read or write the storage throws, and the platform fires it
 //   again the same way. The wakes stay where they are.
+//
+// An object has one alarm, and a class that extends this one may have a use of its own
+// for it. So an alarm is set here only where there is none or a later one, and none is
+// cleared; and `alarm` answers what it did and when the next wake is due. The class sets
+// its own by the same rule, asked last, as a wake may be left while it is at work:
+//
+//     export class Held extends object(DurableObject, app, portsOf) {
+//       async alarm(info) {
+//         const { ran, next } = await super.alarm(info);
+//         const held = await this.hold(); // what is held, and when it is to be again
+//         const set = await this.ctx.storage.getAlarm();
+//         if (set === null || set > held) await this.ctx.storage.setAlarm(held);
+//       }
+//     }
 import { host } from "./fetch.js";
 
 // How many times a job whose run failed is run again, and how long it waits first, in
@@ -80,15 +94,23 @@ export const object = (DurableObject, app, portsOf) =>
       if (typeof job !== "string" || !(at >= 0)) {
         throw new TypeError("a wake is the name of a job and milliseconds since the epoch");
       }
-      await this.#write((storage) => this.#keep(storage, job, at));
+      await this.ctx.storage.transaction(async (storage) => {
+        await this.#keep(storage, job, at);
+        await this.#set(storage);
+      });
     }
 
-    // The object's alarm: each job that is due, run.
+    // The object's alarm: each job that is due, run, and the alarm set for the next wake.
+    //
+    // It answers `{ ran, next }`: `ran` the jobs it ran, each `{ job, at, failed }`, none
+    // where the alarm was set for something else, and `next` when the next wake is due, in
+    // milliseconds since the epoch, where one waits.
     async alarm(info) {
       try {
-        for (const { keys, wake } of await this.#due()) await this.#run(keys, wake);
-        // Where nothing was due, the alarm is set for what is first all the same.
-        await this.#write(() => {});
+        const ran = [];
+        for (const { keys, wake } of await this.#due()) ran.push(await this.#run(keys, wake));
+        const next = await this.ctx.storage.transaction((storage) => this.#set(storage));
+        return { ran, next };
       } catch (error) {
         if (info?.retryCount >= RETRIES) {
           console.error("lunarlight-moth-fetch: an object's alarm failed at its last retry, and the jobs it keeps wait until another is woken");
@@ -102,22 +124,18 @@ export const object = (DurableObject, app, portsOf) =>
       return { waitUntil: (work) => this.ctx.waitUntil(work), wake };
     }
 
-    // What `write` does to the storage and the alarm set for the wake that is first
-    // after it, or cleared where there is none, both or neither.
+    // Sets the alarm for the wake that is first, and answers its instant, or nothing where
+    // none waits. One that is set for sooner stands, whoever set it.
     //
     // An alarm set for now or earlier from within an alarm may be cleared as that one
     // ends, and never fire, so none is set for sooner than a millisecond from now.
-    #write(write) {
-      return this.ctx.storage.transaction(async (storage) => {
-        await write(storage);
-        const [first] = (await storage.list({ prefix: WAKES, limit: 1 })).keys();
-        if (first === undefined) {
-          await storage.deleteAlarm();
-          return;
-        }
-        const due = Number(first.slice(WAKES.length, WAKES.length + 16));
-        await storage.setAlarm(Math.max(due, Date.now() + 1));
-      });
+    async #set(storage) {
+      const [first] = (await storage.list({ prefix: WAKES, limit: 1 })).keys();
+      if (first === undefined) return undefined;
+      const due = Math.max(Number(first.slice(WAKES.length, WAKES.length + 16)), Date.now() + 1);
+      const set = await storage.getAlarm();
+      if (set === null || set > due) await storage.setAlarm(due);
+      return due;
     }
 
     // Each job that is due, in the order of their instants: the last of its wakes that
@@ -150,13 +168,15 @@ export const object = (DurableObject, app, portsOf) =>
     // It is kept as one to run again before it runs, so that one whose run is cut is
     // not lost, and counts as failed: a job that takes its object down each time is
     // given up on as well. Once it ran it is let go of, and what it woke kept in the
-    // same write.
+    // same write. A wake left as it runs is another, whatever its instant, and has the
+    // job run again. The alarm is set once every job ran: one that is cut is fired again
+    // by the platform.
     async #run(keys, wake) {
       const wait = WAIT * 2 ** wake.failed;
       const again = { ...wake, failed: wake.failed + 1 };
       const last = wake.failed >= RETRIES;
       const kept = keyOf(Date.now() + wait, wake);
-      await this.#write(async (storage) => {
+      await this.ctx.storage.transaction(async (storage) => {
         for (const key of keys) await storage.delete(key);
         if (!last) await storage.put(kept, again);
       });
@@ -173,7 +193,7 @@ export const object = (DurableObject, app, portsOf) =>
       }
       const left = woken;
       woken = undefined;
-      await this.#write(async (storage) => {
+      await this.ctx.storage.transaction(async (storage) => {
         await storage.delete(kept);
         // The wait is counted from the failure.
         if (failure && !last) await storage.put(keyOf(Date.now() + wait, wake), again);
@@ -181,5 +201,6 @@ export const object = (DurableObject, app, portsOf) =>
           await this.#keep(storage, job, at).catch((error) => console.error("lunarlight-moth-fetch: a job that was woken is not kept:", error));
         }
       });
+      return { job: wake.job, at: wake.at, failed: failure !== undefined };
     }
   };
