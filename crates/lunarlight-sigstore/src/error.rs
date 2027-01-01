@@ -263,6 +263,10 @@ impl Error {
     /// or [`Kind::Claim`]: the identity that was found in place of the one
     /// expected, to show whoever decides whether it is to be.
     ///
+    /// Of a [`Kind::Claim`] it tells a claim that is absent from one that is
+    /// another: [`Identity::claim`] gives nothing of the first, and what
+    /// Fulcio says of the second.
+    ///
     /// It is given only of a signature that holds in all else a check asks
     /// of it: an authority of the trusted root vouched for the identity, and
     /// its key signed the content. A certificate is public, and anybody can

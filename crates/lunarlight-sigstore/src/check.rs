@@ -21,7 +21,8 @@ use crate::timestamp::stamped;
 /// A signature is taken where all of this holds:
 ///
 /// - an entry of it is in a transparency log of the trusted root's, and
-///   every entry and every timestamp it comes with is what it says;
+///   every entry and every timestamp it comes with is what it says, but
+///   for what [`timed_by`](Self::timed_by) leaves out;
 /// - at least one of them says when it was signed, and none says a moment
 ///   later than the one handed in;
 /// - at each of those moments an authority of the trusted root had issued
@@ -88,8 +89,27 @@ impl<'a> Check<'a> {
     /// [`Verified::times`] holds no other. Every source read here counts
     /// where this is not said, and none does where `sources` is empty.
     ///
-    /// The word of another source that a bundle comes with is checked all
-    /// the same, and the certificate must have held at the moment it says.
+    /// A source that does not count is not asked. Its moment judges neither
+    /// the certificate nor a log's key, and may be later than the one handed
+    /// in. Nobody signed a bundle as a whole, so whoever hands one on can add
+    /// a witness to it or take one away, and what that does is this:
+    ///
+    /// - Where both count, which is the default, each timestamp and each
+    ///   signed entry timestamp is checked and the certificate must have held
+    ///   at every moment. One added that does not hold refuses the bundle,
+    ///   and one taken away is not missed while another is left.
+    /// - Where [`TimeSource::Log`] alone counts, a timestamp is passed over
+    ///   unread, so adding or taking one away changes nothing. Each entry
+    ///   must then carry its signed entry timestamp, and a bundle with one
+    ///   that does not is refused as [`Kind::NoTime`]: who relies on the log
+    ///   alone relies on it for every entry, in whatever order they stand.
+    /// - Where [`TimeSource::Authority`] alone counts, each entry is still
+    ///   proved to be in its log, a signed entry timestamp that is there
+    ///   checked with it, and only its moment is left out. Taking that
+    ///   timestamp away, where the entry has its proof, changes nothing.
+    ///
+    /// So nothing holds by a witness that is left out: a bundle taken with
+    /// one is taken by the sources that count, as it would be without it.
     #[must_use]
     pub const fn timed_by(mut self, sources: &'a [TimeSource]) -> Self {
         self.times = sources;
@@ -205,7 +225,7 @@ impl<'a> Check<'a> {
             return Err(Kind::Version.into());
         }
         let certificate = &bundle.certificate;
-        let (times, counted) = self.times(verifier, bundle).await?;
+        let times = self.times(verifier, bundle).await?;
         let issuer = self.root.issuer(verifier, certificate, &times).await?;
         if self.listed {
             listed(verifier, self.root, certificate, issuer).await?;
@@ -218,10 +238,7 @@ impl<'a> Check<'a> {
             return Err(Error::unexpected(kind, signed));
         }
         made?;
-        Ok(Verified {
-            identity,
-            times: counted,
-        })
+        Ok(Verified { identity, times })
     }
 
     /// That the entries of `bundle` are of its signature, and its
@@ -247,41 +264,40 @@ impl<'a> Check<'a> {
         Ok(())
     }
 
-    /// The moments the signature of `bundle` was made by, as the logs and
-    /// the authorities of the trusted root say, none later than now, and at
-    /// each of them every log it is in trusted; then those of them that
-    /// count, at least one.
+    /// The moments the signature of `bundle` was made by, as those of the
+    /// trusted root's authorities and logs that count say, an authority's
+    /// first: at least one, none later than now, and at each of them every
+    /// log it is in trusted.
     async fn times<V: Verifier + ?Sized>(
         &self,
         verifier: &V,
         bundle: &Bundle,
-    ) -> Result<(Vec<Timestamp>, Vec<Timestamp>), Error> {
+    ) -> Result<Vec<Timestamp>, Error> {
         if self.logged && bundle.entries.is_empty() {
             return Err(Kind::NoEntry.into());
         }
+        let by_authority = self.times.contains(&TimeSource::Authority);
+        let by_log = self.times.contains(&TimeSource::Log);
         let mut times = Vec::new();
-        for stamp in &bundle.stamps {
-            let signature = bundle.content.signature();
-            times.push(stamped(verifier, self.root, stamp, signature).await?);
+        if by_authority {
+            for stamp in &bundle.stamps {
+                let signature = bundle.content.signature();
+                times.push(stamped(verifier, self.root, stamp, signature).await?);
+            }
         }
-        let stamps = times.len();
         let mut logs: Vec<&Log> = Vec::new();
         for entry in &bundle.entries {
             let (log, at) = entry.held(verifier, self.root).await?;
             logs.push(log);
-            times.extend(at);
+            if by_log {
+                // Where nobody else says when, no entry may leave it open.
+                if at.is_none() && !by_authority {
+                    return Err(Kind::NoTime.into());
+                }
+                times.extend(at);
+            }
         }
-        // The authorities' come first, so a moment's place says whose it is.
-        let (stamped, promised) = times.split_at(stamps);
-        let counted: Vec<Timestamp> = [
-            (TimeSource::Authority, stamped),
-            (TimeSource::Log, promised),
-        ]
-        .into_iter()
-        .filter(|(source, _)| self.times.contains(source))
-        .flat_map(|(_, said)| said.iter().copied())
-        .collect();
-        if counted.is_empty() {
+        if times.is_empty() {
             return Err(Kind::NoTime.into());
         }
         if times.iter().any(|at| *at > self.now) {
@@ -291,7 +307,7 @@ impl<'a> Check<'a> {
         if !logs.iter().all(trusted) {
             return Err(Kind::Log.into());
         }
-        Ok((times, counted))
+        Ok(times)
     }
 }
 

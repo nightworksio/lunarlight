@@ -338,8 +338,13 @@ registries images and packages are published to; the others are in
   there is checked all the same.
 - Everything read counts by default. A caller takes less by name:
   `Check::timed_by` (`TimeSource`), `entered_as` (`EntryKind`) and
-  `written_as` (`BundleVersion`, cosign's annotations among them). A time
-  that does not count is checked all the same.
+  `written_as` (`BundleVersion`, cosign's annotations among them).
+- A source of time that does not count is not asked: an authority's
+  timestamp is passed over unread, and an entry is proved to be in its log
+  with its moment left out. Where the log alone counts, every entry carries
+  its signed entry timestamp, or the bundle is refused as `no_time`.
+- An `Identity` says which kind of name its subject is (`SubjectKind`): an
+  address, a URI or a username.
 - A refused issuer, subject or claim gives the identity found,
   `Error::identity`, and only where the signature holds in all else: a
   certificate is public, and proves nothing beside another's signature.

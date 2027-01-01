@@ -22,8 +22,8 @@
 //! - `attestation/…`: `annotations` and `layer`, the text of an envelope
 //!   cosign keeps, are checked as an attestation of the image `digest`.
 //!
-//! `expect` is `{ "ok": { "issuer", "subject", "times" } }`: who signed,
-//! and the moments by which they had, in seconds since 1970, a timestamp
+//! `expect` is `{ "ok": { "issuer", "subject", "subject_kind", "times" } }`:
+//! who signed, which kind of name that is, and the moments by which they had, in seconds since 1970, a timestamp
 //! authority's first. An attestation adds `predicate_type` and
 //! `provenance`, `{ "builder", "build_type", "materials" }` with the URI of
 //! each material, or `null` where the statement is no provenance of SLSA's.
@@ -104,6 +104,7 @@ mod runner {
         json!({
             "issuer": verified.identity().issuer(),
             "subject": verified.identity().subject(),
+            "subject_kind": verified.identity().subject_kind().name(),
             "times": times.map(|at| at.as_second()).collect::<Vec<_>>(),
         })
     }
