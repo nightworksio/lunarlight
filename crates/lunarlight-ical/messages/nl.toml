@@ -200,5 +200,5 @@ source = "61dbc39250247668"
 
 [explained.todo.recurrence]
 message = "Geef de afspraak een begin, en geef elke tijd waarop die terugkeert dezelfde soort als het begin: een dag, of een tijd op een dag."
-state = "draft"
+state = "reviewed"
 source = "36143bd3200f9a50"
