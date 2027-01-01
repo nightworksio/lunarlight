@@ -39,4 +39,4 @@
 export { type Accepts, type Candidate, Capture, Captures, type Wildcard } from './captures.ts';
 export { GlobError, type Kind } from './error.ts';
 export { Glob, keptBelow, staysBelow } from './glob.ts';
-export { Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options } from './options.ts';
+export { BYTES, Limits, Options, PRODUCT, SLOT } from './options.ts';

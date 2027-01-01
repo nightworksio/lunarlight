@@ -7,15 +7,15 @@ import { counts } from '@nightworksio/lunarlight-shared';
  * longest path Linux takes. A glob is written by a person, in a configuration, and one this long is
  * not naming paths any more.
  */
-export const MOST_BYTES = 4096;
+export const BYTES = 4096;
 
 /**
  * The largest product of two globs' lengths, each in bytes and one more, that
  * {@link Glob.overlaps} works out, unless the caller's {@link Limits} say otherwise: that of two
- * globs of {@link MOST_BYTES} each, so that any two globs the reader's own limits take are
+ * globs of {@link BYTES} each, so that any two globs the reader's own limits take are
  * compared exactly.
  */
-export const MOST_PRODUCT = 16_785_409;
+export const PRODUCT = 16_785_409;
 
 /**
  * The most bytes a named slot takes of a path, unless the caller's {@link Limits} say otherwise:
@@ -23,7 +23,7 @@ export const MOST_PRODUCT = 16_785_409;
  * caller asks of a slot is asked of every text it may take, so the bound keeps that to a number for
  * each character of the path.
  */
-export const MOST_SLOT = 255;
+export const SLOT = 255;
 
 /**
  * How long a glob may be, how long two may be that are compared, and how much of a path a named
@@ -46,11 +46,7 @@ export class Limits {
     readonly #slot: number;
 
     /** @throws {RangeError} where a bound is not a whole number, or is negative */
-    constructor(
-        bytes: number = MOST_BYTES,
-        product: number = MOST_PRODUCT,
-        slot: number = MOST_SLOT,
-    ) {
+    constructor(bytes: number = BYTES, product: number = PRODUCT, slot: number = SLOT) {
         [this.#bytes, this.#product, this.#slot] = counts(bytes, product, slot);
     }
 
