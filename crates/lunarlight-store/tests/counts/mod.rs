@@ -28,16 +28,18 @@ impl Record for Count {
 
 /// The calls a store was asked, in their order.
 #[derive(Default)]
-pub struct Calls(Mutex<Vec<&'static str>>);
+pub struct Calls {
+    asked: Mutex<Vec<&'static str>>,
+}
 
 impl Calls {
     /// Notes that `call` was asked.
     pub fn note(&self, call: &'static str) {
-        self.0.lock().unwrap().push(call);
+        self.asked.lock().unwrap().push(call);
     }
 
     /// The calls since this was last asked.
     pub fn taken(&self) -> Vec<&'static str> {
-        std::mem::take(&mut *self.0.lock().unwrap())
+        std::mem::take(&mut *self.asked.lock().unwrap())
     }
 }
