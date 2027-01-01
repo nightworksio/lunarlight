@@ -35,6 +35,50 @@ function starts(file: Calendar, from: string, until: string): string[] {
         .occurrences.map((occurrence) => occurrence.starts.toISOString());
 }
 
+/** Amsterdam's clocks as a file defines them, under the name `X`. */
+const AMSTERDAM = [
+    'BEGIN:VTIMEZONE',
+    'TZID:X',
+    'BEGIN:DAYLIGHT',
+    'DTSTART:19810329T020000',
+    'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+    'TZOFFSETFROM:+0100',
+    'TZOFFSETTO:+0200',
+    'END:DAYLIGHT',
+    'BEGIN:STANDARD',
+    'DTSTART:19961027T030000',
+    'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+    'TZOFFSETFROM:+0200',
+    'TZOFFSETTO:+0100',
+    'END:STANDARD',
+    'END:VTIMEZONE',
+];
+
+test('a time ends by the clocks of its end, however far past the window', () => {
+    // Nine in the morning on 10 April, after the change of 29 March, of a time a window of two days
+    // in March holds the start of.
+    const start = 'DTSTART;TZID=X:20260320T090000';
+    const old = 'DTSTART;TZID=X:20260101T090000';
+    for (const lines of [
+        [start, 'DTEND;TZID=X:20260410T090000'],
+        [start, 'DTEND:20260410T070000Z'],
+        [start, 'DURATION:P21D'],
+        [old, 'RDATE;VALUE=PERIOD;TZID=X:20260320T090000/20260410T090000'],
+        [old, 'RDATE;VALUE=PERIOD;TZID=X:20260320T090000/P21D'],
+    ]) {
+        const expansion = calendar(
+            ...AMSTERDAM,
+            'BEGIN:VEVENT',
+            ...lines,
+            'END:VEVENT',
+        ).occurrences(window('2026-03-19T00:00:00Z', '2026-03-21T00:00:00Z'), () => undefined);
+        expect(expansion.occurrences.map((each) => each.ends.toISOString())).toEqual([
+            '2026-04-10T07:00:00.000Z',
+        ]);
+        expect(expansion.cutShort).toBe(false);
+    }
+});
+
 test('a daily rule with a count is its count of days', () => {
     const file = event(
         'DTSTART;TZID=America/New_York:19970902T090000',
