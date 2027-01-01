@@ -54,7 +54,7 @@ use lunarlight_webhook::openid;
 use serde_json::Value;
 
 use crate::identity::Classes;
-use crate::openid::{At, at_once, dumped, verifier};
+use crate::openid::{At, at_once, dumped, refusing, verifier};
 use crate::{failure, php, time};
 
 pub(crate) use bot_framework::BotFramework;
@@ -130,7 +130,7 @@ fn refusal(refused: lunarlight_webhook::Refused) -> PhpException {
     };
     let reason = Reason::try_from(refused.kind()).ok();
     let case = reason.zip(timing.ok());
-    case.map(|(reason, timing)| Refused::thrown(reason, what, timing, refused))
+    case.map(|(reason, timing)| refusing::thrown::<Refused>(reason, what, timing, refused))
         .ok_or(kind)
         .unwrap_or_else(failure::uncased)
 }

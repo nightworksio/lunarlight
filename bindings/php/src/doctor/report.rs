@@ -175,24 +175,13 @@ impl Report {
     /// file `unplaced`, and every file written from the directory `root`,
     /// where each is given.
     pub fn sarif(&self, unplaced: Option<&str>, root: Option<&str>) -> String {
-        let mut sarif = self.0.sarif();
-        if let Some(file) = unplaced {
-            sarif = sarif.unplaced_at(file);
-        }
-        if let Some(directory) = root {
-            sarif = sarif.rooted_at(directory);
-        }
-        sarif.to_string()
+        self.0.sarif().located(unplaced, root).to_string()
     }
 
     /// GitLab's Code Quality report of it, with a finding that points at no
     /// file put at the file `unplaced`, where it is given.
     pub fn code_quality(&self, unplaced: Option<&str>) -> String {
-        let quality = self.0.code_quality();
-        match unplaced {
-            Some(file) => quality.unplaced_at(file).to_string(),
-            None => quality.to_string(),
-        }
+        self.0.code_quality().located(unplaced).to_string()
     }
 
     /// The annotations of a check run, as JSON for a program that sends
@@ -200,10 +189,6 @@ impl Report {
     /// the id of each that points at no file, which is put at the file
     /// `unplaced` where it is given.
     pub fn annotations(&self, unplaced: Option<&str>) -> String {
-        let annotated = self.0.annotated();
-        match unplaced {
-            Some(file) => annotated.unplaced_at(file).to_string(),
-            None => annotated.to_string(),
-        }
+        self.0.annotated().located(unplaced).to_string()
     }
 }

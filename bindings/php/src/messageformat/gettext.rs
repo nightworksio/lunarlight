@@ -84,11 +84,6 @@ fn count(text: &str) -> Result<u64, PhpException> {
         .map_err(|refused| value_error(refused.to_string()))
 }
 
-/// The names of `categories`.
-fn names(categories: &[Category]) -> Vec<&'static str> {
-    categories.iter().map(|category| category.name()).collect()
-}
-
 /// A finding as PHP is told it: its kind, and the fields of each kind this
 /// build knows. A finding of another kind says its kind alone.
 fn finding(finding: &FormFinding) -> Result<Zval, PhpException> {
@@ -106,7 +101,7 @@ fn finding(finding: &FormFinding) -> Result<Zval, PhpException> {
         written.insert("form", crate::number::whole(*form))?;
     }
     if let FormFinding::SharedForm { categories, .. } = finding {
-        written.insert("categories", names(categories))?;
+        written.insert("categories", Category::names(categories))?;
     }
     if let FormFinding::SplitCategory { category, forms } = finding {
         written.insert("category", category.name())?;
@@ -208,7 +203,11 @@ impl PluralForms {
     /// A `ValueError` where `locale` is no language tag.
     pub fn categories(&self, locale: &str) -> Result<Zval, PhpException> {
         let mapping = self.0.categories(&super::locale(locale)?);
-        let forms: Vec<Vec<&str>> = mapping.forms().iter().map(|form| names(form)).collect();
+        let forms: Vec<Vec<&str>> = mapping
+            .forms()
+            .iter()
+            .map(|form| Category::names(form))
+            .collect();
         let named: Vec<Option<&str>> = (0..forms.len())
             .map(|form| mapping.category(form).map(Category::name))
             .collect();

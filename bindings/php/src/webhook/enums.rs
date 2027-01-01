@@ -8,7 +8,6 @@
 //! `UnsignedReason::message()` hold no copy of them. Each case is the
 //! crate's case of the same name.
 
-use ext_php_rs::args::Arg;
 use ext_php_rs::builders::FunctionBuilder;
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::DataType;
@@ -19,6 +18,7 @@ use lunarlight_webhook::SeenError;
 
 use super::scheme::{Bounds, Scheme, vendor_named};
 use crate::cases;
+use crate::openid::refusing::{self, Reasoned, Timed};
 
 /// The vendors of the catalogue, each by the name the engine gives it.
 #[php_enum]
@@ -242,16 +242,8 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         false,
         false,
     );
-    let timing_says = FunctionBuilder::new("says", says).returns(DataType::String, false, false);
-    let [what, timing] = message_parameters();
-    let reason_message = FunctionBuilder::new("message", message)
-        .arg(what)
-        .not_required()
-        .arg(timing)
-        .returns(DataType::String, false, false);
     let registered = cases::register::<Vendor>(vec![vendor_scheme])
-        .and_then(|()| cases::register::<Timing>(vec![timing_says]))
-        .and_then(|()| cases::register::<Reason>(vec![reason_message]));
+        .and_then(|()| refusing::register::<Reason>());
     #[cfg(feature = "webhook-sign")]
     let registered = registered.and_then(|()| {
         let message = FunctionBuilder::new("message", unsigned_message);
@@ -275,51 +267,19 @@ extern "C" fn scheme(call: &mut ExecuteData, answered: &mut Zval) {
     });
 }
 
-/// `Timing::says()`: what a refusal says of the time, in the engine's
-/// words.
-extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
-    crate::fault::caught(|| {
-        if call.parser().parse().is_err() {
-            return;
-        }
-        let said = cases::this::<Timing>(call).map(|timing| timing.engine().to_string());
-        cases::answer(answered, said);
-    });
+impl Timed for Timing {
+    fn words(self) -> String {
+        self.engine().to_string()
+    }
 }
 
-/// The parameters of `Reason::message()`.
-fn message_parameters() -> [Arg<'static>; 2] {
-    [
-        Arg::new("what", DataType::String),
-        Arg::new("timing", DataType::object(Timing::CLASS_NAME))
-            .allow_null()
-            .default("null"),
-    ]
-}
+impl Reasoned for Reason {
+    type Timing = Timing;
+    type Engine = lunarlight_webhook::Refused;
 
-/// `Reason::message()`: what a refusal of the reason says, about `what`
-/// and of the time `timing`, in the engine's words.
-extern "C" fn message(call: &mut ExecuteData, answered: &mut Zval) {
-    crate::fault::caught(|| {
-        let [mut what, mut timing] = message_parameters();
-        if call
-            .parser()
-            .arg(&mut what)
-            .not_required()
-            .arg(&mut timing)
-            .parse()
-            .is_err()
-        {
-            return;
-        }
-        let given = cases::given::<String>(&mut what, "what")
-            .and_then(|what| Ok((what, cases::maybe::<Timing>(&mut timing, "timing")?)));
-        let said = given.and_then(|(what, timing)| {
-            let reason = cases::this::<Reason>(call)?;
-            Ok(told(reason, &what, timing).to_string())
-        });
-        cases::answer(answered, said);
-    });
+    fn engine(self, what: &str, timing: Option<Timing>) -> Self::Engine {
+        told(self, what, timing)
+    }
 }
 
 /// The refusal of `reason`, about `what` and of the time `timing`, as the

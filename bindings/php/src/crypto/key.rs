@@ -69,7 +69,7 @@ impl SharedKey {
     /// else: whatever is done with what it answers, writing it to a log
     /// included, is done by a caller that wrote `expose`.
     pub fn expose_bytes(&self) -> Binary<u8> {
-        Binary::from(self.0.secret().expose().clone())
+        exposed(self.0.secret())
     }
 
     /// The HMAC of `message` under the key, over `hash`: as many bytes as
@@ -214,8 +214,10 @@ pub(crate) fn text(secret: &Secret) -> lunarlight_secret::Secret<String> {
 
 /// The bytes of a key held in `secret`, for the method whose name starts
 /// with `expose` and nothing else.
-pub(super) fn exposed<const N: usize>(secret: &lunarlight_secret::Secret<[u8; N]>) -> Binary<u8> {
-    Binary::from(secret.expose().to_vec())
+pub(super) fn exposed<T: AsRef<[u8]> + Zeroize>(
+    secret: &lunarlight_secret::Secret<T>,
+) -> Binary<u8> {
+    Binary::from(secret.expose().as_ref().to_vec())
 }
 
 impl SharedKey {
