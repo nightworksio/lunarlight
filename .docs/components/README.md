@@ -23,7 +23,7 @@ in it.
 | [Reading the web](web.md) | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` · `open` |
 | [Apps in the browser](apps.md) | `spa` · `client` · `contract` |
 | [A page in a browser](page.md) | `shortcuts` · `parts` · `dom` · `leptos` |
-| [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `mcp` · `mcp-tokio` · `forge` · `registry` · `oci` · `ask` · `translate` |
+| [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `mcp` · `mcp-tokio` · `forge` · `forges` · `registry` · `oci` · `ask` · `translate` · `vendors` |
 | [Keeping state](storage.md) | `store` and its backends · `cache` · `audit` · `sql` · `files` and its backends · `claim` |
 | [Work in the background](work.md) | `queue` · `ledger` · `workflow` · `mailer` · `signin` · `signin-mailer` · `webhook-sender` · `daemon` · `stop-tokio` |
 | [Code and repositories](code.md) | `facts` · `directive` · `codeowners` · `ci` · `version` · `check` |
