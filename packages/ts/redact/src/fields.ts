@@ -129,6 +129,8 @@ const isLetter = members((byte) => /[A-Za-z]/.test(String.fromCodePoint(byte)));
 const isClosing = anyOf(String.raw`\"']`);
 const isSign = anyOf('<-=:%\\');
 const isQuery = anyOf('?&');
+/** What a line is passed over by: no sign, and nothing that is asked of what is before one. */
+const isUnmarked = noneOf('<-=:%\\?&"\'');
 const isDouble = anyOf('"');
 const isSingle = anyOf("'");
 const isBeforeSingle = noneOf("'");
@@ -273,7 +275,12 @@ export function fieldsIn(
     let query = false;
     let double = false;
     let single = false;
-    for (const [at, byte] of line.entries()) {
+    for (
+        let at = run(line, isUnmarked, 0);
+        at !== line.length;
+        at = run(line, isUnmarked, at + 1)
+    ) {
+        const byte = line[at];
         apostrophe = apostrophe !== isSingle(byte);
         if (!isSign(byte)) {
             query ||= isQuery(byte);
