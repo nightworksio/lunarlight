@@ -269,9 +269,9 @@ fn another_directory_put_at_the_hidden_name_as_it_is_made_is_refused_and_left() 
             writer: &writer,
             ..SYSTEM
         };
-        let made = Hidden::make_through(&Directory::new(root), Place::Root, Kept::SHARED, &calls);
+        let hidden = Hidden::make_through(&Directory::new(root), Place::Root, Kept::SHARED, &calls);
         assert_eq!(
-            made.err().unwrap().reason(),
+            hidden.err().unwrap().reason(),
             FilesErrorKind::Escaped,
             "{swaps}"
         );
