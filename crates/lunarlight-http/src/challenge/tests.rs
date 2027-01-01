@@ -245,7 +245,16 @@ fn a_value_is_shown_only_where_its_parameter_carries_no_secret() {
     );
     let shown = format!("{challenge:?}");
     for kept in [
-        "api", "auth", "SHA-256", "false", "UTF-8", "\"x\"", "\"y\"", "\"z\"", "\"s\"", "\"v\"",
+        "api",
+        "auth",
+        "SHA-256",
+        "false",
+        "UTF-8",
+        "(\"error\", x)",
+        "(\"error_description\", y)",
+        "(\"error_uri\", z)",
+        "(\"scope\", s)",
+        "(\"service\", v)",
     ] {
         assert!(shown.contains(kept), "{kept} in {shown}");
     }
