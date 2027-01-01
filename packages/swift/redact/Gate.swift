@@ -33,7 +33,8 @@ public struct Gate: Sendable, CustomStringConvertible {
         let credentials = secrets.credentials
         self.handle = try refusing {
             try engine.made(freedBy: lunarlight_gate_free) { frame in
-                lunarlight_gate_new(try frame.lend(credentials), &frame.handle, &frame.failure)
+                let listed = try frame.lend(credentials)
+                return lunarlight_gate_new(listed.start, listed.count, &frame.handle, &frame.failure)
             }
         }
     }

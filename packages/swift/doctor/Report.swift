@@ -123,8 +123,9 @@ public struct Report: Sendable, CustomStringConvertible {
         let given = JSON.object(members).bytes
         let credentials = secrets.credentials
         let made = try engine.made(freedBy: lunarlight_report_free) { frame in
-            lunarlight_report_new(
-                given, given.count, try frame.lend(credentials), &frame.handle, &frame.failure)
+            let listed = try frame.lend(credentials)
+            return lunarlight_report_new(
+                given, given.count, listed.start, listed.count, &frame.handle, &frame.failure)
         }
         guard let status = Check.Status(rawValue: try engine.said(of: made, lunarlight_report_status)) else {
             throw EngineError.broken("the engine names a status there is not")

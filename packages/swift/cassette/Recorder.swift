@@ -48,8 +48,9 @@ public struct Recorder: Sendable, CustomStringConvertible {
             lunarlight_told_new(&frame.handle, &frame.failure)
         }
         self.handle = try engine.made(told, freedBy: lunarlight_recorder_free) { frame in
-            lunarlight_recorder_new(
-                given, given.count, try frame.lend(credentials), frame.lend(told), &frame.handle,
+            let listed = try frame.lend(credentials)
+            return lunarlight_recorder_new(
+                given, given.count, listed.start, listed.count, frame.lend(told), &frame.handle,
                 &frame.failure)
         }
         self.told = told
@@ -69,8 +70,9 @@ public struct Recorder: Sendable, CustomStringConvertible {
         let first = try sending {
             try engine.step(handle, told) { frame in
                 try frame.done(lunarlight_told_set(frame.lend(told), now, &frame.failure))
+                let listed = try frame.lend(credentials)
                 return lunarlight_recorder_send(
-                    frame.lend(handle), given, given.count, try frame.lend(credentials), &frame.buffer,
+                    frame.lend(handle), given, given.count, listed.start, listed.count, &frame.buffer,
                     &frame.task, &frame.failure)
             }
         }
