@@ -1,15 +1,16 @@
-//! A request that cannot be signed, a service that cannot be reached, a
-//! secret that cannot be read, an object of S3's that cannot be, and a
-//! Lambda event that is not a request, explained.
+//! A request that cannot be signed, credentials and a region that are not
+//! had, a service that cannot be reached, a secret that cannot be read, an
+//! object of S3's that cannot be, and a Lambda event that is not a request,
+//! explained.
 
 use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::Error;
 use crate::lambda::PayloadError;
 use crate::messages;
 use crate::s3::{S3Error, S3Kind};
 use crate::secrets::{SecretsError, SecretsKind};
+use crate::{CredentialsError, CredentialsKind, Error, NoRegion};
 
 /// Each is a setting to correct: a name, a URL or a credential the
 /// application was given. Nothing was sent, so nothing changed at AWS. A
@@ -41,6 +42,56 @@ impl Explain for Error {
             ),
         };
         Problem::saying(code, &what, &means, &todo)
+    }
+}
+
+/// The region is a setting of whoever runs the program, and none is guessed.
+impl Explain for NoRegion {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::saying(
+            code,
+            &messages::explained_region_what(),
+            &messages::explained_unasked(),
+            &messages::explained_region_todo(),
+        )
+        .detailed(self)
+    }
+}
+
+/// A setting or a secret is for whoever runs the program to correct, and a
+/// refusal for whoever keeps the role; a source that gives none at the moment
+/// is asked again. The detail is the error's own sentence, which holds no
+/// credential.
+impl Explain for CredentialsError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self.reason() {
+            CredentialsKind::Unset => (
+                messages::explained_credentials_unset_what(),
+                messages::explained_credentials_unset_todo(),
+            ),
+            CredentialsKind::Unreadable => (
+                messages::explained_credentials_unreadable_what(),
+                messages::explained_credentials_unreadable_todo(),
+            ),
+            CredentialsKind::NotAllowed => (
+                messages::explained_credentials_not_allowed_what(),
+                messages::explained_credentials_not_allowed_todo(),
+            ),
+            CredentialsKind::Unavailable => (
+                messages::explained_credentials_unavailable_what(),
+                messages::explained_credentials_unavailable_todo(),
+            ),
+            CredentialsKind::Refused => (
+                messages::explained_credentials_refused_what(),
+                messages::explained_credentials_refused_todo(),
+            ),
+            CredentialsKind::Malformed => (
+                messages::explained_credentials_malformed_what(),
+                messages::explained_credentials_malformed_todo(),
+            ),
+        };
+        let means = messages::explained_credentials_means();
+        Problem::saying(code, &what, &means, &todo).with_detail(self.detail())
     }
 }
 
@@ -242,6 +293,73 @@ mod tests {
             UNSENT,
             "Nothing was sent to AWS, so nothing was changed there."
         );
+    }
+
+    #[test]
+    fn a_region_that_is_not_set_names_the_settings() {
+        let problem = NoRegion.explain(AWS);
+        assert_eq!(problem.code(), AWS);
+        assert_eq!(
+            [problem.what(), problem.means(), problem.todo()],
+            [
+                "No AWS region is set.",
+                "Nothing was sent to AWS.",
+                "Set `AWS_REGION` or `AWS_DEFAULT_REGION` to the region to reach, such as `eu-west-1`.",
+            ]
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("neither AWS_REGION nor AWS_DEFAULT_REGION is set")
+        );
+        assert_eq!(
+            problem.detail_said().map(lunarlight_said::Said::id),
+            Some("aws.region.unset")
+        );
+    }
+
+    #[test]
+    fn credentials_not_had_say_whose_to_correct_it_is() {
+        for (kind, what, todo) in [
+            (
+                CredentialsKind::Unset,
+                "A setting the AWS credentials are found by is not there.",
+                "Set what the detail names",
+            ),
+            (
+                CredentialsKind::Unreadable,
+                "A secret the AWS credentials are read from, or asked for with, cannot be used.",
+                "Write the secret again",
+            ),
+            (
+                CredentialsKind::NotAllowed,
+                "The address the AWS credentials are asked of is not one they may be asked of.",
+                "Give the address as the platform set it",
+            ),
+            (
+                CredentialsKind::Unavailable,
+                "The source of the AWS credentials gives none at the moment.",
+                "Try again in a moment",
+            ),
+            (
+                CredentialsKind::Refused,
+                "The source of the AWS credentials did not give them to this program.",
+                "Check that the role is there",
+            ),
+            (
+                CredentialsKind::Malformed,
+                "What the source answered is not AWS credentials.",
+                "Check that the address is the one of the source",
+            ),
+        ] {
+            let error = CredentialsError::new(kind, "the source answered 403");
+            let problem = error.explain(AWS);
+            assert_eq!(problem.code(), AWS);
+            assert_eq!(problem.what(), what);
+            assert!(problem.means().starts_with("The request was not signed"));
+            assert!(problem.todo().starts_with(todo), "{}", problem.todo());
+            assert_eq!(problem.detail(), Some("the source answered 403"));
+            assert!(problem.said().is_some(), "{kind:?}");
+        }
     }
 
     #[test]

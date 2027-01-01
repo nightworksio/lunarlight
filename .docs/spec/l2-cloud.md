@@ -46,7 +46,9 @@ registries images and packages are published to; the others are in
   endpoint of an ECS task or an EKS pod (`Container`), or ask STS's
   `AssumeRoleWithWebIdentity` with the token of a web identity
   (`WebIdentity`), each through any `Http`. `Configured` is the one the
-  variables name, chosen as the SDKs choose.
+  variables name, chosen as the SDKs choose. A `CredentialsError` is its
+  `kind()`, a word such as `unset` or `refused`, a `CredentialsKind` from
+  `reason()`, and a sentence with no credential in it.
 - A container's endpoint is held to its address, and is asked over plain
   HTTP of that address or this machine alone, as its token travels in the
   clear. Each request is made and each answer read by a pure function,

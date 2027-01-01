@@ -812,7 +812,7 @@ mod runner {
     }
 
     fn told(error: &CredentialsError) -> &'static str {
-        error.kind().name()
+        error.kind()
     }
 
     fn container_endpoint(set: &Variables) -> Result<Json, &'static str> {

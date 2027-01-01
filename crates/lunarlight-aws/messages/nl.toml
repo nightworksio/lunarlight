@@ -22,6 +22,11 @@ message = "een sleutel die aan hosts gebonden is ondertekent geen verzoek aan ee
 state = "draft"
 source = "1b3217ee5222e880"
 
+[region.unset]
+message = "{$region} en {$fallback} zijn geen van beide ingesteld"
+state = "draft"
+source = "c89d179da519db4a"
+
 [payload.unreadable]
 message = "de gebeurtenis is geen JSON"
 state = "draft"
@@ -206,6 +211,81 @@ source = "666fdab1a11310a5"
 message = "Stel het endpoint in op een host waaraan de sleutel gebonden is, via https, of bind de sleutel aan de host van het endpoint waar hij wordt gelezen."
 state = "draft"
 source = "05d6580fac7db3ef"
+
+[explained.region.what]
+message = "Er is geen AWS-regio ingesteld."
+state = "draft"
+source = "3b14e6b69af9b1ed"
+
+[explained.region.todo]
+message = "Stel `AWS_REGION` of `AWS_DEFAULT_REGION` in op de regio die bereikt moet worden, zoals `eu-west-1`."
+state = "draft"
+source = "1c499a1a2221bfd2"
+
+[explained.credentials.means]
+message = "Het verzoek is niet ondertekend, dus er is niets gestuurd naar de AWS-dienst waarvoor het was."
+state = "draft"
+source = "7c3ce3d9cec39834"
+
+[explained.credentials.unset.what]
+message = "Een instelling waarmee de AWS-credentials worden gevonden ontbreekt."
+state = "draft"
+source = "c88d956b1495863d"
+
+[explained.credentials.unset.todo]
+message = "Stel in wat het detail noemt, of voer het programma uit waar zijn platform het de credentials van een rol geeft."
+state = "draft"
+source = "b3de2f764b10d22f"
+
+[explained.credentials.unreadable.what]
+message = "Een geheim waaruit de AWS-credentials worden gelezen, of waarmee ze worden gevraagd, is niet bruikbaar."
+state = "draft"
+source = "ac67672936e18837"
+
+[explained.credentials.unreadable.todo]
+message = "Schrijf het geheim opnieuw zoals het is uitgegeven, en laat het programma het bestand lezen waarin het staat."
+state = "draft"
+source = "38edc8c94e9b799c"
+
+[explained.credentials.not_allowed.what]
+message = "Het adres waaraan de AWS-credentials worden gevraagd is er geen waaraan dat mag."
+state = "draft"
+source = "1fd5b14d37e054fa"
+
+[explained.credentials.not_allowed.todo]
+message = "Geef het adres zoals het platform het instelde: via HTTPS, of via HTTP naar deze machine of het eigen endpoint van een container."
+state = "draft"
+source = "b6107230d6f4fe40"
+
+[explained.credentials.unavailable.what]
+message = "De bron van de AWS-credentials geeft er op dit moment geen."
+state = "draft"
+source = "78d9ae658a9b892e"
+
+[explained.credentials.unavailable.todo]
+message = "Probeer het zo opnieuw; blijft het zo, controleer dan dat het programma de bron kan bereiken."
+state = "draft"
+source = "d059aa8f34eb6cd7"
+
+[explained.credentials.refused.what]
+message = "De bron van de AWS-credentials gaf ze niet aan dit programma."
+state = "draft"
+source = "b5411291aada3e2f"
+
+[explained.credentials.refused.todo]
+message = "Controleer dat de rol bestaat en dit programma vertrouwt, dat het token dat het toont nog geldig is, en dat het programma de bron mag bereiken."
+state = "draft"
+source = "ed36058e5c6a3185"
+
+[explained.credentials.malformed.what]
+message = "Wat de bron antwoordde zijn geen AWS-credentials."
+state = "draft"
+source = "2ce3ba44e4112342"
+
+[explained.credentials.malformed.todo]
+message = "Controleer dat het adres dat van de bron zelf is: misschien antwoordde een proxy of een andere dienst in zijn plaats."
+state = "draft"
+source = "2e3e6b375349f1a2"
 
 [explained.secrets.asked.what]
 message = "Het geheim wordt gevraagd op een manier die Secrets Manager niet aanneemt."

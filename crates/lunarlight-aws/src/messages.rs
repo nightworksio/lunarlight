@@ -27,6 +27,14 @@ pub(crate) const fn error_misdirected() -> Message<'static> {
     Message::plain("aws.error.misdirected", "a key bound to hosts signs a request to no other host, and to none over plain http unless its binding takes it")
 }
 
+/// A region is a place AWS runs its services in, such as eu-west-1. The names are of two settings, and stay as they are.
+pub(crate) fn region_unset<'m>(region: &'m str, fallback: &'m str) -> Message<'m> {
+    let english = format!("neither {region} nor {fallback} is set");
+    Message::new("aws.region.unset", english)
+        .public("region", region)
+        .public("fallback", fallback)
+}
+
 /// The event is what Lambda, AWS's service that runs a function, hands the function. Payload 2.0 is the format of an HTTP request it hands one.
 pub(crate) const fn payload_unreadable() -> Message<'static> {
     Message::plain("aws.payload.unreadable", "the event is not JSON")
@@ -232,6 +240,96 @@ pub(crate) const fn explained_misdirected_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_misdirected_todo() -> Sentence<'static> {
     Sentence::plain("aws.explained.misdirected.todo", "Set the endpoint to a host the key is bound to, over https, or bind the key to the endpoint's host where it is read.")
+}
+
+/// A region is a place AWS runs its services in.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_region_what() -> Sentence<'static> {
+    Sentence::plain("aws.explained.region.what", "No AWS region is set.")
+}
+
+/// The names between backticks are of settings, and stay as they are.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_region_todo() -> Sentence<'static> {
+    Sentence::plain("aws.explained.region.todo", "Set `AWS_REGION` or `AWS_DEFAULT_REGION` to the region to reach, such as `eu-west-1`.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_means() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.means", "The request was not signed, so nothing was sent to the AWS service it was for.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_unset_what() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.unset.what", "A setting the AWS credentials are found by is not there.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_unset_todo() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.unset.todo", "Set what the detail names, or run the program where its platform gives it the credentials of a role.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_unreadable_what() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.unreadable.what", "A secret the AWS credentials are read from, or asked for with, cannot be used.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_unreadable_todo() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.unreadable.todo", "Write the secret again as it was issued, and let the program read the file it is in.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_not_allowed_what() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.not_allowed.what", "The address the AWS credentials are asked of is not one they may be asked of.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_not_allowed_todo() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.not_allowed.todo", "Give the address as the platform set it: one over HTTPS, or over HTTP to this machine or a container's own endpoint.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_unavailable_what() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.unavailable.what", "The source of the AWS credentials gives none at the moment.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_unavailable_todo() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.unavailable.todo", "Try again in a moment; if it stays so, check that the program can reach the source.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_refused_what() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.refused.what", "The source of the AWS credentials did not give them to this program.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_refused_todo() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.refused.todo", "Check that the role is there and trusts this program, that the token it shows is still valid, and that the program is allowed to reach the source.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_malformed_what() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.malformed.what", "What the source answered is not AWS credentials.")
+}
+
+/// Credentials are the keys a program signs its requests to AWS with. Their source is a setting, a secret or a service that gives them out.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_credentials_malformed_todo() -> Sentence<'static> {
+    Sentence::plain("aws.explained.credentials.malformed.todo", "Check that the address is the one of the source itself: a proxy or another service may have answered in its place.")
 }
 
 /// Secrets Manager is AWS's service that keeps secrets, and its name stays as it is.
