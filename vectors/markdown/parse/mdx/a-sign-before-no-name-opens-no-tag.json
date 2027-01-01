@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/a-sign-before-no-name-opens-no-tag",
+  "input": {
+    "text": "export const f = < T,>(a: T) => a\n\nText.\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..41",
+        "  mdxjsEsm 0..33",
+        "  paragraph 35..40",
+        "    text 35..40"
+      ]
+    }
+  }
+}

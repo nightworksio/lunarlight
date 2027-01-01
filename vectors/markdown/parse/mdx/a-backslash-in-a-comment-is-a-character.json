@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/a-backslash-in-a-comment-is-a-character",
+  "input": {
+    "text": "export const a = 1 /* \\*/\n\nText.\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..33",
+        "  mdxjsEsm 0..25",
+        "  paragraph 27..32",
+        "    text 27..32"
+      ]
+    }
+  }
+}
