@@ -10,6 +10,7 @@
 //! - [`parse`] reads a whole [`Document`] into a tree of [`Element`]s.
 //! - [`Reader`] reads it an [`Event`] at a time, and reads into a tree only
 //!   the elements a caller asks for, so a large file is never held whole.
+//!   [`Reader::pass_over`] goes on past one that nests too deep.
 //! - [`Escape`] writes text and attribute values, with the file's line ends,
 //!   and refuses a character no spelling makes XML, which [`is_char`] names,
 //!   rather than write what no reader accepts.

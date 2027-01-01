@@ -586,3 +586,101 @@ fn what_is_wrong_before_a_character_xml_does_not_allow_is_refused_first() {
         assert_eq!((found, place), (kind, at), "{text:?}");
     }
 }
+
+/// A reader of `text` two deep, read to the refusal of its depth.
+fn stopped(text: &str) -> Reader<'_> {
+    let mut reader = Reader::new(text, Options::new(2));
+    let refused = loop {
+        if let Err(error) = reader.read() {
+            break error;
+        }
+    };
+    assert_eq!(refused.reason(), Kind::TooDeep { limit: 2 });
+    reader
+}
+
+#[test]
+fn what_nests_too_deep_is_passed_over_and_the_rest_is_read() {
+    let deep = format!("{}{}", "<c>".repeat(1_000_000), "</c>".repeat(1_000_000));
+    for (held, depth) in [
+        ("<c/>", 1),
+        ("<c>x</c><d/>", 1),
+        ("<c><d/></c>", 1),
+        (deep.as_str(), 1),
+        // The element refused alone.
+        ("<c><d/></c>", 2),
+    ] {
+        let text = format!("<a><b>{held}</b><b>y</b></a>");
+        let mut reader = stopped(&text);
+        reader.pass_over(depth).unwrap();
+        assert_eq!(reader.depth(), depth);
+        // What follows is held to the depth again.
+        let mut texts = Vec::new();
+        loop {
+            match reader.read().unwrap() {
+                Event::Text(text) => texts.push(text.as_str().to_owned()),
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(texts, ["y"], "{depth}");
+    }
+    let mut again = stopped("<a><b><c/></b><b><c/></b></a>");
+    again.pass_over(1).unwrap();
+    assert!(matches!(again.read(), Ok(Event::Start(_))));
+    assert_eq!(
+        again.read().unwrap_err().reason(),
+        Kind::TooDeep { limit: 2 }
+    );
+}
+
+#[test]
+fn an_element_that_is_open_is_passed_over_whole_however_deep_it_is() {
+    let mut reader = Reader::new("<a><b><c><d/></c></b>x</a>", Options::new(2));
+    reader.read().unwrap();
+    reader.read().unwrap();
+    reader.pass_over(1).unwrap();
+    assert!(matches!(reader.read(), Ok(Event::Text(_))));
+    // Nothing is passed over where no more than that are open.
+    reader.pass_over(1).unwrap();
+    assert!(matches!(reader.read(), Ok(Event::End(_))));
+}
+
+#[test]
+fn what_is_passed_over_is_held_to_everything_but_its_depth() {
+    for (text, kind) in [
+        ("<a><b><c></b></a>", Kind::Mismatched),
+        ("<a><b><c>", Kind::Unclosed),
+        ("<a><b><c>&no;</c></b></a>", Kind::Entity),
+    ] {
+        let mut reader = stopped(text);
+        let refused = reader.pass_over(1).unwrap_err();
+        assert_eq!(refused.reason(), kind, "{text}");
+        // And is then what every step answers.
+        assert_eq!(reader.read(), Err(refused));
+        assert_eq!(reader.pass_over(1), Err(refused));
+    }
+    let text = "<a><b><c/><c/></b></a>";
+    let mut counted = Reader::new(text, Options::new(2).nodes(3));
+    while counted.read().is_ok() {}
+    assert_eq!(
+        counted.pass_over(1).unwrap_err().reason(),
+        Kind::TooMany { limit: 3 }
+    );
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn html_refused_for_its_depth_is_not_read_on() {
+    let mut reader = Reader::new("<a><b><i>x</i></b></a>", Options::new(2).html());
+    while reader.read().is_ok() {}
+    assert_eq!(
+        reader.pass_over(1).unwrap_err().reason(),
+        Kind::TooDeep { limit: 2 }
+    );
+    let mut open = Reader::new("<div><p>x</p>y</div>", Options::new(8).html());
+    open.read().unwrap();
+    open.read().unwrap();
+    open.pass_over(1).unwrap();
+    assert!(matches!(open.read(), Ok(Event::Text(_))));
+}

@@ -28,7 +28,8 @@ Schemas and the code written from them are in
   was written.
 - `parse` reads a whole `Document`. `Reader` reads an event at a time and
   reads one element into a tree on request, so a large file is never held
-  whole.
+  whole. `Reader::pass_over` goes on past an element of XML that nests too
+  deep, for a reader of many entries that one is not to stop.
 - `decoding` reads a document's bytes as XML 1.0's appendix F tells their
   encoding, through `lines`: UTF-8 or UTF-16, with or without a byte order
   mark, `<` telling UTF-16 without one. An encoding the declaration names
