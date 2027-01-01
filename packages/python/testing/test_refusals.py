@@ -8,6 +8,7 @@ import importlib
 import inspect
 
 import pytest
+
 from lunarlight_native import Fault, Refusal
 
 PACKAGES = (
@@ -19,6 +20,7 @@ PACKAGES = (
     "http",
     "locale",
     "messageformat",
+    "openid",
     "problem",
     "redact",
     "schedule",

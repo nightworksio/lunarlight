@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import importlib
 import inspect
+import json
 import re
+from base64 import b32encode, urlsafe_b64encode
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -26,15 +28,25 @@ from lunarlight.cassette import Recorder, Replay, Request, Response, Scrub
 from lunarlight.cloudevents import Event
 from lunarlight.doctor import Check, Evidence, Report, Status
 from lunarlight.egress import Egress, Opened
+from lunarlight.hls import every, rewrite, rewrite_every
+from lunarlight.hls import read as read_playlist
 from lunarlight.locale import Range, Tag
 from lunarlight.messageformat import Number, PluralForms
-from lunarlight.openid import Refused, Rules, check, screen
+from lunarlight.openid import Rules, check, screen
 from lunarlight.problem import Came, Declared, Problem, Remedy, Step, document, folded
 from lunarlight.redact import Gate, Learned, Redactor, Shape, spellings, spellings_in_either_case
+from lunarlight.schedule import Zone
 from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretHeader, SecretText, without_secrets
+from lunarlight.session import check as check_sent
+from lunarlight.session import draw
+from lunarlight.session import key as session_key
 from lunarlight.statement import Options
+from lunarlight.token import Codes, Totp, hash_holds, hash_of, mint, random_token, read
+from lunarlight.token import Key as Signing
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
+from lunarlight.webauthn import RelyingParty
 from lunarlight.webhook import Key, PrivateKey, sign, verify
+from lunarlight_native import Refusal
 from lunarlight_testing import held_in_frames
 
 PACKAGES = (
@@ -42,14 +54,20 @@ PACKAGES = (
     "cloudevents",
     "doctor",
     "egress",
+    "hls",
+    "http",
     "locale",
     "messageformat",
     "openid",
     "problem",
     "redact",
+    "schedule",
     "secret",
+    "session",
     "statement",
+    "token",
     "trace",
+    "webauthn",
     "webhook",
 )
 
@@ -70,6 +88,13 @@ PROBLEM = Problem(
     steps=[Step(VALUE, Came.FAILED, VALUE)],
     members=[("held", f'"{VALUE}"')],
 )
+PLAYLIST = b"#EXTM3U\n#EXTINF:6,\nseg.ts\n"
+SIGNED = SecretText(["https://media.example/", HELD, "/main.m3u8"])
+"""An address whose secret is in its path, which every address of the
+playlist it was fetched from is resolved with."""
+JWK = Secret(json.dumps({"kty": "oct", "k": urlsafe_b64encode(VALUE.encode()).decode().rstrip("=")}))
+SIGNING = Signing("2026", JWK)
+TOTP = b32encode(b"1234567890" * 2).decode()
 ENDPOINT = Endpoint.json(Secret(f"{COLLECTOR}?token={VALUE}")).header("authorization", HELD)
 
 
@@ -95,7 +120,7 @@ def recorded() -> None:
 
 
 def refused(call: Callable[[], object]) -> None:
-    with pytest.raises(Refused):
+    with pytest.raises(Refusal):
         call()
 
 
@@ -148,6 +173,10 @@ CALLS: dict[str, Callable[[], object]] = {
     "egress.Egress.dialing": lambda: Egress().dialing("api.out-there", 443, looked_up, tls=True, writes=[HELD]),
     "egress.Egress.opening": lambda: Egress().opening("wss://api.out-there/", looked_up, headers=[("a", TEXT)]),
     "egress.Opened.__init__": lambda: Opened(TEXT, None),
+    "hls.every": lambda: every(PLAYLIST, address=SIGNED),
+    "hls.read": lambda: read_playlist(PLAYLIST, address=SIGNED),
+    "hls.rewrite": lambda: rewrite(PLAYLIST, [SIGNED], address=SIGNED),
+    "hls.rewrite_every": lambda: rewrite_every(PLAYLIST, [SIGNED], address=SIGNED),
     "redact.Redactor.__init__": lambda: Redactor(known=[HELD], handed=[HELD], marker_key=HELD),
     "redact.Gate.__init__": lambda: Gate([HELD]),
     "redact.Learned.__init__": lambda: Learned(8, known=[HELD], marker_key=HELD),
@@ -206,6 +235,16 @@ CALLS: dict[str, Callable[[], object]] = {
     "secret.SecretText.whole": lambda: TEXT.whole(),
     "secret.SecretText.without_credentials": lambda: TEXT.without_credentials(),
     "secret.without_secrets": lambda: without_secrets("a line", [HELD, Secret(VALUE)], Secret.redacted),
+    "session.check": lambda: check_sent(["https://notes.example"], "POST", None, None, (HELD, HELD)),
+    "session.key": lambda: session_key(HELD),
+    "token.Codes.__init__": lambda: Codes(HELD, 8),
+    "token.Codes.holds": lambda: refused(lambda: Codes(JWK).holds("none", "sign-in", "ada", HELD)),
+    "token.Codes.kept": lambda: refused(lambda: Codes(JWK).kept("sign-in", "ada", HELD)),
+    "token.Totp.__init__": lambda: refused(lambda: Totp(HELD, None)),
+    "token.hash_holds": lambda: refused(lambda: hash_holds(HELD, "none")),
+    "token.hash_of": lambda: hash_of(HELD),
+    "token.mint": lambda: refused(lambda: mint(SIGNING, "invite", 0, AT, bytes(16))),
+    "token.read": lambda: refused(lambda: read(HELD, [SIGNING], "invite", AT)),
     "trace.Endpoint.__init__": lambda: Endpoint("json", Secret(f"{COLLECTOR}/{VALUE}"), None, [("a", HELD)]),
     "trace.Endpoint.grpc": lambda: Endpoint.grpc(Secret(f"https://collector.example/{VALUE}"), "traces"),
     "trace.Endpoint.header": lambda: ENDPOINT.header("x-key", HELD),
@@ -269,6 +308,29 @@ def test_no_frame_of_a_package_holds_what_a_secret_does(name: str) -> None:
     assert held_in_frames(CALLS[name], VALUE) == set()
 
 
+def totp() -> Totp:
+    return Totp(Secret(TOTP), None)
+
+
+DRAWN: dict[str, Callable[[], Secret]] = {
+    "session.draw": lambda: draw(bytes(range(32))).id,
+    "token.Codes.mint": lambda: Codes(JWK, 8).mint("sign-in", "ada", bytes(range(64))).code,
+    "token.Totp.base32": lambda: totp().base32(),
+    "token.Totp.code": lambda: totp().digits(8).code(1),
+    "token.Totp.uri": lambda: totp().uri("Notes", "ada"),
+    "token.mint": lambda: mint(SIGNING, "invite", 60, AT, bytes(range(16))).token,
+    "token.random_token": lambda: random_token(bytes(range(32))).token,
+}
+"""Every public call that answers a secret the engine or the package makes,
+by that secret, the same each time from the same bytes and instant."""
+
+
+@pytest.mark.parametrize("name", DRAWN)
+def test_no_frame_of_a_package_holds_what_a_secret_it_makes_does(name: str) -> None:
+    made = DRAWN[name]().expose()
+    assert held_in_frames(DRAWN[name], made) == set()
+
+
 def test_a_frame_that_holds_a_value_is_seen() -> None:
     seen = held_in_frames(lambda: Secret.of(VALUE), VALUE, frozenset())
     assert "lunarlight.secret._secret.Secret.of: value" in seen
@@ -282,8 +344,12 @@ MADE: dict[str, Callable[[], object]] = {
     "messageformat.Number": lambda: Number(1),
     "messageformat.PluralForms": lambda: PluralForms.parse("nplurals=2; plural=n != 1;"),
     "redact.Shape": lambda: Shape("ticket", "T-[0-9]+"),
+    "schedule.Zone": lambda: Zone.named("Europe/Amsterdam"),
     "secret.Bound": lambda: Bound(["api.example"]),
     "statement.Options": lambda: Options(year=2026),
+    "webauthn.RelyingParty": lambda: RelyingParty(
+        '{"id":"example.org","name":"Example","origins":["https://example.org"]}'
+    ),
 }
 """What is made of no secret and shows itself."""
 
