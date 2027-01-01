@@ -84,7 +84,8 @@
 //!   with, or for Teams `key_set`, the Bot Framework's key set, and
 //!   perhaps `seen`, `asker` or `everyone`, and `said`. `inbox` is `{
 //!   "vendor" }` with Discord's `application`, Matrix's `prefix` and
-//!   `own`, or Teams' `app` and perhaps `cloud`, and perhaps `at`. The
+//!   `own`, or Teams' `app` and perhaps `cloud` and `issuer`, who issues its
+//!   tokens in place of the cloud, and perhaps `at`. The
 //!   delivery is checked as `lunarlight-webhook` checks one, at `now`, and
 //!   `expect` is `{ "error" }`, its refusal's name, or `{ "ok": {
 //!   "read", "acknowledgement" } }`: each interaction read, `{ "kind" }`,

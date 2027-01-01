@@ -335,6 +335,11 @@ others are in [L2 engines](l2.md).
   frame makes, and answered through its callback. A press of a Teams
   card's button may be refused with Teams' own error, which the presser
   is shown.
+- A Teams inbox that is `issued_by` another issuer takes the tokens that
+  name it, compared as written, in place of the cloud's. Whoever holds a key
+  of the set handed to it is then believed for any member, so the issuer and
+  its key set are the operator's to name. Every other rule holds: RS256, a
+  key endorsed for Teams, the bot, the times and the service.
 - Where a service shows an answer in the response to the delivery itself,
   `at_once` writes it: a message to a Slack slash command, seen as asked, of
   50 blocks at most, and a card with its buttons to a press of a Teams

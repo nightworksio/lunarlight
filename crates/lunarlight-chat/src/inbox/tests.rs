@@ -355,6 +355,76 @@ fn a_delivery_vouched_for_by_another_scheme_is_not_read() {
     assert_eq!(error.reason(), Kind::Unvouched);
 }
 
+#[test]
+fn another_issuer_s_rules_are_the_framework_s_but_for_its_name() {
+    for cloud in Cloud::ALL {
+        let own = cloud.bot_framework().issuer();
+        // Every rule is shown by its `Debug`, so the two are alike whole.
+        assert_eq!(
+            format!("{:?}", ruled(BOT, cloud, Some(own))),
+            format!("{:?}", ruled(BOT, cloud, None))
+        );
+        let another = format!("{:?}", ruled(BOT, cloud, Some("https://relay.example")));
+        assert!(!another.contains(own), "{another}");
+    }
+}
+
+#[test]
+fn an_inbox_of_another_issuer_takes_its_tokens_alone() {
+    let body = activity().to_string();
+    let made = |issuer: &str| Inbox::teams(BOT, Cloud::Public).unwrap().issued_by(issuer);
+    let public = bot_framework_token(
+        include_str!("../../../../vectors/webhook/bot-framework/accepted.json"),
+        BotFramework::Public,
+        BOT,
+    );
+    let government = bot_framework_token(
+        include_str!("../../../../vectors/webhook/bot-framework/accepted-in-us-government.json"),
+        BotFramework::UsGovernment,
+        BOT,
+    );
+    let read = |inbox: &Inbox, token: &IdToken| {
+        inbox
+            .read(Vouched::Bot(token), body.as_bytes())
+            .map(|read| read.len())
+            .map_err(|error| error.reason())
+    };
+    let taking = made(government.issuer()).unwrap();
+    assert_eq!(read(&taking, &public), Err(Kind::Unvouched));
+    // The name is compared as it is written.
+    for near in [
+        "https://api.botframework.com/",
+        "https://API.botframework.com",
+    ] {
+        let taking = made(near).unwrap();
+        assert_eq!(read(&taking, &public), Err(Kind::Unvouched), "{near}");
+    }
+    // Where its services lie is asked of it as of any other.
+    let same = made(public.issuer()).unwrap();
+    assert_eq!(read(&same, &public), Ok(1));
+    let moved = same.at("https://relay.example").unwrap();
+    assert_eq!(read(&moved, &public), Err(Kind::Unvouched));
+    // And it stays another issuer's wherever its services are.
+    let moved = made(government.issuer()).unwrap().at(SERVICE).unwrap();
+    assert_eq!(read(&moved, &public), Err(Kind::Unvouched));
+    for none in [
+        "",
+        "a b",
+        "https://relay.example\n",
+        "https://r\u{e9}lay.example",
+    ] {
+        assert_eq!(made(none).unwrap_err().reason(), Kind::BadId, "{none:?}");
+    }
+    for other in [
+        Inbox::slack(),
+        Inbox::discord(APPLICATION).unwrap(),
+        Inbox::matrix("!deploy", "@bot:example.org").unwrap(),
+    ] {
+        let refused = other.issued_by("https://relay.example").unwrap_err();
+        assert_eq!(refused.reason(), Kind::Unsupported);
+    }
+}
+
 /// The token of the Bot Framework vector `text` of `lunarlight-webhook`,
 /// checked under the rules of `cloud` for the bot `app`.
 fn bot_framework_token(text: &str, cloud: BotFramework, app: &str) -> IdToken {

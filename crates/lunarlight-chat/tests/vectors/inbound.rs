@@ -106,6 +106,7 @@ struct Taking {
     account: Option<String>,
     app: Option<String>,
     cloud: Option<String>,
+    issuer: Option<String>,
     at: Option<String>,
 }
 
@@ -160,7 +161,11 @@ fn inbox(taking: &Taking) -> Result<Inbox, Error> {
                     .find(|cloud| cloud.name() == name)
                     .unwrap()
             });
-            Inbox::teams(named(taking.app.as_deref()), cloud)?
+            let inbox = Inbox::teams(named(taking.app.as_deref()), cloud)?;
+            match &taking.issuer {
+                Some(issuer) => inbox.issued_by(issuer)?,
+                None => inbox,
+            }
         }
         other => panic!("{other} takes nothing in"),
     };
