@@ -113,6 +113,8 @@ enum Flaw {
     WritesTwoAndChecksNothing,
     /// It says it writes three keys together, and refuses every batch.
     RefusesEveryBatch,
+    /// It says it writes six keys together, and refuses a batch of six.
+    RefusesSix,
     /// It says it keeps a key a byte shorter than it does.
     KeepsLongerKeys,
     /// It says it keeps a key a byte longer than it does.
@@ -476,6 +478,7 @@ impl Kv for Flawed {
             // More than two, so the case is held to a store past the least
             // it asks for and not only to one at it.
             Flaw::WritesThreeInTurn | Flaw::TakesAKeyTwice | Flaw::RefusesEveryBatch => 3,
+            Flaw::RefusesSix => 6,
             // The most a case gives one more write than, which a store that
             // says so is held to.
             Flaw::TakesMore => 1000,
@@ -519,6 +522,9 @@ impl Kv for Flawed {
                     }
                     moved @ Together::Moved { .. } => Ok(moved),
                 }
+            }
+            Flaw::RefusesSix if writes.len() == 6 => {
+                Err(StoreError::refused("no batch of six is written"))
             }
             Flaw::RefusesEveryBatch => Err(StoreError::refused("no batch is written")),
             Flaw::StampsAsItWas => {

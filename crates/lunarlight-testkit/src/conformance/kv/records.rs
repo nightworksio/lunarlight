@@ -76,6 +76,60 @@ pub(super) async fn records_are_changed_together_or_refused_before_anything_is_d
     )
 }
 
+/// How many things the case of a list is about, each kept in two records,
+/// and how many records that is.
+const THINGS: [&str; 3] = ["a", "b", "c"];
+const LISTED: usize = 2 * THINGS.len();
+
+/// A list whose length is known only as it is made is held by every record
+/// of it: changed whole, or refused before what it becomes is decided.
+pub(super) async fn a_list_of_pairs_is_changed_whole_or_refused_before_anything_is_decided<
+    K: Kv,
+>(
+    kv: &K,
+) -> Result<(), Failure> {
+    let root = cleared(kv, "list").await?;
+    let at = |thing: &str, part: &str| under(&root, &[thing, part]);
+    made(kv, &at("b", "name"), b"one").await?;
+    let pairs = THINGS.map(|thing| {
+        let (name, note) = (at(thing, "name"), at(thing, "note"));
+        (At::<String>::new(name), At::<String>::new(note))
+    });
+    let mut handed = None;
+    let changed = Records::new(kv)
+        .update_together(&pairs[..], |held| {
+            handed = Some(held);
+            let changes = THINGS.map(|thing| (Change::Remove, Change::Keep(thing.to_owned())));
+            changes.to_vec()
+        })
+        .await;
+    let mut holds = Vec::with_capacity(pairs.len());
+    for (name, note) in &pairs {
+        holds.push((value(kv, name.key()).await?, value(kv, note.key()).await?));
+    }
+    let one = || Some(b"one".to_vec());
+    if kv.together() < LISTED {
+        ensure(
+            handed.is_none(),
+            "what a list becomes was decided before the store refused it",
+        )?;
+        return ensure(
+            changed.is_err_and(|error| error.kind() == "refused")
+                && holds == [(None, None), (one(), None), (None, None)],
+            "a store that writes fewer keys together did not refuse a list, or changed it",
+        );
+    }
+    let read = [(None, None), (Some("one".to_owned()), None), (None, None)];
+    ensure(
+        handed.is_some_and(|held| held == read),
+        "a list was handed over as other than it was made",
+    )?;
+    ensure(
+        changed.is_ok() && holds == THINGS.map(|thing| (None, Some(thing.as_bytes().to_vec()))),
+        "a list was not changed whole",
+    )
+}
+
 /// A store whose next set, once it is told so, is not answered and is under
 /// way still: the case lands it, or does not.
 struct Late<'a, K> {
