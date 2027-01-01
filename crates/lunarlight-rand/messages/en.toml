@@ -5,3 +5,7 @@
 note = "Random bytes are what a secret is made of, so that nobody can guess it. The reason is what the host said, in English."
 message = "the host gave no random bytes: {$reason}"
 arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[too_few]
+note = "Random bytes are what a secret is made of. Whatever gives them had some or none, and not as many as were needed, so none were used."
+message = "the source gave fewer random bytes than were asked for"

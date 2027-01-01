@@ -70,6 +70,13 @@ pub enum RandomError {
         /// that was drawn.
         detail: Quoted,
     },
+    /// The source holds fewer bytes than it was asked for, as one that was
+    /// handed a count of them does, or one that holds none.
+    ///
+    /// It quotes nobody, so a program whose every source is of this kind
+    /// carries none of the rules by which another system's words are
+    /// withheld: they are most of a small WebAssembly module.
+    TooFew,
 }
 
 impl RandomError {
@@ -88,6 +95,7 @@ impl RandomError {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Unavailable { .. } => "unavailable",
+            Self::TooFew => "too_few",
         }
     }
 }
@@ -96,6 +104,7 @@ impl RandomError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Unavailable { detail } => messages::unavailable(detail.as_str()),
+            Self::TooFew => messages::too_few(),
         }
     }
 }
@@ -222,6 +231,20 @@ mod tests {
         );
         let error: Box<dyn std::error::Error> = Box::new(nothing());
         assert!(error.source().is_none());
+    }
+
+    #[test]
+    fn a_source_that_holds_too_few_says_so_and_quotes_nobody() {
+        let refused = RandomError::TooFew;
+        assert_eq!(refused.kind(), "too_few");
+        assert_eq!(
+            refused.to_string(),
+            "the source gave fewer random bytes than were asked for"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&refused).json(),
+            r#"{"id":"rand.too_few","arguments":{}}"#
+        );
     }
 
     #[test]

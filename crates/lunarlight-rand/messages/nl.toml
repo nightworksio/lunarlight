@@ -2,3 +2,8 @@
 message = "de host gaf geen willekeurige bytes: {$reason}"
 state = "reviewed"
 source = "08effe0334790696"
+
+[too_few]
+message = "de bron gaf minder willekeurige bytes dan er gevraagd zijn"
+state = "reviewed"
+source = "d0a2a0152a74b41f"
