@@ -1,6 +1,6 @@
 """The oldest glibc ext-lunarlight's archives for Linux load on: glibc.sh over
 an objdump made here, oldest.sh over a curl and a docker that say how they
-were called, and the jobs of release.yml that build and load them: python3 -m
+were called, and release.sh, which builds and loads them: python3 -m
 unittest discover .github/scripts"""
 import hashlib
 import os
@@ -112,18 +112,15 @@ class Loads(Scratch):
 
 
 class Release(unittest.TestCase):
-    def job(self, name: str) -> str:
-        return re.search(rf"(?m)^  {name}:\n((?:    .*\n|\n)*)", RELEASE).group(1)
-
-    def test_every_archive_for_linux_is_loaded_before_anything_is_published(self):
-        ext, oldest = self.job("ext"), self.job("ext-oldest")
-        php = r"(?m)^        php: (.+)$"
-        self.assertEqual(re.search(php, ext).group(1), re.search(php, oldest).group(1))
-        systems = [re.search(r"(?m)^        os: \[(.+)\]$", body).group(1).split(", ") for body in (ext, oldest)]
-        self.assertEqual([system for system in systems[0] if system.startswith("ubuntu")], systems[1])
-        self.assertIn("          name: ext-${{ matrix.php }}-${{ matrix.os }}-${{ matrix.ts }}\n", ext)
-        self.assertIn("          pattern: ext-${{ matrix.php }}-${{ matrix.os }}-*\n", oldest)
-        self.assertIn(" ext-oldest,", re.search(r"(?m)^    needs: .+$", self.job("built")).group(0))
+    def test_every_archive_for_linux_is_loaded_before_it_is_attached(self):
+        script = (ROOT / ".github/scripts/release.sh").read_text()
+        loads = 'if [[ "${LUNARLIGHT_OLDEST_GLIBC:-}" == 1 ]]; then\n  bindings/php/oldest.sh "$archive"\nfi\n'
+        self.assertIn(loads, script)
+        self.assertLess(script.index(loads), script.index('attach.sh --once "$archive"'))
+        # A PHP a release builds for has a source to load its archives in.
+        php = re.search(r'(?m)^        php: \[(.+)\]$', RELEASE).group(1).replace('"', "").split(", ")
+        pinned = re.findall(r"(?m)^    (\d\.\d+)\) php=", (PHP / "oldest.sh").read_text())
+        self.assertEqual(php, pinned)
 
     def test_the_archives_for_linux_are_linked_for_the_oldest_glibc_alone(self):
         script = (ROOT / ".github/scripts/release.sh").read_text()

@@ -12,27 +12,17 @@
 # attaches the archive of its docs and site.json, what it says of itself for
 # the site, which names every file attached with its SHA-256 (the job site).
 #
-# From 0.1.0 it publishes every package to its registry, each by a job of
-# its own: the crates to crates.io (crates-publish), the TypeScript packages
-# to npm (npm-publish), the PHP library and the extension PIE installs to
-# Packagist, through a repository of each (packagist-publish), the Python
-# extension's wheels and each Python package to PyPI (the jobs pypi), the Go
-# module and the Swift package to a repository of each (go-publish,
-# swift-publish), whose engine is attached here, and the JVM packages to
-# Maven Central (maven-publish). A version a registry holds is left as it
-# is, so "Re-run failed jobs" goes on where a job stopped.
-#
-# Nothing is published before everything is built (the job built). Then the
-# registries go by what they take back: npm, where a version is only staged
-# until the owner approves it, Packagist, Swift and PyPI first; crates.io,
-# which takes the first release a day and more; and Go and Maven Central, which
-# keep a version for good, once every other has taken it (the job lasting).
+# From 0.1.0 it publishes every package to its registry, each by a job of its
+# own; .docs/guides/publishing.md says what goes where and in what order.
+# Nothing is published before everything is built (the job built). What can be
+# taken back goes first, and Go and Maven Central, which keep a version for
+# good, last (the job lasting). A version a registry holds is left where it is
+# this release's, so "Re-run failed jobs" goes on where a job stopped.
 #
 # The release train (train.yml, ADR-0014) makes the tag and its release and
-# starts this workflow by dispatch, naming the tag and the registries it
-# publishes to. A release alone starts nothing: one made with the train's App
-# would start a second run beside the train's own. For a release made by hand,
-# start this at its tag, with `tag` set and the registries, or none.
+# starts this at the tag, naming the registries. A release alone starts
+# nothing, as one made with the train's App would start a second run. For one
+# made by hand, start this at its tag, with `tag` set and the registries.
 #
 # A check-v<version> tag is lunarlight-check's, which check-release.yml
 # releases: every job here passes over it, so a release of the command never
@@ -167,31 +157,6 @@ jobs:
           name: ext-${{ matrix.php }}-${{ matrix.os }}-${{ matrix.ts }}
           path: ${{ steps.built.outputs.archive }}
           if-no-files-found: error
-
-  # Each archive for Linux loaded on the oldest glibc it is promised on, in a
-  # PHP of its version and thread safety (bindings/php/oldest.sh).
-  ext-oldest:
-    if: ${{ !startsWith(inputs.tag, 'check-v') }}
-    needs: [ref, ext]
-    name: ext-lunarlight ${{ matrix.php }} on the oldest glibc of ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ["8.4", "8.5"]
-        os: [ubuntu-latest, ubuntu-24.04-arm]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.tag || github.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: ext-${{ matrix.php }}-${{ matrix.os }}-*
-          path: ${{ runner.temp }}/ext
-          merge-multiple: true
-      - run: bindings/php/oldest.sh "${RUNNER_TEMP}"/ext/*.zip
 
   # The module, as an archive on the release and as @nightworksio/lunarlight-wasm
   # for npm, which npm-publish takes with the rest.
@@ -338,7 +303,7 @@ jobs:
   # and proven, so a build that fails leaves no registry with a part of it.
   built:
     if: ${{ inputs.tag && !startsWith(inputs.tag, 'check-v') }}
-    needs: [ref, ext, ext-oldest, wasm, bundle, crates-verify, npm-package, packagist-package, python-wheels, python-packages, go-module, swift-package, swift-proof, maven-package]
+    needs: [ref, ext, wasm, bundle, crates-verify, npm-package, packagist-package, python-wheels, python-packages, go-module, swift-package, swift-proof, maven-package]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -352,15 +317,11 @@ jobs:
   # CARGO_REGISTRY_TOKEN, a secret of the environment crates that is set for a
   # release that brings one.
   #
-  # crates.io creates five new crates at once and one more each ten minutes,
-  # so the first release's 181 take some 29 hours and 20 minutes, and a job
-  # may run for six. Each job stops before its limit and says it left some,
-  # and the one after it goes on: six of 330 minutes hold 33 hours, and where
-  # a job left none the rest are passed over. Each waits for the owner's
-  # approval as the first does, in the environment crates.
-  #
-  # It waits for the registries that answer in minutes and take a version
-  # back, so what stops those stops this before a crate is there.
+  # crates.io creates five new crates at once and one more each ten minutes, so
+  # the first release's 181 take 29 hours and 20 minutes, and a job may run for
+  # six. Each job stops before its limit and the one after it goes on: six of
+  # 330 minutes hold 33 hours. Each waits for the owner's approval. They wait
+  # for the registries that answer in minutes and take a version back.
   crates-publish:
     if: ${{ !cancelled() && !failure() && needs.built.result == 'success' && inputs.tag && contains(format(' {0} ', inputs.registries), ' crates ') && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, built, npm-publish, packagist-publish, swift-publish]
@@ -557,18 +518,13 @@ jobs:
           path: ${{ runner.temp }}/packagist
           if-no-files-found: error
 
-  # Packagist reads nightworksio/lunarlight from github.com/nightworksio/lunarlight-php
-  # and nightworksio/ext-lunarlight from github.com/nightworksio/ext-lunarlight,
-  # each written as one commit on main and its tag, v<version>, by a deploy
-  # key of that repository alone, which the environment packagist holds;
-  # Packagist hears of the tag from GitHub. PIE downloads the extension from
-  # the archives on that tag's release of ext-lunarlight, which are the ext
-  # jobs' artifacts of this run, each held to the attestation release.yml
-  # made of it at this tag and the set held to every archive a release
-  # builds (pie.sh verify). They are attached there by
-  # EXT_LUNARLIGHT_RELEASE_TOKEN, a token that may write that repository's
-  # releases alone, as a deploy key attaches nothing. Nothing is published
-  # before 0.1.0.
+  # Packagist reads each from a repository of its own, written as one commit on
+  # main and its tag, v<version>, by that repository's deploy key. PIE
+  # downloads the extension from that tag's release of ext-lunarlight: the ext
+  # jobs' artifacts of this run, each held to the attestation release.yml made
+  # of it at this tag, and the set to every archive a release builds (pie.sh
+  # verify). EXT_LUNARLIGHT_RELEASE_TOKEN attaches them, as a deploy key
+  # attaches nothing.
   packagist-publish:
     if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' packagist ') && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, built, ext, packagist-package]
@@ -701,14 +657,12 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  # PyPI, by trusted publishing, which uv publish asks for: the run proves
-  # to PyPI which workflow of which repository it is, and no token is kept.
-  # Each distribution is a job of its own, in an environment of its own,
+  # PyPI, by trusted publishing, which uv publish asks for, so no token is
+  # kept. Each distribution is a job of its own, in an environment of its own,
   # because PyPI holds one pending publisher to one repository, workflow and
-  # environment, and takes no more than three pending at once: a project
-  # PyPI does not hold yet fails alone, and is published by running the
-  # failed jobs again once its publisher is added. Nothing is uploaded
-  # before 0.1.0 (publishes.sh), and a version PyPI holds is left.
+  # environment, and takes no more than three pending at once: a project PyPI
+  # does not hold yet fails alone, and is published by running the failed jobs
+  # again once its publisher is added.
   pypi:
     if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' pypi ') && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, built, python-wheels, python-packages]
@@ -782,13 +736,10 @@ jobs:
           path: ${{ runner.temp }}/lunarlight-go
           if-no-files-found: error
 
-  # The module's own repository, github.com/nightworksio/lunarlight-go,
-  # takes the module as one commit on main and its tag, v<version>, which
-  # Go's proxy serves it from; from 2.0.0 the module's path ends in its
-  # major version, as Go asks. A deploy key of that repository alone, which
-  # the environment go holds, writes it. Nothing is pushed before 0.1.0, as
-  # no crate is published before it: version.go says 0.0, and this job
-  # pushes only where it says another (publishes.sh).
+  # The module's own repository, github.com/nightworksio/lunarlight-go, takes
+  # it as one commit on main and its tag, v<version>, by that repository's
+  # deploy key, and Go's proxy serves it from there. From 2.0.0 the module's
+  # path ends in its major version, as Go asks.
   go-publish:
     if: ${{ !cancelled() && !failure() && needs.lasting.result == 'success' && inputs.tag && contains(format(' {0} ', inputs.registries), ' go ') && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, lasting, go-module]
@@ -896,11 +847,9 @@ jobs:
           SWIFT_IMAGE: swift:6.2.4-amazonlinux2@sha256:c1df1a895f60e8f2933528cea7f56b990eab0bb4b66ff9e48e80dc3e260fff93
 
   # The package's own repository, github.com/nightworksio/lunarlight-swift,
-  # takes it as one commit on main and its tag, <version>, by a deploy key of
-  # that repository alone, which the environment swift holds. Such a key
-  # pushes and attaches nothing, so the zips of the engine are attached to
-  # this repository's release, by the run's own token, and are there before
-  # the tag that names them is. Nothing is published before 0.1.0.
+  # takes it as one commit on main and its tag, <version>, by that repository's
+  # deploy key. Such a key attaches nothing, so the zips of the engine are
+  # attached to this repository's release, before the tag that names them is.
   swift-publish:
     if: ${{ inputs.tag && contains(format(' {0} ', inputs.registries), ' swift ') && !startsWith(inputs.tag, 'check-v') }}
     needs: [ref, built, swift-package, swift-proof]
