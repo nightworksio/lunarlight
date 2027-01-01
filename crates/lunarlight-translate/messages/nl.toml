@@ -53,7 +53,7 @@ state = "draft"
 source = "c1aa09d737081dae"
 
 [kind.rate_limited]
-message = "de limiet van de dienst is bereikt"
+message = "het maximale aantal verzoeken aan de service is bereikt"
 state = "draft"
 source = "2a7a7f5bcb80da79"
 
