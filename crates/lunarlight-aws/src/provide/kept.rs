@@ -11,7 +11,7 @@ use super::{CredentialsError, Dated, Provide};
 /// How long before they expire credentials are asked for again: five
 /// minutes, as the AWS SDKs ask, which is longer than a request signed with
 /// them takes to arrive, and short beside the hour they last at least.
-pub const MARGIN: Duration = Duration::from_secs(5 * 60);
+pub const MARGIN: Duration = Duration::from_mins(5);
 
 /// What `P` answered, held until [`MARGIN`] before it expires, the time
 /// told by `C`.
