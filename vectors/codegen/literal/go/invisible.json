@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/go/invisible",
+  "input": {
+    "language": "go",
+    "text": "\u2028\u202e\u200b\u00a0\udb40\udc41"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\U00002028\\U0000202e\\U0000200b\\U000000a0\\U000e0041\""
+    }
+  }
+}

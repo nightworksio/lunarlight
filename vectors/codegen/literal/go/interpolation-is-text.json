@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/go/interpolation-is-text",
+  "input": {
+    "language": "go",
+    "text": "${x} \\(y) $z %s"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"${x} \\\\(y) $z %s\""
+    }
+  }
+}

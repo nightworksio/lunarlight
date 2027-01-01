@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/java/record-as-a-type",
+  "input": {
+    "language": "java",
+    "place": "type",
+    "word": "record"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "record_"
+    }
+  }
+}

@@ -94,6 +94,35 @@ fn python_writes_the_quote_with_fewer_escapes_and_its_long_escapes() {
 }
 
 #[test]
+fn go_java_and_swift_write_double_quotes_and_an_escape_of_their_own() {
+    let text = "it's \"so\" \\(x) $y\n\r\t\0\u{202e}\u{e0041} caf\u{e9}";
+    let head = r#""it's \"so\" \\(x) $y\n\r\t"#;
+    for (language, hidden, letter) in [
+        (
+            Language::Go,
+            r"\U00000000\U0000202e\U000e0041",
+            r"\U000000e9",
+        ),
+        (Language::Java, r"\u0000\u202e\udb40\udc41", r"\u00e9"),
+        (Language::Swift, r"\u{0}\u{202e}\u{e0041}", r"\u{e9}"),
+    ] {
+        for quote in [Quote::Single, Quote::Double] {
+            let style = Style::default().prefer(quote);
+            assert_eq!(
+                language.literal(text, style),
+                format!("{head}{hidden} caf\u{e9}\""),
+                "{language:?}"
+            );
+            assert_eq!(
+                language.literal(text, style.ascii(true)),
+                format!("{head}{hidden} caf{letter}\""),
+                "{language:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn php_writes_single_quotes_where_they_hold_the_text() {
     let single = Style::default().prefer(Quote::Single);
     let cases = [

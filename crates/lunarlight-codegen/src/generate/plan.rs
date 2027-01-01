@@ -447,7 +447,7 @@ const fn reserved_stem(language: Language) -> Option<&'static str> {
     match language {
         Language::Rust => Some("mod"),
         Language::TypeScript => Some("index"),
-        Language::Php | Language::Python => None,
+        Language::Php | Language::Python | Language::Go | Language::Java | Language::Swift => None,
     }
 }
 
@@ -946,7 +946,8 @@ pub(super) fn whole(written: &str) -> bool {
 }
 
 /// The stem of the file the type `name` is written to in `language`: the
-/// module in Rust and Python, the file in TypeScript, the class in PHP.
+/// module in Rust and Python, the file in TypeScript and Go, and the class in
+/// PHP, Java and Swift.
 fn stem(language: Language, name: &str) -> String {
     match language {
         Language::Rust => {
@@ -956,7 +957,8 @@ fn stem(language: Language, name: &str) -> String {
                 .map_or_else(|| module.clone(), str::to_owned)
         }
         Language::TypeScript => Casing::Kebab.of(name),
+        Language::Go => Casing::Snake.of(name),
         Language::Python => language.spelled(&Casing::Snake.of(name), Place::Variable),
-        Language::Php => name.to_owned(),
+        Language::Php | Language::Java | Language::Swift => name.to_owned(),
     }
 }

@@ -144,7 +144,7 @@ fn names_that_differ_in_case_alone_are_two_names_where_the_language_reads_two() 
         text(&php, "Mode.php")
             .contains("    case UserId = 'userId';\n    case Userid = 'userid';\n")
     );
-    for language in Language::ALL {
+    for language in Generator::LANGUAGES {
         let strict = Generator::new(language).files(&model(CASED));
         assert!(strict.is_ok(), "{language:?}");
     }

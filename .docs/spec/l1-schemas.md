@@ -165,14 +165,15 @@ it; the data formats themselves are in [L1 formats](l1-formats.md).
 ## L1 `lunarlight-codegen` (Rust + TS, ext)
 
 - `codegen` is what a code generator writes for Rust, TypeScript (which
-  JavaScript reads alike), PHP and Python. A name is split by `words` and
+  JavaScript reads alike), PHP, Python, Go, Java and Swift. A name is split by `words` and
   joined by a `Casing`, which are `named`'s and exported here too, so a
   generated name holds no letter that looks like another and is cased the
   same in every language.
 - Each language's reserved words for a type, a function, a variable and a
   member are written out from the source each cites: the Rust Reference
   (edition 2024), ECMAScript 2025 and TypeScript's checker, the PHP Manual
-  (read in any case), and Python 3.13's `keyword.kwlist`. `unreserved`
+  (read in any case), Python 3.13's `keyword.kwlist`, and the
+  specifications of Go, Java and Swift. `unreserved`
   writes a raw identifier in Rust where one can be and `_` after the word
   elsewhere; `identifier` cases a text, puts `_` before a leading digit,
   and gives none for a text without a word or in kebab case.
@@ -291,6 +292,9 @@ it; the data formats themselves are in [L1 formats](l1-formats.md).
   themselves, and `WIDTHS` lists each `format` of a whole number's width;
   the TypeScript package and the PHP extension give these four too, held
   to `vectors/codegen/` `objects/`, `names/` and `opened/`.
+- Types are written in the four languages of `Generator::LANGUAGES`, Rust,
+  TypeScript, PHP and Python; of any other a generator writes no file and says
+  `unwritten`.
 - Two names of a schema that the language writes alike are a `Collided`,
   which holds each `Collision`: two types' in any case, or a type's and a
   file's the generator keeps; two fields' of one type; two values' of one

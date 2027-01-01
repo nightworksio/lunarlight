@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "generate/go/no-types-are-written",
+  "input": {
+    "language": "go",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pet\": {\"type\": \"object\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unwritten"
+  }
+}

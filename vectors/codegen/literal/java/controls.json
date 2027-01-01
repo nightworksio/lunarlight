@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/java/controls",
+  "input": {
+    "language": "java",
+    "text": "\u0000\u001b\u007f\u0085\n\r\t"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\u0000\\u001b\\u007f\\u0085\\n\\r\\t\""
+    }
+  }
+}

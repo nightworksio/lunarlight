@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/go/one-quote-whatever-is-preferred",
+  "input": {
+    "language": "go",
+    "text": "say \"hi\"",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"say \\\"hi\\\"\""
+    }
+  }
+}

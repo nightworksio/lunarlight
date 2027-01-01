@@ -2,8 +2,8 @@
 //!
 //! # The shapes
 //!
-//! A language is `rust`, `typescript`, `php` or `python`; a place `type`,
-//! `function`, `variable` or `member`; a casing `camel`, `kebab`,
+//! A language is `rust`, `typescript`, `php`, `python`, `go`, `java` or
+//! `swift`; a place `type`, `function`, `variable` or `member`; a casing `camel`, `kebab`,
 //! `pascal`, `screaming_snake` or `snake`. Every answer is `ok` but a
 //! generator's, which alone refuses an input. The words of a name and the
 //! name in each casing are answered under `vectors/named/`.
@@ -73,7 +73,8 @@
 //!   each doc comment of Rust read as Markdown, which finds no block of code
 //!   in one, or
 //!   `{ "error": "collided" }` where two names are written alike, and
-//!   `{ "error": "shown" }` where a shape would print a secret.
+//!   `{ "error": "shown" }` where a shape would print a secret, and
+//!   `{ "error": "unwritten" }` where no types are written in the language.
 //!   `collisions` (`false` where it is left out) asks for each of those in
 //!   its place, as `{ "ok": { "collisions": [...] } }`: `{ "name",
 //!   "within", "first", "second" }`, `within` and `first` null where there

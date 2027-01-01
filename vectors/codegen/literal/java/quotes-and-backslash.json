@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/java/quotes-and-backslash",
+  "input": {
+    "language": "java",
+    "text": "it's \"so\" a\\b"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"it's \\\"so\\\" a\\\\b\""
+    }
+  }
+}

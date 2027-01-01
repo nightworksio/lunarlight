@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/go/controls",
+  "input": {
+    "language": "go",
+    "text": "\u0000\u001b\u007f\u0085\n\r\t"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\U00000000\\U0000001b\\U0000007f\\U00000085\\n\\r\\t\""
+    }
+  }
+}

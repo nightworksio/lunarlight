@@ -167,6 +167,16 @@ pub struct Generator {
 }
 
 impl Generator {
+    /// Each language it writes types in, in the order of their names. Of
+    /// any other it writes no file: [`files`](Self::files) is
+    /// [`Unkept::Unwritten`].
+    pub const LANGUAGES: [Language; 4] = [
+        Language::Php,
+        Language::Python,
+        Language::Rust,
+        Language::TypeScript,
+    ];
+
     /// A generator of `language`, which names the document's type `Root`
     /// and writes PHP in the namespace `Types`.
     #[must_use]
@@ -431,12 +441,29 @@ impl Generator {
     ///
     /// # Errors
     ///
-    /// [`Unkept::Collided`] where the language writes two names of the model
-    /// alike, with every such two, unless this generator is
-    /// [`numbered`](Self::numbered), and [`Unkept::Shown`] where it writes
-    /// [`shapes`](Self::shapes) and the model holds a secret, which Python's
-    /// may by [`shapes_with_secrets`](Self::shapes_with_secrets).
+    /// [`Unkept::Unwritten`] where the language is none of
+    /// [`LANGUAGES`](Self::LANGUAGES). [`Unkept::Collided`] where it writes
+    /// two names of the model alike, with every such two, unless this
+    /// generator is [`numbered`](Self::numbered), and [`Unkept::Shown`] where
+    /// it writes [`shapes`](Self::shapes) and the model holds a secret, which
+    /// Python's may by [`shapes_with_secrets`](Self::shapes_with_secrets).
     pub fn files(&self, model: &Model) -> Result<Vec<File>, Unkept> {
+        let write: fn(&Self, Plan, bool) -> Vec<File> = match self.language {
+            Language::Rust => |asked, plan, _| rust::files(&plan, asked.styled),
+            Language::TypeScript => |_, plan, _| typescript::files(&plan),
+            Language::Php => |asked, plan, shaped| {
+                let namespace = asked.namespace.join("\\");
+                if shaped {
+                    shapes::files(&plan, &namespace)
+                } else {
+                    php::files(&plan, &namespace)
+                }
+            },
+            Language::Python => |_, plan, shaped| python::files(plan, shaped),
+            unwritten @ (Language::Go | Language::Java | Language::Swift) => {
+                return Err(Unkept::Unwritten(unwritten));
+            }
+        };
         let shaped = matches!(self.language, Language::Php | Language::Python);
         let asked = Asked {
             shapes: if shaped {
@@ -455,13 +482,7 @@ impl Generator {
         if shaped && !told && plan.secret {
             return Err(Shown::new(secret::secretive(&plan)).into());
         }
-        let mut files = match self.language {
-            Language::Rust => rust::files(&plan, self.styled),
-            Language::TypeScript => typescript::files(&plan),
-            Language::Php if shaped => shapes::files(&plan, &self.namespace.join("\\")),
-            Language::Php => php::files(&plan, &self.namespace.join("\\")),
-            Language::Python => python::files(plan, shaped),
-        };
+        let mut files = write(self, plan, shaped);
         files.sort_by(|one, other| one.path.cmp(&other.path));
         Ok(files)
     }
@@ -519,6 +540,9 @@ impl File {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Unkept {
+    /// The language is one no types are written in, so none are:
+    /// [`Generator::LANGUAGES`] has those that are.
+    Unwritten(Language),
     /// Two names of the schema are one in the language, so none is written.
     Collided(Collided),
     /// A type that holds a secret is asked for as a shape, which would print
@@ -529,10 +553,11 @@ pub enum Unkept {
 }
 
 impl Unkept {
-    /// Its kind, `collided`, `shown` or `unread`.
+    /// Its kind, `unwritten`, `collided`, `shown` or `unread`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            Self::Unwritten(_) => "unwritten",
             Self::Collided(collided) => collided.kind(),
             Self::Shown(shown) => shown.kind(),
             Self::Unread(unread) => unread.kind(),
@@ -543,6 +568,9 @@ impl Unkept {
 impl fmt::Display for Unkept {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Unwritten(language) => {
+                write!(formatter, "no types are written in {}", language.name())
+            }
             Self::Collided(collided) => collided.fmt(formatter),
             Self::Shown(shown) => shown.fmt(formatter),
             Self::Unread(unread) => unread.fmt(formatter),

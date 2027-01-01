@@ -66,7 +66,7 @@ fn a_description_keeps_its_markdown_where_the_generator_is_asked_to() {
 
 #[test]
 fn a_description_is_plain_text_unless_the_generator_is_asked_for_its_markdown() {
-    for language in Language::ALL {
+    for language in Generator::LANGUAGES {
         let asked = Generator::new(language).live_markdown();
         assert_ne!(asked, Generator::new(language));
         // Asking twice asks for nothing more.

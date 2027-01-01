@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/swift/one-quote-whatever-is-preferred",
+  "input": {
+    "language": "swift",
+    "text": "say \"hi\"",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"say \\\"hi\\\"\""
+    }
+  }
+}

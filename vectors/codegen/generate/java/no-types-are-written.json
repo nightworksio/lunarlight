@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "generate/java/no-types-are-written",
+  "input": {
+    "language": "java",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pet\": {\"type\": \"object\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unwritten"
+  }
+}
