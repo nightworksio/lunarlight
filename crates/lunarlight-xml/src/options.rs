@@ -66,6 +66,7 @@ pub struct Options {
     pub(crate) nodes: usize,
     pub(crate) doctype: Doctype,
     pub(crate) entities: Entities,
+    pub(crate) dashed_comments: bool,
     #[cfg(feature = "html")]
     pub(crate) html: bool,
     #[cfg(feature = "html")]
@@ -86,6 +87,7 @@ impl Options {
             nodes: usize::MAX,
             doctype: Doctype::Refused,
             entities: Entities::Refused,
+            dashed_comments: false,
             #[cfg(feature = "html")]
             html: false,
             #[cfg(feature = "html")]
@@ -137,6 +139,19 @@ impl Options {
     #[must_use]
     pub const fn entities(self, entities: Entities) -> Self {
         Self { entities, ..self }
+    }
+
+    /// A comment may hold `--`, which XML keeps out of one, and ends at the
+    /// first `-->` all the same. Refused unless set. A document from a
+    /// careless writer, an RSS feed most often, has such comments, and every
+    /// reader that takes them finds their end at the one place. HTML's
+    /// comments may hold it, so in HTML this changes nothing.
+    #[must_use]
+    pub const fn dashed_comments(self) -> Self {
+        Self {
+            dashed_comments: true,
+            ..self
+        }
     }
 
     /// The text is read as HTML, as WHATWG's tokenizer reads it, rather

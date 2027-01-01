@@ -288,6 +288,26 @@ fn a_comment_holds_no_two_dashes() {
 }
 
 #[test]
+fn a_comment_holds_dashes_where_the_options_let_it() {
+    let options = Options::new(8).dashed_comments();
+    for (text, said) in [
+        ("<!-- x -- y --><a/>", " x -- y "),
+        ("<!--x---><a/>", "x-"),
+        ("<!-- a --><a/><!-- b -->", " a "),
+    ] {
+        let events = events_within(text, options).unwrap();
+        let Event::Comment(comment) = &events[0] else {
+            panic!("a comment")
+        };
+        assert_eq!(comment.as_str(), said, "{text}");
+    }
+    // Nothing else is let: one without an end, or a late declaration.
+    for (text, at) in [("<a/><!-- -- ", 4), ("<a/><?xml?>", 4)] {
+        assert_eq!(refused(text, options), (Kind::Syntax, at, 1), "{text}");
+    }
+}
+
+#[test]
 fn a_declaration_is_at_the_start_and_an_instruction_has_a_name() {
     for (text, at) in [
         ("<a><?xml version=\"1.0\"?></a>", 3),
