@@ -146,10 +146,11 @@ mod runner {
 
     use lunarlight_clock::Clock as _;
     use lunarlight_http::UnansweredKind;
+    use lunarlight_idna::host::is_host_name;
     use lunarlight_mail::{
         Address, Attachment, Auth, Dialogue, Envelope, Error, Mailbox, Message, MessageId, Opening,
-        Recipients, Replies, Stage, Step, Waits, address_field, date, deliver, is_host_name,
-        quoted_printable, stuffed, unstructured_field,
+        Recipients, Replies, Stage, Step, Waits, address_field, date, deliver, quoted_printable,
+        stuffed, unstructured_field,
     };
     use lunarlight_secret::Secret;
     use lunarlight_socket::Dial;
