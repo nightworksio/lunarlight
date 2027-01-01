@@ -380,20 +380,23 @@ show as nothing. See the [crate README](../../crates/lunarlight-shown/README.md)
 
 ## `prompt`
 
-A text, a yes or a no, a choice and a secret, asked on the standard error
-and answered on the standard input. A secret is typed with the terminal's
-echo off, set back once it is read, and comes back as a `Secret`:
+A text, one the caller checks, a yes or a no, a choice and a secret,
+asked on the standard error and answered on the standard input. A secret
+is typed with the terminal's echo off, set back once it is read, and comes
+back as a `Secret`:
 
 <!-- from: crates/lunarlight-prompt/src/lib.rs -->
 
 ```rust
-let answers = &b"notes\n\nyes\n2\nhunter2\n"[..];
+let answers = &b"notes\n\n80a\n8080\nyes\n\nhunter2\n"[..];
 let mut written = Vec::new();
 let mut prompt = Prompt::new(answers, &mut written).secrets_piped();
 assert_eq!(prompt.ask("Name")?, "notes");
 assert_eq!(prompt.ask_or("Region", "eu")?, "eu");
+let port = prompt.ask_checked("Port", Some("80"), |typed| typed.parse::<u16>())?;
+assert_eq!(port, 8080);
 assert!(prompt.confirm("Deploy now?", Some(false))?);
-assert_eq!(prompt.choose("Plan", &["free", "team"])?, 1);
+assert_eq!(prompt.choose("Plan", &["free", "team"], Some(1))?, 1);
 let token = prompt.secret("Token")?;
 assert_eq!(token.expose(), "hunter2");
 ```
