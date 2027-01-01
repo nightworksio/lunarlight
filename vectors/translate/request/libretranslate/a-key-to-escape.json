@@ -1,0 +1,34 @@
+{
+  "component": "translate",
+  "case": "request/libretranslate/a-key-to-escape",
+  "input": {
+    "service": "libretranslate",
+    "key": "lt\"key\\1",
+    "translate": {
+      "to": "es",
+      "texts": [
+        "Hello"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://translate.example/translate",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "sealed": true,
+      "body": {
+        "q": [
+          "Hello"
+        ],
+        "source": "auto",
+        "target": "es",
+        "format": "text",
+        "api_key": "lt\"key\\1"
+      }
+    }
+  }
+}

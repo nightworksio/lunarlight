@@ -106,11 +106,11 @@ impl Api {
     }
 
     /// The bytes of the body of a request of `translate` with no text,
-    /// its texts sent as markup where `marked` is true.
+    /// its texts sent as markup where `marked` is true, the credential a
+    /// service reads there among them.
     fn empty(&self, translate: &Translate, marked: bool) -> usize {
-        wire::body(self, translate, Vec::new(), marked)
-            .to_string()
-            .len()
+        let body = wire::body(self, translate, Vec::new(), marked);
+        wire::written(self, &body).expose().len()
     }
 
     /// The call asking this service to translate `translate`: its request,

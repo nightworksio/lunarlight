@@ -13,7 +13,7 @@
 //! - LibreTranslate: `POST <base>/translate`, the texts in `q`, `source`
 //!   `auto` where none is named, and the key in `api_key`.
 
-use lunarlight_http::{Credential, Method, Request, Response};
+use lunarlight_http::{Method, Request, Response};
 use lunarlight_secret::SecretText;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -29,7 +29,7 @@ const DEEPL_KEPT: &str = "x";
 
 /// The body asking `api` to translate `items`, the texts as each service
 /// lists them, with the settings of `translate`; `marked` where the texts
-/// are markup.
+/// are markup. It holds no credential: [`written`] writes one into it.
 pub(crate) fn body(api: &Api, translate: &Translate, items: Vec<Value>, marked: bool) -> Value {
     let service = api.service();
     let to = code(service, translate.target(), Way::To);
@@ -88,20 +88,34 @@ pub(crate) fn body(api: &Api, translate: &Translate, items: Vec<Value>, marked: 
                 None => {}
             }
             set("format", if marked { "html" } else { "text" }.into());
-            if let (Service::LibreTranslate, Some(Carried::Key(key))) = (service, api.carried()) {
-                set("api_key", in_body(key));
-            }
         }
         Service::Azure => return Value::Array(items),
     }
     Value::Object(fields)
 }
 
-/// `key` as a LibreTranslate server reads it, a member of the body: the
-/// credential that was checked when it was given, sent otherwise than in a
-/// header, in a body that is sealed for it.
-fn in_body(key: &Credential) -> Value {
-    Value::String(key.secret().expose().as_str().to_owned())
+/// `body`, as [`body`] makes it for `api`, as the JSON that is sent: as it
+/// is, and for a LibreTranslate server with a key with that key as the
+/// member `api_key`, a secret of the text. So a key bound to hosts holds the
+/// request to them, and no copy of it is left behind unwiped.
+pub(crate) fn written(api: &Api, body: &Value) -> SecretText {
+    let mut written = body.to_string();
+    let (Service::LibreTranslate, Some(Carried::Key(key))) = (api.service(), api.carried()) else {
+        return SecretText::plain(written);
+    };
+    let key = key.secret();
+    // Room for every character escaped, which a printable one is by one
+    // more, so no shorter copy is left behind by a buffer that grew.
+    let room = key.expose().len().saturating_mul(2).saturating_add(2);
+    let mut quoted = String::with_capacity(room);
+    lunarlight_json::quote_into(&mut quoted, key.expose());
+    // The body is an object that names its texts and its languages, so the
+    // key is a member after others, before the brace that closes them.
+    written.pop();
+    SecretText::plain(written)
+        .and(",\"api_key\":")
+        .and_secret(key.derived(quoted))
+        .and("}")
 }
 
 /// `text` as the service lists a text to translate: Azure's as an object
@@ -139,9 +153,8 @@ pub(crate) fn request(api: &Api, translate: &Translate, body: &Value, marked: bo
         (Service::LibreTranslate, _) => format!("{base}/translate"),
         _ => base.to_owned(),
     };
-    let written = body.to_string();
     let mut request = Request::new(Method::Post, SecretText::plain(url))
-        .json(written.clone())
+        .json(body.to_string())
         .at_most(api.read_within().most_answer());
     if let Some(region) = api.at_region() {
         request = request.header("Ocp-Apim-Subscription-Region", SecretText::plain(region));
@@ -155,7 +168,9 @@ pub(crate) fn request(api: &Api, translate: &Translate, body: &Value, marked: bo
         (Service::Azure, Some(Carried::Key(key))) => {
             request.header("Ocp-Apim-Subscription-Key", key.value())
         }
-        (Service::LibreTranslate, Some(Carried::Key(_))) => request.sealed_body(written),
+        (Service::LibreTranslate, Some(Carried::Key(_))) => {
+            request.sealed_from(&written(api, body))
+        }
         (_, Some(Carried::Key(key))) => request.header("x-goog-api-key", key.value()),
     }
 }
