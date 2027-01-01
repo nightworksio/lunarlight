@@ -103,10 +103,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// one that runs no job refuses to start the application, as it refuses
     /// one of a schedule.
     ///
-    /// Two processes that serve the same application each fire the job for
-    /// the moment, as they each fire a job of a schedule for its instant:
-    /// which of the two does the work is the job's to claim, by its name and
-    /// that moment.
+    /// Of two processes that serve the same application over a database they
+    /// share, a host that keeps `lunarlight-ledger`'s table there has one
+    /// fire the job for the moment, as it has one fire a job of a schedule
+    /// for its instant. Two that share none each fire it: which of them does
+    /// the work is the job's to claim, by its name and that moment.
     ///
     /// # Errors
     ///
