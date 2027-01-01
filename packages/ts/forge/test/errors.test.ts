@@ -1,5 +1,6 @@
 // Each refusal says what is wrong, and explains what happened, what it means and what to do, word
 // for word as the Rust crate's `Kind` and its `Explain` say them.
+import { CryptoError } from '@nightworksio/lunarlight-crypto';
 import { Credential } from '@nightworksio/lunarlight-http';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
@@ -172,6 +173,8 @@ test('each kind says what is wrong, and explains it, as the crate does', () => {
         const error = new ForgeError(kind);
         expect([error.name, error.kind, error.message]).toEqual(['ForgeError', kind, sentence]);
         expect(says(kind)).toBe(sentence);
+        const id = kind === 'bad_token' ? Credential.refused().said.id : `forge.reason.${kind}`;
+        expect(error.said.id).toBe(id);
         const problem = error.explain(code);
         expect([problem.what, problem.means, problem.todo, problem.detail]).toEqual([
             what,
@@ -179,7 +182,60 @@ test('each kind says what is wrong, and explains it, as the crate does', () => {
             todo,
             sentence,
         ]);
+        expect(problem.detailSaid?.id).toBe(id);
     }
+});
+
+test('what more is known is a message around the reason, the forge’s words apart', () => {
+    const limited = new ForgeError('rate_limited', {
+        status: 403,
+        retryAfter: 60_000_000_000n,
+        answered: 'slow down',
+    });
+    expect(limited.message).toBe(
+        "the forge's rate limit was reached (403); it resets in 60s: slow down",
+    );
+    expect(JSON.stringify(limited.said)).toBe(
+        '{"id":"forge.part.said","arguments":{"what":{"id":"forge.part.reset","arguments":' +
+            '{"what":{"id":"http.answer.status","arguments":{"fault":' +
+            '{"id":"forge.reason.rate_limited","arguments":{}},"status":403}},"seconds":60}},' +
+            '"said":null}}',
+    );
+    const unread = new ForgeError('malformed', { detail: 'full_name' });
+    expect([unread.message, unread.said.id]).toEqual([
+        "the forge's answer is not the JSON it should be: `full_name` did not read",
+        'forge.part.detail',
+    ]);
+    const led = new ForgeError('elsewhere', { origin: 'https://other.example' });
+    expect([led.message, led.said.id]).toEqual([
+        "the listing's next page is outside the API it was asked of at https://other.example",
+        'forge.part.origin',
+    ]);
+});
+
+test.each([
+    ['unsendable', 'cannot be sent as it is written'],
+    ['refused', 'may not be reached'],
+    ['unconnected', 'could not be reached'],
+    ['broken', 'broke off before it answered'],
+    ['timed_out', 'did not answer in time'],
+] as const)('nothing answered as the request was %s', (why, sentence) => {
+    const error = ForgeError.unanswered(why);
+    expect(error.message).toBe(`nothing answered: the forge ${sentence}`);
+    expect(error.said.id).toBe(`forge.unanswered.${why}`);
+});
+
+test('what a signer threw is in no public argument', () => {
+    const refused = new CryptoError('refused', 'APP_KEY');
+    const ours = new ForgeError('unsigned', { crypto: refused });
+    expect(ours.message).toBe(`the app's JWT could not be signed: ${refused.message}`);
+    expect(ours.said.id).toBe('said.joined.because_withheld');
+    expect(JSON.stringify(ours.said)).not.toContain('APP_KEY');
+    const other = new ForgeError('unsigned', { crypto: new Error('no card') });
+    expect(other.message).toBe("the app's JWT could not be signed: no card");
+    expect(JSON.stringify(other.said)).not.toContain('no card');
+    // What is no error says nothing of why.
+    expect(new ForgeError('unsigned', { crypto: 'no' }).message).toBe(says('unsigned'));
 });
 
 test('a conflict names its file and shows it nowhere', () => {
