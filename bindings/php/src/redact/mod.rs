@@ -33,9 +33,6 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::ce;
 use lunarlight_redact::{Checksum as Sum, RuleError};
-#[cfg(feature = "cassette")]
-use serde_json::Map;
-use serde_json::{Value, json};
 
 use crate::entries::json_serializable;
 use crate::failure;
@@ -95,9 +92,6 @@ fn words(words: &[String]) -> Vec<&str> {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Keys {
     engine: lunarlight_redact::Keys,
-    /// The pieces a cassette's scrub writes of them.
-    #[cfg(feature = "cassette")]
-    pub(crate) written: Vec<Value>,
 }
 
 impl Keys {
@@ -107,80 +101,61 @@ impl Keys {
     }
 }
 
-/// The keys `engine`, `before` and what `piece` adds to them, which a scrub
-/// writes as the pieces of `before` and `piece`.
-#[cfg(feature = "cassette")]
-fn grown(before: &Keys, engine: lunarlight_redact::Keys, piece: &Value) -> Keys {
-    Keys {
-        engine,
-        written: before.written.iter().chain([piece]).cloned().collect(),
-    }
-}
-
-/// The keys `engine`: a build with no scrub writes no piece of them.
-#[cfg(not(feature = "cassette"))]
-const fn grown(_: &Keys, engine: lunarlight_redact::Keys, _: &Value) -> Keys {
-    Keys { engine }
-}
-
 #[php_impl]
 impl Keys {
     /// No keys, for a set of one's own.
     pub fn none() -> Self {
         Self {
             engine: lunarlight_redact::Keys::none(),
-            #[cfg(feature = "cassette")]
-            written: Vec::new(),
         }
     }
 
     /// The keys whose value is a credential.
     pub fn credentials() -> Self {
-        let keys = lunarlight_redact::Keys::credentials();
-        grown(&Self::none(), keys, &json!({ "set": "credentials" }))
+        Self {
+            engine: lunarlight_redact::Keys::credentials(),
+        }
     }
 
     /// The keys whose value is private content rather than a credential.
     pub fn private_content() -> Self {
-        let keys = lunarlight_redact::Keys::private_content();
-        grown(&Self::none(), keys, &json!({ "set": "private_content" }))
+        Self {
+            engine: lunarlight_redact::Keys::private_content(),
+        }
     }
 
     /// The keys that name a credential in an application's configuration.
     pub fn settings() -> Self {
-        let keys = lunarlight_redact::Keys::settings();
-        grown(&Self::none(), keys, &json!({ "set": "settings" }))
+        Self {
+            engine: lunarlight_redact::Keys::settings(),
+        }
     }
 
     /// These keys, and each of `names`.
     pub fn named(&self, names: &[String]) -> Self {
-        let keys = self.engine.clone().named(&words(names));
-        grown(self, keys, &json!({ "named": names }))
+        Self {
+            engine: self.engine.clone().named(&words(names)),
+        }
     }
 
     /// These keys, and every key that has one of `words` anywhere in it.
     pub fn holding(&self, words: &[String]) -> Self {
-        let keys = self.engine.clone().holding(&self::words(words));
-        grown(self, keys, &json!({ "holding": words }))
+        Self {
+            engine: self.engine.clone().holding(&self::words(words)),
+        }
     }
 
     /// These keys, and every key that ends with one of `endings`.
     pub fn ending(&self, endings: &[String]) -> Self {
-        let keys = self.engine.clone().ending(&words(endings));
-        grown(self, keys, &json!({ "ending": endings }))
+        Self {
+            engine: self.engine.clone().ending(&words(endings)),
+        }
     }
 
     /// These keys and the `others`.
     pub fn and(&self, others: &Keys) -> Self {
         Self {
             engine: self.engine.clone().and(others.engine.clone()),
-            #[cfg(feature = "cassette")]
-            written: self
-                .written
-                .iter()
-                .chain(&others.written)
-                .cloned()
-                .collect(),
         }
     }
 
@@ -198,9 +173,6 @@ impl Keys {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Shape {
     engine: lunarlight_redact::Shape,
-    /// The shape as a cassette's scrub writes it.
-    #[cfg(feature = "cassette")]
-    pub(crate) written: Value,
 }
 
 impl Shape {
@@ -244,22 +216,7 @@ impl Shape {
             Some(sum) => shape.checked_by(sum),
             None => shape,
         };
-        #[cfg(feature = "cassette")]
-        let written = {
-            let proof = (!proofs.is_empty()).then(|| json!(proofs));
-            let given = [("proof", proof), ("checksum", checksum.map(Value::from))];
-            let given = given
-                .into_iter()
-                .filter_map(|(field, value)| Some((field.to_owned(), value?)));
-            let rule = [("name", name), ("pattern", pattern)]
-                .map(|(field, value)| (field.to_owned(), json!(value)));
-            Value::Object(Map::from_iter(rule.into_iter().chain(given)))
-        };
-        Ok(Self {
-            engine,
-            #[cfg(feature = "cassette")]
-            written,
-        })
+        Ok(Self { engine })
     }
 
     /// The shape `name`: the segment of a URL's path that follows `prefix`,
@@ -272,11 +229,7 @@ impl Shape {
     /// a character past ASCII, or is too long to read as a pattern is.
     pub fn segment_after(name: &str, prefix: &str) -> Result<Self, PhpException> {
         let engine = lunarlight_redact::Shape::segment_after(name, prefix).map_err(invalid)?;
-        Ok(Self {
-            engine,
-            #[cfg(feature = "cassette")]
-            written: json!({ "name": name, "after": prefix }),
-        })
+        Ok(Self { engine })
     }
 
     /// The shapes that ship, for a list that adds to them or leaves some out.
@@ -287,15 +240,7 @@ impl Shape {
     /// hidden, because a shape left out in silence is a leak.
     pub fn standard() -> Result<Vec<Self>, PhpException> {
         let shapes = lunarlight_redact::Shape::standard().map_err(invalid)?;
-        // A scrub names a shape that ships by its place among them.
-        #[cfg(feature = "cassette")]
-        let made = |(standard, engine): (usize, lunarlight_redact::Shape)| Self {
-            engine,
-            written: json!({ "standard": standard }),
-        };
-        #[cfg(not(feature = "cassette"))]
-        let made = |(_, engine): (usize, lunarlight_redact::Shape)| Self { engine };
-        Ok(shapes.into_iter().enumerate().map(made).collect())
+        Ok(shapes.into_iter().map(|engine| Self { engine }).collect())
     }
 
     /// What a report calls it.
@@ -337,14 +282,13 @@ fn unknown_checksum(name: &str) -> PhpException {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(implements(ce = ce::countable, stub = "\\Countable"))]
 #[php(implements(ce = json_serializable, stub = "\\JsonSerializable"))]
-#[derive(Default)]
 pub struct Report(lunarlight_redact::Report);
 
 #[php_impl]
 impl Report {
     /// An empty report.
     pub fn __construct() -> Self {
-        Self::default()
+        Self(lunarlight_redact::Report::default())
     }
 
     /// How often the rule named `rule` fired, or how many markers were

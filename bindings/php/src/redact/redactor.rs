@@ -36,7 +36,7 @@ impl Redactor {
 
     /// `text` without what the rules match.
     pub(super) fn written(&self, text: &[u8]) -> Vec<u8> {
-        redacted(&self.engine, text, &mut Report::default())
+        redacted(&self.engine, text, &mut Report::__construct())
     }
 }
 
@@ -73,7 +73,7 @@ impl Redactor {
     /// `text` without what the rules match, adding what fired to `report`.
     #[php(sensitive(text))]
     pub fn text(&self, text: BinarySlice<u8>, report: Option<&mut Report>) -> Binary<u8> {
-        let mut fired = Report::default();
+        let mut fired = Report::__construct();
         let redacted = redacted(&self.engine, text.into(), &mut fired);
         if let Some(report) = report {
             report.0.add_all(&fired.0);
@@ -124,7 +124,7 @@ impl Redactor {
     /// own functions.
     #[php(sensitive(value))]
     pub fn value(&self, value: &Zval, report: Option<&mut Report>) -> Result<Zval, PhpException> {
-        let mut fired = Report::default();
+        let mut fired = Report::__construct();
         let redacted =
             value::Walk::new(&self.engine, &self.marker, &mut fired).redacted(value, 0)?;
         if let Some(report) = report {
@@ -157,7 +157,7 @@ impl Redactor {
                 "a stream reads lines of 0 bytes or more whole, and {longestLine} is fewer"
             ))
         })?;
-        let report = ZendClassObject::new(Report::default()).into_zval(false)?;
+        let report = ZendClassObject::new(Report::__construct()).into_zval(false)?;
         Ok(Stream {
             engine: self.engine.stream().longest_line(longest),
             report,
