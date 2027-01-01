@@ -122,6 +122,9 @@ mod tests {
     #[test]
     fn javascript_milliseconds_are_that_instant_to_the_millisecond() {
         assert_eq!(from_milliseconds(0.0), Timestamp::UNIX_EPOCH);
+        // A zero with a minus in front is that instant too, and not the
+        // earliest there is.
+        assert_eq!(from_milliseconds(-0.0), Timestamp::UNIX_EPOCH);
         for milliseconds in [
             1_i64,
             999,
