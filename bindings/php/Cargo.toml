@@ -38,8 +38,8 @@ lunarlight-csv = { path = "../../crates/lunarlight-csv" }
 lunarlight-egress = { path = "../../crates/lunarlight-egress" }
 lunarlight-egress-tokio = { path = "../../crates/lunarlight-egress-tokio" }
 lunarlight-encoding = { path = "../../crates/lunarlight-encoding" }
+lunarlight-forges = { path = "../../crates/lunarlight-forges" }
 lunarlight-gateway = { path = "../../crates/lunarlight-gateway" }
-lunarlight-gitconfig = { path = "../../crates/lunarlight-gitconfig" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-ical = { path = "../../crates/lunarlight-ical" }
@@ -259,11 +259,11 @@ named = ["dep:lunarlight-named"]
 # metadata, its challenge and its checks of the access tokens it is handed,
 # signed as `crypto` signs and fetched through the caller's own client; and
 # the services that write OAuth their own way, a forge named as
-# `lunarlight-gitconfig` names one.
+# `lunarlight-forges` names one.
 oauth = [
   "dep:lunarlight-oauth",
   "lunarlight-oauth/vendors",
-  "dep:lunarlight-gitconfig",
+  "dep:lunarlight-forges",
   "dep:lunarlight-clock",
   "dep:jiff",
   "crypto",
@@ -397,8 +397,8 @@ lunarlight-csv = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-encoding = { workspace = true, optional = true }
+lunarlight-forges = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
-lunarlight-gitconfig = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-ical = { workspace = true, optional = true }
