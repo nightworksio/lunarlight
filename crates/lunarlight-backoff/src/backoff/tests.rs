@@ -8,7 +8,36 @@ fn a_wait_doubles_up_to_the_longest() {
     assert_eq!(waits, [2, 4, 5, 5].map(Duration::from_secs));
     assert_eq!(STEADY.wait(u32::MAX, Some(0)), Duration::from_secs(5));
     let doubling_past_any_duration = Backoff::new(Duration::MAX, Duration::MAX);
-    assert_eq!(doubling_past_any_duration.wait(1, None), Duration::MAX);
+    // The longest wait is the most milliseconds there are.
+    assert_eq!(
+        doubling_past_any_duration.wait(1, None),
+        Duration::from_millis(u64::MAX)
+    );
+}
+
+#[test]
+fn a_wait_is_whole_milliseconds_and_at_least_one_where_it_is_any() {
+    let wait = |first: Duration, jitter: bool, failures: u32, draw: Option<u16>| {
+        let backoff = Backoff {
+            first,
+            longest: Duration::from_secs(1),
+            jitter,
+        };
+        backoff.wait(failures, draw).as_micros()
+    };
+    // It is doubled as it was given, and then rounded down.
+    let fraction = Duration::from_micros(1_600);
+    assert_eq!(wait(fraction, false, 0, None), 1_000);
+    assert_eq!(wait(fraction, false, 1, None), 3_000);
+    assert_eq!(wait(fraction, true, 2, Some(0)), 3_000);
+    // Rounding never makes a wait none at all.
+    for jitter in [false, true] {
+        for draw in [None, Some(0), Some(u16::MAX)] {
+            assert_eq!(wait(Duration::from_nanos(1), jitter, 0, draw), 1_000);
+            assert_eq!(wait(Duration::from_millis(1), jitter, 0, draw), 1_000);
+            assert_eq!(wait(Duration::ZERO, jitter, 5, draw), 0);
+        }
+    }
 }
 
 #[test]
