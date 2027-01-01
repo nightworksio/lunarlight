@@ -79,6 +79,29 @@ loaded only where its class is named.
   as the request's attribute of that name, and answers every other request
   the same empty 401.
 
+`VerifyWebhook` is told what to do with a delivery that comes again, and is
+not made without:
+
+```php
+use Lunarlight\Webhook\Psr\Replays;
+use Lunarlight\Webhook\Psr\VerifyWebhook;
+use Lunarlight\Webhook\Vendor;
+use Lunarlight\Webhook\Verifier;
+
+$verifier = new Verifier(Vendor::GitHub, $secret);
+$webhook = new VerifyWebhook($verifier, $responses, $streams, Replays::refused($seen));
+```
+
+- `Replays::refused($seen)` remembers each delivery in your store, a
+  `Lunarlight\Webhook\Seen`, for a week or the seconds you give, and refuses
+  it the second time. Where the handler throws or answers a 5xx, the delivery
+  is forgotten, so its sender's next attempt is handled.
+- `Replays::accepted()` has each handled as often as it comes. It is for a
+  vendor that presents a token and signs nothing, whose deliveries cannot be
+  told apart, and for a handler that does no harm twice.
+- A body past `mostBodyBytes`, 1 MiB where you give none, is answered `413`
+  and not read whole.
+
 The adapters' tests run with the extension loaded and the frameworks the
 package's `composer.lock` names.
 
