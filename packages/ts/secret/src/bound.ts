@@ -35,7 +35,7 @@ import {
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { keptAsAscii } from '@nightworksio/lunarlight-idna';
 import { Address } from '@nightworksio/lunarlight-ip';
-import { KindedError, type Message, type Said } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, type Said, type Says } from '@nightworksio/lunarlight-said';
 
 import * as hostName from './host-name.ts';
 import * as messages from './messages.ts';
