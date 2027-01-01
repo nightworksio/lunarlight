@@ -219,6 +219,11 @@ the timer you handed the request over with. Where your host stops before that
 work is done, call `app.undone()`: write each of its `names()` into your log, and
 run its `telling()`, so that each piece gives back what it took.
 
+Where your platform cuts a request's work as its client goes away, put a
+`Lasting` beside each request before you hand it over. It is handed a future for
+work that is to go on, such as a payment held to an `Idempotency-Key`: wait for
+it, with `waitUntil` where your runtime has one.
+
 A handler, a job and work left may each name a job to run later, a `Wake`. Take
 one off an answer with `Wake::taken` before you send it, and fire its job with
 `App::fire` at its instant. Hand `App::waking_left` what keeps one of left work,
