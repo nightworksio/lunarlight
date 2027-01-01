@@ -168,7 +168,7 @@ impl Said {
     }
 
     /// It as a whole number of a list of them.
-    const fn int(self) -> Option<i64> {
+    fn int(self) -> Option<i64> {
         match self {
             Self::Int(whole) => Some(whole),
             Self::Bool(_) | Self::Double(_) | Self::Text(_) => None,
@@ -176,7 +176,7 @@ impl Said {
     }
 
     /// It as a bool of a list of them.
-    const fn bool(self) -> Option<bool> {
+    fn bool(self) -> Option<bool> {
         match self {
             Self::Bool(flag) => Some(flag),
             Self::Int(_) | Self::Double(_) | Self::Text(_) => None,
@@ -213,12 +213,9 @@ fn said(value: &Zval) -> Option<Said> {
 /// floats. Each half of it is a float exactly, so the sum of them is
 /// rounded once, to the float nearest the number.
 fn double(whole: i64) -> f64 {
-    let [a, b, c, d, e, f, g, h] = whole.to_le_bytes();
-    let (low, high) = (
-        u32::from_le_bytes([a, b, c, d]),
-        i32::from_le_bytes([e, f, g, h]),
-    );
-    f64::from(high) * 4_294_967_296.0 + f64::from(low)
+    let [low @ .., _, _, _, _] = whole.to_le_bytes();
+    let [_, _, _, _, high @ ..] = whole.to_le_bytes();
+    f64::from(i32::from_le_bytes(high)) * 4_294_967_296.0 + f64::from(u32::from_le_bytes(low))
 }
 
 /// The headers of `given`, `(name, value)` each: each entry `$name =>
@@ -502,9 +499,7 @@ impl lunarlight_rand::Random for Drawn {
         let mut held = self.held();
         let taken = held
             .get(..bytes.len())
-            .ok_or_else(|| RandomError::Unavailable {
-                detail: "the randomizer drew too few bytes".to_owned(),
-            })?;
+            .ok_or_else(|| RandomError::unavailable("the randomizer drew too few bytes"))?;
         bytes.copy_from_slice(taken);
         let rest = held.split_off(bytes.len());
         *held = rest;

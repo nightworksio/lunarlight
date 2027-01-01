@@ -397,7 +397,7 @@ pub(super) fn settle(
     answer: &Answer,
 ) -> Result<usize, PhpException> {
     let answered = answer.0.read()?;
-    held.settled(export.get_records(), &answered)
+    held.settled(export.engine.records(), &answered)
         .map_err(ExportError::thrown)
 }
 
