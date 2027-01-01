@@ -57,14 +57,18 @@ What is here:
 - `media`: the media types documents are served as.
 
 Of RFC 9421's signatures, an inbox checks the first a delivery's
-`Signature-Input` names, which names its key in `keyid` and says when it
-was made in `created`. What an inbox demands is named as the draft names
-it, and each name stands for what RFC 9421 calls it: `(request-target)`
-for `@method` and `@target-uri`, or `@path` and, where the target has a
-query, `@query`; `host` for `@target-uri` or `@authority`; `date` and
-`(created)` for `created`; `(expires)` for `expires`; and any other
-name for the field it names. A body is covered by `Content-Digest`, or
-by a `Digest` the signature covers in its place.
+`Signature-Input` names, which names its key in `keyid` and says when it was
+made in `created`.
+
+What an inbox demands is named as the draft names it, and each name stands
+for what RFC 9421 calls it: `(request-target)` for `@method` and
+`@target-uri`, or `@path` and, where the target has a query, `@query`;
+`host` for `@target-uri` or `@authority`; `date` and `(created)` for
+`created`; `(expires)` for `expires`; and any other name for the field it
+names.
+
+A body is covered by `Content-Digest`, or by a `Digest` the signature covers
+in its place.
 
 An inbox checks a delivery in two steps, so that a delivery that fails
 what can be seen of it costs no fetch:
