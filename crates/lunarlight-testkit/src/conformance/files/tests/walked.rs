@@ -91,7 +91,7 @@ impl Astray {
             Stray::WalksPastItsBound => walk.at_most(usize::MAX),
             Stray::TakesAFileFewer => walk.at_most(walk.most().saturating_sub(1)),
             Stray::GoesIntoWhatIsNamed => walk.passing_over(&[]),
-            Stray::GoesIntoWhatARulePassesOver => Walk::deep()
+            Stray::GoesIntoWhatARulePassesOver if walk.is_deep() => Walk::deep()
                 .within_depth(walk.depth())
                 .at_most(walk.most())
                 .by(walk.page())
