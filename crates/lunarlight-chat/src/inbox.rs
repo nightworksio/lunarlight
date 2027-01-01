@@ -30,6 +30,7 @@ use crate::error::{Error, Kind};
 pub(crate) use crate::members::number;
 use crate::vendor::Vendor;
 
+mod at_once;
 mod callback;
 mod discord;
 mod joined;
@@ -837,7 +838,8 @@ impl Inbox {
     /// The body the delivery that `read` was read from is answered with at
     /// once, with `200 OK`, before its answer is worked: Discord's pong, or
     /// its word that the app is working, seen as `seen` says; an empty
-    /// body for Slack, which shows nothing; `{}` for a Matrix transaction
+    /// body for Slack, which shows nothing, where an answer to a slash command
+    /// may be said [`at_once`](Self::at_once); `{}` for a Matrix transaction
     /// and a Teams activity; and for a press of a Teams card's button,
     /// `said`, as Teams shows the presser a message at once.
     ///

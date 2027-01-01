@@ -74,7 +74,9 @@
 //!   token checked by
 //!   [`Inbox::check_token`] with the keys [`Inbox::endorsed`] keeps.
 //!   [`Inbox::acknowledgement`] is what it is answered with at once, and
-//!   [`Target::answer`] writes the answer its [`Reply`] goes through.
+//!   [`Target::answer`] writes the answer its [`Reply`] goes through; an
+//!   answer to a Slack slash command or a press in Teams may be said in the
+//!   response itself ([`Inbox::at_once`]).
 //!
 //! Beside those, each vendor's own ways are written as its pages give
 //! them:

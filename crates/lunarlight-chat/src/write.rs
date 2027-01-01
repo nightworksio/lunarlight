@@ -18,7 +18,7 @@ use crate::thread::{Head, Text};
 use crate::vendor::Vendor;
 
 /// The content type of an Adaptive Card attachment.
-const CARD: &str = "application/vnd.microsoft.card.adaptive";
+pub(crate) const CARD: &str = "application/vnd.microsoft.card.adaptive";
 /// The schema an Adaptive Card names.
 const CARD_SCHEMA: &str = "http://adaptivecards.io/schemas/adaptive-card.json";
 /// The Adaptive Card version a card names: the lowest that holds a
@@ -592,6 +592,21 @@ pub(crate) fn card<'a>(
     entities: Vec<New<'a>>,
     version: &'a str,
 ) -> New<'a> {
+    New::Object(vec![
+        ("contentType", New::String(CARD)),
+        ("contentUrl", New::Null),
+        ("content", bare_card(body, actions, entities, version)),
+    ])
+}
+
+/// The Adaptive Card itself, as [`card`] attaches it, for what takes one
+/// that is attached to nothing: the answer to a press.
+pub(crate) fn bare_card<'a>(
+    body: Vec<New<'a>>,
+    actions: Option<New<'a>>,
+    entities: Vec<New<'a>>,
+    version: &'a str,
+) -> New<'a> {
     let mut card = vec![
         ("$schema", New::String(CARD_SCHEMA)),
         ("type", New::String("AdaptiveCard")),
@@ -607,11 +622,7 @@ pub(crate) fn card<'a>(
             New::Object(vec![("entities", New::Array(entities))]),
         ));
     }
-    New::Object(vec![
-        ("contentType", New::String(CARD)),
-        ("contentUrl", New::Null),
-        ("content", New::Object(card)),
-    ])
+    New::Object(card)
 }
 
 /// A Matrix message: its plain body and its HTML, the first's ending with
