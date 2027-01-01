@@ -102,12 +102,16 @@ pub enum Reason {
     /// A delivery's signature is not the key's.
     #[php(value = "forged")]
     Forged,
+    /// A delivery's signature names no key, so no key can be fetched to
+    /// check it.
+    #[php(value = "keyless")]
+    Keyless,
     /// An activity names another actor than the owner of the key that
     /// signed it, or has its own id on another origin than that actor.
     #[php(value = "impersonated")]
     Impersonated,
-    /// A delivery's signature is refused by the draft it is written by, or
-    /// could not be made or checked, as `kind()` names it.
+    /// A delivery's signature is refused by RFC 9421 or the draft it is
+    /// written by, or could not be made or checked, as `kind()` names it.
     #[php(value = "signature")]
     Signature,
     /// A `WebFinger` resource is neither an account nor a URL that is read.

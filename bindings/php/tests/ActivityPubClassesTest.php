@@ -78,10 +78,10 @@ final class ActivityPubClassesTest extends TestCase
         self::assertSame(
             [
                 $crate['LIMITS']['bytes'], $crate['LIMITS']['depth'], $crate['MOST_ANSWER_BYTES'],
-                $crate['MOST_COUNT'], $crate['MOST_DIGEST'], $crate['MOST_RESOURCE'],
+                $crate['LABEL'], $crate['MOST_COUNT'], $crate['MOST_DIGEST'], $crate['MOST_RESOURCE'],
             ],
             [
-                Limits::MOST_BYTES, Limits::MOST_DEPTH, Outbox::MOST_ANSWER_BYTES, Usage::MOST_COUNT,
+                Limits::MOST_BYTES, Limits::MOST_DEPTH, Outbox::MOST_ANSWER_BYTES, Outbox::LABEL, Usage::MOST_COUNT,
                 Inbox::MOST_DIGEST, Resource::MOST_BYTES,
             ],
         );
@@ -90,8 +90,8 @@ final class ActivityPubClassesTest extends TestCase
                 'too_large', 'too_deep', 'not_json', 'repeated', 'not_object', 'context', 'missing', 'shape',
                 'bad_id', 'misnamed', 'not_actor', 'no_key', 'bad_key', 'unconfirmed', 'no_inbox',
                 'not_activity_json', 'status', 'misdirected', 'algorithm', 'digest_mismatch', 'digest_unknown',
-                'digest_too_long', 'digest_malformed', 'forged', 'impersonated', 'signature', 'bad_resource',
-                'no_actor', 'no_schema',
+                'digest_too_long', 'digest_malformed', 'forged', 'keyless', 'impersonated', 'signature',
+                'bad_resource', 'no_actor', 'no_schema',
             ],
             array_column(Reason::cases(), 'value'),
         );
@@ -237,6 +237,20 @@ final class ActivityPubClassesTest extends TestCase
             ['https://social.example/keys/1', Federated::ACTOR, false],
             [$confirmed->keyId, $confirmed->actor, $confirmed->isKept()],
         );
+    }
+
+    public function testADeliverySignedByRfc9421IsReadByItAndVerifiedAsItsSenders(): void
+    {
+        $request = Outbox::delivery(Federated::INBOX, Federated::FOLLOW, new Ids(), 'app/1.0');
+        $request = Outbox::signMessage($request, Federated::KEY_ID, Federated::key());
+        $headers = Federated::received($request);
+        $signed = (new Inbox('inbox.example'))->check('POST', '/inbox', $headers, $request->payload()->expose());
+        $owner = Key::read(Federated::actor(), $signed->keyId);
+        self::assertInstanceOf(Owned::class, $owner);
+        self::assertSame(Federated::ACTOR, $signed->verify($owner)->actor);
+        $names = array_map(static fn(array $pair): string => strtolower($pair[0]), $request->headers()->pairs());
+        self::assertContains('signature-input', $names);
+        self::assertNotContains('date', $names);
     }
 
     public function testADeliverySignedByItsSenderIsVerifiedAsItsAndNamedTheSameEachTime(): void
@@ -560,6 +574,17 @@ final class ActivityPubClassesTest extends TestCase
             'a clock that is none, signing' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => Outbox::sign(Federated::delivered(), Federated::KEY_ID, Federated::key(), 'now'),
+                TypeError::class,
+                $clock,
+            ],
+            'a clock that is none, signing a message' => [
+                static fn(): mixed => Outbox::signMessage(
+                    Federated::delivered(),
+                    Federated::KEY_ID,
+                    Federated::key(),
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    'now',
+                ),
                 TypeError::class,
                 $clock,
             ],
