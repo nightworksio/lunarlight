@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-account-by-its-id",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "account_by_id": 7
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 7, \"username\": \"ana\", \"name\": \"Ana Vidal\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 7,
+        "login": "ana",
+        "name": "Ana Vidal"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/users/7",
+          "body": null
+        }
+      ]
+    }
+  }
+}

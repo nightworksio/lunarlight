@@ -39,7 +39,11 @@
 //!   `YYYY-MM-DD`, or `null`.
 //! - `identity` `{}`, written `{ "id", "login", "name", "email" }`, `name`
 //!   and `email` each `null` where the account has none that is read;
-//!   `login` `{}`, written `{ "id", "login", "name" }`.
+//!   `login` `{}`, written `{ "id", "login", "name" }`; `account`: a
+//!   login, and `account_by_id`: a number, each written as `login` writes
+//!   one, or `null`.
+//! - `token_scopes` `{}`, written as the scopes told, or `null` where none
+//!   are.
 //! - `own_access` `{}` finds a level's name; `permission`: a login, and
 //!   `member_access`: an account's id, each written `{ "level", "said" }`;
 //!   `user_id`: a login, finding its id.
@@ -70,7 +74,7 @@ use lunarlight_forge::{
     AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, GranularScope,
     Hook, HookConfig, HookEvent, Identity, Integration, Login, Membership, NamespaceKind, NewHook,
     OwnedRepository, Owner, Permission, Repository, RepositoryOrder, RepositoryProperties,
-    SelectedActions, Team, TokenInfo, Validators, Variable, WorkflowPermissions,
+    SelectedActions, Team, TokenInfo, TokenScopes, Validators, Variable, WorkflowPermissions,
 };
 use lunarlight_secret::Secret;
 use serde::Deserialize;
@@ -262,6 +266,11 @@ fn hooks_and_access(
             "token_self" => got(api.token_self()?, token),
             "identity" => made(api.identity(), identity),
             "login" => made(api.login(), login),
+            "account" => got(api.account(&input::<String>(name, value))?, login),
+            "account_by_id" => got(api.account_by_id(input(name, value))?, login),
+            "token_scopes" => made(api.token_scopes()?, |found: &TokenScopes| {
+                json!(found.told())
+            }),
             "own_access" => got(repository.own_access(), |level: &AccessLevel| {
                 json!(level.name())
             }),

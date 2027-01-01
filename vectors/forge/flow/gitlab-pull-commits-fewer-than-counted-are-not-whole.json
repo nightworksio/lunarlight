@@ -1,0 +1,58 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-pull-commits-fewer-than-counted-are-not-whole",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pull_commits": 5
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Total",
+            "2"
+          ]
+        ],
+        "body": "[{\"id\": \"aaa\", \"message\": \"m\", \"author_name\": \"Ada\", \"author_email\": \"ada@example.com\", \"authored_date\": \"2026-01-01T00:00:00Z\", \"committer_name\": \"Bob\", \"committer_email\": \"bob@example.com\", \"committed_date\": \"2026-01-01T00:00:00Z\", \"parent_ids\": [], \"web_url\": \"https://x.example/aaa\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "sha": "aaa",
+            "message": "m",
+            "author": {
+              "name": "Ada",
+              "email": "ada@example.com",
+              "at": "2026-01-01T00:00:00Z"
+            },
+            "committer": {
+              "name": "Bob",
+              "email": "bob@example.com",
+              "at": "2026-01-01T00:00:00Z"
+            },
+            "login": null,
+            "parents": [],
+            "url": "https://x.example/aaa",
+            "author_account": null,
+            "committer_account": null
+          }
+        ],
+        "whole": false,
+        "total": 2
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5/commits?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-token-scopes-of-an-access-token",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_scopes": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"ci\", \"scopes\": [\"read_api\", \"read_user\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "read_api",
+        "read_user"
+      ],
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/personal_access_tokens/self",
+          "body": null
+        }
+      ]
+    }
+  }
+}

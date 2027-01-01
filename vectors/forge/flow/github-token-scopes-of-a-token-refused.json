@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "flow/github-token-scopes-of-a-token-refused",
+  "input": {
+    "forge": "github",
+    "call": {
+      "token_scopes": {}
+    },
+    "answers": [
+      {
+        "status": 401,
+        "headers": [],
+        "body": "{\"message\": \"Bad credentials\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unauthorized",
+    "said": "Bad credentials"
+  }
+}

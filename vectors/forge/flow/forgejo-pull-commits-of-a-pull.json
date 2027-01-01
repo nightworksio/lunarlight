@@ -1,0 +1,72 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-pull-commits-of-a-pull",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "pull_commits": 5
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Total-Count",
+            "1"
+          ]
+        ],
+        "body": "[{\"sha\": \"aaa\", \"html_url\": \"https://x.example/aaa\", \"commit\": {\"message\": \"m\", \"author\": {\"name\": \"Ada\", \"email\": \"ada@example.com\", \"date\": \"2026-01-01T00:00:00Z\"}, \"committer\": {\"name\": \"GitHub\", \"email\": \"noreply@github.com\", \"date\": \"2026-01-01T00:00:00Z\"}}, \"author\": {\"login\": \"ada\", \"id\": 3}, \"committer\": null, \"parents\": []}]"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "sha": "aaa",
+            "message": "m",
+            "author": {
+              "name": "Ada",
+              "email": "ada@example.com",
+              "at": "2026-01-01T00:00:00Z"
+            },
+            "committer": {
+              "name": "GitHub",
+              "email": "noreply@github.com",
+              "at": "2026-01-01T00:00:00Z"
+            },
+            "login": "ada",
+            "parents": [],
+            "url": "https://x.example/aaa",
+            "author_account": {
+              "login": "ada",
+              "bot": false,
+              "id": 3
+            },
+            "committer_account": null
+          }
+        ],
+        "whole": true,
+        "total": 1
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/pulls/5/commits?limit=50&verification=false&files=false",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/pulls/5/commits?limit=50&verification=false&files=false&page=2",
+          "body": null
+        }
+      ]
+    }
+  }
+}

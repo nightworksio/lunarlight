@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-token-scopes-are-unsupported",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "token_scopes": {}
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

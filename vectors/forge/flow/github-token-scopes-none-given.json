@@ -1,0 +1,34 @@
+{
+  "component": "forge",
+  "case": "flow/github-token-scopes-none-given",
+  "input": {
+    "forge": "github",
+    "call": {
+      "token_scopes": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-OAuth-Scopes",
+            ""
+          ]
+        ],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user",
+          "body": null
+        }
+      ]
+    }
+  }
+}

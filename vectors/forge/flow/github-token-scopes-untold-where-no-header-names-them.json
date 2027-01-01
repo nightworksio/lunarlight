@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "flow/github-token-scopes-untold-where-no-header-names-them",
+  "input": {
+    "forge": "github",
+    "call": {
+      "token_scopes": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user",
+          "body": null
+        }
+      ]
+    }
+  }
+}
