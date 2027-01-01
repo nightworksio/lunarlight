@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use lunarlight_arch::table::{CARRIERS, Layer, SPEC, TABLE, WITHOUT_TABLES};
+use lunarlight_arch::table::{CARRIERS, Layer, REPEATS_NONE, SPEC, TABLE, TWINS, WITHOUT_TABLES};
 use lunarlight_arch::{
     Workspace, graph, manifests, readmes, runners, scratch, shape, source, spec, strays, twice,
     twins, umbrella, vectors, versions, workspace,
@@ -39,6 +39,12 @@ const PHP: &str = "bindings/php";
 /// the list cannot grow by itself, and a sentence here that no rule finds
 /// fails too, so it is taken out by the change that mends it.
 const OPEN: &[&str] = &[];
+
+/// The twins that are let off reading a constant, as the table lists them.
+const EXEMPT: twins::Exempt<'_> = twins::Exempt {
+    without: WITHOUT_TABLES,
+    repeats_none: REPEATS_NONE,
+};
 
 /// Fails with every sentence on a line of its own, so one run names every
 /// place a rule is broken. A sentence of [`OPEN`] is passed over.
@@ -112,8 +118,7 @@ fn every_open_finding_is_still_found() {
     found.extend(readmes::findings(&TABLE, &workspace).expect("every README can be read"));
     found.extend(runners::check(&TABLE, &workspace.root).expect("the runners can be read"));
     found.extend(
-        twins::check(&TABLE, SPEC.languages, WITHOUT_TABLES, &workspace.root)
-            .expect("the packages can be read"),
+        twins::check(&TABLE, TWINS, EXEMPT, &workspace.root).expect("the packages can be read"),
     );
     found.extend(
         umbrella::findings(&TABLE, &workspace, &CARRIERS).expect("every library can be read"),
@@ -333,10 +338,9 @@ fn every_vector_runner_reads_its_whole_directory() {
 /// its constants into `tables.json`, where a test of the package reads
 /// them, and a crate listed as declaring none declares none.
 #[test]
-fn every_crate_with_a_twin_writes_its_tables() {
-    let broken = twins::check(&TABLE, SPEC.languages, WITHOUT_TABLES, &root())
-        .expect("the packages can be read");
-    held("a twin has no tables of its crate to read", &broken);
+fn every_twin_reads_the_tables_its_crate_writes() {
+    let broken = twins::check(&TABLE, TWINS, EXEMPT, &root()).expect("the packages can be read");
+    held("a twin reads no tables of its crate", &broken);
 }
 
 /// Every crate that is taken has a README, which is its crate doc as

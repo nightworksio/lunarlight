@@ -1,17 +1,15 @@
 use super::*;
 
-const TS: Language = Language {
-    word: "TS",
-    column: "TypeScript",
+const TS: Packages = Packages {
     directory: "packages/ts",
     manifest: "package.json",
+    extension: "ts",
 };
 
-const GO: Language = Language {
-    word: "Go",
-    column: "Go",
+const GO: Packages = Packages {
     directory: "packages/go",
     manifest: "doc.go",
+    extension: "go",
 };
 
 /// Where the list of components without constants is written, in these
@@ -47,8 +45,25 @@ impl Scratch {
     /// [`check_by`] of this directory, with `without` as the components
     /// listed as having no constants.
     fn check(&self, without: &[&str]) -> Result<Vec<String>, String> {
-        check_by("lunarlight-", LIST, &[TS, GO], without, &self.0)
-            .map_err(|error| error.to_string())
+        self.exempt(without, &[])
+    }
+
+    /// The same, with `repeats_none` as the packages listed as repeating no
+    /// constant too.
+    fn exempt(&self, without: &[&str], repeats_none: &[&str]) -> Result<Vec<String>, String> {
+        let exempt = Exempt {
+            without,
+            repeats_none,
+        };
+        check_by("lunarlight-", LIST, &[TS, GO], exempt, &self.0).map_err(|error| error.to_string())
+    }
+
+    /// A test of the package in TypeScript that reads its crate's tables.
+    fn reads(&self, component: &str) {
+        self.write(
+            &format!("packages/ts/{component}/test/tables.test.ts"),
+            format!("const crate = tables('{component}');\n").as_bytes(),
+        );
     }
 }
 
@@ -103,6 +118,7 @@ fn a_twin_whose_crate_writes_its_tables_breaks_nothing() {
     let scratch = Scratch::new("kept");
     scratch.twin("pace", "pub const TRIES: usize = 8;\n");
     scratch.write("crates/lunarlight-pace/tables.json", b"{}\n");
+    scratch.reads("pace");
     // A package no crate is named as has no crate to read.
     scratch.write("packages/ts/tools/package.json", b"{}");
     // A crate with no package in another language has no twin.
@@ -131,6 +147,7 @@ fn a_twin_whose_crate_has_no_tables_is_named() {
     scratch.write("crates/lunarlight-pace/tables.json/README.md", b"");
     scratch.twin("lines", "");
     scratch.write("crates/lunarlight-lines/tables.json", b"{}\n");
+    scratch.reads("lines");
     assert_eq!(
         scratch.check(&[]),
         Ok(vec![
@@ -163,6 +180,58 @@ fn a_package_of_any_language_is_a_twin_and_a_component_is_named_once() {
             "crates/lunarlight-locale/tables.json is missing, and packages/go/locale is the crate's twin;"
         ),
         "{found:?}"
+    );
+}
+
+/// A twin is held to read its crate's tables in each language it has a
+/// package in, wherever that language keeps its tests.
+#[test]
+fn a_package_whose_tests_read_no_tables_is_named() {
+    let scratch = Scratch::new("unheld");
+    scratch.twin("pace", "");
+    scratch.write("packages/go/pace/doc.go", b"package pace\n");
+    scratch.write("crates/lunarlight-pace/tables.json", b"{}\n");
+    let owed = |language: &str| {
+        format!(
+            "packages/{language}/pace has no test that reads crates/lunarlight-pace/tables.json; read the constants it repeats there, with its language's `tables`, or name `packages/{language}/pace` in the list of arch/table.rs where it repeats none"
+        )
+    };
+    assert_eq!(scratch.check(&[]), Ok(vec![owed("ts"), owed("go")]));
+
+    scratch.write(
+        "packages/go/all_test.go",
+        b"a := vectors.Tables(t, \"pace\")[\"A\"]\n",
+    );
+    assert_eq!(scratch.check(&[]), Ok(vec![owed("ts")]));
+    for other in [
+        (
+            "test/a.test.ts",
+            "tables('pac');\ntables(pace);\nvariables('pace');\n",
+        ),
+        ("test/b.js", "tables('pace');\n"),
+        ("node_modules/c.ts", "tables('pace');\n"),
+        ("test/d.ts", "tables('pace'"),
+    ] {
+        scratch.write(&format!("packages/ts/pace/{}", other.0), other.1.as_bytes());
+    }
+    assert_eq!(scratch.check(&[]), Ok(vec![owed("ts")]));
+    assert_eq!(scratch.exempt(&[], &["packages/ts/pace"]), Ok(Vec::new()));
+    scratch.reads("pace");
+    assert_eq!(scratch.check(&[]), Ok(Vec::new()));
+}
+
+#[test]
+fn a_package_listed_as_repeating_nothing_is_one_and_reads_nothing() {
+    let scratch = Scratch::new("repeats");
+    scratch.twin("pace", "");
+    scratch.write("crates/lunarlight-pace/tables.json", b"{}\n");
+    scratch.reads("pace");
+    assert_eq!(
+        scratch.exempt(&[], &["packages/ts/pace", "packages/go/pace"]),
+        Ok(vec![
+            "arch/table.rs lists `packages/ts/pace` as repeating no constant of its crate, and a test reads crates/lunarlight-pace/tables.json for it; take it off the list".to_owned(),
+            "arch/table.rs lists `packages/go/pace` as repeating no constant of its crate, and there is no such package of a crate; take it off the list".to_owned(),
+        ])
     );
 }
 
@@ -199,6 +268,7 @@ fn a_listed_twin_whose_crate_has_its_tables_is_named() {
     let scratch = Scratch::new("written");
     scratch.twin("clock", "pub const WAIT: u64 = 1;\n");
     scratch.write("crates/lunarlight-clock/tables.json", b"{}\n");
+    scratch.reads("clock");
     assert_eq!(
         scratch.check(&["clock"]),
         Ok(vec![
@@ -253,11 +323,14 @@ fn the_table_is_read_for_its_prefix_and_its_file() {
     scratch.twin("pace", "");
     scratch.twin("clock", "pub const WAIT: u64 = 1;\n");
     let table = &crate::table::TABLE;
-    let through_table =
-        check(table, &[TS], &["clock"], &scratch.0).expect("the directories are read");
+    let exempt = Exempt {
+        without: &["clock"],
+        repeats_none: &[],
+    };
+    let through_table = check(table, &[TS], exempt, &scratch.0).expect("the directories are read");
     assert_eq!(
         through_table,
-        check_by(table.prefix, table.file, &[TS], &["clock"], &scratch.0)
+        check_by(table.prefix, table.file, &[TS], exempt, &scratch.0)
             .expect("the directories are read")
     );
     assert_eq!(through_table.len(), 2, "{through_table:?}");

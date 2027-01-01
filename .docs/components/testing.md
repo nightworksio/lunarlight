@@ -150,8 +150,9 @@ module. Each case is a JSON file of what is given and what is expected.
 - A crate with a package in another language has that file, but the few
   that declare no public constant: `twins` of `lunarlight-arch` names one
   that does not.
-- A test of the TypeScript package reads the file its crate writes:
-  `packages/ts/tools/tables.test.ts` fails where none does.
+- A test of each package, in every language, reads the file its crate
+  writes, unless the package repeats no constant: `twins` names one that
+  does neither, and keeps the list of those that repeat none.
 - [`vectors/ENGINES`](../../vectors/ENGINES) lists the engines held to
   this.
 

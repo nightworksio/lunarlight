@@ -23,10 +23,11 @@
 
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::manifest::{Manifest, within};
-use crate::workspace::{NOT_OURS, ReadError, entries};
+use crate::walk;
+use crate::workspace::ReadError;
 
 /// One place a version is written by hand.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -361,12 +362,8 @@ fn in_source(text: &str) -> Vec<(usize, &str)> {
 ///
 /// When a directory or a file cannot be read.
 pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
-    let mut files = Vec::new();
-    for path in entries(root)? {
-        walk(&path, &mut files)?;
-    }
     let mut read = Vec::new();
-    for path in files {
+    for path in walk::ours(root)? {
         let name = path.file_name().and_then(OsStr::to_str);
         let extension = path.extension().and_then(OsStr::to_str);
         let kind = match (name, extension) {
@@ -472,23 +469,6 @@ enum Kind {
     Swift,
     /// A page, or a manifest kept as text.
     Text,
-}
-
-/// Every file at or under `path` that is the repository's own.
-fn walk(path: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
-    if !path.is_dir() {
-        files.push(path.to_path_buf());
-        return Ok(());
-    }
-    let name = path.file_name().and_then(OsStr::to_str);
-    let hidden = |name: &str| name.starts_with('.') && name != ".docs";
-    if name.is_none_or(|name| hidden(name) || NOT_OURS.contains(&name)) {
-        return Ok(());
-    }
-    for inner in entries(path)? {
-        walk(&inner, files)?;
-    }
-    Ok(())
 }
 
 /// Every place under `root` that states another version than
