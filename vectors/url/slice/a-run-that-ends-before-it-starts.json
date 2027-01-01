@@ -1,0 +1,37 @@
+{
+  "component": "url",
+  "case": "slice/a-run-that-ends-before-it-starts",
+  "input": {
+    "url": "https://user:pass@example.com:8080/a/b?c=d#e",
+    "runs": [
+      {
+        "from": "before_path",
+        "to": "after_host"
+      },
+      {
+        "from": "after_fragment",
+        "to": "before_fragment"
+      },
+      {
+        "from": "after_username",
+        "to": "before_scheme"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "slice": null,
+        "exposed": null
+      },
+      {
+        "slice": null,
+        "exposed": null
+      },
+      {
+        "slice": null,
+        "exposed": null
+      }
+    ]
+  }
+}

@@ -26,6 +26,16 @@
 //!   out of the file for its length. It is answered with the length in
 //!   bytes of the URL's `href`, with `"too_long"` where the text is
 //!   refused for its length, or with `null` where it is refused otherwise.
+//! - `slice/…`: `input` is `{ "url": <text>, "runs": [{ "from": <place or
+//!   null>, "to": <place or null> }, …] }`, a place the name of a
+//!   `Position` in `snake_case`, as `before_host`, and `null` the start or
+//!   the end of the URL. Each run is answered with `{ "slice", "exposed" }`,
+//!   the run of the URL's text as `slice` and as `expose_slice` give it, each
+//!   `null` where it gives none.
+//! - `origin/…`: `input` is `{ "pairs": [[<text>, <text>], …] }`, two URLs
+//!   each, answered with `{ "tuples": [<bool>, <bool>], "same": <bool> }`:
+//!   whether the origin of each is a tuple, and whether the two are the same
+//!   origin.
 //!
 //! `expect` is `{ "ok": [<answer>, …] }`, an answer for each item in turn.
 //! The cases of `wpt/` are the web-platform-tests', written into vectors
@@ -33,8 +43,10 @@
 
 #[cfg(test)]
 mod runner {
+    use std::ops::Bound;
+
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_url::{Error, Url};
+    use lunarlight_url::{Error, Position, Url};
     use serde_json::{Map, Value as Json, json};
 
     /// A part the standard's API writes with its mark, `?` or `#`, where it
@@ -115,6 +127,49 @@ mod runner {
         }
     }
 
+    /// Every place, by the name the vectors give it.
+    const PLACES: [(&str, Position); 16] = [
+        ("before_scheme", Position::BeforeScheme),
+        ("after_scheme", Position::AfterScheme),
+        ("before_username", Position::BeforeUsername),
+        ("after_username", Position::AfterUsername),
+        ("before_password", Position::BeforePassword),
+        ("after_password", Position::AfterPassword),
+        ("before_host", Position::BeforeHost),
+        ("after_host", Position::AfterHost),
+        ("before_port", Position::BeforePort),
+        ("after_port", Position::AfterPort),
+        ("before_path", Position::BeforePath),
+        ("after_path", Position::AfterPath),
+        ("before_query", Position::BeforeQuery),
+        ("after_query", Position::AfterQuery),
+        ("before_fragment", Position::BeforeFragment),
+        ("after_fragment", Position::AfterFragment),
+    ];
+
+    /// The place `named` names, or none where it is `null`.
+    fn place(named: &Json) -> Option<Position> {
+        let named = named.as_str()?;
+        let found = PLACES.iter().find(|(name, _)| *name == named);
+        let (_, position) = found.unwrap_or_else(|| panic!("{named} is no place"));
+        Some(*position)
+    }
+
+    fn sliced(url: &Url, run: &Json) -> Json {
+        let from = place(&run["from"]).map_or(Bound::Unbounded, Bound::Included);
+        let to = place(&run["to"]).map_or(Bound::Unbounded, Bound::Excluded);
+        json!({ "slice": url.slice((from, to)), "exposed": url.expose_slice((from, to)) })
+    }
+
+    fn origins(pair: &Json) -> Json {
+        let [one, other] =
+            [0, 1].map(|at: usize| Url::parse(pair[at].as_str().unwrap()).unwrap().origin());
+        json!({
+            "tuples": [one.is_tuple(), other.is_tuple()],
+            "same": one.same_origin(&other),
+        })
+    }
+
     fn texts(input: &Json, key: &str) -> Vec<String> {
         serde_json::from_value(input[key].clone()).unwrap()
     }
@@ -137,6 +192,13 @@ mod runner {
                 .collect()
         } else if case.starts_with("long/") {
             input["urls"].as_array().unwrap().iter().map(long).collect()
+        } else if case.starts_with("slice/") {
+            let url = Url::parse(input["url"].as_str().unwrap()).unwrap();
+            let runs = input["runs"].as_array().unwrap();
+            runs.iter().map(|run| sliced(&url, run)).collect()
+        } else if case.starts_with("origin/") {
+            let pairs = input["pairs"].as_array().unwrap();
+            pairs.iter().map(origins).collect()
         } else if case.starts_with("shown/") {
             texts(input, "urls")
                 .iter()
@@ -159,6 +221,6 @@ mod runner {
             },
         )
         .unwrap();
-        assert!(answered >= 35);
+        assert!(answered >= 47);
     }
 }

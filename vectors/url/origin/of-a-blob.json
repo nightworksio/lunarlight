@@ -1,0 +1,67 @@
+{
+  "component": "url",
+  "case": "origin/of-a-blob",
+  "input": {
+    "pairs": [
+      [
+        "blob:https://example.com/a",
+        "https://example.com/"
+      ],
+      [
+        "blob:https://example.com/a",
+        "blob:https://example.com/b"
+      ],
+      [
+        "blob:ftp://example.com/a",
+        "ftp://example.com/"
+      ],
+      [
+        "blob:a",
+        "blob:a"
+      ],
+      [
+        "blob:blob:https://example.com/a",
+        "https://example.com/"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      },
+      {
+        "tuples": [
+          false,
+          true
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          false,
+          false
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          false,
+          true
+        ],
+        "same": false
+      }
+    ]
+  }
+}

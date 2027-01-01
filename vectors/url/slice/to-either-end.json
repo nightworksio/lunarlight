@@ -1,0 +1,85 @@
+{
+  "component": "url",
+  "case": "slice/to-either-end",
+  "input": {
+    "url": "https://user:pass@example.com:8080/a/b?c=d#e",
+    "runs": [
+      {
+        "from": null,
+        "to": null
+      },
+      {
+        "from": null,
+        "to": "after_scheme"
+      },
+      {
+        "from": null,
+        "to": "before_username"
+      },
+      {
+        "from": null,
+        "to": "after_username"
+      },
+      {
+        "from": "after_password",
+        "to": null
+      },
+      {
+        "from": "before_host",
+        "to": null
+      },
+      {
+        "from": "before_password",
+        "to": null
+      },
+      {
+        "from": "after_fragment",
+        "to": null
+      },
+      {
+        "from": null,
+        "to": "before_scheme"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "slice": null,
+        "exposed": "https://user:pass@example.com:8080/a/b?c=d#e"
+      },
+      {
+        "slice": "https",
+        "exposed": "https"
+      },
+      {
+        "slice": "https://",
+        "exposed": "https://"
+      },
+      {
+        "slice": null,
+        "exposed": "https://user"
+      },
+      {
+        "slice": "@example.com:8080/a/b?c=d#e",
+        "exposed": "@example.com:8080/a/b?c=d#e"
+      },
+      {
+        "slice": "example.com:8080/a/b?c=d#e",
+        "exposed": "example.com:8080/a/b?c=d#e"
+      },
+      {
+        "slice": null,
+        "exposed": "pass@example.com:8080/a/b?c=d#e"
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      }
+    ]
+  }
+}
