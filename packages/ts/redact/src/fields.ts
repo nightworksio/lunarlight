@@ -123,6 +123,9 @@ const isDouble = anyOf('"');
 const isSingle = anyOf("'");
 const isBeforeSingle = noneOf("'");
 const isEscapeSign = anyOf('%\\');
+/** What may be after the last word of a value and is no part of it. */
+const isAround = anyOf(' \t"\'`,;)]}');
+const isOfFlag = members((byte) => /[A-Za-z0-9_-]/.test(String.fromCodePoint(byte)));
 const isOpening = anyOf('[{');
 const isOperator = anyOf(':=>');
 const isMargin = anyOf(' -?:"\'');
@@ -248,6 +251,7 @@ export function fieldsIn(
     const found: Found[] = [];
     const openers: Opener[] = [];
     let answered = 0;
+    let ending: readonly number[] = [];
     let apostrophe = false;
     const tags = new Tags(line, keys, references);
     const last = lastHere(line);
@@ -271,8 +275,9 @@ export function fieldsIn(
             append(found, tags.read(at));
             continue;
         }
-        // What is written within a value that goes is gone with it.
-        if (at < answered) {
+        // What is written within a value that goes is gone with it, but a flag or the sign of a key
+        // that it ends in has what is after it for its own value.
+        if (at < answered && !ending.includes(at)) {
             continue;
         }
         const reads = has(line, '-', at)
@@ -297,6 +302,7 @@ export function fieldsIn(
             if (value) {
                 const [first, rest] = partsOf(line, value);
                 answered = rest?.value[0] ?? first.value[1];
+                ending = endingOf(line, [value.value[0], answered]);
                 append(
                     found,
                     [first, rest].flatMap((one) =>
@@ -308,6 +314,16 @@ export function fieldsIn(
     }
     append(found, tags.unfinished());
     return { found, openers };
+}
+
+/**
+ * Where the last word of the value that is there starts, which may be a flag, and its last byte is, which
+ * may be the sign of a key where no quote is before the value: between quotes it is a part of a text.
+ */
+function endingOf(line: Uint8Array, [start, end]: Range): readonly number[] {
+    const last = back(line, isAround, end, start);
+    const flag = back(line, isOfFlag, last, start);
+    return isQuote(line[start - 1]) ? [flag] : [flag, last - 1];
 }
 
 /**
@@ -397,7 +413,14 @@ function separated(
     // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
     const unset = isAssigned && closed === at && hasBlank && next.test(look);
     if (unset || (written.as === 'colon' && isSentence(name, look))) {
-        return { found: given, opener: isHash(line[first]) ? opener : undefined };
+        // The name of a setting that is given a here-document may have a value before it, as in
+        // `TOKEN= hunter2token=<<EOT`.
+        const before = run(line, isName, first);
+        const glued = has(line, '=<<', before) ? [{ key, value: [first, before] as const }] : [];
+        return {
+            found: [...given, ...glued],
+            opener: isHash(line[first]) ? opener : undefined,
+        };
     }
     const noted = hasColon ? notedAt(line, first, isKeyed) : undefined;
     if (noted) {
