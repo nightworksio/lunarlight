@@ -49,8 +49,8 @@ function kind(_: Forge, body: string): NamespaceKind {
  * not see it.
  *
  * @throws {ForgeError} `unsupported` on GitHub and Forgejo, whose owners have no namespaces; and
- *   `bad_name` where `path` is longer than is read, or holds a name that is empty, `.` or `..`, or
- *   more names than a group's path
+ *   `bad_name` where `path` is longer than is read, or holds a name that is empty, `.` or `..` or has
+ *   a character no GitLab name has, or more names than a group's path
  */
 export function namespace(api: Api, path: string): Get<NamespaceKind> {
     if (api.forge() !== 'gitlab') {
@@ -95,8 +95,8 @@ function groupOf(_: Forge, body: string): Group {
  * apart. A public group is found without a token.
  *
  * @throws {ForgeError} `unsupported` on GitHub and Forgejo, whose organizations are no groups; and
- *   `bad_name` where `path` is longer than is read, or holds a name that is empty, `.` or `..`, or
- *   more names than a group's path
+ *   `bad_name` where `path` is longer than is read, or holds a name that is empty, `.` or `..` or has
+ *   a character no GitLab name has, or more names than a group's path
  */
 export function group(api: Api, path: string): Get<Group> {
     if (api.forge() !== 'gitlab') {
