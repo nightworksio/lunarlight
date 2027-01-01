@@ -57,6 +57,10 @@ message = "the method or the status carries no body"
 note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
 message = "two names are written alike"
 
+[kind.language]
+note = "The language is one a program is written in. The names are those of four, and stay as they are."
+message = "no client is written in the language"
+
 [kind.header]
 note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
 message = "the header is not one a credential can be sent in"
@@ -210,6 +214,14 @@ message = "Two names of a contract are written alike in a client."
 [explained.collided.todo]
 note = "It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with."
 message = "Rename one of each two in its type's schema, or ask the client to number them."
+
+[explained.language.what]
+note = "The language is one a program is written in. The names are those of four, and stay as they are."
+message = "A client is asked for in a language none is written in."
+
+[explained.language.todo]
+note = "The language is one a program is written in. The names are those of four, and stay as they are."
+message = "Ask for a client in PHP, Python, Rust or TypeScript."
 
 [explained.rule.what]
 note = "A rule is what a body is held to beyond its type, named by a word."

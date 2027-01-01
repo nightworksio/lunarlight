@@ -72,6 +72,11 @@ message = "twee namen worden gelijk geschreven"
 state = "draft"
 source = "c58591e69ade696d"
 
+[kind.language]
+message = "er wordt geen client geschreven in de taal"
+state = "reviewed"
+source = "b771871db2831142"
+
 [kind.header]
 message = "de header is er geen waarin een credential kan worden gestuurd"
 state = "draft"
@@ -246,6 +251,16 @@ source = "4a291edb89ed3585"
 message = "Hernoem van elke twee er een in het schema van zijn type, of laat de client ze nummeren."
 state = "draft"
 source = "400c156fb45cd8fd"
+
+[explained.language.what]
+message = "Er is een client gevraagd in een taal waarin er geen wordt geschreven."
+state = "reviewed"
+source = "74f3ea12b6d2b926"
+
+[explained.language.todo]
+message = "Vraag om een client in PHP, Python, Rust of TypeScript."
+state = "reviewed"
+source = "a7cf5ed86f8a0572"
 
 [explained.rule.what]
 message = "Een regel van een route heet niet zo dat een client erop kan vergelijken."

@@ -77,6 +77,11 @@ pub(crate) const fn kind_collided() -> Message<'static> {
     Message::plain("contract.kind.collided", "two names are written alike")
 }
 
+/// The language is one a program is written in. The names are those of four, and stay as they are.
+pub(crate) const fn kind_language() -> Message<'static> {
+    Message::plain("contract.kind.language", "no client is written in the language")
+}
+
 /// It is said of an API's contract: its operations, each a request an application answers, and the types they read and answer with.
 pub(crate) const fn kind_header() -> Message<'static> {
     Message::plain("contract.kind.header", "the header is not one a credential can be sent in")
@@ -271,6 +276,18 @@ pub(crate) const fn explained_collided_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_collided_todo() -> Sentence<'static> {
     Sentence::plain("contract.explained.collided.todo", "Rename one of each two in its type's schema, or ask the client to number them.")
+}
+
+/// The language is one a program is written in. The names are those of four, and stay as they are.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_language_what() -> Sentence<'static> {
+    Sentence::plain("contract.explained.language.what", "A client is asked for in a language none is written in.")
+}
+
+/// The language is one a program is written in. The names are those of four, and stay as they are.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_language_todo() -> Sentence<'static> {
+    Sentence::plain("contract.explained.language.todo", "Ask for a client in PHP, Python, Rust or TypeScript.")
 }
 
 /// A rule is what a body is held to beyond its type, named by a word.

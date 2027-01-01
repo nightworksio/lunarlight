@@ -36,6 +36,11 @@ impl Explain for Error {
                 messages::explained_unwritten(),
                 messages::explained_collided_todo(),
             ),
+            Kind::Language => (
+                messages::explained_language_what(),
+                messages::explained_unwritten(),
+                messages::explained_language_todo(),
+            ),
             Kind::Rule => (
                 messages::explained_rule_what(),
                 messages::explained_rule_means(),

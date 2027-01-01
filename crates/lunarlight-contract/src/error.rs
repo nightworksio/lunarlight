@@ -59,6 +59,10 @@ pub enum Kind {
     /// Two names of the contract's types are written alike by the language a
     /// client is written in.
     Collided,
+    /// A client is asked for in a language none is written in: one that is
+    /// none of the generator's own
+    /// ([`Generator::LANGUAGES`](lunarlight_codegen::Generator::LANGUAGES)).
+    Language,
     /// A credential's header is not named as RFC 9110 names a field, or is
     /// one a client or HTTP writes itself, `accept` or `content-type`.
     Header,
@@ -98,7 +102,7 @@ pub enum Kind {
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -113,6 +117,7 @@ impl Kind {
         Self::Namespace,
         Self::Body,
         Self::Collided,
+        Self::Language,
         Self::Header,
         Self::Version,
         Self::TooLarge,
@@ -142,6 +147,7 @@ impl Kind {
             Self::Namespace => "namespace",
             Self::Body => "body",
             Self::Collided => "collided",
+            Self::Language => "language",
             Self::Header => "header",
             Self::Version => "version",
             Self::TooLarge => "too_large",
@@ -172,6 +178,7 @@ impl Kind {
             Self::Namespace => messages::kind_namespace(),
             Self::Body => messages::kind_body(),
             Self::Collided => messages::kind_collided(),
+            Self::Language => messages::kind_language(),
             Self::Header => messages::kind_header(),
             Self::Version => messages::kind_version(),
             Self::TooLarge => messages::kind_too_large(),
