@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-check-runs-are-github-s-alone",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "check_runs": "c1"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

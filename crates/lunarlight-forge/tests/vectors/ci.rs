@@ -27,6 +27,8 @@
 //! - `statuses`: a reference. A status is written `{ "id", "context",
 //!   "state", "said", "description", "url", "sha", "creator",
 //!   "allowed_to_fail", "created", "updated" }`, `creator` an account.
+//! - `check_runs`: a reference, GitHub's check runs of it alone, each
+//!   written as `pipeline_checks` writes one.
 //! - `pipeline_checks` `{ "sha", "pipeline" }`, a GitLab pipeline's id;
 //!   each check is written as `checks` writes one, with its `id` beside.
 //! - `checks_relisted` `{ "sha", "runs", "statuses" }`: a commit's checks,
@@ -217,6 +219,12 @@ pub(crate) fn flow(
             repository
                 .statuses(&reference)
                 .map(|list| polled(list, status))
+        }
+        "check_runs" => {
+            let reference: String = read(value);
+            repository
+                .check_runs(&reference)
+                .map(|list| listed(list, identified))
         }
         "pipeline_checks" => {
             let asked: Pipelined = read(value);
