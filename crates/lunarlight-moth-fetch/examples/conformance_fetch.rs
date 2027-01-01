@@ -13,7 +13,11 @@
 //! them; and `post`, a job of a moment that came long ago and that it
 //! leaves where it was, so that each look finds it due; and `/panics`, which
 //! panics with the words its query's `say` names, where the application knows
-//! the variable `HIDDEN` as a secret. It reads a body
+//! the variable `HIDDEN` as a secret; and `POST /waited` and
+//! `POST /finished`, whose work takes [`WORKING`] and is carried out once for
+//! each `Idempotency-Key`: one sent again to the first waits for it, and the
+//! work of the second goes on where its client hung up. Each answers how many
+//! times its work began. It reads a body
 //! within five seconds rather than the minute the shared application gives
 //! one, so that the test of a body that trickles in past that time ends
 //! soon.
@@ -31,11 +35,15 @@
 mod module {
     use std::error::Error;
     use std::hint::black_box;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::{Duration, UNIX_EPOCH};
 
-    use lunarlight_egress::{Outward, Policy};
-
-    use lunarlight_moth::{Fired, Query, Refusal, conformance};
+    use lunarlight_egress::{Outward, Policy, Timer as _};
+    use lunarlight_egress_fetch::FetchTimer;
+    use lunarlight_moth::{
+        App, Fired, Group, Idempotent, Peer, Query, Refusal, RouteError, conformance,
+    };
     use lunarlight_moth_fetch::{
         Console, Fetch, Ports, SystemClock, SystemRandom, Unbound, Unported, serve,
     };
@@ -97,6 +105,34 @@ mod module {
         .join("\n")
     }
 
+    /// How long the work of `/waited` and `/finished` takes.
+    const WORKING: Duration = Duration::from_millis(500);
+
+    /// The most one sent again to `/waited` waits for the first.
+    const WAITING: Duration = Duration::from_secs(10);
+
+    /// `app` with the group at `path`, its work carried out once for each key
+    /// of a client's, as `said` has the group say of it.
+    fn once(
+        app: App<()>,
+        path: &'static str,
+        said: impl FnOnce(Idempotent) -> Idempotent,
+    ) -> Result<App<()>, RouteError> {
+        let keys = vec![path.to_owned()];
+        let once = Once::new(MemoryKv::new(), SystemClock, SystemRandom, keys);
+        let of_whom = |peer: Option<Peer>| peer.map(Peer::subject);
+        let group = Group::new(path).idempotent(said(Idempotent::new(once, of_whom)));
+        let begun = Arc::new(AtomicU32::new(0));
+        let work = move || {
+            let times = begun.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+            async move {
+                FetchTimer.sleep(WORKING).await;
+                times.to_string()
+            }
+        };
+        app.group(group, |app| app.post("", work))
+    }
+
     async fn build(ports: &Ports) -> Result<Fetch<()>, Box<dyn Error>> {
         a_turn().await;
         let limits = vec!["limits".to_owned()];
@@ -113,6 +149,8 @@ mod module {
         let probe = [probed(ports), later, refused].join("\n");
         let app = conformance::reading_within(limiter, once, Duration::from_secs(5))?;
         let app = conformance::later(app)?;
+        let app = once(app, "/waited", |said| said.waiting(WAITING))?;
+        let app = once(app, "/finished", Idempotent::finishing)?;
         let app = conformance::streaming(app)?
             .get("/region", move || {
                 let region = region.clone();

@@ -160,6 +160,26 @@
 //! runtime's console, each an object, with its level, its message, its trace
 //! and its fields.
 //!
+//! # A request sent again
+//!
+//! A group with an `Idempotency-Key` has all of it here. One sent again waits
+//! for the first by the runtime's `setTimeout`, where the group says
+//! `Idempotent::waiting`.
+//!
+//! Work that is `Idempotent::finishing` goes on where its client hangs up, as
+//! the promise of its answer does: in a process by itself, and in a Worker,
+//! which ends what it does for a client that went, where the answer is handed
+//! to `waitUntil` too:
+//!
+//! ```text
+//! const answer = served.fetch(request, given);
+//! ctx.waitUntil(answer);
+//! return answer;
+//! ```
+//!
+//! Cloudflare gives that work thirty seconds past its client. Work it cuts
+//! leaves its key held until the key ends, and no line says so.
+//!
 //! # Connections from Node, Bun and Deno
 //!
 //! [`SOCKETS`], `sockets.js`, holds the two ports of egress for a runtime that
