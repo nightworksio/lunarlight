@@ -1,6 +1,5 @@
 // Why a TOML file is not read or not changed, and where.
 
-import { type Placed, dotted, placed, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     KindedError,
     type Message,
