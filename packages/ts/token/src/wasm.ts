@@ -12,7 +12,13 @@ import { HOST_RANDOM, type Random, wellFormed } from '@nightworksio/lunarlight-s
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 import { type PrivateKey, PublicKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
-import { Fault, handoff, through, translated } from '@nightworksio/lunarlight-handoff';
+import {
+    type Holding,
+    handoff,
+    opened,
+    through,
+    translated,
+} from '@nightworksio/lunarlight-handoff';
 
 import { JTI_BYTES, RANDOM_BYTES } from './bounds.ts';
 import { DRAWN_BYTES, MOST_DRAWS } from './code.ts';
@@ -30,23 +36,14 @@ export const VERSION = '0.0.0';
 /** An answer of the module: at once, as the module gives it, or awaited all the same. */
 type Answer = string | Promise<string>;
 
-/**
- * What the module answers where it made a credential: its JSON, which names each by its place,
- * `{ "secret": n }`, and the credentials beside it, in `secrets`.
- */
-export interface Holding {
-    readonly json: string;
-    readonly secrets: readonly string[];
-}
-
 /** An answer that holds credentials, at once or awaited all the same. */
 type Held = Holding | Promise<Holding>;
 
 /**
  * What this package asks of the module. Each request and each answer is JSON, every key, token
  * and code is handed beside the request in `secrets`, and every token and code minted beside the
- * answer, as a {@link Holding}; a TOTP code is answered as its digits alone. A signature is made and checked by the
- * module's own code, which answers at once, and is awaited all the same.
+ * answer, as a `Holding`; a TOTP code is answered as its digits alone. A signature is made and
+ * checked by the module's own code, which answers at once, and is awaited all the same.
  */
 export interface Module {
     readonly versions: () => string;
@@ -140,32 +137,6 @@ async function told<T>(call: () => T | Promise<T>): Promise<T> {
     } catch (error) {
         throw translated(error, refusal);
     }
-}
-
-/**
- * The fields of `holding`'s JSON, each credential it names by its place, `{ "secret": n }`, read
- * from beside it as its text.
- */
-function opened(holding: Holding): Answered {
-    const fields = JSON.parse(holding.json) as Record<string, unknown>;
-    return Object.fromEntries(
-        Object.entries(fields).map(([name, value]) => [name, placed(value, holding.secrets)]),
-    );
-}
-
-/**
- * `value`, or the credential at the place it names among `secrets` where it names one. A place
- * with none is the module's fault, never a credential of no text.
- */
-function placed(value: unknown, secrets: readonly string[]): unknown {
-    if (typeof value === 'object' && value !== null && 'secret' in value) {
-        const secret = secrets[Number((value as { readonly secret: unknown }).secret)];
-        if (secret === undefined) {
-            throw new Fault();
-        }
-        return secret;
-    }
-    return value;
 }
 
 /** `count` bytes from `random`, or none where it has none to give. */
@@ -263,9 +234,6 @@ export async function minted(
         expires: at(Number(answer['expires'])),
     };
 }
-
-/** What the module answers of a token it made: the token, its hash and its times, by name. */
-type Answered = Readonly<Record<string, unknown>>;
 
 /** What a token read through the module says. @internal */
 export interface Read {

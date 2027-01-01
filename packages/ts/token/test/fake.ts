@@ -3,9 +3,10 @@
 // reads the answers is then tested without a build of the module. Its code is a second load of the
 // package, which no module is handed to, so it never answers through itself. Each request it is
 // handed is kept.
+import type { Holding } from '@nightworksio/lunarlight-handoff';
 import { vi } from 'vitest';
 
-import { type Holding, VERSION } from '../src/wasm.ts';
+import { VERSION } from '../src/wasm.ts';
 
 vi.resetModules();
 const own = await import('../src/index.ts');
