@@ -12,14 +12,40 @@ component's short name, so `lunarlight::redact` is `lunarlight-redact` and
 `lunarlight::egress_reqwest` is `lunarlight-egress-reqwest`. A component
 is the same crate whether it is taken alone or through here.
 
+## A first program
+
+```sh
+cargo add lunarlight --no-default-features --features redact,secret
+```
+
+It knows a password, and takes it out of a line before the line is
+written:
+
+```rust
+use lunarlight::redact::{Redactor, RuleError};
+use lunarlight::secret::Secret;
+
+fn main() -> Result<(), RuleError> {
+    let password = Secret::named("DATABASE_PASSWORD", "hunter2");
+    let redactor = Redactor::builder()
+        .known(vec![password])
+        .named_known(true)
+        .build()?;
+
+    // login failed for [REDACTED:DATABASE_PASSWORD]
+    let line = redactor.text("login failed for hunter2");
+    println!("{line}");
+    Ok(())
+}
+```
+
 ## Everything by default, a variant on request
 
 Every component and every adapter is on by default. A variant names the
 ones it wants:
 
-```toml
-[dependencies]
-lunarlight = { version = "0.0.0", default-features = false, features = ["redact", "webhook"] }
+```sh
+cargo add lunarlight --no-default-features --features redact,webhook
 ```
 
 A component comes whole, with every feature of its own but the three
