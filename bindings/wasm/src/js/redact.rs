@@ -194,7 +194,8 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// An `Error` of kind `request` where `seconds` is no duration.
+    /// An `Error` of kind `request` where `seconds` is no duration, one
+    /// below none among them.
     pub fn margin(&self, seconds: f64) -> Result<Self, JsValue> {
         self.0.margin(seconds).map(Self).map_err(thrown)
     }
@@ -203,7 +204,8 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// An `Error` of kind `request` where `seconds` is no duration.
+    /// An `Error` of kind `request` where `seconds` is no duration, one
+    /// below none among them.
     pub fn retained(&self, seconds: f64) -> Result<Self, JsValue> {
         self.0.retained(seconds).map(Self).map_err(thrown)
     }
@@ -327,7 +329,8 @@ impl Learned {
 
 /// The milliseconds since the Unix epoch that the host's clock tells: an
 /// object whose `now()` gives a `Date`. A clock that cannot be read
-/// tells `NaN`, which the bridge takes for the first instant there is.
+/// tells `NaN`, which the bridge takes for the first instant there is, as it
+/// takes a time past the year 9999: no value is let go at it.
 fn read(clock: &JsValue) -> f64 {
     Reflect::get(clock, &"now".into())
         .ok()
