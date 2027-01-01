@@ -25,7 +25,7 @@ mod runner {
     use lunarlight_audit::Audit;
     use lunarlight_store::Kv;
     use lunarlight_testkit::vectors::{Vector, unhex};
-    use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+    use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -44,7 +44,7 @@ mod runner {
         let recorded: Recorded = serde_json::from_value(input).unwrap();
         let drawn = unhex(&recorded.drawn).unwrap();
         let kv = Arc::new(FakeKv::default());
-        let clock = FakeClock::at(recorded.at.parse().unwrap());
+        let clock = StoppedClock::at(recorded.at.parse().unwrap());
         let audit = Audit::new("audit", Arc::clone(&kv), clock, FakeRandom::of(drawn));
         let entry = audit.record(&recorded.actor, &recorded.action, &recorded.target);
         match answered(entry).unwrap() {

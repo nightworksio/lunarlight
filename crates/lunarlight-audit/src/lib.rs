@@ -299,9 +299,9 @@ impl Forgotten {
 ///
 /// ```
 /// use lunarlight_audit::Audit;
-/// use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+/// use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom, answered};
 ///
-/// let clock = FakeClock::at("2026-12-16T09:00:00Z".parse()?);
+/// let clock = StoppedClock::at("2026-12-16T09:00:00Z".parse()?);
 /// let audit = Audit::new("audit", FakeKv::default(), clock, FakeRandom::seeded(7));
 /// answered(audit.record("user:7", "note.delete", "note:12"))??;
 ///
