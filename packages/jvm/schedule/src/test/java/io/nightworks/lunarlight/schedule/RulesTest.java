@@ -34,11 +34,23 @@ class RulesTest {
             boolean endsTheDay,
             ZoneOffset before,
             ZoneOffset after) {
+        LocalTime at = endsTheDay ? LocalTime.MIDNIGHT : LocalTime.of(2, 0);
+        return rule(month, day, weekday, at, endsTheDay, before, after);
+    }
+
+    private static ZoneOffsetTransitionRule rule(
+            Month month,
+            int day,
+            @Nullable DayOfWeek weekday,
+            LocalTime at,
+            boolean endsTheDay,
+            ZoneOffset before,
+            ZoneOffset after) {
         return ZoneOffsetTransitionRule.of(
                 month,
                 day,
                 weekday,
-                endsTheDay ? LocalTime.MIDNIGHT : LocalTime.of(2, 0),
+                at,
                 endsTheDay,
                 TimeDefinition.WALL,
                 STANDARD,
@@ -93,6 +105,76 @@ class RulesTest {
         assertEquals(
                 "<+00>0<+01>-1,M3.2.2/122,M10.1.0/2",
                 footer(rules(STANDARD, spring(13, DayOfWeek.SUNDAY), autumn())));
+    }
+
+    @Test
+    void theLastWeekOfAMonthIsSaidAsTheFifthAndTheFourthAsItself() {
+        // March has a Sunday from the 25th on that is its last, and February may have one more.
+        assertEquals(
+                "<+00>0<+01>-1,M3.5.0/2,M10.1.0/2",
+                footer(rules(STANDARD, spring(25, DayOfWeek.SUNDAY), autumn())));
+        ZoneOffsetTransitionRule february =
+                rule(Month.FEBRUARY, 22, DayOfWeek.SUNDAY, false, STANDARD, SUMMER);
+        assertEquals(
+                "<+00>0<+01>-1,M2.4.0/2,M10.1.0/2",
+                footer(rules(STANDARD, february, autumn())));
+    }
+
+    @Test
+    void aTimeIsSaidAsFarAsAFooterCountsHours() {
+        ZoneOffsetTransitionRule latest =
+                rule(
+                        Month.MARCH,
+                        7,
+                        DayOfWeek.SUNDAY,
+                        LocalTime.of(23, 0),
+                        false,
+                        STANDARD,
+                        SUMMER);
+        assertEquals(
+                "<+00>0<+01>-1,M3.1.1/167,M10.1.0/2",
+                footer(rules(STANDARD, latest, autumn())));
+    }
+
+    @Test
+    void anOffsetOfTwoDigitsIsSaidInTwo() {
+        ZoneOffset standard = ZoneOffset.ofHours(10);
+        ZoneOffset summer = ZoneOffset.ofHours(11);
+        assertEquals(
+                "<+10>-10<+11>-11,M3.5.0/2,M10.1.0/2",
+                footer(
+                        rules(
+                                standard,
+                                rule(
+                                        Month.MARCH, -1, DayOfWeek.SUNDAY, false, standard,
+                                        summer),
+                                rule(
+                                        Month.OCTOBER, 1, DayOfWeek.SUNDAY, false, summer,
+                                        standard))));
+    }
+
+    /** Every byte of a file: each offset once, which one is summer's, and how each is named. */
+    @Test
+    void aFileIsWrittenAsTheFormatLaysItOut() {
+        StringBuilder written = new StringBuilder();
+        for (byte one : ZoneFile.of(rules(STANDARD, spring(-1, DayOfWeek.SUNDAY), autumn()))) {
+            written.append(String.format("%02x", one));
+        }
+        String version = "545a696633" + "00".repeat(15);
+        String none = "00000000".repeat(3);
+        assertEquals(
+                // A block for a reader of the first version: no change, and UTC.
+                version + none + "00000000" + "00000001" + "00000004"
+                        + "00000000" + "0000" + "55544300"
+                        // Three changes, two offsets and the eight bytes of their names.
+                        + version + none + "00000003" + "00000002" + "00000008"
+                        // 2000-12-01T01:00Z, 2001-03-25T02:00Z and 2001-10-07T01:00Z.
+                        + "000000003a26f810" + "000000003abd5120" + "000000003bbfa910"
+                        + "010001"
+                        + "00000e10" + "0100" + "00000000" + "0004"
+                        + "2b303100" + "2b303000"
+                        + "0a3c2b30303e303c2b30313e2d312c4d332e352e302f322c4d31302e312e302f320a",
+                written.toString());
     }
 
     @Test

@@ -202,7 +202,8 @@ final class ZoneFile {
     }
 
     private static boolean forward(ZoneOffsetTransitionRule rule) {
-        return rule.getOffsetAfter().getTotalSeconds() > rule.getOffsetBefore().getTotalSeconds();
+        int before = rule.getOffsetBefore().getTotalSeconds();
+        return Integer.signum(rule.getOffsetAfter().getTotalSeconds() - before) == 1;
     }
 
     /**
