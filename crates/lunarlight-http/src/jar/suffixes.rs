@@ -38,7 +38,6 @@ impl Suffixes {
             return;
         }
         let rule = rule.strip_prefix('.').unwrap_or(rule);
-        let rule = rule.strip_suffix('.').unwrap_or(rule);
         let (set, name) = if let Some(name) = rule.strip_prefix('!') {
             (&mut self.exceptions, name)
         } else if let Some(name) = rule.strip_prefix("*.") {
@@ -46,6 +45,9 @@ impl Suffixes {
         } else {
             (&mut self.names, rule)
         };
+        // The dot of the root is taken off the name, so that `*.` is a
+        // wildcard of nothing.
+        let name = name.strip_suffix('.').unwrap_or(name);
         if let Some(name) = ascii(name) {
             set.insert(name);
         }
