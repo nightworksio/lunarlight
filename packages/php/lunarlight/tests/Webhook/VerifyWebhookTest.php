@@ -79,7 +79,7 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
     /** A request the verifier throws for, as one with a header it cannot read, is refused the same. */
     public function testARequestTheVerifierThrowsForIsRefusedTheSame(): void
     {
-        $request = $this->createStub(ServerRequestInterface::class);
+        $request = self::createStub(ServerRequestInterface::class);
         $request->method('getHeaders')->willReturn(['X-Acme' => [new stdClass()]]);
         $request->method('getBody')->willReturn(new Psr17Factory()->createStream('body'));
         $thrown = [];
@@ -268,9 +268,8 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
 
     public function testABodyOfTheMostBytesIsHandledAndOneMoreIsNot(): void
     {
-        self::assertSame(1_048_576, VerifyWebhook::MOST_BODY_BYTES);
         $verifier = new Verifier(self::scheme(), 'key');
-        $most = str_repeat('a', VerifyWebhook::MOST_BODY_BYTES);
+        $most = str_repeat('a', 1_048_576);
         foreach ([[$most, 204], ["{$most}a", 413]] as [$body, $status]) {
             $request = self::signed($body);
             self::assertSame($status, $this->process($verifier, $request)->getStatusCode());
@@ -320,7 +319,7 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
     public function testABodyThatCannotBeReadIsRefusedTheSame(): void
     {
         $broken = new RuntimeException('the connection ended');
-        $stream = $this->createStub(StreamInterface::class);
+        $stream = self::createStub(StreamInterface::class);
         $stream->method('getSize')->willReturn(null);
         $stream->method('isSeekable')->willReturn(false);
         $stream->method('read')->willThrowException($broken);
@@ -398,7 +397,7 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
     /** A body that is read once and says nothing of its length, as one that is still arriving. */
     private function arriving(string $body): StreamInterface
     {
-        $stream = $this->createStub(StreamInterface::class);
+        $stream = self::createStub(StreamInterface::class);
         $stream->method('getSize')->willReturn(null);
         $stream->method('isSeekable')->willReturn(false);
         $stream->method('rewind')->willThrowException(new RuntimeException('it is read once'));
