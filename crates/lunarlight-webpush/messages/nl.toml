@@ -48,11 +48,6 @@ message = "het VAPID-token kon niet met de sleutel worden ondertekend"
 state = "reviewed"
 source = "a8703b138c7a5663"
 
-[because]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
 [explained.unsent]
 message = "Er is niets naar de pushservice gestuurd."
 state = "reviewed"
