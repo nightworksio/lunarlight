@@ -2,7 +2,7 @@
 // a code of ISO 639-1 is asked in lower case.
 import { lower } from '@nightworksio/lunarlight-shared';
 
-import { line } from './cldr.ts';
+import { find, line } from './cldr.ts';
 import { CANONICAL, SUBTAGS } from './data.ts';
 
 /**
@@ -13,6 +13,21 @@ function words(data: string, kind: string): string[] {
     return line(data, kind).split(' ');
 }
 
+/** The codes of ISO 639-1, and the tags that were registered whole. */
+const ISO_639_1: readonly string[] = words(CANONICAL, 'iso-639-1');
+const GRANDFATHERED: readonly string[] = words(CANONICAL, 'grandfathered');
+
+/**
+ * What replaces each deprecated subtag of a kind, or a whole `tag`: sorted `old=new` words, each
+ * line found once, when the module is loaded, since every tag that is made canonical asks each.
+ */
+const REPLACED = {
+    language: line(CANONICAL, 'language'),
+    region: line(CANONICAL, 'region'),
+    variant: line(CANONICAL, 'variant'),
+    tag: line(CANONICAL, 'tag'),
+};
+
 /**
  * Whether `code` is a code of ISO 639-1, the two-letter codes of languages, in any case: `nl` and
  * `NL` are, and `nld` and `nl-BE` are not.
@@ -22,12 +37,12 @@ function words(data: string, kind: string): string[] {
  * with a collection, nor `sh`, which ISO 639-1 withdrew and the registry keeps without marking it.
  */
 export function isIso6391(code: string): boolean {
-    return words(CANONICAL, 'iso-639-1').includes(lower(code));
+    return ISO_639_1.includes(lower(code));
 }
 
 /** Whether `tag` was registered whole, before there were subtags. */
 export function isGrandfathered(tag: string): boolean {
-    return words(CANONICAL, 'grandfathered').includes(tag);
+    return GRANDFATHERED.includes(tag);
 }
 
 /** Whether `extlang` is an extended language of `language`. */
@@ -36,11 +51,8 @@ export function extendsWith(language: string, extlang: string): boolean {
 }
 
 /** What replaces a deprecated `subtag` of this kind, or a whole `tag`. */
-export function replacement(kind: string, subtag: string): string | undefined {
-    const key = `${subtag}=`;
-    return words(CANONICAL, kind)
-        .find((word) => word.startsWith(key))
-        ?.slice(key.length);
+export function replacement(kind: keyof typeof REPLACED, subtag: string): string | undefined {
+    return find(REPLACED[kind], subtag);
 }
 
 /** Whether there is a `subtag` of this kind. */
