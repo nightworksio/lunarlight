@@ -191,13 +191,12 @@ impl Rules {
             .get(at)
             .filter(|(end, _)| *end == next)
             .map(|(_, above)| *above);
-        let whole = match kept {
-            Some(above) => above,
-            None => {
-                let above = self.above(text, 0, next)?;
-                looked.above.insert(at, (next, above));
-                above
-            }
+        let whole = if let Some(above) = kept {
+            above
+        } else {
+            let above = self.above(text, 0, next)?;
+            looked.above.insert(at, (next, above));
+            above
         };
         if whole.start >= floor {
             Some(whole)
