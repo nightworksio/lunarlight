@@ -34,12 +34,13 @@ crates/lunarlight-http/src/link.rs:LinkError::kind
 crates/lunarlight-http/src/idempotency.rs:IdempotencyKeyKind::name
 crates/lunarlight-named/src/held.rs:HeldKind::name
 
-# Kept apart: config and toml each take a key path as anything that reads
-# as text, and read it as the steps their own walk takes. It is one line
-# over the caller's path, and no answer about a text that a crate below
-# them could hold.
+# Kept apart: config, toml and yaml each take a key path as anything that
+# reads as text, and read it as the steps their own walk takes. It is one
+# line over the caller's path, and no answer about a text that a crate
+# below them could hold.
 crates/lunarlight-config/src/path.rs:steps
 crates/lunarlight-toml/src/file.rs:steps
+crates/lunarlight-yaml/src/file.rs:steps
 
 # Kept apart: config's and toml's errors each say where a file is refused,
 # by its line, its column and the key path of its setting, in the same
@@ -61,3 +62,146 @@ crates/lunarlight-config/tests/vectors.rs:runner::refused
 crates/lunarlight-toml/tests/vectors.rs:runner::refused
 crates/lunarlight-config/tests/vectors.rs:runner::steps
 crates/lunarlight-toml/tests/vectors.rs:runner::steps
+
+# Kept apart: a refused delivery and a refused token are two errors, whose
+# times have the same names in every language and not the same words: a
+# delivery was signed too long ago or has expired where a token has
+# expired, and a language may use another pronoun of each (`apart` in
+# webhook's catalog.toml). Each maps the refusals of `crypto::jws` to its
+# own. webhook names openid only behind `id-token`, so that a receiver of
+# vendors' deliveries carries none of it.
+crates/lunarlight-openid/src/lib.rs:refused
+crates/lunarlight-webhook/src/openid.rs:refused
+crates/lunarlight-openid/src/refused.rs:Timing::name
+crates/lunarlight-webhook/src/refused.rs:Timing::name
+crates/lunarlight-openid/src/refused.rs:Timing::message
+crates/lunarlight-webhook/src/refused.rs:Timing::message
+
+# Kept apart: three settings of a relying party, each of which is refused or
+# allowed: a list that is overdue, a chain that reaches no root and a page
+# that is not named. Each is a closed set of its own, and may come to have a
+# choice the others have not.
+crates/lunarlight-webauthn/src/models.rs:Overdue::name
+crates/lunarlight-webauthn/src/party.rs:UnnamedTop::name
+crates/lunarlight-webauthn/src/party.rs:Unrooted::name
+
+# Kept apart: unicode names no other crate, so `Direction::named` is written
+# beside the set it reads, in place of named's macro.
+crates/lunarlight-named/src/lib.rs:set::named
+crates/lunarlight-unicode/src/direction.rs:Direction::named
+
+# Kept apart: the line of the place an error holds, where it holds one. Each
+# reads a field of its own error, and answers nothing a place does not.
+crates/lunarlight-ical/src/error.rs:Error::line
+crates/lunarlight-lines/src/decode/error.rs:DecodeError::line
+
+# Kept apart: how many characters a text is, each a code point, as a number
+# of 64 bits. schema counts them because JSON Schema bounds a string so, and
+# catalog because a translation is held to a length. It is one line of std,
+# and neither answers for the other.
+crates/lunarlight-catalog/src/length.rs:characters
+crates/lunarlight-schema/src/value.rs:characters
+
+# Kept apart: bytes as text, what is no UTF-8 replaced, which is one call of
+# std. files-std shows a name of the system's that may hold any byte, and
+# gitconfig reads a value back whose bytes are whole characters already.
+crates/lunarlight-files-std/src/unix/aside.rs:shown
+crates/lunarlight-gitconfig/src/read.rs:text
+
+# Kept apart: a lock taken whether or not a thread panicked while it held
+# it, which is one call of std. Each says why what its own lock guards is
+# whole then, which is not true of every lock, so it is no helper to share.
+crates/lunarlight-daemon-std/src/programs.rs:held
+crates/lunarlight-moth-mcp/src/post.rs:engine
+
+# Kept apart: a number as one of 64 bits that counts nothing below zero, or
+# the last there is. files-std counts a file's names in whichever type a
+# platform has, and the extension takes a step PHP hands over, whose crate
+# refuses the last as it refuses any it does not count.
+bindings/php/src/token/totp.rs:stepped
+crates/lunarlight-files-std/src/unix.rs:count
+
+# Kept apart: a path of parts with more parts after it. It is where a part
+# of a model stands in codegen's glue and in the runner of its vectors, which
+# answers for the crate and not for its glue, and a key of a store in
+# testkit's suite: one line over std, and no answer a crate below them could
+# hold.
+bindings/php/src/codegen/model.rs:within
+crates/lunarlight-codegen/tests/vectors.rs:runner::within
+crates/lunarlight-testkit/src/conformance/kv.rs:under
+
+# Kept apart: the names a host hands over, as the crate's keys take them.
+# The bridge reads them from JSON and the extension from PHP, which carries
+# none of the bridge's redact, and each is one line over the host's list.
+bindings/bridge/src/redact/keys.rs:words
+bindings/php/src/redact/mod.rs:words
+
+# Kept apart: the components a build carries, each named where its feature
+# is on. A `cfg` reads the features of the crate it is written in, so a list
+# in the bridge would say what the bridge carries, which a build of the whole
+# workspace turns on for every binding at once.
+bindings/c/src/versions.rs:versions
+bindings/python/src/versions.rs:versions
+
+# Kept apart: a method of two classes of PHP's that hold two types of the
+# crate's, a certificate to be made and an authority to be made, each of
+# which asks its own anew. What they do alike is made.rs's `signed` and
+# `or_thrown`.
+bindings/php/src/crypto/made.rs:SelfSigned::signed_under
+bindings/php/src/crypto/own.rs:SelfSignedAuthority::signed_under
+
+# Kept apart: the effects of two platforms' sessions, each of its own class
+# and its own acts, over two types of the crate's. Neither platform's act is
+# the other's.
+bindings/php/src/gateway/discord_effect.rs:DiscordEffect::all
+bindings/php/src/gateway/slack_effect.rs:SlackEffect::all
+
+# What the generator wrote: each directory is the whole of what it writes
+# for a schema, compiled as a user compiles it and held byte for byte to
+# what it writes, so a helper is in each.
+crates/lunarlight-codegen/tests/open/types/mod.rs:tag_of
+crates/lunarlight-codegen/tests/secret/open/mod.rs:tag_of
+crates/lunarlight-codegen/tests/open/types/mod.rs:without_tag
+crates/lunarlight-codegen/tests/secret/open/mod.rs:without_tag
+crates/lunarlight-codegen/tests/secret/open/mod.rs:<_Secret as Deserialize>::deserialize
+crates/lunarlight-codegen/tests/secret/types/mod.rs:<_Secret as Deserialize>::deserialize
+crates/lunarlight-codegen/tests/secret/open/tokens.rs:<Tokens as Deserialize>::deserialize
+crates/lunarlight-codegen/tests/secret/types/tokens.rs:<Tokens as Deserialize>::deserialize
+
+# Kept apart: forge holds where an app is installed as a type nobody names,
+# and the runner of its vectors reads the same from a case as a type of its
+# own, as every runner does.
+crates/lunarlight-forge/src/app/minted.rs:Place::installed
+crates/lunarlight-forge/tests/vectors/app.rs:Installing::installed
+
+# Kept apart: what a test unwraps before it goes on. testkit is where two
+# crates' tests share a helper, and what it ships panics nowhere, so a
+# helper that unwraps is written beside its test.
+crates/lunarlight-claim-std/tests/disks.rs:disks::held
+crates/lunarlight-claim/tests/claim.rs:claim::held
+crates/lunarlight-ledger/src/tests.rs:at
+crates/lunarlight-moth-spin/src/cron/tests.rs:at
+crates/lunarlight-ledger/src/tests.rs:run_sql
+crates/lunarlight-moth-spin/src/cron/tests.rs:run_sql
+
+# Kept apart: a made-up reader's faults, for the tests of a refusal of bytes
+# and of the problem it turns into. problem's tests reach lines as any user
+# does, and lines ships nothing for a test.
+crates/lunarlight-lines/src/byte_refusal/tests.rs:<Fault as ByteReason>::name
+crates/lunarlight-problem/src/lines.rs:tests::<Packed as ByteReason>::name
+crates/lunarlight-lines/src/byte_refusal/tests.rs:<Fault as ByteReason>::placed
+crates/lunarlight-problem/src/lines.rs:tests::<Packed as ByteReason>::placed
+
+# Kept apart: two stores that wait a turn before a write. queue's waits
+# before every call, so that consumers each read before any writes, and
+# workflow's before a write alone, so that steps interleave: as one store,
+# either test would prove something else.
+crates/lunarlight-queue/src/kept/tests/entries.rs:<Turns as Kv>::set_if
+crates/lunarlight-workflow/src/engine/tests/leases.rs:<Yielding as Kv>::set_if
+
+# Kept apart: the build scripts of the two extensions a host loads, each of
+# a workspace of its own that is built where no other crate of this
+# repository is at hand: by a wheel's source distribution, and by PIE. A
+# build script can call no crate that is not published beside it.
+bindings/php/build.rs:main
+bindings/python/build.rs:main
