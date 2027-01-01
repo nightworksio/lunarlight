@@ -97,12 +97,12 @@ export class Gate {
         if (!this.#inside.delete(place)) {
             return;
         }
-        place.leave();
         const next = this.#waiting.shift();
         if (next !== undefined) {
             this.#inside.add(next);
-            next.enter();
         }
+        // Each that waits waits for it, and looks again whether it is the one that is inside.
+        place.leave();
     }
 }
 
