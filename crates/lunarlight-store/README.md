@@ -44,7 +44,8 @@ What is here:
   one with it.
 - `Records`, which keeps values of a type of their own in a `Kv`: each
   change is made at the versionstamp it read, and tried again where another
-  writer came first.
+  writer came first. `Records::update_together` does so for `Several`
+  records, each of a type of its own: all are changed or none.
 - `migrate`, which brings a database to the layout a program knows, once,
   however many copies of the program start together.
 - `StoreError`, why either port did not do what it was asked, with

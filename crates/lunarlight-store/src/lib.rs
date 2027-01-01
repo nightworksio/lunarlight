@@ -42,7 +42,8 @@
 //!   one with it.
 //! - [`Records`], which keeps values of a type of their own in a [`Kv`]: each
 //!   change is made at the versionstamp it read, and tried again where another
-//!   writer came first.
+//!   writer came first. [`Records::update_together`] does so for [`Several`]
+//!   records, each of a type of its own: all are changed or none.
 //! - [`migrate`], which brings a database to the layout a program knows, once,
 //!   however many copies of the program start together.
 //! - [`StoreError`], why either port did not do what it was asked, with
@@ -217,7 +218,9 @@ pub use once::{Begun, Claim, Done, Once, OnceBounds, Waited};
 pub use page::{Cursor, NoPage, Page, PageSize, Swept};
 #[cfg(feature = "pieces")]
 pub use pieced::{NoRoom, Pieced};
-pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};
+pub use records::{
+    At, Attempts, Change, Listed, Record, RecordError, Records, Several, Unfit, Versioned,
+};
 pub use said::{Column, Said, Unreadable};
 #[cfg(feature = "seal")]
 pub use seal::Sealed;
