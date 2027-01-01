@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::held::Held;
+use crate::key;
 
 /// A call of a [`Kv`], as a [`MeddledKv`] tells its hooks of one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,9 +51,9 @@ impl Left {
     }
 }
 
-/// Another writer, of the records with the part `part` in their key.
+/// Another writer, of the records below `prefix`.
 struct Crowd {
-    part: String,
+    prefix: Vec<String>,
     left: Left,
 }
 
@@ -71,7 +72,7 @@ struct Crowd {
 ///
 /// let held = FakeKv::default();
 /// // The first write of a session is answered, and no other.
-/// let kv = MeddledKv::over(&held).failing_writes("session", 1);
+/// let kv = MeddledKv::over(&held).failing_writes(&["session"], 1);
 /// let (one, other) = (key(&["session", "one"]), key(&["session", "other"]));
 /// assert!(answered(kv.set_if(&one, vec![1], None)).unwrap().is_ok());
 /// assert!(answered(kv.set_if(&other, vec![1], None)).unwrap().is_err());
@@ -89,11 +90,6 @@ impl<K> fmt::Debug for MeddledKv<'_, K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("MeddledKv(..)")
     }
-}
-
-/// Whether `part` is one of the parts of `key`.
-fn holds(key: &[String], part: &str) -> bool {
-    key.iter().any(|one| one == part)
 }
 
 impl<'h, K: Kv> MeddledKv<'h, K> {
@@ -123,26 +119,26 @@ impl<'h, K: Kv> MeddledKv<'h, K> {
     }
 
     /// The same, which answers the first `pass` writes and removals of a key
-    /// with the part `part`, and no more: each later one is refused as
+    /// that begins with `prefix`, and no more: each later one is refused as
     /// unavailable, with nothing written.
     #[must_use]
-    pub fn failing_writes(self, part: &str, pass: usize) -> Self {
-        let (part, left) = (part.to_owned(), Left::of(pass));
+    pub fn failing_writes(self, prefix: &[&str], pass: usize) -> Self {
+        let (prefix, left) = (key(prefix), Left::of(pass));
         self.before(move |_, call, key| {
-            if call.writes() && holds(key, &part) && !left.spent() {
+            if call.writes() && key.starts_with(&prefix) && !left.spent() {
                 return Err(StoreError::unavailable("down"));
             }
             Ok(())
         })
     }
 
-    /// The same, beside which somebody else writes a record with the part
-    /// `part` in its key again, as it is, after each of the first `times`
-    /// reads that find one: the reader's own write of what it read is late.
+    /// The same, beside which somebody else writes a record whose key begins
+    /// with `prefix` again, as it is, after each of the first `times` reads
+    /// that find one: the reader's own write of what it read is late.
     #[must_use]
-    pub fn crowded(mut self, part: &str, times: usize) -> Self {
+    pub fn crowded(mut self, prefix: &[&str], times: usize) -> Self {
         self.crowd = Some(Crowd {
-            part: part.to_owned(),
+            prefix: key(prefix),
             left: Left::of(times),
         });
         self
@@ -173,7 +169,7 @@ impl<K: Kv> Kv for MeddledKv<'_, K> {
         let kv = self.asked(KvCall::Get, key)?;
         let read = kv.get(key).await?;
         if let (Some(held), Some(crowd)) = (&read, &self.crowd)
-            && holds(key, &crowd.part)
+            && key.starts_with(&crowd.prefix)
             && crowd.left.spent()
         {
             let stamp = Some(held.versionstamp.clone());
@@ -217,8 +213,8 @@ impl<K: Kv> Kv for MeddledKv<'_, K> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::FakeKv;
     use crate::testing::finished;
-    use crate::{FakeKv, key};
 
     /// What `kv` answers a first write of `key`.
     fn made(kv: &impl Kv, key: &[String]) -> Result<Option<Versionstamp>, StoreError> {
@@ -252,7 +248,7 @@ mod tests {
     #[test]
     fn writes_of_a_kind_fail_past_those_that_pass_and_nothing_else_does() {
         let held = FakeKv::default();
-        let kv = MeddledKv::over(&held).failing_writes("session", 2);
+        let kv = MeddledKv::over(&held).failing_writes(&["session"], 2);
         let down = StoreError::unavailable("down");
         let (one, other) = (key(&["session", "one"]), key(&["session", "other"]));
         let stamp = made(&kv, &one).unwrap().unwrap();
@@ -295,7 +291,7 @@ mod tests {
     #[test]
     fn a_crowded_record_is_written_again_after_so_many_reads_that_find_it() {
         let held = FakeKv::default();
-        let kv = MeddledKv::over(&held).crowded("session", 2);
+        let kv = MeddledKv::over(&held).crowded(&["session"], 2);
         let (session, limit) = (key(&["session", "one"]), key(&["limit", "one"]));
         // A read that finds nothing is none of them.
         assert!(finished(kv.get(&session)).unwrap().is_none());
