@@ -1,7 +1,7 @@
 //! A client in PHP: the operations over a transport of the caller's, and
 //! the reader and writer of the types' JSON, beside the types.
 
-use lunarlight_codegen::{Casing, Language, Place, Writer, objects};
+use lunarlight_codegen::{Casing, Language, Objects, Place, Writer};
 use lunarlight_http::Keyed;
 use lunarlight_schema::Model;
 
@@ -235,9 +235,10 @@ pub(super) fn files(
     );
     let mut client = head();
     opening(&mut client, carrier);
+    let objects = model.map(|model| Objects::new(model, Language::Php));
     for call in calls {
         client.blank();
-        operation(&mut client, call, namespace, model);
+        operation(&mut client, call, namespace, objects.as_ref());
     }
     client.close("}");
     let mut files = vec![
@@ -471,10 +472,10 @@ fn heading(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String
 }
 
 /// Writes the method of `call`, whose types are in `namespace`'s `Types`, as
-/// `model` has them.
-fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Option<&Model>) {
+/// `objects` has them.
+fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, objects: Option<&Objects<'_>>) {
     let operation = call.operation;
-    let class = |name: &str| class(name, namespace, model);
+    let class = |name: &str| class(name, namespace, objects);
     heading(writer, call, &class);
     writer.open("{");
     let mut target: Vec<String> = call
@@ -558,10 +559,10 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
 }
 
 /// The classes a body or an answer of the type `name` is of, among
-/// `namespace`'s `Types` as `model` has them: an object or one of a few,
+/// `namespace`'s `Types` as `objects` has them: an object or one of a few,
 /// each a class, parted by `|`.
-fn class(name: &str, namespace: &str, model: Option<&Model>) -> String {
-    let named = model.and_then(|model| objects(model, Language::Php, name));
+fn class(name: &str, namespace: &str, objects: Option<&Objects<'_>>) -> String {
+    let named = objects.and_then(|objects| objects.named(name));
     let classes = named.unwrap_or_else(|| vec![name.to_owned()]).into_iter();
     let classes = classes.map(|name| format!("\\{namespace}\\Types\\{name}"));
     classes.collect::<Vec<String>>().join("|")

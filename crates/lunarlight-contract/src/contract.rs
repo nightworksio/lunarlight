@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use lunarlight_codegen::{Language, objects};
+use lunarlight_codegen::named_objects;
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Bound, Model, Schema};
@@ -63,6 +63,10 @@ pub struct Contract {
     pub(crate) types: Vec<(String, String)>,
     /// The model of every type, where there is one.
     pub(crate) model: Option<Model>,
+    /// The name of each type of the model a value of which is an object or
+    /// one of a few, found once as the model is read: every operation is held
+    /// to them, and the types are as long together as the limits take.
+    objects: BTreeSet<String>,
     /// How each operation that is not public is sent its credential, where
     /// one is.
     pub(crate) carrier: Option<Carrier>,
@@ -72,7 +76,7 @@ pub struct Contract {
 
 /// Whether two contracts say the same. What each reads its types within is
 /// no part of that: a contract read from a long document is the one it was
-/// written from.
+/// written from. Which types are objects is what the model says.
 impl PartialEq for Contract {
     fn eq(&self, other: &Self) -> bool {
         self.operations == other.operations
@@ -228,11 +232,27 @@ impl Contract {
 
     /// Refuses the type `name` where it is not an object or one of a few.
     fn shaped(&self, name: &str) -> Result<(), Error> {
-        let model = self.model.as_ref();
-        let objects = model.and_then(|model| objects(model, Language::Rust, name));
-        objects
-            .map(|_| ())
-            .ok_or_else(|| Error::new(Kind::Shape, name))
+        if self.objects.contains(name) {
+            Ok(())
+        } else {
+            Err(Error::new(Kind::Shape, name))
+        }
+    }
+
+    /// Holds `model`, the types' own, and finds which of them are objects.
+    fn modelled(&mut self, model: Option<Model>) {
+        let objects = model.as_ref().map(|model| {
+            counted(
+                self.types
+                    .iter()
+                    .map(|(name, schema)| length(name, schema))
+                    .fold(0, usize::saturating_add),
+            );
+            let named = named_objects(model).into_iter();
+            named.map(str::to_owned).collect()
+        });
+        self.objects = objects.unwrap_or_default();
+        self.model = model;
     }
 
     /// The contract, whose application sends the webhook `delivery`, with
@@ -346,7 +366,8 @@ impl Contract {
             self.types
                 .extend(new.map(|(name, schema)| (name.to_owned(), schema.to_owned())));
             self.types.sort_by(|one, other| one.0.cmp(&other.0));
-            self.model = Some(model(&self.types, self.limits)?);
+            let read = model(&self.types, self.limits)?;
+            self.modelled(Some(read));
         }
         Ok(self)
     }
@@ -368,11 +389,12 @@ impl Contract {
         let held = self.types.len();
         self.types.retain(|(name, _)| !gone.contains(name));
         if self.types.len() != held {
-            self.model = if self.types.is_empty() {
+            let read = if self.types.is_empty() {
                 None
             } else {
                 model(&self.types, self.limits).ok()
             };
+            self.modelled(read);
         }
         self
     }
@@ -498,6 +520,7 @@ impl Contract {
 /// Refuses the type `name` of `schema` where its schema names what is not a
 /// type of the contract.
 fn taken(name: &str, schema: &str) -> Result<(), Error> {
+    counted(length(name, schema));
     let document = parse(schema, &Options::new()).map_err(|_| Error::new(Kind::Schema, name))?;
     // A `$ref` is resolved against the one document every type is read
     // from, and an `$id` would make a base of its own, so each names a type
@@ -521,6 +544,29 @@ pub(crate) const fn length(name: &str, schema: &str) -> usize {
     name.len().saturating_add(schema.len())
 }
 
+/// Counts `bytes` of types read, each time they are, for the test that holds
+/// what a document costs to what it is allowed.
+#[cfg(test)]
+fn counted(bytes: usize) {
+    READ.with(|read| read.set(read.get().saturating_add(bytes)));
+}
+
+/// Counts nothing: no one asks but a test.
+#[cfg(not(test))]
+const fn counted(_: usize) {}
+
+#[cfg(test)]
+thread_local! {
+    /// How many bytes of types this thread read.
+    static READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many bytes of types were read on this thread since this was asked last.
+#[cfg(test)]
+pub(crate) fn read_since() -> usize {
+    READ.with(std::cell::Cell::take)
+}
+
 /// The model of `types`, each under its name in the `$defs` of one
 /// document, read within `limits`.
 fn model(types: &[(String, String)], limits: Limits) -> Result<Model, Error> {
@@ -529,6 +575,7 @@ fn model(types: &[(String, String)], limits: Limits) -> Result<Model, Error> {
         .map(|(name, schema)| (name.as_str(), New::Raw(schema)))
         .collect();
     let text = New::Object(vec![("$defs", New::Object(members))]).compact();
+    counted(text.len());
     Schema::read_all("", &[("", &text)], limits.model(text.len()))
         .and_then(|schema| schema.model())
         .map_err(|error| {
