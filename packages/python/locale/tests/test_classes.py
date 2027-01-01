@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import pytest
 
+from lunarlight import locale
 from lunarlight.locale import Range, Tag
+from lunarlight_testing import unmade
 
 
 @pytest.mark.parametrize("made", [Tag, Range])
@@ -29,3 +31,15 @@ def test_a_range_of_a_tag_matches_it_and_what_is_more_specific() -> None:
     assert asked == Range.parse("nl")
     assert asked.matches(Tag.parse("nl-BE"))
     assert not asked.matches(Tag.parse("en"))
+
+
+@pytest.mark.parametrize("made", [Tag, Range])
+def test_each_is_told_from_another_and_from_its_text(made: type[Tag] | type[Range]) -> None:
+    first, second = made.parse("nl"), made.parse("sv")
+    assert first != second
+    assert second != first
+    assert first != "nl"
+
+
+def test_what_is_not_made_yet_is_shown_as_that() -> None:
+    assert unmade(locale) == {"Range": "Range(not made)", "Tag": "Tag(not made)"}
