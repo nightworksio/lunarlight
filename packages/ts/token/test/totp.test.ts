@@ -59,7 +59,7 @@ test('a code holds a step either side, once, and nothing else holds', async () =
         expect(await totp.check(at(1_800_000_000), typed)).toBeUndefined();
     }
     expect(await totp.check(at(-60), code)).toBeUndefined();
-    expect(await totp.check(new StoppedClock(new Date(Number.NaN)), code)).toBeUndefined();
+    expect(await totp.check({ now: () => new Date(Number.NaN) }, code)).toBeUndefined();
 });
 
 test('a step that is no whole number up to 2^53 - 1 is refused, and a code is taken once', async () => {

@@ -174,7 +174,7 @@ test('what no token lasts and no clock reads is handed as what the module refuse
             new TokenError('bad_lasts'),
         );
     }
-    const never = new StoppedClock(new Date(Number.NaN));
+    const never = { now: () => new Date(Number.NaN) };
     await expect(signing.mint(never, { purpose: 'invite', lasts: 60 })).rejects.toThrow(
         new TokenError('bad_time'),
     );
