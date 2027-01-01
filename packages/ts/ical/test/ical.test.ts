@@ -56,17 +56,19 @@ function refused(run: () => unknown): readonly [string, number | undefined] {
 test('the bounds and each kind are the crate tables', () => {
     const { KINDS: kinds, ...bounds } = tables('ical');
     expect(bounds).toEqual({
-        MOST_BYTES,
-        MOST_COMPONENTS,
+        LIMITS: {
+            bytes: MOST_BYTES,
+            components: MOST_COMPONENTS,
+            depth: MOST_DEPTH,
+            line_bytes: MOST_LINE_BYTES,
+            params: MOST_PARAMS,
+            properties: MOST_PROPERTIES,
+        },
         MOST_DAYS_EXAMINED,
-        MOST_DEPTH,
         MOST_FIRINGS,
         MOST_FIRINGS_TRIED,
-        MOST_LINE_BYTES,
         MOST_LINE_OCTETS,
         MOST_OCCURRENCES,
-        MOST_PARAMS,
-        MOST_PROPERTIES,
         MOST_STEPS_OF_AN_EXPANSION,
         MOST_TIMES_OF_AN_EXPANSION,
         MOST_TIMES_OF_A_RULE,

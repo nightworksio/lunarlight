@@ -89,17 +89,19 @@
       "the calendar has more times than are worked out"
     ]
   ],
-  "MOST_BYTES": 16777216,
-  "MOST_COMPONENTS": 50000,
+  "LIMITS": {
+    "bytes": 16777216,
+    "components": 50000,
+    "depth": 8,
+    "line_bytes": 262144,
+    "params": 1000000,
+    "properties": 200000
+  },
   "MOST_DAYS_EXAMINED": 146097,
-  "MOST_DEPTH": 8,
   "MOST_FIRINGS": 10000,
   "MOST_FIRINGS_TRIED": 1000000,
-  "MOST_LINE_BYTES": 262144,
   "MOST_LINE_OCTETS": 75,
   "MOST_OCCURRENCES": 10000,
-  "MOST_PARAMS": 1000000,
-  "MOST_PROPERTIES": 200000,
   "MOST_STEPS_OF_AN_EXPANSION": 4675104,
   "MOST_TIMES_OF_AN_EXPANSION": 200000,
   "MOST_TIMES_OF_A_RULE": 10000,

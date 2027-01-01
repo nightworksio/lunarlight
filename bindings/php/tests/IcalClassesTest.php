@@ -58,13 +58,14 @@ final class IcalClassesTest extends TestCase
         $crate = Tables::of('ical');
         $own = new Limits();
         self::assertSame(
+            $crate['LIMITS'],
             [
-                $crate['MOST_BYTES'], $crate['MOST_LINE_BYTES'], $crate['MOST_COMPONENTS'],
-                $crate['MOST_PROPERTIES'], $crate['MOST_PARAMS'], $crate['MOST_DEPTH'],
-            ],
-            [
-                Limits::MOST_BYTES, Limits::MOST_LINE_BYTES, Limits::MOST_COMPONENTS,
-                Limits::MOST_PROPERTIES, Limits::MOST_PARAMS, Limits::MOST_DEPTH,
+                'bytes' => Limits::MOST_BYTES,
+                'components' => Limits::MOST_COMPONENTS,
+                'depth' => Limits::MOST_DEPTH,
+                'line_bytes' => Limits::MOST_LINE_BYTES,
+                'params' => Limits::MOST_PARAMS,
+                'properties' => Limits::MOST_PROPERTIES,
             ],
         );
         self::assertSame(
