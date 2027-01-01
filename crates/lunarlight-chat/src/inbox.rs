@@ -15,14 +15,14 @@
 
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{JwkSet, Verifier};
+use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_gateway::discord::Dispatch;
 use lunarlight_http::Headers;
 use lunarlight_http::base::origin_of;
 use lunarlight_json::{Document, Limits, New, Options, parse_object};
-use lunarlight_openid::IdToken;
+use lunarlight_openid::{IdToken, Rules};
 use lunarlight_secret::Secret;
-use lunarlight_webhook::openid::{BotFramework, SERVICE_URL};
+use lunarlight_webhook::openid::{BOT_FRAMEWORK_LEEWAY, BotFramework, SERVICE_URL, bearer};
 use lunarlight_webhook::{Refused, Scheme, Verified, vendors};
 
 use crate::bot::Cloud;
@@ -493,10 +493,12 @@ enum Taking {
     /// start with `prefix`, from anyone but `own`.
     Matrix { prefix: String, own: matrix::Own },
     /// The activities Teams posts to the bot `app`, of the cloud `cloud`,
-    /// through a service at `origin`.
+    /// through a service at `origin`, their tokens from `issuer` where one
+    /// is named in place of the cloud's own.
     Teams {
         app: String,
         cloud: Cloud,
+        issuer: Option<String>,
         origin: String,
     },
 }
@@ -594,6 +596,7 @@ impl Inbox {
             taking: Taking::Teams {
                 app: app_id.to_owned(),
                 cloud,
+                issuer: None,
                 origin: origin_of(cloud.service())
                     .ok_or_else(|| Error::of(Kind::BadUrl, Vendor::Teams))?,
             },
@@ -616,9 +619,12 @@ impl Inbox {
         let base = crate::target::base(base, vendor)?;
         let taking = match self.taking {
             Taking::Slack { .. } => Taking::Slack { hooks: base },
-            Taking::Teams { app, cloud, .. } => Taking::Teams {
+            Taking::Teams {
+                app, cloud, issuer, ..
+            } => Taking::Teams {
                 app,
                 cloud,
+                issuer,
                 origin: origin_of(&base).ok_or_else(|| Error::of(Kind::BadUrl, vendor))?,
             },
             Taking::Discord { .. } | Taking::Matrix { .. } => {
@@ -627,6 +633,62 @@ impl Inbox {
         };
         Ok(Self {
             taking,
+            key: self.key,
+        })
+    }
+
+    /// The same Teams inbox, believing a token that names `issuer` as who
+    /// issued it, in place of the cloud's own
+    /// [`issuer`](BotFramework::issuer), whose tokens it then refuses: for a
+    /// service that stands in for the Bot Connector and signs for itself,
+    /// such as a relay or a test's server.
+    ///
+    /// **Who issues a token is what the inbox believes a delivery for.**
+    /// Whoever holds a key of the set the caller then hands
+    /// [`endorsed`](Self::endorsed) and names this issuer sends the bot any
+    /// command and any press, as any member of any tenant. So the issuer is
+    /// the operator's to name and never a request's, and the key set is the
+    /// one that issuer publishes, fetched from an address the operator names
+    /// too: with Microsoft's own set, no token of another issuer is taken.
+    ///
+    /// Nothing else is looser. The name is compared as it is written, with no
+    /// case folded and no `/` at its end passed over; and a token is still
+    /// signed with RS256 by a key endorsed for Teams, issued for this bot
+    /// alone, held to its times, and vouches for the service the activity
+    /// names, on the cloud's origin or the one [`at`](Self::at) names.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Cloud, Inbox};
+    ///
+    /// let inbox = Inbox::teams("b07f0000-1111-2222-3333-444455556666", Cloud::Public)?
+    ///     .issued_by("https://relay.example.org")?
+    ///     .at("https://relay.example.org/teams")?;
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `issuer` is empty or holds anything but
+    /// printable ASCII; [`Kind::Unsupported`] for every service but Teams,
+    /// whose deliveries carry no token an issuer names itself in.
+    pub fn issued_by(self, issuer: &str) -> Result<Self, Error> {
+        let vendor = self.vendor();
+        let Taking::Teams {
+            app, cloud, origin, ..
+        } = self.taking
+        else {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        };
+        if issuer.is_empty() || !issuer.bytes().all(|byte| byte.is_ascii_graphic()) {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        Ok(Self {
+            taking: Taking::Teams {
+                app,
+                cloud,
+                issuer: Some(issuer.to_owned()),
+                origin,
+            },
             key: self.key,
         })
     }
@@ -682,7 +744,9 @@ impl Inbox {
     /// `lunarlight-webhook`'s [`BotFramework::verify`] checks one for the
     /// bot, of its cloud's [`bot_framework`](Cloud::bot_framework): the
     /// bearer token of its one `Authorization`, the delivery's missing,
-    /// repeated and malformed refused there. It is checked with `keys`,
+    /// repeated and malformed refused there. Where the inbox names an issuer
+    /// of its own ([`issued_by`](Self::issued_by)), it is held to that one in
+    /// place of the cloud's, and to all else alike. It is checked with `keys`,
     /// those of the key set the framework's
     /// [`metadata`](BotFramework::metadata) document names that
     /// [`endorsed`](Self::endorsed) keeps, as `verifier` checks a
@@ -704,14 +768,14 @@ impl Inbox {
         keys: &JwkSet,
         clock: &impl Clock,
     ) -> Option<impl Future<Output = Result<IdToken, Refused>> + Send> {
-        match &self.taking {
-            Taking::Teams { app, cloud, .. } => Some(
-                cloud
-                    .bot_framework()
-                    .verify(verifier, headers, app, keys, clock),
-            ),
-            _ => None,
-        }
+        let Taking::Teams {
+            app, cloud, issuer, ..
+        } = &self.taking
+        else {
+            return None;
+        };
+        let rules = ruled(app, *cloud, issuer.as_deref());
+        Some(checked(rules, verifier, headers, keys, clock))
     }
 
     /// The keys of the Bot Framework's key set `keys` that are endorsed for
@@ -785,11 +849,20 @@ impl Inbox {
                 }
                 matrix::read(prefix, own, body).ok_or_else(unread)
             }
-            (Taking::Teams { app, cloud, origin }, Vouched::Bot(token)) => {
+            (
+                Taking::Teams {
+                    app,
+                    cloud,
+                    issuer,
+                    origin,
+                },
+                Vouched::Bot(token),
+            ) => {
                 // A token checked under other rules, another cloud's or
                 // another bot's, vouches for no activity of this one.
                 let audience = token.claim("aud");
-                if token.issuer() != cloud.bot_framework().issuer()
+                let own = cloud.bot_framework().issuer();
+                if token.issuer() != issuer.as_deref().unwrap_or(own)
                     || audience.as_deref() != Some(app.as_str())
                 {
                     return Err(unvouched());
@@ -966,6 +1039,31 @@ pub(crate) fn id_of(id: Option<&str>) -> Option<String> {
                 .all(|byte| byte.is_ascii_graphic() && byte != b'"' && byte != b'\\')
     })
     .map(ToOwned::to_owned)
+}
+
+/// The bearer token `headers` carries, where it is what `rules` ask, signed
+/// with one of `keys` as `verifier` checks it, at the time `clock` tells.
+async fn checked(
+    rules: Rules,
+    verifier: &impl Verifier,
+    headers: &Headers,
+    keys: &JwkSet,
+    clock: &impl Clock,
+) -> Result<IdToken, Refused> {
+    let token = bearer(headers)?;
+    Ok(rules.check(verifier, token.expose(), keys, clock).await?)
+}
+
+/// The rules a token for the Teams bot `app` of `cloud` is held to: the
+/// cloud's own, or, where `issuer` is named, the same with that issuer alone
+/// in place of the cloud's.
+fn ruled(app: &str, cloud: Cloud, issuer: Option<&str>) -> Rules {
+    match issuer {
+        None => cloud.bot_framework().rules(app),
+        Some(issuer) => Rules::jwt(issuer, app)
+            .algorithms(&[Algorithm::RsaPkcs1Sha256])
+            .leeway(BOT_FRAMEWORK_LEEWAY),
+    }
 }
 
 #[cfg(test)]
