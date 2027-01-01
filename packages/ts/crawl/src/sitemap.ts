@@ -4,12 +4,13 @@
 import {
     byteLength,
     textOf,
+    thrownAs,
     trimmed,
     validUpTo,
     type XmlElement,
     type XmlEvent,
     XmlReader,
-    type XmlRefusal,
+    XmlRefusal,
     xmlChild,
     xmlChildren,
     xmlOwnText,
@@ -331,7 +332,7 @@ class Source {
         try {
             return this.#reader.read();
         } catch (error) {
-            throw this.#xml(error as XmlRefusal);
+            throw this.#xml(thrownAs(error, XmlRefusal));
         }
     }
 
@@ -356,7 +357,7 @@ class Source {
         try {
             return this.#reader.complete(element);
         } catch (error) {
-            throw this.#xml(error as XmlRefusal);
+            throw this.#xml(thrownAs(error, XmlRefusal));
         }
     }
 
