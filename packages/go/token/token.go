@@ -263,9 +263,7 @@ func HashHolds(ctx context.Context, token secret.Secret, written string) (bool, 
 func HashHexHolds(ctx context.Context, token secret.Secret, hex string) (bool, error) {
 	var secrets []secret.Secret
 	request := map[string]any{"token": place{Secret: lend.Place(token, &secrets)}, "hex": hex}
-	var holds bool
-	err := asked(ctx, "lunarlight_token_hash", request, secrets, &holds)
-	return holds, err
+	return asked[bool](ctx, "lunarlight_token_hash", request, secrets)
 }
 
 // Codes is one-time codes kept under a key, of a number of digits or the
