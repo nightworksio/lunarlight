@@ -77,6 +77,10 @@
  *   {@link Api.installationToken} asks for an {@link InstallationToken}, narrowed by a
  *   {@link Narrowing}, which {@link InstallationToken.within} holds GitHub's answer to; and
  *   {@link Api.revokeInstallationToken} revokes the token with itself.
+ * - The same kept for a program: {@link Api.minting} and {@link Minting.through} make the
+ *   {@link InstallationTokens} a {@link Renewing} sender asks for a token each time the one it holds
+ *   nears its end, or GitHub refuses it. The private key, the JWT and each token are shown by
+ *   nothing, and go to the API's own host alone.
  * - {@link Review}, {@link CheckSuite} and {@link Comment} are the items the families and the
  *   webhook deliveries share, which `-pulls` and `-ci` list and `-events` reads.
  * - A webhook delivery, named by its headers and read from its body into these items, is
@@ -135,6 +139,7 @@ export {
 export { ReadFile } from './reading.ts';
 export { MovingFrom } from './swap.ts';
 export { Author } from './author.ts';
+export { InstallationTokens, Minting } from './minted.ts';
 export { Fixed, Lent, type Now, RENEWED_BEFORE, Renewing, type Tokens } from './tokens.ts';
 export { ENTRY_KINDS, Entry, type EntryKind } from './tree.ts';
 export { type Context, ForgeError, KINDS, type Kind, says } from './error.ts';

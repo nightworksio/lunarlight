@@ -60,7 +60,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     conflict: 'the branch holds other than the write expected',
     missing: 'what the write or the listing names is not there',
     not_an_event: "the delivery's headers name no forge's event",
-    no_token: 'the forge answered with no token a header can carry',
+    no_token: 'the forge answered with no token that can be used',
     unsigned: "the app's JWT could not be signed",
     declined: 'the forge declined to do what was asked',
     answered: 'the forge answered with a status that is no answer to what was asked',
@@ -179,7 +179,7 @@ function explained(kind: Kind): readonly [string, string, string] {
             ];
         case 'no_token':
             return [
-                'The forge answered with no token a header can carry.',
+                'The forge answered with no token that can be used.',
                 REFUSED,
                 'Ask for the token again later, and report the forge if it answers the same.',
             ];

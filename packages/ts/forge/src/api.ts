@@ -11,9 +11,11 @@ import {
     httpRequest,
     isSegmentValue,
 } from '@nightworksio/lunarlight-http';
+import type { PrivateKey } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import {
+    type App,
     type Finding,
     type InstallationToken,
     type Installed,
@@ -35,6 +37,7 @@ import {
 } from './forge.ts';
 import type { Create } from './flow.ts';
 import { apiAt } from './hosts.ts';
+import { Minting } from './minted.ts';
 import { type Now, Renewing, type Tokens } from './tokens.ts';
 import { MOST_GITLAB_NAMES, MOST_NUMBER, MOST_PATH, escaped } from './names.ts';
 import { type Owner, organization, user } from './owner.ts';
@@ -313,6 +316,22 @@ export class Api {
      */
     user(login: string): Owner {
         return user(this, login);
+    }
+
+    /**
+     * How the tokens of the installation `installed` names are made, of the app `app` whose private
+     * key is `key`: each reaches all the installation does until it is narrowed.
+     *
+     * {@link Minting.through} makes the source of tokens that {@link Api.renewing} takes. A token
+     * this API carries is not used.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab and Forgejo, which have no apps; `empty` where
+     *   the app's issuer is empty; `unsigned` where the key is none RS256 takes; `bad_url` where the
+     *   host of the API is not one a secret is bound to; and as {@link Api.installation} refuses
+     *   `installed`
+     */
+    minting(app: App, key: PrivateKey, installed: Installed): Minting {
+        return Minting.of(this, app, key, installed);
     }
 
     /**

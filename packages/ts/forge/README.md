@@ -81,7 +81,9 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   keeps the path on every request. `api.renewing` sends through the
   caller's `Send` with a token of its `Tokens` on each request to the API,
   asking for a new one `RENEWED_BEFORE` the one it holds ends, as a GitHub
-  App's installation token, `Lent.installed`, does within the hour.
+  App's installation token, `Lent.installed`, does within the hour. It asks
+  once however many requests need one, and sends a request the forge
+  answered `401` once more with a token asked for anew.
 - A listing reads page after page by the `Link` each page names its next
   by, and by the page's number where a forge sends none, up to its `Limits`;
   `Listed.whole()` says whether it read every item. A next page outside the
@@ -222,6 +224,10 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   more than was asked, besides the `metadata: read` every token has; and
   `revokeInstallationToken` revokes the token the API carries. A signer that
   throws makes a `ForgeError` of `unsigned`, with what it threw as `crypto`.
+- `api.minting(app, key, installed).narrowed(narrowing).through(send, sign,
+  clock)` is the same as a `Tokens` for `api.renewing`, which asks it for a
+  token shortly before the one it holds ends. The key, the JWT and each
+  token are shown by nothing and go to the API's own host alone.
 - A refusal is a `ForgeError` with the `kind` it has in every language: a
   rate limit reached is told from a token refused, with how long to wait
   where the forge says, by its `Retry-After`, its reset, or on GitHub its
