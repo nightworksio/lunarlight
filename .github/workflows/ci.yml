@@ -292,6 +292,8 @@ jobs:
         .github/scripts/over.sh --if lunarlight-activitypub cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
         # markdown reads HTML without its parser, the build its `html` feature promises, so its suite runs that way too.
         .github/scripts/over.sh --if lunarlight-markdown cargo nextest run --locked --profile ci -p lunarlight-markdown --no-default-features --features html --all-targets
+        # Giving a file away is root's alone, so its tests run as root, and the rest of the suite as nobody does.
+        .github/scripts/over.sh --if lunarlight-files-std .github/scripts/files-root.sh
       # Every line of the workspace, the architecture tooling and its binary
       # included. Nothing is excluded: a crate that is a stub has no line to
       # miss. A line counts as run when any instance of its function runs it.
