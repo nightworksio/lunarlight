@@ -34,7 +34,9 @@ namespace Lunarlight\Backoff {
      *     half  = wait ÷ 2, rounded down
      *     moved = half + half × draw ÷ 65,536, rounded down
      *
-     * Where no draw can be made, the wait is not moved.
+     * Where no draw can be made, the wait is not moved. A wait of any time at all is at least a
+     * millisecond, moved or not, so rounding never has a client try again at once: only a first
+     * wait of no time does.
      */
     final class Backoff
     {
