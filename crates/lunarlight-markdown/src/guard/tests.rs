@@ -413,7 +413,7 @@ fn a_panic_of_the_parser_is_refused_as_syntax_at_the_start() {
     assert_eq!(read, to_mdast("abc", &plain).unwrap());
     // The parser's own refusal keeps its rule and its place.
     let mdx = ParseOptions::mdx();
-    let refused = mdast("a <b", || to_mdast("a <b", &mdx)).unwrap_err();
+    let refused = mdast("<X>", || to_mdast("<X>", &mdx)).unwrap_err();
     assert_eq!(refused.reason(), Kind::Syntax);
     assert!(refused.rule().is_some());
 }
