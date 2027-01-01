@@ -5,7 +5,18 @@ use super::*;
 /// The objects a value of `name` is one of in the schema `text`, in PHP.
 fn of(text: &str, name: &str) -> Option<Vec<String>> {
     let model = Schema::read(text).unwrap().model().unwrap();
-    objects(&model, Language::Php, name)
+    let objects = Objects::new(&model, Language::Php);
+    let named = named_objects(&model);
+    for definition in model.definitions() {
+        // What is an object is told alike, whether its names are asked or not.
+        let name = definition.name.as_str();
+        assert_eq!(
+            named.contains(name),
+            objects.named(name).is_some(),
+            "{name}"
+        );
+    }
+    objects.named(name)
 }
 
 /// An object written in place of the fields `fields`, each `required` or
@@ -125,4 +136,19 @@ fn each_type_is_written_by_its_own_name_or_one_made_of_its_words() {
             pair("body-setup", "BodySetup2"),
         ]
     );
+}
+
+#[test]
+fn an_option_that_is_no_object_leads_nowhere_and_the_objects_show_their_number() {
+    let text = r##"{"$defs": {
+        "One": {"oneOf": [{"$ref": "#/$defs/Note"}]},
+        "Note": {"type": "object", "properties": {"text": {"type": "string"}}}
+    }}"##;
+    let mut options = vec![Type::Named("Note".to_owned())];
+    assert_eq!(leads(&Shape::Untagged(options.clone())), Some(vec!["Note"]));
+    options.push(Type::Any);
+    assert_eq!(leads(&Shape::Untagged(options)), None);
+    let model = Schema::read(text).unwrap().model().unwrap();
+    let shown = format!("{:?}", Objects::new(&model, Language::Php));
+    assert_eq!(shown, "Objects { types: 2, .. }");
 }
