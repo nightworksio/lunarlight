@@ -115,6 +115,15 @@ test('a union of what no line is held for is left to Prettier', () => {
     expect(statement(lead, three, 0, 'alias')).toEqual([lead, `  ${flat(three)};`]);
 });
 
+test('a secret of what is written whole goes below its alias, and any other is left to Prettier', () => {
+    const lead = 'export type Name =';
+    const secret = (inner: Type): Type => ({ kind: 'secret', head: 'Secret', inner });
+    const held = secret(atom('N'.repeat(70)));
+    expect(statement(lead, held, 0, 'alias')).toEqual([lead, `  ${flat(held)};`]);
+    const list = secret({ kind: 'list', item: atom('N'.repeat(68)) });
+    expect(statement(lead, list, 0, 'alias')).toEqual([IGNORE, `${lead} ${flat(list)};`]);
+});
+
 test('a tuple is broken an element to a line where Prettier breaks within none', () => {
     const lead = 'export type Name =';
     const wide = 'N'.repeat(90);

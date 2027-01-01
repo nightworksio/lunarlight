@@ -1,6 +1,8 @@
 // Which types of a plan hold a secret, and what a language that prints a value by its fields leaves
 // out for one, as the Rust crate finds them.
 
+import { append } from '@nightworksio/lunarlight-shared';
+
 import { type Body, type Item, names, type Plan, type Planned, refers } from './plan.ts';
 
 /** What is printed in a secret's place, in every language. */
@@ -114,7 +116,7 @@ export function hides(planned: Planned): boolean {
         for (const item of named) {
             if (!seen.has(item) && (item.body.kind === 'alias' || item.body.kind === 'untagged')) {
                 seen.add(item);
-                next.push(...parts(item.body));
+                append(next, parts(item.body));
             }
         }
     }

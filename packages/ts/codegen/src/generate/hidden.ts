@@ -12,14 +12,16 @@
 // So a path with no part is the value itself. In a name, each of `~/*?!#=@` is `~` and its place
 // among them, as a JSON Pointer writes the first two.
 
-import { byBytes } from '@nightworksio/lunarlight-shared';
+import { append, byBytes, characters } from '@nightworksio/lunarlight-shared';
 
-import { width } from './layout.ts';
 import { type Body, type Item, type Plan, type Planned, refers } from './plan.ts';
 import { holds } from './secret.ts';
 
 /** The characters a name has none of in a path: each is written as `~` and its place here. */
 export const ESCAPED = '~/*?!#=@';
+
+/** What may hold a secret: a word, and a value that is none of a union's, hold none. */
+type Holding = Exclude<Body, { readonly kind: 'unrecognised' | 'words' }>;
 
 /** The most paths a type has, and the characters of the longest, for another to list them as its own. */
 const MOST_PATHS = 64;
@@ -81,7 +83,7 @@ export class Hidden {
             return [];
         }
         const own = this.of(item);
-        const long = own.length > MOST_PATHS || own.some((path) => width(path) > LONGEST);
+        const long = own.length > MOST_PATHS || own.some((path) => characters(path) > LONGEST);
         return long || this.#circular.has(item) ? [`/@${item.name}`] : own;
     }
 
@@ -96,17 +98,17 @@ export class Hidden {
                     this.#holding.has(one) && !this.#circular.has(one) && !this.#paths.has(one),
             );
             if (before.length > 0) {
-                next.push(...before);
+                append(next, before);
                 continue;
             }
             next.pop();
-            const paths = at.secret === true ? [''] : this.#listed(at.body);
+            const paths = at.secret === true ? [''] : this.#listed(at.body as Holding);
             this.#paths.set(at, [...new Set(paths)].sort(byBytes));
         }
     }
 
     /** The paths of a type of `body`, each type it holds found before. */
-    #listed(body: Body): string[] {
+    #listed(body: Holding): string[] {
         switch (body.kind) {
             case 'struct':
             case 'variant': {
@@ -142,8 +144,6 @@ export class Hidden {
                 );
             case 'alias':
                 return [...this.within(body.type)];
-            default:
-                return [];
         }
     }
 }

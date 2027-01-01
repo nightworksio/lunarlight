@@ -239,7 +239,7 @@ test('typescript prints no secret of a type, and hands it over where it is asked
     });
     const url = `data:text/javascript,${encodeURIComponent(outputText)}`;
     const { _Secret, _exposed } = (await import(/* @vite-ignore */ url)) as {
-        _Secret: new (value: unknown) => { expose(): unknown };
+        _Secret: new (value: unknown) => { expose(): unknown; toString(): string };
         _exposed: (value: unknown) => unknown;
     };
     const held = new _Secret({ user: HIDDEN, of: [new _Secret(HIDDEN)] });
