@@ -48,9 +48,9 @@ pub(crate) struct Restored {
 pub(crate) struct Plan {
     /// Whether a file goes over one that stands at its name.
     pub(crate) replaces: bool,
-    /// What the directories on the way are held to.
-    #[cfg(unix)]
-    pub(crate) kept: lunarlight_files::Kept,
+    /// Whether a directory is made that the archive does not name.
+    pub(crate) makes: bool,
+    /// What each directory the archive names is given.
     pub(crate) directories: BTreeMap<Vec<u8>, Restored>,
     /// The name each that is no text is to have, by the directory it is in and
     /// the name it was made under.
@@ -120,9 +120,9 @@ struct Filling {
 struct Way {
     /// Its place, as it is told and refused by.
     place: Below,
-    /// Where it stands until then.
+    /// Where it stands until then, below the hidden directory.
     aside: Below,
-    /// The path of it below the hidden directory.
+    /// The same by the bytes the archive has for it.
     path: Vec<u8>,
 }
 
@@ -130,12 +130,10 @@ struct Way {
 pub(crate) struct Aside {
     directory: Directory,
     how: Unpack,
-    /// The segments of the place it is unpacked into, and how many of them
-    /// were there.
-    into: Vec<String>,
-    stood: usize,
+    /// The place it is unpacked into.
+    into: Option<Below>,
     /// The hidden directory, once there is anything to put in it.
-    at: Option<Below>,
+    at: Option<platform::aside::Hidden>,
     filling: Option<Filling>,
     directories: BTreeMap<Vec<u8>, Restored>,
     /// The name each that is no text was made under, by the directory it is in
@@ -187,8 +185,10 @@ impl Aside {
         Self {
             directory: directory.clone(),
             how,
-            into: into.segments().to_vec(),
-            stood: 0,
+            into: match into {
+                Place::Root => None,
+                Place::Below(into) => Some(into.clone()),
+            },
             at: None,
             filling: None,
             directories: BTreeMap::new(),
@@ -202,45 +202,31 @@ impl Aside {
         // Closed first: Windows takes no file away that is open.
         self.filling = None;
         if let Some(at) = self.at.take() {
-            // Nobody is left to tell: a sweep takes away what this cannot.
-            let _ = platform::aside::take_tree(&self.directory, &at);
+            at.take_away();
         }
     }
 
+    /// The segments of the place it is unpacked into.
+    fn place(&self) -> &[String] {
+        self.into.as_ref().map_or(&[], Below::segments)
+    }
+
     /// The hidden directory, made where it is not there yet.
-    fn hidden(&mut self) -> Result<Below, UnpackError> {
-        if let Some(at) = &self.at {
-            return Ok(at.clone());
-        }
-        let mut stood = self.into.len();
-        while let Some(here) = self.into.get(..stood).filter(|here| !here.is_empty()) {
-            if self.directory.exists_blocking(&path_of(here)?)? {
+    fn hidden(&mut self) -> Result<&platform::aside::Hidden, UnpackError> {
+        for _ in 0..=ATTEMPTS {
+            if self.at.is_some() {
                 break;
             }
-            stood = stood.saturating_sub(1);
+            let into = Place::from(self.into.as_ref());
+            self.at = platform::aside::Hidden::make(&self.directory, into, self.how.kept)?;
         }
-        let above = self.into.get(..stood).unwrap_or_default();
-        // Nobody else reads what is not in its place yet.
-        let kept = self
-            .how
-            .keeps()
-            .with_directory_mode(OWNERS)
-            .narrowed_by_umask(false);
-        for _ in 0..=ATTEMPTS {
-            let mut way = above.to_vec();
-            way.push(self.directory.staging("unpacked"));
-            let at = path_of(&way)?;
-            if platform::aside::make_directory(&self.directory, &at, kept)? {
-                self.stood = stood;
-                self.at = Some(at.clone());
-                return Ok(at);
-            }
-        }
-        Err(UnpackError::Files(FilesError::at(
-            FilesErrorKind::Refused,
-            Place::Root,
-            "every hidden name is taken",
-        )))
+        self.at.as_ref().ok_or_else(|| {
+            UnpackError::Files(FilesError::at(
+                FilesErrorKind::Refused,
+                Place::from(self.into.as_ref()),
+                "every hidden name is taken",
+            ))
+        })
     }
 
     /// Where the entry whose path has `left` goes, once the leading segments
@@ -255,21 +241,22 @@ impl Aside {
                 }
             })
         };
-        let mut segments = self.into.clone();
+        let mut segments = self.place().to_vec();
         segments.extend(left.iter().map(|segment| stand_in(segment)));
         let held = name(&segments)?;
         unhidden(&held)?;
         // Told with what is no text shown as that, where such a path is one.
-        let mut told = self.into.clone();
+        let mut told = self.place().to_vec();
         told.extend(
             left.iter()
                 .map(|segment| String::from_utf8_lossy(segment).into_owned()),
         );
         let place = name(&told).unwrap_or(held);
 
-        let mut way = self.hidden()?.segments().to_vec();
+        let stood = self.hidden()?.stood;
+        let mut way = Vec::new();
         let mut path = Vec::new();
-        for segment in self.into.get(self.stood..).unwrap_or_default() {
+        for segment in self.place().get(stood..).unwrap_or_default() {
             path = joined(&path, segment.as_bytes());
             way.push(segment.clone());
         }
@@ -289,26 +276,6 @@ impl Aside {
             aside: path_of(&way)?,
             path,
         })
-    }
-
-    /// Holds that the directory `way` is in is there, or was made by the
-    /// archive, where none is to be made for it.
-    fn held_above(&self, way: &Way) -> Result<(), UnpackError> {
-        let above = way.place.parents();
-        if self.how.kept.makes() || above.is_empty() {
-            return Ok(());
-        }
-        let made = path_of(way.aside.parents())?;
-        if self.directory.exists_blocking(&path_of(above)?)?
-            || self.directory.exists_blocking(&made)?
-        {
-            return Ok(());
-        }
-        Err(UnpackError::Files(failed(
-            FilesErrorKind::Absent,
-            &way.place,
-            "the directory it is in is not there, and none is to be made",
-        )))
     }
 
     /// Makes the entry `head` is of, once the one before it is whole. What it
@@ -337,7 +304,6 @@ impl Aside {
             return Err(UnpackError::NoText { path: shown });
         }
         let way = self.way(&left, &shown)?;
-        self.held_above(&way)?;
         let refused = |detail: &str| {
             let error = failed(FilesErrorKind::Refused, &way.place, detail);
             UnpackError::Files(error)
@@ -371,7 +337,8 @@ impl Aside {
             });
         } else {
             let kept = self.how.directory(head.mode() | OWNERS);
-            platform::aside::make_directory(&self.directory, &way.aside, kept)
+            self.hidden()?
+                .make_directory(&way.aside, kept)
                 .map_err(|error| said(&error, &way.place))?;
             self.directories.insert(
                 way.path.clone(),
@@ -386,9 +353,10 @@ impl Aside {
             );
         }
         if !text {
-            let into = self.into.iter().map(String::as_bytes);
+            let into = self.place().iter().map(String::as_bytes);
             let whole: Vec<&[u8]> = into.chain(left).collect();
-            self.unpacked.no_text.push(whole.join(&b'/'));
+            let whole = whole.join(&b'/');
+            self.unpacked.no_text.push(whole);
         } else if kind == EntryKind::File {
             self.unpacked.files.push(way.place);
         } else {
@@ -399,14 +367,15 @@ impl Aside {
 
     /// The file of `way`, made new, over the one the archive named there
     /// before where files are replaced.
-    fn made(&self, way: &Way, mode: u32) -> Result<File, UnpackError> {
+    fn made(&mut self, way: &Way, mode: u32) -> Result<File, UnpackError> {
         let kept = self.how.file(mode);
-        let open = || platform::aside::create_open(&self.directory, &way.aside, kept);
-        let mut file = open().map_err(|error| said(&error, &way.place))?;
-        if file.is_none() && self.how.replaces {
-            platform::aside::remove(&self.directory, &way.aside)
-                .map_err(|error| said(&error, &way.place))?;
-            file = open().map_err(|error| said(&error, &way.place))?;
+        let replaces = self.how.replaces;
+        let hidden = self.hidden()?;
+        let refused = |error: FilesError| said(&error, &way.place);
+        let mut file = hidden.create(&way.aside, kept).map_err(refused)?;
+        if file.is_none() && replaces {
+            hidden.remove(&way.aside).map_err(refused)?;
+            file = hidden.create(&way.aside, kept).map_err(refused)?;
         }
         file.ok_or_else(|| UnpackError::Taken(way.place.clone()))
     }
@@ -449,18 +418,21 @@ impl Aside {
     /// Puts all of it in its place, and answers what that is.
     pub(crate) fn placed(mut self) -> Result<Unpacked, UnpackError> {
         self.filled()?;
-        let Some(at) = self.at.clone() else {
+        let Some(at) = self.at.take() else {
             return Ok(std::mem::take(&mut self.unpacked));
         };
+        let stood = at.stood;
         if self.how.restores.times {
             // A sweep tells what is being made by how new the newest of it is,
             // and every time in it is about to be an old one.
-            self.touched(&at)?;
+            if let Err(error) = at.touch(&self.directory.staging("touched")) {
+                at.take_away();
+                return Err(error.into());
+            }
         }
         let plan = Plan {
             replaces: self.how.replaces,
-            #[cfg(unix)]
-            kept: self.how.keeps(),
+            makes: self.how.kept.makes(),
             directories: std::mem::take(&mut self.directories),
             #[cfg(unix)]
             names: std::mem::take(&mut self.names)
@@ -468,44 +440,22 @@ impl Aside {
                 .map(|((within, name), made)| ((within, made), name))
                 .collect(),
         };
-        let above = self.into.get(..self.stood).unwrap_or_default();
-        let above = if above.is_empty() {
-            None
-        } else {
-            Some(path_of(above)?)
-        };
-        let put = platform::aside::put(&self.directory, &at, Place::from(above.as_ref()), &plan);
-        match put {
-            Ok(None) => {
-                self.at = None;
-                Ok(std::mem::take(&mut self.unpacked))
-            }
-            Ok(Some(detail)) => {
-                // It is in its place, and stays there.
-                self.at = None;
-                Err(UnpackError::Files(FilesError::at(
-                    FilesErrorKind::Unflushed,
-                    Place::from(above.as_ref()),
-                    format_args!("a directory was not flushed: {detail}"),
-                )))
-            }
-            Err(misplaced) => Err(self.misplaced(misplaced)),
+        match at.put(&plan) {
+            Ok(None) => Ok(std::mem::take(&mut self.unpacked)),
+            Ok(Some(detail)) => Err(UnpackError::Files(FilesError::at(
+                FilesErrorKind::Unflushed,
+                Place::from(self.into.as_ref()),
+                format_args!(
+                    "all of it is there, and the last step after that was not done: {detail}"
+                ),
+            ))),
+            Err(misplaced) => Err(self.misplaced(misplaced, stood)),
         }
     }
 
-    /// Has the hidden directory `at` changed a moment ago.
-    fn touched(&self, at: &Below) -> Result<(), UnpackError> {
-        let mut way = at.segments().to_vec();
-        way.push(self.directory.staging("touched"));
-        let way = path_of(&way)?;
-        platform::aside::make_directory(&self.directory, &way, self.how.keeps())?;
-        platform::aside::take_tree(&self.directory, &way)?;
-        Ok(())
-    }
-
     /// `misplaced`, said of the place of what it is of.
-    fn misplaced(&self, misplaced: Misplaced) -> UnpackError {
-        let mut segments = self.into.get(..self.stood).unwrap_or_default().to_vec();
+    fn misplaced(&self, misplaced: Misplaced, stood: usize) -> UnpackError {
+        let mut segments = self.place().get(..stood).unwrap_or_default().to_vec();
         segments.extend(misplaced.at.into_iter().rev());
         let place = path_of(&segments).ok();
         match (misplaced.why, place) {

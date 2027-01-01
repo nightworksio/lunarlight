@@ -9,80 +9,168 @@ use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place};
+use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separators};
 
 use super::more::{self, Placed, What, placed};
-use super::{Calls, SYSTEM, io, stepped, walked};
+use super::{Calls, SYSTEM, io, walked};
 use crate::aside::{Misplaced, Plan, joined};
 use crate::{Directory, found, unready};
 
-/// The directory `path`, made where it is not there.
-pub(crate) fn make_directory(
+/// The hidden directory an archive is made in, and the directory it was made
+/// in, which the archive goes into.
+///
+/// Each is reached by its name again for every call, as there is no handle to
+/// reach what is in a directory by. So whoever may rename it in the directory
+/// above can put another at its name between two calls.
+pub(crate) struct Hidden {
+    directory: Directory,
+    at: Below,
+    /// How many steps of the way to the archive's place were there.
+    pub(crate) stood: usize,
+}
+
+/// The path of `segments`, which were checked as they were read.
+fn path_of(segments: &[String]) -> Result<Below, FilesError> {
+    Below::with(&segments.join("/"), Separators::Both)
+        .map_err(|error| FilesError::at(FilesErrorKind::Refused, Place::Root, error))
+}
+
+impl Hidden {
+    /// A directory made under a hidden name in the deepest on the way to
+    /// `into` that is there; nothing where that name is taken.
+    pub(crate) fn make(
+        directory: &Directory,
+        into: Place<'_>,
+        kept: Kept,
+    ) -> Result<Option<Self>, FilesError> {
+        let way = into.segments();
+        let mut stood = way.len();
+        while let Some(here) = way.get(..stood).filter(|here| !here.is_empty()) {
+            if more::exists(directory, &path_of(here)?, &|| ())? {
+                break;
+            }
+            stood = stood.saturating_sub(1);
+        }
+        if stood < way.len() && !kept.makes() {
+            return Err(FilesError::at(FilesErrorKind::Absent, into, ""));
+        }
+        let mut segments = way.get(..stood).unwrap_or_default().to_vec();
+        segments.push(directory.staging("unpacked"));
+        let at = path_of(&segments)?;
+        let made = more::make_directory(directory, &at, kept.making(false), &|| ())?;
+        Ok(made.then(|| Self {
+            directory: directory.clone(),
+            at,
+            stood,
+        }))
+    }
+
+    /// `path` in it, from the root.
+    fn path(&self, path: &Below) -> Result<Below, FilesError> {
+        path_of(&[self.at.segments(), path.segments()].concat())
+    }
+
+    /// The directory `path` in it, made where it is not there.
+    pub(crate) fn make_directory(&self, path: &Below, kept: Kept) -> Result<(), FilesError> {
+        more::make_directory(&self.directory, &self.path(path)?, kept, &|| ()).map(|_| ())
+    }
+
+    /// The file `path` in it, made new and held open; nothing where its name
+    /// is taken.
+    pub(crate) fn create(&self, path: &Below, kept: Kept) -> Result<Option<File>, FilesError> {
+        more::create_open(&self.directory, &self.path(path)?, kept, &|| ())
+    }
+
+    /// Takes the file `path` in it away.
+    pub(crate) fn remove(&self, path: &Below) -> Result<(), FilesError> {
+        super::remove(&self.directory, &self.path(path)?, &|| ()).map(|_| ())
+    }
+
+    /// Has it changed a moment ago, by a directory `name` that comes and goes.
+    pub(crate) fn touch(&self, name: &str) -> Result<(), FilesError> {
+        let path = path_of(&[self.at.segments(), &[name.to_owned()]].concat())?;
+        more::make_directory(&self.directory, &path, Kept::PRIVATE, &|| ())?;
+        super::remove_directory(&self.directory, &path, &|| ()).map(|_| ())
+    }
+
+    /// Takes it away with all it holds.
+    pub(crate) fn take_away(self) {
+        // Nobody is left to tell: a sweep takes away what this cannot.
+        if let Ok(here) = walked(&self.directory, &self.at, None, &SYSTEM) {
+            let _ = std::fs::remove_dir_all(here.join(self.at.name()));
+        }
+    }
+
+    /// Puts all it holds into the directory above it, as `plan` says, and
+    /// takes it away, as the way of Unix does. No directory is flushed, so it
+    /// never says that one was not.
+    ///
+    /// # Errors
+    ///
+    /// What was refused, and of which name.
+    pub(crate) fn put(self, plan: &Plan) -> Result<Option<String>, Misplaced> {
+        self.put_through(plan, &SYSTEM).map(|()| None)
+    }
+
+    /// [`Hidden::put`], through `calls`.
+    fn put_through(self, plan: &Plan, calls: &Calls<'_>) -> Result<(), Misplaced> {
+        let put = self.merged(plan, calls);
+        // What was moved back is in it, and goes with it.
+        self.take_away();
+        put
+    }
+
+    fn merged(&self, plan: &Plan, calls: &Calls<'_>) -> Result<(), Misplaced> {
+        let to = walked(&self.directory, &self.at, None, calls)?;
+        let from = to.join(self.at.name());
+        let merge = Merge { plan, calls };
+        merge.settled(&from, &[])?;
+        merge.checked(&from, &to, &[])?;
+        let mut moved = Vec::new();
+        merge.merged(&from, &to, &mut moved).inspect_err(|_| {
+            merge.undone(&moved);
+        })
+    }
+}
+
+/// Takes away the directory `path` with all it holds, following no link, where
+/// the newest of that was changed before `before`, and answers whether it did.
+pub(crate) fn take_old(
     directory: &Directory,
     path: &Below,
-    kept: Kept,
+    before: SystemTime,
 ) -> Result<bool, FilesError> {
-    more::make_directory(directory, path, kept, &|| ())
-}
-
-/// The file `path`, made new and held open; nothing where its name is taken.
-pub(crate) fn create_open(
-    directory: &Directory,
-    path: &Below,
-    kept: Kept,
-) -> Result<Option<File>, FilesError> {
-    more::create_open(directory, path, kept, &|| ())
-}
-
-/// Takes the file `path` away.
-pub(crate) fn remove(directory: &Directory, path: &Below) -> Result<bool, FilesError> {
-    super::remove(directory, path, &|| ())
-}
-
-/// Takes away the directory `path` with all it holds, following no link, and
-/// answers whether one was there.
-pub(crate) fn take_tree(directory: &Directory, path: &Below) -> Result<bool, FilesError> {
     let Some(here) = found(walked(directory, path, None, &SYSTEM))? else {
         return Ok(false);
     };
-    match std::fs::remove_dir_all(here.join(path.name())) {
-        Ok(()) => Ok(true),
+    let at = here.join(path.name());
+    let old = newest(&at).and_then(|newest| {
+        if newest >= before {
+            return Ok(false);
+        }
+        std::fs::remove_dir_all(&at).map(|()| true)
+    });
+    match old {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(unready(path, error)),
+        old => old.map_err(|error| unready(path, error)),
     }
 }
 
-/// When the newest of the directory `path` and all it holds was last changed;
-/// nothing where it is not there.
-pub(crate) fn newest(
-    directory: &Directory,
-    path: &Below,
-) -> Result<Option<SystemTime>, FilesError> {
-    let Some(here) = found(walked(directory, path, None, &SYSTEM))? else {
-        return Ok(None);
-    };
-    match changed(&here.join(path.name())) {
-        Ok(newest) => Ok(Some(newest)),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(unready(path, error)),
-    }
-}
-
-/// [`newest`], of what stands at `at`.
-fn changed(at: &Path) -> std::io::Result<SystemTime> {
+/// When the newest of what stands at `at` and all it holds was last changed.
+fn newest(at: &Path) -> std::io::Result<SystemTime> {
     let looked = std::fs::symlink_metadata(at)?;
-    let mut newest = looked.modified()?;
+    let mut newest_yet = looked.modified()?;
     if looked.is_dir() {
         for name in names(at)? {
-            match changed(&at.join(name)) {
-                Ok(inner) => newest = newest.max(inner),
+            match newest(&at.join(name)) {
+                Ok(inner) => newest_yet = newest_yet.max(inner),
                 // Taken away since its name was read.
                 Err(error) if error.kind() == ErrorKind::NotFound => {}
                 Err(error) => return Err(error),
             }
         }
     }
-    Ok(newest)
+    Ok(newest_yet)
 }
 
 /// The names the directory `at` holds, in order. Each is text: none that is
@@ -94,45 +182,6 @@ fn names(at: &Path) -> std::io::Result<Vec<String>> {
     }
     names.sort();
     Ok(names)
-}
-
-/// Puts all that the hidden directory `aside` holds into `into`, which is
-/// there, as `plan` says, and takes `aside` away, as the way of Unix does. No
-/// directory is flushed, so it never says that one was not.
-///
-/// # Errors
-///
-/// What was refused, and of which name.
-pub(crate) fn put(
-    directory: &Directory,
-    aside: &Below,
-    into: Place<'_>,
-    plan: &Plan,
-) -> Result<Option<String>, Misplaced> {
-    put_through(directory, aside, into, plan, &SYSTEM).map(|()| None)
-}
-
-/// [`put`], through `calls`.
-fn put_through(
-    directory: &Directory,
-    aside: &Below,
-    into: Place<'_>,
-    plan: &Plan,
-    calls: &Calls<'_>,
-) -> Result<(), Misplaced> {
-    let from = stepped(directory, aside.into(), aside.segments(), None, calls)?;
-    let to = stepped(directory, into, into.segments(), None, calls)?;
-    let merge = Merge { plan, calls };
-    merge.settled(&from, &[])?;
-    merge.checked(&from, &to)?;
-    let mut moved = Vec::new();
-    if let Err(misplaced) = merge.merged(&from, &to, &mut moved) {
-        merge.undone(&moved);
-        return Err(misplaced);
-    }
-    // All of it is in its place: what is left aside is for a sweep.
-    let _ = take_tree(directory, aside);
-    Ok(())
 }
 
 /// What was moved: where it stood, where it stands, and what it is.
@@ -222,23 +271,48 @@ impl Merge<'_> {
         Ok(())
     }
 
-    /// Holds that nothing stands in the way of what `from` holds in `to`.
-    fn checked(&self, from: &Path, to: &Path) -> Result<(), Misplaced> {
+    /// Holds that nothing stands in the way of what `from` holds in `to`, whose
+    /// path is `path`.
+    fn checked(&self, from: &Path, to: &Path, path: &[u8]) -> Result<(), Misplaced> {
         for name in names(from).map_err(|error| broke(&error))? {
             let (old, new) = (from.join(&name), to.join(&name));
+            let inner = joined(path, name.as_bytes());
             let standing = match (self.calls.look)(&new) {
                 Ok(standing) => standing,
-                Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                Err(error) if error.kind() == ErrorKind::NotFound => {
+                    self.named(&old, &inner)
+                        .map_err(|misplaced| misplaced.under(name))?;
+                    continue;
+                }
                 Err(error) => return Err(broke(&error).under(name)),
             };
             let way = match (old.is_dir(), standing.is_dir()) {
-                (true, true) => self.checked(&old, &new),
+                (true, true) => self.checked(&old, &new, &inner),
                 (true, false) => Err(no_directory()),
                 (false, _) if !self.plan.replaces => Err(Misplaced::taken()),
                 (false, true) => Err(broke(&ErrorKind::IsADirectory.into())),
                 (false, false) => Ok(()),
             };
             way.map_err(|misplaced| misplaced.under(name))?;
+        }
+        Ok(())
+    }
+
+    /// Holds that the archive names the directory `here`, whose path is `path`,
+    /// and each in it, where none is to be made that it does not.
+    fn named(&self, here: &Path, path: &[u8]) -> Result<(), Misplaced> {
+        if self.plan.makes || !here.is_dir() {
+            return Ok(());
+        }
+        if !self.plan.directories.contains_key(path) {
+            return Err(Misplaced::refused(
+                FilesErrorKind::Absent,
+                "it is not there, and no directory is to be made on the way",
+            ));
+        }
+        for name in names(here).map_err(|error| broke(&error))? {
+            self.named(&here.join(&name), &joined(path, name.as_bytes()))
+                .map_err(|misplaced| misplaced.under(name))?;
         }
         Ok(())
     }

@@ -584,7 +584,22 @@ fn a_file_that_still_has_its_hidden_name_is_read_and_one_linked_to_elsewhere_is_
     std::fs::hard_link(config.join("kept.json"), &hidden).unwrap();
     let files = Directory::new(&root);
     let at = below("config/kept.json");
+    let shared = |bits| {
+        let bits = std::os::unix::fs::PermissionsExt::from_mode(bits);
+        std::fs::set_permissions(&config, bits).unwrap();
+    };
+    // Where others may put a name there, one could be counted as hidden and be
+    // taken away before the file's names are: neither name is let pass.
+    for bits in [0o775, 0o757] {
+        shared(bits);
+        let refused = files.read_blocking(&at, 8).unwrap_err();
+        assert_eq!(refused.detail(), "it has more than one name", "{bits:o}");
+    }
+    shared(0o755);
     assert_eq!(files.read_blocking(&at, 8), Ok(Some(b"state".to_vec())));
+    // And none is where the file is to be written over.
+    let refused = files.overwrite_blocking(&at, b"over").unwrap_err();
+    assert_eq!(refused.detail(), "it has more than one name");
     // By its hidden name it is no file of anybody's yet.
     let by_hidden = files.read_blocking(&below("config/.kept.json.notes.1.2.writing"), 8);
     assert_eq!(by_hidden.unwrap_err().reason(), FilesErrorKind::Escaped);
