@@ -1,0 +1,17 @@
+{
+  "component": "idna",
+  "case": "to-unicode/every-rule-met",
+  "input": {
+    "name": "B\u00fccher.example",
+    "options": [
+      "check_hyphens",
+      "check_bidi",
+      "check_joiners",
+      "use_std3_ascii_rules",
+      "verify_dns_length"
+    ]
+  },
+  "expect": {
+    "ok": "b\u00fccher.example"
+  }
+}

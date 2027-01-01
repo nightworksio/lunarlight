@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/decode/past-ascii-before-the-hyphen",
+  "input": {
+    "text": "\u00fc-kva"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "a-label/in-upper-case",
+  "input": {
+    "label": "XN--BCHER-KVA"
+  },
+  "expect": {
+    "ok": "b\u00fccher"
+  }
+}

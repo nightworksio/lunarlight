@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/punycode-within-punycode",
+  "input": {
+    "name": "xn--xn---3ra",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "error": "hyphen"
+  }
+}

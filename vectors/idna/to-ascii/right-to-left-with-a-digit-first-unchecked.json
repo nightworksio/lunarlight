@@ -1,0 +1,13 @@
+{
+  "component": "idna",
+  "case": "to-ascii/right-to-left-with-a-digit-first-unchecked",
+  "input": {
+    "name": "1a.\u05d0",
+    "options": [
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "ok": "1a.xn--4db"
+  }
+}

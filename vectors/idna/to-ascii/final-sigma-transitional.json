@@ -1,0 +1,15 @@
+{
+  "component": "idna",
+  "case": "to-ascii/final-sigma-transitional",
+  "input": {
+    "name": "\u03b2\u03cc\u03bb\u03bf\u03c2.com",
+    "options": [
+      "check_bidi",
+      "check_joiners",
+      "transitional_processing"
+    ]
+  },
+  "expect": {
+    "ok": "xn--nxasmq6b.com"
+  }
+}

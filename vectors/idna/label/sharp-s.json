@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/sharp-s",
+  "input": {
+    "label": "fa\u00df"
+  },
+  "expect": {
+    "ok": true
+  }
+}

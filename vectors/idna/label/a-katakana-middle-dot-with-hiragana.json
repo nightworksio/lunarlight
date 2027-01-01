@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-katakana-middle-dot-with-hiragana",
+  "input": {
+    "label": "\u3042\u30fb"
+  },
+  "expect": {
+    "ok": true
+  }
+}

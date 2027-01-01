@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:host/)"
+      "pattern": "^(?:host/|label/|a-label/|bidi/|punycode/encode/|punycode/decode/|to-ascii/|to-unicode/|unicode/read/|unicode/normalized/)"
     },
     "component": {
       "const": "idna"

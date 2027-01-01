@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/punycode-of-what-is-not-in-nfc",
+  "input": {
+    "name": "xn--u-ccb",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "error": "normalization"
+  }
+}

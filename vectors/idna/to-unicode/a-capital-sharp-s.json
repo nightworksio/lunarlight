@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-unicode/a-capital-sharp-s",
+  "input": {
+    "name": "FA\u1e9e.de",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "ok": "fa\u00df.de"
+  }
+}

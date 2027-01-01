@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-non-joiner-before-nothing",
+  "input": {
+    "label": "\u0628\u200c"
+  },
+  "expect": {
+    "ok": false
+  }
+}

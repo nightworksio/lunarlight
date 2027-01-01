@@ -1,0 +1,15 @@
+{
+  "component": "idna",
+  "case": "to-ascii/an-underscore-by-std3",
+  "input": {
+    "name": "a_b",
+    "options": [
+      "check_bidi",
+      "check_joiners",
+      "use_std3_ascii_rules"
+    ]
+  },
+  "expect": {
+    "error": "std3"
+  }
+}

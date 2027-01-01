@@ -1,0 +1,15 @@
+{
+  "component": "idna",
+  "case": "to-ascii/two-hyphens-third-and-fourth-checked",
+  "input": {
+    "name": "ab--c",
+    "options": [
+      "check_bidi",
+      "check_joiners",
+      "check_hyphens"
+    ]
+  },
+  "expect": {
+    "error": "hyphen"
+  }
+}

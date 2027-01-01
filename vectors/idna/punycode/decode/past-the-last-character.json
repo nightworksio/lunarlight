@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/decode/past-the-last-character",
+  "input": {
+    "text": "en32g"
+  },
+  "expect": {
+    "ok": null
+  }
+}

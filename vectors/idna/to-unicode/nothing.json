@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-unicode/nothing",
+  "input": {
+    "name": "",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "ok": ""
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "a-label/of-a-capital",
+  "input": {
+    "label": "xn--b-jfa"
+  },
+  "expect": {
+    "ok": null
+  }
+}

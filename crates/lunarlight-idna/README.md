@@ -24,6 +24,9 @@ one set of Unicode's tables:
   the grammar that reads them.
 - `punycode`, RFC 3492's encoding, which both read.
 
+The vectors of `vectors/idna/` ask all of it, the tests Unicode publishes
+for UTS #46 and for the normalization of a label among them.
+
 Every property is read at Unicode 17.0.0, from the tables of
 `lunarlight-unicode`, which are written from the Unicode Character
 Database and UTS #46's mapping table of that version.

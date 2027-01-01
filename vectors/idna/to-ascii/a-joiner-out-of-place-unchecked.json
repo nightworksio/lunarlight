@@ -1,0 +1,13 @@
+{
+  "component": "idna",
+  "case": "to-ascii/a-joiner-out-of-place-unchecked",
+  "input": {
+    "name": "a\u200db",
+    "options": [
+      "check_bidi"
+    ]
+  },
+  "expect": {
+    "ok": "xn--ab-m1t"
+  }
+}

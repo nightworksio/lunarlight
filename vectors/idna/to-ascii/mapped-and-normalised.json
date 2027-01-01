@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/mapped-and-normalised",
+  "input": {
+    "name": "Bu\u0308cher\uff0eEXAMPLE",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "ok": "xn--bcher-kva.example"
+  }
+}

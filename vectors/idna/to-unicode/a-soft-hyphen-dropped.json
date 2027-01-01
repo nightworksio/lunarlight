@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-unicode/a-soft-hyphen-dropped",
+  "input": {
+    "name": "a\u00adb",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "ok": "ab"
+  }
+}

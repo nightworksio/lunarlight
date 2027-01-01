@@ -1,0 +1,15 @@
+{
+  "component": "idna",
+  "case": "to-unicode/a-non-joiner-transitional",
+  "input": {
+    "name": "\u0646\u0627\u0645\u0647\u200c\u0627\u06cc.com",
+    "options": [
+      "check_bidi",
+      "check_joiners",
+      "transitional_processing"
+    ]
+  },
+  "expect": {
+    "ok": "\u0646\u0627\u0645\u0647\u0627\u06cc.com"
+  }
+}

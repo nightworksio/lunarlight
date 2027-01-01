@@ -1,0 +1,15 @@
+{
+  "component": "idna",
+  "case": "to-ascii/a-hyphen-first-checked",
+  "input": {
+    "name": "-a",
+    "options": [
+      "check_bidi",
+      "check_joiners",
+      "check_hyphens"
+    ]
+  },
+  "expect": {
+    "error": "hyphen"
+  }
+}

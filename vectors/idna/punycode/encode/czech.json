@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/encode/czech",
+  "input": {
+    "text": "Pro\u010dprost\u011bnemluv\u00ed\u010desky"
+  },
+  "expect": {
+    "ok": "Proprostnemluvesky-uyb24dma41a"
+  }
+}

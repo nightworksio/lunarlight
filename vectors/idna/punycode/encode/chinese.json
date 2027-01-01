@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/encode/chinese",
+  "input": {
+    "text": "\u4ed6\u4eec\u4e3a\u4ec0\u4e48\u4e0d\u8bf4\u4e2d\u6587"
+  },
+  "expect": {
+    "ok": "ihqwcrb4cv8a8dqg056pqjye"
+  }
+}

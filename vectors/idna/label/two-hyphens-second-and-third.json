@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/two-hyphens-second-and-third",
+  "input": {
+    "label": "a--b"
+  },
+  "expect": {
+    "ok": true
+  }
+}
