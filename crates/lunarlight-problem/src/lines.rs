@@ -258,19 +258,22 @@ mod tests {
 
     #[test]
     fn a_refusal_of_bytes_is_a_limit_passed_or_nothing_read_as_its_reader_says() {
-        for (kind, means, todo) in [
+        for (kind, name, means, todo) in [
             (
                 Packed::TooLarge,
+                "too_large",
                 "The file is larger in one place than this application reads.",
                 "Check that it is the file you meant, and split it if it is.",
             ),
             (
                 Packed::Magic,
+                "magic",
                 "Nothing in the file was read.",
                 "Pack it again.",
             ),
         ] {
             let refusal = ByteRefusal::new(kind, 7);
+            assert_eq!(refusal.kind(), name);
             let problem = refusal.explain(NO_PLACE);
             assert_eq!(problem.code(), NO_PLACE);
             assert_eq!(problem.what(), "The archive cannot be read.");
