@@ -190,10 +190,10 @@ fn a_key_that_is_not_there_is_absent_and_a_bucket_that_is_not_is_refused() {
     assert_eq!(
         Says::said(&refused).json(),
         concat!(
-            r#"{"id":"aws.part.words","arguments":{"what":{"id":"aws.part.code","#,
+            r#"{"id":"http.answer.said","arguments":{"fault":{"id":"aws.part.code","#,
             r#""arguments":{"what":{"id":"aws.part.status","arguments":{"what":"#,
             r#"{"id":"aws.s3.refused","arguments":{}},"status":404}},"code":null}},"#,
-            r#""words":null}}"#
+            r#""said":null}}"#
         )
     );
 }

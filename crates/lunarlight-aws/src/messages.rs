@@ -174,14 +174,6 @@ pub(crate) fn part_code<'m>(what: &'m dyn Says, code: &'m str) -> Message<'m> {
         .private("code", code)
 }
 
-/// What is one of the messages that ends in `answered`, or one around it. The words are what the service said, in its own language.
-pub(crate) fn part_words<'m>(what: &'m dyn Says, words: &'m str) -> Message<'m> {
-    let english = format!("{what}: {words}");
-    Message::new("aws.part.words", english)
-        .public("what", what.said())
-        .private("words", words)
-}
-
 /// AWS is Amazon Web Services, and its name stays as it is.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unsent() -> Sentence<'static> {
