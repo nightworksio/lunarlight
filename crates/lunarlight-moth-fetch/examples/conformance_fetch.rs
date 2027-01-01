@@ -48,7 +48,7 @@ mod module {
     use lunarlight_egress::{Outward, Policy, Timer as _};
     use lunarlight_egress_fetch::FetchTimer;
     use lunarlight_moth::{
-        App, Fired, Group, Idempotent, Peer, Query, Refusal, RouteError, conformance,
+        App, Fired, Group, Held, Idempotent, Peer, Query, Refusal, RouteError, conformance,
     };
     use lunarlight_moth_fetch::{Console, Fetch, Ports, Unbound, Unported, serve};
     use lunarlight_pace::Gate;
@@ -145,7 +145,7 @@ mod module {
         app.group(group, |app| app.post("", work))
     }
 
-    async fn build(ports: &Ports) -> Result<Fetch<()>, Box<dyn Error>> {
+    async fn build(ports: &Ports) -> Result<Fetch<(), Held>, Box<dyn Error>> {
         a_turn().await;
         FetchTimer.sleep(BUILT).await;
         let limits = vec!["limits".to_owned()];
@@ -219,6 +219,7 @@ mod module {
         let hidden = ports.var("HIDDEN").map(Secret::new);
         let redactor = Redactor::builder().known(hidden.into_iter().collect());
         let app = app.redactor(redactor.build()?);
+        let app = conformance::holding(app)?;
         Ok(Fetch::new(app).held(Duration::from_secs(60)))
     }
 
