@@ -171,7 +171,8 @@ fn a_commit_is_named_by_its_whole_id_alone() {
     // A cursor of a branch's walk is not taken by a commit's.
     let branch = BranchFiles::new(stand.repository(), super::stand::BRANCH, &stand).unwrap();
     let sha = stand.put("a", b"1");
-    let walked = Files::walk(&branch, Place::Root, Walk::deep().by(1), &Cursor::start());
+    let start = Cursor::start();
+    let walked = Files::walk(&branch, Place::Root, Walk::deep().by(1), &start);
     let walked = driven(walked).unwrap().unwrap();
     let next = walked.next().unwrap();
     let refused = driven(of(&stand, &sha).walk(Place::Root, Walk::deep().by(1), next));
