@@ -32,6 +32,7 @@ use crate::canonical::encoded;
 use crate::endpoint::Endpoint;
 use crate::error::answered_with;
 use crate::messages;
+use crate::xml::element;
 
 mod listing;
 mod parts;
@@ -389,15 +390,6 @@ fn code(text: &str) -> Option<&str> {
     element(text, "Code")
         .filter(|code| (1..=MOST_CODE).contains(&code.len()))
         .filter(|code| code.bytes().all(|byte| byte.is_ascii_alphanumeric()))
-}
-
-/// The text between the first `<name>` of `text` and the `</name>` after
-/// it, as S3 writes each element of its error document: with no attribute,
-/// and nothing in it but text.
-fn element<'t>(text: &'t str, name: &str) -> Option<&'t str> {
-    let (_, after) = text.split_once(&format!("<{name}>"))?;
-    let (inside, _) = after.split_once(&format!("</{name}>"))?;
-    Some(inside)
 }
 
 /// Why a request to S3 was not made, or its answer not read.
