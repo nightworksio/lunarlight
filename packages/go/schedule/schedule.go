@@ -65,12 +65,7 @@ type Cron struct {
 // expression with an [*Error].
 func ReadCron(ctx context.Context, text string) (Cron, error) {
 	read, err := native.Run(ctx, component, func(f *native.Frame) (Cron, error) {
-		var read Cron
-		if _, err := f.Call("lunarlight_schedule_cron", f.Text(text), f.OutBuffer()); err != nil {
-			return read, err
-		}
-		err := f.TakeJSON(&read)
-		return read, err
+		return native.JSONOf[Cron](f, "lunarlight_schedule_cron", f.Text(text))
 	})
 	return read, raised(err)
 }
@@ -82,12 +77,7 @@ func ReadCron(ctx context.Context, text string) (Cron, error) {
 func Interval(ctx context.Context, minutes int64, after string, count int64) ([]string, error) {
 	request := map[string]any{"minutes": minutes, "after": after, "count": count}
 	fired, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
-		var fired []string
-		if _, err := f.Call("lunarlight_schedule_interval", f.JSON(request), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		err := f.TakeJSON(&fired)
-		return fired, err
+		return native.JSONOf[[]string](f, "lunarlight_schedule_interval", f.JSON(request))
 	})
 	return fired, raised(err)
 }
@@ -102,10 +92,7 @@ type Zone struct {
 // zone is the zone the engine's function name reads from given.
 func zone(ctx context.Context, name string, given []byte, called string) (*Zone, error) {
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call(name, f.Bytes(given), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_zone_free")
+		return f.Made(name, "lunarlight_zone_free", f.Bytes(given))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -223,10 +210,7 @@ func (z *Zone) Instant(ctx context.Context, wall string, gap Gap) (string, bool,
 		there   bool
 	}
 	found, err := native.Run(ctx, component, func(f *native.Frame) (placed, error) {
-		if _, err := f.Call("lunarlight_schedule_instant", f.Handle(z.handle), f.JSON(request), f.OutBuffer()); err != nil {
-			return placed{}, err
-		}
-		instant, there, err := f.TakeOptional()
+		instant, there, err := f.OptionalOf("lunarlight_schedule_instant", f.Handle(z.handle), f.JSON(request))
 		return placed{instant: instant, there: there}, err
 	})
 	return found.instant, found.there, raised(err)
