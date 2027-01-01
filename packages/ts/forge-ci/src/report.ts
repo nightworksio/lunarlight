@@ -40,7 +40,9 @@ import {
     root,
     text,
 } from '@nightworksio/lunarlight-forge/family/read';
+import { KindedError, messageOf } from '@nightworksio/lunarlight-said';
 
+import * as messages from './messages.ts';
 import { CommitStatus } from './runs.ts';
 
 /**
@@ -622,11 +624,11 @@ export function createCheckRun(repository: Repository, made: NewCheckRun): Repor
  * Why a check run was not changed, or not all of it, and how many of its annotations GitHub had
  * taken by then. Its `cause` is the refusal, a `ForgeError`.
  */
-export class AnnotateError extends Error {
+export class AnnotateError extends KindedError<Kind> {
     override readonly name = 'AnnotateError';
 
     /** The kind of the refusal, as a `ForgeError` names it, or `unanswered` where it is none. */
-    readonly kind: Kind;
+    declare readonly kind: Kind;
 
     /**
      * How many annotations the requests answered before it carried, the first of the change's:
@@ -640,9 +642,8 @@ export class AnnotateError extends Error {
      */
     constructor(cause: unknown, sent: number) {
         const refusal = cause instanceof ForgeError ? cause : undefined;
-        const why = refusal?.message ?? 'nothing answered';
-        super(`${why}, after ${String(sent)} annotations were sent`, { cause });
-        this.kind = refusal?.kind ?? 'unanswered';
+        const why = refusal === undefined ? messages.reasonUnanswered() : messageOf(refusal);
+        super(refusal?.kind ?? 'unanswered', messages.annotatedRefused(why, sent), { cause });
         this.sent = sent;
     }
 }

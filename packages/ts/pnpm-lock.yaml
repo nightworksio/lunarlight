@@ -612,6 +612,9 @@ importers:
       '@nightworksio/lunarlight-forge':
         specifier: workspace:^
         version: link:../forge
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
 
   forge-contents:
     dependencies:
