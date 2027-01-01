@@ -1,0 +1,237 @@
+{
+  "component": "parts",
+  "case": "list/several-walks-with-shift",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h"
+    ],
+    "several": true,
+    "steps": [
+      {
+        "go": "c"
+      },
+      {
+        "step_choosing": {
+          "step": "next",
+          "page": 25
+        }
+      },
+      {
+        "go": "g"
+      },
+      {
+        "step_choosing": {
+          "step": "next",
+          "page": 25
+        }
+      },
+      {
+        "go": "e"
+      },
+      "chosen",
+      {
+        "is_chosen": "e"
+      },
+      {
+        "step_choosing": {
+          "step": "previous",
+          "page": 25
+        }
+      },
+      {
+        "go": "a"
+      },
+      "chosen",
+      {
+        "is_chosen": "b"
+      },
+      {
+        "is_chosen": "c"
+      },
+      {
+        "is_chosen": "e"
+      },
+      {
+        "is_chosen": "f"
+      },
+      {
+        "toggle": "d"
+      },
+      "chosen",
+      {
+        "toggle": "d"
+      },
+      "chosen",
+      {
+        "step_choosing": {
+          "step": "next",
+          "page": 25
+        }
+      },
+      {
+        "go": "f"
+      },
+      {
+        "change": {
+          "rows": [
+            "h",
+            "e",
+            "b",
+            "f"
+          ],
+          "top": 0
+        }
+      },
+      "chosen",
+      {
+        "choose": null
+      },
+      "chosen",
+      {
+        "is_chosen": "a"
+      },
+      {
+        "step_choosing": {
+          "step": "previous",
+          "page": 25
+        }
+      },
+      {
+        "go": "h"
+      },
+      {
+        "choose": "e"
+      },
+      "chosen"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      },
+      {
+        "to": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        }
+      },
+      {
+        "key": "g",
+        "id": "l-g",
+        "focus": true
+      },
+      {
+        "to": {
+          "key": "h",
+          "id": "l-h",
+          "focus": true
+        }
+      },
+      {
+        "key": "e",
+        "id": "l-e",
+        "focus": true
+      },
+      [
+        "c",
+        "d",
+        "g",
+        "h"
+      ],
+      false,
+      {
+        "to": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        }
+      },
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      [
+        "c",
+        "d",
+        "e",
+        "g",
+        "h"
+      ],
+      false,
+      true,
+      true,
+      false,
+      null,
+      [
+        "c",
+        "e",
+        "g",
+        "h"
+      ],
+      null,
+      [
+        "c",
+        "d",
+        "e",
+        "g",
+        "h"
+      ],
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      {
+        "key": "f",
+        "id": "l-f",
+        "focus": true
+      },
+      {
+        "top": 20,
+        "moved": null,
+        "emptied": false
+      },
+      [
+        "h",
+        "e",
+        "b"
+      ],
+      null,
+      [],
+      false,
+      {
+        "to": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        }
+      },
+      {
+        "key": "h",
+        "id": "l-h",
+        "focus": true
+      },
+      null,
+      [
+        "e"
+      ]
+    ]
+  }
+}

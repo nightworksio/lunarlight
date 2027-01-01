@@ -81,7 +81,7 @@ impl List {
         let keys: Vec<String> = mark.rows.iter().map(|(key, _)| key.clone()).collect();
         let within = active.and_then(|active| keys.iter().position(|key| key == active));
         let held = within.unwrap_or(0);
-        let there = heir(&keys, held, &self.places);
+        let there = heir(&keys, held, |key| self.place(key));
         let (at, itself) = there.unwrap_or((mark.first.saturating_add(held).min(last), false));
 
         // How far down the view the row stood, or how far past its top.
