@@ -57,8 +57,9 @@ public final class Cassette implements AutoCloseable {
      * What it holds: when it was {@code recorded_at}, and its {@code exchanges}, each a {@code
      * request} of a {@code method}, a {@code url}, {@code headers} and a {@code body}, with a
      * {@code response} of a {@code status}, {@code headers} and a {@code body}, or the {@code
-     * failure} it went unanswered by, and its {@code latency_ms}. A body is a {@code text}, bytes
-     * in {@code base64}, or why it was {@code omitted}.
+     * failure} it went unanswered by, and its {@code latency_ms}, with why no connection was made,
+     * {@code unconnected}, where the file says. A body is a {@code text}, bytes in {@code base64},
+     * or why it was {@code omitted}.
      */
     public Map<String, @Nullable Object> exchanges() {
         return Json.object(
