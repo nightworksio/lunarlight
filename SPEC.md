@@ -227,8 +227,8 @@ HTTP fixtures, and `doctor` reports.
    that a match on it answers each. An error whose
    reasons form an enum answers it as `reason()`. An error that quotes
    another system holds its words in `withheld::Quoted`, which
-   withholds them as it is made, and no error's code outside `withheld` and
-   `secret` calls `withheld_text` itself, so a credential the other side repeated is not
+   withholds them as it is made, and no error's code outside `withheld`
+   calls `withheld_text` itself, so a credential the other side repeated is not
    shown. Those words are cut by `Withholder::excerpt`, which
    `Quoted::excerpt` uses with the standard marker: it withholds before it
    cuts and withholds the cut again, so no cut leaves part of a credential
