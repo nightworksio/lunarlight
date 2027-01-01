@@ -111,18 +111,14 @@ class Refused(Refusal):
     """A token that is not accepted, by its :attr:`reason`; :attr:`what`
     names the part or the claim it is about, and :attr:`timing` which time
     is not accepted. The message is the engine's, and quotes no token and
-    no credential."""
+    no credential. Its ``kind`` is the reason's name, which every language
+    shares."""
 
     def __init__(self, reason: Reason, message: str, what: str | None = None, timing: Timing | None = None) -> None:
-        super().__init__(message)
+        super().__init__(str(reason), message)
         self.reason = reason
         self.what = what
         self.timing = timing
-
-    @property
-    def kind(self) -> str:
-        """The reason's name, which every language shares."""
-        return str(self.reason)
 
 
 def _refusal(said: Failed) -> Refused:
@@ -311,12 +307,12 @@ def _exposed(secrets: list[Secret]) -> list[bytes]:
     return [secret.expose_bytes() for secret in secrets]
 
 
-def _presented(token: str | Secret, rules: Rules, clock: Clock, secrets: list[Secret]) -> dict[str, Any]:
+def _presented(token: Secret, rules: Rules, clock: Clock, secrets: list[Secret]) -> dict[str, Any]:
     """What a check or a screen hands the module: the token, the instant
     ``clock`` tells, and what the token is held to that was issued with it,
     each added to ``secrets`` and named by its place."""
     presented: dict[str, Any] = {
-        "token": _lent(_held(token), secrets),
+        "token": _lent(token, secrets),
         "issuers": list(rules.issuers),
         "audiences": list(rules.audiences),
         "now": _told(clock),
@@ -360,6 +356,9 @@ def check(
 
     :raises Refused: where the token is not accepted.
     """
+    # Held before anything can raise: a token handed as a text is a
+    # credential, which a traceback that shows this frame would show.
+    token = _held(token)
     secrets: list[Secret] = []
     presented = _presented(token, rules, clock, secrets)
     if jwks is not None:
@@ -379,6 +378,8 @@ def screen(token: str | Secret, *, rules: Rules, clock: Clock = _now) -> Screene
 
     :raises Refused: where the token is not accepted.
     """
+    # Held before anything can raise, as a check holds it.
+    token = _held(token)
     secrets: list[Secret] = []
     presented = _presented(token, rules, clock, secrets)
     try:
