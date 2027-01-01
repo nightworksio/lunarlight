@@ -10,7 +10,7 @@
 //! What a file keeps of its own is the comment at its top, which says why
 //! the crate lifts what it lifts. [`WRITTEN`] ends that comment, and
 //! [`written`] is the whole of what follows it. `lunarlight-arch clippy
-//! --write` writes every file again ([`write`]), `lunarlight-arch clippy`
+//! --write` writes every file again ([`write()`]), `lunarlight-arch clippy`
 //! names each that is not what it would write ([`check`]), and
 //! [`crate::manifests`] holds every file to [`written`] as a rule.
 
@@ -227,7 +227,7 @@ pub fn write<L>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<String>, 
     Ok(wrote)
 }
 
-/// What `lunarlight-arch clippy --write` says of the files [`write`] wrote:
+/// What `lunarlight-arch clippy --write` says of the files [`write()`] wrote:
 /// each, a file to a line, or that none needed it.
 #[must_use]
 pub fn said(wrote: &[String]) -> String {
