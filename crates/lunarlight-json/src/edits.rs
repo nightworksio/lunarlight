@@ -84,9 +84,12 @@ impl Edits {
     /// Adds every change of `other`, after those of this one at the same
     /// place.
     pub fn extend(&mut self, other: Self) {
-        for replacement in other.replacements {
-            self.replace(replacement.range, replacement.text);
-        }
+        self.replacements.extend(other.replacements);
+        // Put in order once rather than each in its place, which moves those
+        // after it, and a stable sort keeps those of one place as they were
+        // given.
+        self.replacements
+            .sort_by_key(|replacement| (replacement.range.start, replacement.range.end));
     }
 
     /// The changes, in the order they are made.

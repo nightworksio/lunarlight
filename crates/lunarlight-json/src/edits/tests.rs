@@ -36,6 +36,20 @@ fn edits_of_another_list_come_after_those_at_the_same_place() {
     other.replace(0..1, "c");
     edits.extend(other);
     assert_eq!(edits.apply("xy").expect("it fits"), "caby");
+    // One that replaces more from the same byte comes after one that replaces
+    // less, whichever list it is of.
+    let mut edits = Edits::new();
+    edits.replace(1..3, "b");
+    let mut other = Edits::new();
+    other.replace(1..2, "a");
+    other.replace(0..0, "c");
+    edits.extend(other);
+    let ranges: Vec<Range<usize>> = edits
+        .replacements()
+        .iter()
+        .map(Replacement::range)
+        .collect();
+    assert_eq!(ranges, [0..0, 1..2, 1..3]);
 }
 
 #[test]

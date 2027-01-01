@@ -146,8 +146,13 @@ impl New<'_> {
     #[must_use]
     pub fn compact(&self) -> String {
         let mut out = String::new();
-        Style::compact().spell(self, "", &mut out);
+        self.compact_onto(&mut out);
         out
+    }
+
+    /// The value as [`compact`](Self::compact) writes it, onto `out`.
+    pub(crate) fn compact_onto(&self, out: &mut String) {
+        Style::compact().spell(self, "", out);
     }
 
     /// The value laid out over lines, as most tools write a JSON file,

@@ -14,14 +14,45 @@ pub enum Params<'v> {
     Named(Vec<(&'v str, New<'v>)>),
 }
 
-impl<'v> Params<'v> {
-    /// The parameters as a value to write.
-    fn value(&self) -> New<'v> {
+impl Params<'_> {
+    /// The parameters as compact JSON, onto `out`.
+    fn write(&self, out: &mut String) {
         match self {
-            Self::Positional(items) => New::Array(items.clone()),
-            Self::Named(members) => New::Object(members.clone()),
+            Self::Positional(items) => {
+                out.push('[');
+                for (at, item) in items.iter().enumerate() {
+                    comma(at, out);
+                    item.compact_onto(out);
+                }
+                out.push(']');
+            }
+            Self::Named(members) => {
+                out.push('{');
+                for (at, (key, value)) in members.iter().enumerate() {
+                    comma(at, out);
+                    member(key, value, out);
+                }
+                out.push('}');
+            }
         }
     }
+}
+
+/// The comma before the value at `at` of a list, which the first has none
+/// of.
+fn comma(at: usize, out: &mut String) {
+    if at > 0 {
+        out.push(',');
+    }
+}
+
+/// The member `key` of an object, with `value`, as compact JSON onto `out`.
+/// A call and a reply are written member by member, so that a value of the
+/// caller's is read where it is and never copied to stand in an object.
+fn member(key: &str, value: &New<'_>, out: &mut String) {
+    New::String(key).compact_onto(out);
+    out.push(':');
+    value.compact_onto(out);
 }
 
 /// A call of a method, as a client writes one.
@@ -82,22 +113,30 @@ impl<'v> Call<'v> {
     /// both.
     #[must_use]
     pub fn compact(&self) -> String {
-        let mut members = Vec::new();
+        let mut out = String::from("{");
         if self.version == Version::Two {
-            members.push(("jsonrpc", New::String(Version::Two.name())));
+            member("jsonrpc", &New::String(Version::Two.name()), &mut out);
+            out.push(',');
         }
-        members.push(("method", New::String(self.method)));
+        member("method", &New::String(self.method), &mut out);
         match (&self.params, self.version) {
-            (Some(params), _) => members.push(("params", params.value())),
-            (None, Version::One) => members.push(("params", New::Array(Vec::new()))),
+            (Some(params), _) => {
+                out.push_str(",\"params\":");
+                params.write(&mut out);
+            }
+            (None, Version::One) => out.push_str(",\"params\":[]"),
             (None, Version::Two) => {}
         }
         match (self.id, self.version) {
-            (Some(id), _) => members.push(("id", id.value())),
-            (None, Version::One) => members.push(("id", New::Null)),
+            (Some(id), _) => {
+                out.push(',');
+                member("id", &id.value(), &mut out);
+            }
+            (None, Version::One) => out.push_str(",\"id\":null"),
             (None, Version::Two) => {}
         }
-        New::Object(members).compact()
+        out.push('}');
+        out
     }
 }
 
@@ -154,6 +193,20 @@ impl<'v> Failure<'v> {
     pub const fn message(&self) -> &'v str {
         self.message
     }
+
+    /// The member `error` of a reply, which holds the failure, as compact
+    /// JSON onto `out`.
+    fn write(&self, out: &mut String) {
+        out.push_str("\"error\":{");
+        member("code", &New::from(self.code), out);
+        out.push(',');
+        member("message", &New::String(self.message), out);
+        if let Some(data) = &self.data {
+            out.push(',');
+            member("data", data, out);
+        }
+        out.push('}');
+    }
 }
 
 /// A server's answer to a call: what it gave, or why it failed.
@@ -192,33 +245,27 @@ impl<'v> Reply<'v> {
     /// not hold `null`, then `id`.
     #[must_use]
     pub fn compact(&self) -> String {
-        let (result, error) = match &self.outcome {
-            Ok(result) => (Some(result.clone()), None),
-            Err(failure) => {
-                let mut members = vec![
-                    ("code", New::from(failure.code)),
-                    ("message", New::String(failure.message)),
-                ];
-                if let Some(data) = &failure.data {
-                    members.push(("data", data.clone()));
-                }
-                (None, Some(New::Object(members)))
+        let mut out = String::from("{");
+        if self.version == Version::Two {
+            member("jsonrpc", &New::String(Version::Two.name()), &mut out);
+            out.push(',');
+        }
+        match (&self.outcome, self.version) {
+            (Ok(result), Version::Two) => member("result", result, &mut out),
+            (Ok(result), Version::One) => {
+                member("result", result, &mut out);
+                out.push_str(",\"error\":null");
             }
-        };
-        let mut members = Vec::new();
-        match self.version {
-            Version::Two => {
-                members.push(("jsonrpc", New::String(Version::Two.name())));
-                members.extend(result.map(|result| ("result", result)));
-                members.extend(error.map(|error| ("error", error)));
-            }
-            Version::One => {
-                members.push(("result", result.unwrap_or(New::Null)));
-                members.push(("error", error.unwrap_or(New::Null)));
+            (Err(failure), Version::Two) => failure.write(&mut out),
+            (Err(failure), Version::One) => {
+                out.push_str("\"result\":null,");
+                failure.write(&mut out);
             }
         }
-        members.push(("id", self.id.value()));
-        New::Object(members).compact()
+        out.push(',');
+        member("id", &self.id.value(), &mut out);
+        out.push('}');
+        out
     }
 }
 

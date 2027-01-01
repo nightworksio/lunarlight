@@ -238,6 +238,23 @@ fn a_session_shows_its_length_and_not_its_text() {
         .expect("it is set");
     let shown = format!("{edited:?}");
     assert_eq!(shown, "Session { bytes: 22, changed: true, .. }");
+    // The text is not put together to be told apart from the one given.
+    assert!(edited.text.get().is_none());
+}
+
+#[test]
+fn a_session_shows_a_change_wherever_it_is() {
+    // Of the same length, shorter to a start of what was given, and back.
+    for (given, value, changed) in [("12", "13", true), ("12", "1", true), ("12", "12", false)] {
+        let mut edited = session(given);
+        edited.set(&[], &New::Raw(value)).expect("it is set");
+        let shown = format!("{edited:?}");
+        let bytes = value.len();
+        assert_eq!(
+            shown,
+            format!("Session {{ bytes: {bytes}, changed: {changed}, .. }}")
+        );
+    }
 }
 
 mod runs;
