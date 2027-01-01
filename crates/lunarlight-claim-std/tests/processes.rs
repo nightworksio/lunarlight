@@ -216,7 +216,7 @@ mod processes {
                 std::fs::write(&hidden, record).unwrap();
                 1
             }
-            // Empty at its name, which no claim makes.
+            // Empty at its name: it was reserved, and its maker died.
             _ => {
                 std::fs::write(&named, b"").unwrap();
                 2
@@ -225,8 +225,8 @@ mod processes {
     }
 
     #[test]
-    fn a_crash_at_any_step_locks_nobody_out_and_lets_no_two_in() {
-        let test = "a_crash_at_any_step_locks_nobody_out_and_lets_no_two_in";
+    fn a_crash_at_any_step_lets_no_two_in_and_one_step_alone_waits_for_a_person() {
+        let test = "a_crash_at_any_step_lets_no_two_in_and_one_step_alone_waits_for_a_person";
         if let Some(root) = contends() {
             let _held = taken(&claim(&root), "the one that dies");
             writeln!(std::io::stdout(), "{HOLDS}").unwrap();
@@ -248,7 +248,14 @@ mod processes {
         for step in 0..4 {
             let number = crashed(&directory, step, &record);
             let (one, other) = (claim(made.path()), claim(made.path()));
-            let first = answered(one.take("the next")).unwrap();
+            let mut first = answered(one.take("the next")).unwrap();
+            if step == 3 {
+                // Nobody gets past that one by themselves: a person says so.
+                let Ok(Taken::Unread { fence }) = first else {
+                    panic!("somebody unknown has it: {first:?}");
+                };
+                first = answered(one.seize_unread("the next", fence)).unwrap();
+            }
             let Ok(Taken::Held(first)) = first else {
                 panic!("step {step} locks the next one out: {first:?}");
             };
