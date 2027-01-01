@@ -5,7 +5,7 @@ as one command: `lunarlight-check <tier>`, each tier the one of the
 kit's reusable workflows by the same name, run as the kit runs it.
 
 ```text
-lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
+lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [<option>...]
 ```
 
 ## smoke
@@ -295,6 +295,15 @@ A tool's streams are read as it writes them, and only their ends are
 kept, with the first `MOST_ANSWER` bytes, 16 MiB, of what it answers on
 its standard output, for the check that reads it: a test that writes
 without end holds no more than that in memory.
+
+What a check's tool writes is told to the standard error as well, each
+line as it ends, with the same credentials withheld and no command of a
+CI's log in it. So a job that is killed leaves what ran in its log, and one
+that is killed for its silence is not silent while a tool writes.
+
+A tool is waited for until it ends. `--timeout <seconds>` ends each that
+has not by then, with the processes it started, and its check fails as one
+that had not ended, whatever it would have found.
 
 The lines on the standard output start no command of a CI's log, by
 `lunarlight_ci::inert`: no line starts a workflow command of GitHub

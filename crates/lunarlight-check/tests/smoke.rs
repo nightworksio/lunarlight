@@ -407,6 +407,24 @@ mod smoke {
         );
     }
 
+    /// A tool that hangs when it is asked its version is not said to be
+    /// another version.
+    #[test]
+    fn a_tool_that_hangs_on_its_version_is_ended() {
+        let project = Project::sound("hanging");
+        project.tool("actionlint", "/bin/sleep 600");
+        let answer = project.run(&["smoke", "--timeout", "1"], &[]);
+        assert_eq!(answer.code, 1, "{}", answer.out);
+        assert!(
+            answer
+                .out
+                .contains("it had not ended after 1 s, and was ended"),
+            "{}",
+            answer.out
+        );
+        assert!(!answer.out.contains("another version"), "{}", answer.out);
+    }
+
     #[test]
     fn the_kit_s_own_manifest_is_the_one_held_to_where_none_is_named() {
         let kit = lunarlight_check::Manifest::parse(lunarlight_check::KIT).unwrap();

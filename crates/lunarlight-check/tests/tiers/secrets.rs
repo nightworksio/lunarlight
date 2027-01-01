@@ -28,12 +28,7 @@ fn leaked(name: &str, then: &str) -> Project {
 fn a_history_with_no_secret_passes_and_every_commit_is_read() {
     let project = leaked("secrets-none", "exit 0");
     let answer = project.run(&["secrets"], &[]);
-    assert_eq!(
-        (answer.code, answer.err.as_str()),
-        (0, ""),
-        "{}",
-        answer.out
-    );
+    assert_eq!(answer.code, 0, "{}", answer.out);
     assert!(
         answer
             .out

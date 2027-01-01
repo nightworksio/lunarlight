@@ -19,6 +19,7 @@ fn the_smoke_tier_alone_runs_every_check_against_the_kit_s_manifest() {
             manifest: None,
             sarif: None,
             code_quality: None,
+            timeout: None,
             tier: smoke(true, true, &[]),
         })
     );
@@ -36,6 +37,8 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
             "smoke.sarif",
             "--code-quality",
             "gl-code-quality.json",
+            "--timeout",
+            "3600",
             "--no-typos",
             "--no-workflows",
             "--",
@@ -46,6 +49,7 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
             manifest: Some("kit/tools.json".to_owned()),
             sarif: Some("smoke.sarif".to_owned()),
             code_quality: Some("gl-code-quality.json".to_owned()),
+            timeout: Some(Duration::from_secs(3600)),
             tier: smoke(false, false, &["cargo fmt --check", "--sarif"]),
         })
     );
@@ -109,6 +113,15 @@ fn what_cannot_be_read_says_why() {
         (&["smoke", "--manifest"], "--manifest names no file"),
         (&["smoke", "--sarif"], "--sarif names no file"),
         (&["smoke", "--code-quality"], "--code-quality names no file"),
+        (&["smoke", "--timeout"], "--timeout names no number"),
+        (
+            &["test", "--timeout", "0"],
+            "`0` is no number of seconds: it is a whole number above nought",
+        ),
+        (
+            &["test", "--timeout", "-1"],
+            "`-1` is no number of seconds: it is a whole number above nought",
+        ),
         (&["secrets", "--log-opts"], "--log-opts names no commits"),
         (&["vectors", "--runner"], "--runner names no command"),
         (&["vectors", "--directory"], "--directory names no file"),

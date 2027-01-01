@@ -174,6 +174,24 @@ fn what_a_failing_command_wrote_reaches_no_report_with_a_credential_or_whole() {
         "{}",
         answer.out
     );
+    // The log is told all of it as it is written, and none of the two.
+    assert!(answer.err.contains("line 0 of"), "{}", answer.err);
+    assert!(
+        answer.err.contains("the token is [REDACTED]"),
+        "{}",
+        answer.err
+    );
+    for told in [token.as_str(), "hunter2"] {
+        assert!(!answer.err.contains(told), "{}", answer.err);
+    }
+    assert!(
+        !answer
+            .err
+            .lines()
+            .any(|line| line.trim_start().starts_with("::add-mask::")),
+        "{}",
+        answer.err
+    );
     let reports = [
         ("the standard output", answer.out.clone()),
         (
@@ -197,6 +215,84 @@ fn what_a_failing_command_wrote_reaches_no_report_with_a_credential_or_whole() {
             report.len()
         );
     }
+}
+
+/// A log that lets the tool go on once it is told that it started.
+struct Waited {
+    told: Vec<u8>,
+    go: std::path::PathBuf,
+}
+
+impl std::io::Write for Waited {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.told.extend_from_slice(bytes);
+        if String::from_utf8_lossy(&self.told).contains("it started\n") {
+            std::fs::write(&self.go, "")?;
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The tool ends only once the log holds what it wrote first, and is ended
+/// where that never comes.
+#[test]
+fn what_a_tool_writes_is_told_while_it_runs_and_when_it_passes() {
+    let project = Project::new("test-told");
+    let go = project.root.join(".tmp").join("go");
+    project.tool(
+        "waiting",
+        &format!(
+            "echo 'it started'\nwhile [ ! -f '{}' ]; do sleep 1; done\necho 'it went on' >&2",
+            go.display()
+        ),
+    );
+    let path = std::env::vars_os()
+        .find(|(name, _)| name == "PATH")
+        .map(|(_, value)| value.to_string_lossy().into_owned())
+        .unwrap();
+    let path = format!("{}:{path}", project.root.join(".bin").display());
+    let variables = [("PATH", path.as_str())].into_iter().collect();
+    let (mut out, mut log) = (
+        Vec::new(),
+        Waited {
+            told: Vec::new(),
+            go,
+        },
+    );
+    let code = lunarlight_check::run(
+        &["test", "--timeout", "60", "--", "waiting"],
+        &variables,
+        &project.root,
+        &mut out,
+        &mut log,
+    );
+    assert_eq!(code, 0, "{}", String::from_utf8_lossy(&out));
+    assert_eq!(
+        String::from_utf8(log.told).unwrap(),
+        "it started\nit went on\n"
+    );
+}
+
+/// The process it started holds its streams open, and is ended with it.
+#[test]
+fn a_tool_that_hangs_is_ended_and_said_to_have_been() {
+    let project = Project::new("test-hanging");
+    project.tool("hanging", "echo 'it waits'\nsleep 600 &\nwait");
+    let answer = project.run(&["test", "--timeout", "1", "--", "hanging", "true"], &[]);
+    assert_eq!(answer.code, 1, "{}", answer.out);
+    for found in [
+        "it had not ended after 1 s, and was ended",
+        "it waits",
+        "--timeout more seconds",
+        "`true` passes",
+    ] {
+        assert!(answer.out.contains(found), "{found}: {}", answer.out);
+    }
+    assert!(!answer.out.contains("`hanging` fails"), "{}", answer.out);
 }
 
 /// A failing command that prints what Azure Pipelines, `TeamCity` and

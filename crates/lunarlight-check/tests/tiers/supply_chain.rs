@@ -37,12 +37,7 @@ esac"#
 fn a_project_whose_dependencies_are_all_allowed_and_sound_passes() {
     let project = supplied("supply-sound", 0, 0);
     let answer = project.run(&["supply-chain"], &[]);
-    assert_eq!(
-        (answer.code, answer.err.as_str()),
-        (0, ""),
-        "{}",
-        answer.out
-    );
+    assert_eq!(answer.code, 0, "{}", answer.out);
     for found in [
         "cargo deny finds every dependency allowed by its ban, licence and source",
         "no lockfile git tracks names a dependency with an advisory, or one that is yanked",
