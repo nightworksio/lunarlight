@@ -5,14 +5,26 @@ import { isInvisible } from '@nightworksio/lunarlight-shown';
 
 /**
  * A language code is generated in: `rust` (edition 2024), `typescript` (and JavaScript as
- * ECMAScript 2025 writes it, in a module), `php` (8.4 and 8.5) and `python` (3). These are the
- * languages generated SDKs, typed accessors and plugins are written in, and Python, in which a
- * plugin that writes them may itself be written.
+ * ECMAScript 2025 writes it, in a module), `php` (8.4 and 8.5), `python` (3), `go`, `java` and
+ * `swift`. These are the languages generated SDKs, typed accessors and plugins are written in,
+ * Python, in which a plugin that writes them may itself be written, and Go, Java and Swift, in which
+ * a package has its words and its tables. The types of a schema are written in {@link GENERATED}.
  */
-export type Language = 'rust' | 'typescript' | 'php' | 'python';
+export type Language = 'rust' | 'typescript' | 'php' | 'python' | 'go' | 'java' | 'swift';
 
 /** Every language, in the order of their names. */
-export const LANGUAGES: readonly Language[] = ['php', 'python', 'rust', 'typescript'];
+export const LANGUAGES: readonly Language[] = [
+    'go',
+    'java',
+    'php',
+    'python',
+    'rust',
+    'swift',
+    'typescript',
+];
+
+/** Each language a generator writes the types of a schema in, in the order of their names. */
+export const GENERATED = ['php', 'python', 'rust', 'typescript'] as const;
 
 /**
  * The spaces of Unicode 16 (general category `Zs`) other than U+0020. Each shows as a space and is
@@ -57,9 +69,10 @@ export function hidden(character: string, point: number, ascii: boolean): boolea
 /**
  * The character `character`, whose code point is `point`, as `language` escapes it in a string:
  * `\n`, `\r` and `\t` in every language, and any other by its code point, in lower-case
- * hexadecimal. Rust and PHP write `\u{…}`; TypeScript and Python write `\x` up to U+00FF, then four
- * digits after `\u`, and above the basic plane TypeScript writes `\u{…}` and Python eight digits
- * after `\U`.
+ * hexadecimal. Rust, PHP and Swift write `\u{…}`; TypeScript and Python write `\x` up to U+00FF,
+ * then four digits after `\u`, and above the basic plane TypeScript writes `\u{…}` and Python eight
+ * digits after `\U`. Go writes those eight for any character, and Java four after `\u` for each unit
+ * of its UTF-16.
  */
 export function spell(language: Language, character: string, point: number): string {
     const hex = point.toString(16);
@@ -70,8 +83,12 @@ export function spell(language: Language, character: string, point: number): str
             return String.raw`\r`;
         case character === '\t':
             return String.raw`\t`;
-        case language === 'rust' || language === 'php':
+        case language === 'rust' || language === 'php' || language === 'swift':
             return String.raw`\u{${hex}}`;
+        case language === 'go':
+            return String.raw`\U` + hex.padStart(8, '0');
+        case language === 'java':
+            return units(character);
         case point <= 0xff:
             return String.raw`\x` + hex.padStart(2, '0');
         case point <= 0xffff:
@@ -83,12 +100,26 @@ export function spell(language: Language, character: string, point: number): str
     }
 }
 
+/** The units of UTF-16 `character` is, each as Java escapes one. */
+function units(character: string): string {
+    let written = '';
+    for (let at = 0; at < character.length; at++) {
+        written += String.raw`\u` + character.charCodeAt(at).toString(16).padStart(4, '0');
+    }
+    return written;
+}
+
 /**
  * The character `character` in the text of a comment, which reads no escape: a tab as it is, any
  * other character {@link hidden} finds as `language` would escape it in a string, so that it is
- * seen and does nothing, and every other character as itself.
+ * seen and does nothing, and every other character as itself. Java reads `\u` and what follows it
+ * before it reads a comment, so there a backslash is written as two, the second of which begins no
+ * escape.
  */
 export function shown(language: Language, character: string, point: number): string {
+    if (language === 'java' && character === '\\') {
+        return '\\\\';
+    }
     return character !== '\t' && hidden(character, point, false)
         ? spell(language, character, point)
         : character;

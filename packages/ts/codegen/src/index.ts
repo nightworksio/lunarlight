@@ -32,7 +32,7 @@
 export { CASINGS, type Casing, cased } from '@nightworksio/lunarlight-named';
 
 export { inert, span } from './doc.ts';
-export { HalfCharacter, type Language, LANGUAGES } from './escape.ts';
+export { GENERATED, HalfCharacter, type Language, LANGUAGES } from './escape.ts';
 export {
     Collided,
     type Collision,
@@ -41,6 +41,7 @@ export {
     type Options,
     Shown,
     Unread,
+    Unwritten,
 } from './generate.ts';
 export { names, objects } from './generate/objects.ts';
 export { Opened } from './generate/opened.ts';

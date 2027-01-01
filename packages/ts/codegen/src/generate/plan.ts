@@ -788,7 +788,7 @@ export function whole(written: string): boolean {
 
 /**
  * The stem of the file the type `name` is written to in `language`: the module in Rust and Python,
- * the file in TypeScript, the class in PHP.
+ * the file in TypeScript and Go, and the class in PHP, Java and Swift.
  */
 function stemOf(language: Language, name: string): string {
     switch (language) {
@@ -800,7 +800,11 @@ function stemOf(language: Language, name: string): string {
             return cased(name, 'kebab');
         case 'python':
             return spelled(language, cased(name, 'snake'), 'variable');
+        case 'go':
+            return cased(name, 'snake');
         case 'php':
+        case 'java':
+        case 'swift':
             return name;
     }
 }
@@ -815,9 +819,12 @@ export interface Name {
 
 /** The place a field's name stands in. */
 const FIELD: Readonly<Record<Language, Place>> = {
+    go: 'member',
+    java: 'member',
     php: 'variable',
     python: 'member',
     rust: 'member',
+    swift: 'member',
     typescript: 'member',
 };
 
@@ -849,7 +856,11 @@ export class Members {
         switch (this.#taken.language) {
             case 'typescript':
                 return { name: text, wanted: undefined };
+            case 'go':
+                return this.takeCased(text, 'pascal', fallback);
             case 'php':
+            case 'java':
+            case 'swift':
                 return this.takeCased(text, 'camel', fallback);
             default:
                 return this.takeCased(text, 'snake', fallback);
