@@ -19,13 +19,13 @@ Do not open a public issue or pull request for a vulnerability.
 
 ## Supported versions
 
-While the version is 0.x, the newest minor release gets security fixes.
-Every package of every language has that one version, so moving to it is one
-step for all of them.
+While the version is 0.x, the newest minor release gets fixes. Every package
+of every language has that one version, so moving to it is one step for all of
+them.
 
 From 1.0 on, the newest minor release of the current major gets them. Once a
-new major is released, the last minor of the one before gets them for six
-months more.
+new major is released, the last minor of the one before gets every fix, a
+security fix or not, for six months more.
 
 ## Scope
 
@@ -57,10 +57,9 @@ These are how it works, and no vulnerability by themselves.
 
 - **Verifying a webhook does not refuse a replay.** `once` does, over a store
   you hand it. A vendor that signs no time, such as GitHub, Shopify or
-  Mollie, sends a delivery that verifies for as long as its key is used.
-- **PHP's PSR-15 middleware, `VerifyWebhook`, verifies and no more.** It never
-  calls `once`, and reads the whole body before it checks it. Bound the body
-  in the web server, and call `once` on the `Verified` it hands your handler.
+  Mollie, sends a delivery that verifies for as long as its key is used. PHP's
+  middleware, `VerifyWebhook`, is made with a store or with
+  `Replays::accepted()`, never with neither.
 - **Some clients judge a host by its name alone.** Where the platform
   resolves names itself, as `fetch`, Cloudflare Workers, `wasi:http` and
   Fastly do, an address a name resolves to is never seen. A public name that
