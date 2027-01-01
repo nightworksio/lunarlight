@@ -83,6 +83,7 @@ assert_eq!((first, second), (Taken::Run(at(60)), Taken::Elsewhere));
 - A job that fell behind runs once, for the last instant it missed.
 - A job the table does not know is met, and runs from its next instant on.
 - An instant from a clock that is ahead is not due until now reaches it.
+- A job of a moment its program names runs once that came, by `take_moment`.
 
 Moth's native and Spin hosts run their jobs by it. See the
 [crate README](../../crates/lunarlight-ledger/README.md) and

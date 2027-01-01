@@ -19,6 +19,12 @@
 //!   instant the run is handed. A take that moves the job's instant moves
 //!   it to the instant it was taken at, in milliseconds.
 //!
+//! - `moments/…`: `input` is `{ "moment", "again", "at" }`: the moment a
+//!   job runs at, the seconds after a run until a moment it left where it
+//!   was is due again, and the instants the job is taken at, in turn, over
+//!   one ledger that starts empty. `expect` is what each take came to, as
+//!   in `takes/`, and none is `met`.
+//!
 //! # Where the cases come from
 //!
 //! Every expected answer was worked out by listing the instants each
@@ -27,6 +33,8 @@
 
 #[cfg(test)]
 mod runner {
+    use std::time::Duration;
+
     use jiff::Timestamp;
     use jiff::tz::TimeZone;
     use lunarlight_ledger::{Ledger, Taken, due};
@@ -67,6 +75,14 @@ mod runner {
         at: Vec<String>,
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Moments {
+        moment: String,
+        again: u64,
+        at: Vec<String>,
+    }
+
     fn instant(text: &str) -> Timestamp {
         text.parse().unwrap()
     }
@@ -78,6 +94,14 @@ mod runner {
         json!({ "ok": due.map(|at| at.to_string()) })
     }
 
+    /// What a take came to, as a vector writes it.
+    fn came_to(taken: Taken) -> Json {
+        match taken {
+            Taken::Run(due) => json!({ "taken": "run", "due": due.to_string() }),
+            other => json!({ "taken": other.kind() }),
+        }
+    }
+
     async fn taken(input: Json) -> Json {
         let case: Takes = serde_json::from_value(input).unwrap();
         let when = when(case.cron.as_deref(), case.zone.as_deref(), case.minutes);
@@ -87,21 +111,32 @@ mod runner {
         for now in &case.at {
             let entries = ledger.read().await.unwrap();
             let taken = ledger.take(&entries, "job", &when, instant(now)).await;
-            answers.push(match taken.unwrap() {
-                Taken::Run(due) => json!({ "taken": "run", "due": due.to_string() }),
-                other => json!({ "taken": other.kind() }),
-            });
+            answers.push(came_to(taken.unwrap()));
+        }
+        json!({ "ok": answers })
+    }
+
+    async fn moments(input: Json) -> Json {
+        let case: Moments = serde_json::from_value(input).unwrap();
+        let (moment, again) = (instant(&case.moment), Duration::from_secs(case.again));
+        let ledger = Ledger::new(Sqlite::in_memory().unwrap());
+        ledger.lay_out().await.unwrap();
+        let mut answers = Vec::new();
+        for now in &case.at {
+            let entries = ledger.read().await.unwrap();
+            let taken = ledger.take_moment(&entries, "job", moment, again, instant(now));
+            answers.push(came_to(taken.await.unwrap()));
         }
         json!({ "ok": answers })
     }
 
     /// What `takes` comes to, on a runtime of its own: the database answers
     /// each transaction on one of its blocking threads.
-    fn taken_now(input: Json) -> Json {
+    fn now(takes: impl Future<Output = Json>) -> Json {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
             .unwrap();
-        runtime.block_on(taken(input))
+        runtime.block_on(takes)
     }
 
     #[test]
@@ -112,7 +147,8 @@ mod runner {
             |vector: Vector| {
                 let answer = match vector.case.split('/').next() {
                     Some("due") => dued(vector.input),
-                    Some("takes") => taken_now(vector.input),
+                    Some("moments") => now(moments(vector.input)),
+                    Some("takes") => now(taken(vector.input)),
                     _ => panic!("{}: no such kind of case", vector.case),
                 };
                 (vector.expect, answer)

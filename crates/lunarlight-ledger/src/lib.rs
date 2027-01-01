@@ -18,6 +18,12 @@
 //! next instant on, so a job added to a running program does not run at
 //! once for an instant before it was added.
 //!
+//! A job may run at a moment its program names instead, such as when the
+//! next post is to appear. It is due once its moment came, and the table
+//! holds the instant it last ran at, claimed as the run of a schedule is.
+//! A moment a run left where it was is due again once the caller's pause
+//! since that run has passed, and not each time a process looks.
+//!
 //! An instant the table holds that is after now, written by a machine whose
 //! clock is ahead, is not due until now reaches it: a process whose clock
 //! is behind runs nothing another already ran.
@@ -30,6 +36,7 @@
 
 use std::error::Error;
 use std::fmt;
+use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_schedule::When;
@@ -48,6 +55,10 @@ pub const HISTORY: &str = "lunarlight-cron";
 /// Unix epoch.
 const LAYOUT: &str =
     "CREATE TABLE lunarlight_cron (job TEXT NOT NULL PRIMARY KEY, ran_to BIGINT NOT NULL)";
+
+/// What the row of a job of a moment holds before it ran: an instant
+/// before every other.
+const NEVER: i64 = i64::MIN;
 
 /// Why the ledger could not be laid out, read or written.
 #[derive(Debug)]
@@ -115,10 +126,11 @@ pub enum Taken {
     /// The ledger did not know the job: it is written in as read up to now,
     /// and runs from its next instant on.
     Met,
-    /// No instant of its schedule is due.
+    /// No instant of its schedule is due, nor its moment.
     NotDue,
     /// The caller claimed the run for this instant, the last its schedule
-    /// fired at since it last ran: the caller runs it, and no other does.
+    /// fired at since it last ran or the moment its program named: the
+    /// caller runs it, and no other does.
     Run(Timestamp),
     /// Another caller claimed the run first, after this one read the
     /// ledger.
@@ -165,6 +177,26 @@ pub fn due(when: &When, ran_to: i64, now: Timestamp) -> Option<Timestamp> {
     when.fires(since).take_while(|fire| *fire <= now).last()
 }
 
+/// Whether a job of a moment is due at `now`, last run at `ran_to`, in
+/// milliseconds since the Unix epoch, or never where there is none: its
+/// `moment` came, and either no run began since it did, or the last began
+/// before `now` and at least `again` ago, and left the moment where it was.
+///
+/// An instant it ran at that is after `now`, written by a machine whose
+/// clock is ahead, leaves it not due until now reaches it.
+#[must_use]
+pub fn moment_due(moment: Timestamp, again: Duration, ran_to: Option<i64>, now: Timestamp) -> bool {
+    if moment > now {
+        return false;
+    }
+    let (at, ran_to) = (now.as_millisecond(), ran_to.unwrap_or(NEVER));
+    let Ok(since) = u64::try_from(at.saturating_sub(ran_to)) else {
+        return false;
+    };
+    let paused = Duration::from_millis(since) >= again;
+    since > 0 && (ran_to < moment.as_millisecond() || paused)
+}
+
 /// The ledger of a program's scheduled jobs, kept in the table
 /// `lunarlight_cron` of `sql`, which every process of the program shares.
 #[derive(Debug, Clone)]
@@ -202,13 +234,18 @@ impl<S: Sql> Ledger<S> {
     ///
     /// [`LedgerError::Store`] where the table could not be written.
     pub async fn meet(&self, jobs: &[&str], now: Timestamp) -> Result<(), LedgerError> {
+        self.write_in(jobs, now.as_millisecond()).await
+    }
+
+    /// Writes in each of `jobs` the ledger does not know yet as read up to
+    /// `at`, and leaves one it knows as it is.
+    async fn write_in(&self, jobs: &[&str], at: i64) -> Result<(), LedgerError> {
         let dialect = self.sql.dialect();
         let text = format!(
             "INSERT INTO lunarlight_cron (job, ran_to) VALUES ({}, {}) ON CONFLICT (job) DO NOTHING",
             dialect.at(1),
             dialect.at(2)
         );
-        let at = now.as_millisecond();
         let written = jobs
             .iter()
             .map(|job| Statement::change(text.clone(), vec![(*job).into(), at.into()]))
@@ -259,6 +296,44 @@ impl<S: Sql> Ledger<S> {
         let claimed = self.claim(job, ran_to, now.as_millisecond()).await?;
         Ok(if claimed {
             Taken::Run(instant)
+        } else {
+            Taken::Elsewhere
+        })
+    }
+
+    /// Takes `job`, which runs at the `moment` its program names, at `now`,
+    /// by `entries`, the ledger as this caller read it: where it is due, as
+    /// [`moment_due`] says with `again`, claims its run by moving its
+    /// instant on to `now`, which no other caller that read the same
+    /// instant then can. The run is handed the moment.
+    ///
+    /// A job of a moment the ledger does not know never ran, so it is due
+    /// at the first take that finds its moment come, and no take answers
+    /// [`Taken::Met`].
+    ///
+    /// # Errors
+    ///
+    /// [`LedgerError::Store`] where the table could not be written: the
+    /// job's run is not claimed, and is due again at the next take.
+    pub async fn take_moment(
+        &self,
+        entries: &Entries,
+        job: &str,
+        moment: Timestamp,
+        again: Duration,
+        now: Timestamp,
+    ) -> Result<Taken, LedgerError> {
+        let ran_to = entries.ran_to(job);
+        if !moment_due(moment, again, ran_to, now) {
+            return Ok(Taken::NotDue);
+        }
+        if ran_to.is_none() {
+            self.write_in(&[job], NEVER).await?;
+        }
+        let ran_to = ran_to.unwrap_or(NEVER);
+        let claimed = self.claim(job, ran_to, now.as_millisecond()).await?;
+        Ok(if claimed {
+            Taken::Run(moment)
         } else {
             Taken::Elsewhere
         })
