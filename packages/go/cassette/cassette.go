@@ -158,7 +158,8 @@ func (c *Cassette) Close() { c.handle.Close() }
 //	                  "latency_ms": 12 }] }
 //
 // An exchange that went unanswered has `"failure": "<kind>"` in place of
-// its response. A body is `{ "text": "…", "scrubbed": false }`,
+// its response, and beside an `unconnected` one `"unconnected": "timed_out"`
+// or `"untrusted"`, why no connection was made, where the file says. A body is `{ "text": "…", "scrubbed": false }`,
 // `{ "base64": "…", "scrubbed": false }` where it is not UTF-8, or
 // `{ "omitted": "too_long" | "secret" }`, and what the file does not hold
 // is null.
