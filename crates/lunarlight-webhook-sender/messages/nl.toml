@@ -39,7 +39,7 @@ state = "reviewed"
 source = "13b59b015646a553"
 
 [explained.unheld.means]
-message = "De applicatie draait niet zoals ze is geschreven."
+message = "De toepassing werkt niet zoals ze is geschreven."
 state = "reviewed"
 source = "8451f4cfb5f444aa"
 
