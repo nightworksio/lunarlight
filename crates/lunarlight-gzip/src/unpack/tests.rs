@@ -59,7 +59,7 @@ fn every_field() -> Vec<u8> {
     let mut member = vec![0x1f, 0x8b, 8, 0x1E, 0, 0, 0, 0, 0, 0];
     member.extend_from_slice(&[3, 0, b'x', 0, b'y']);
     member.extend_from_slice(b"name\0a comment\0");
-    let [low, high, ..] = Crc::new().of(&member).to_le_bytes();
+    let [low, high, ..] = Crc::new().after(0, &member).to_le_bytes();
     member.extend_from_slice(&[low, high]);
     member.extend_from_slice(&unhex(STORED).unwrap()[10..]);
     member
