@@ -25,6 +25,11 @@
 //! It names nothing: it reads a word, never a response, so the status and
 //! the headers stay the client's to read.
 
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so any
+// sum is checked or saturating.
+#![deny(clippy::arithmetic_side_effects)]
+
 pub mod google;
 
 #[cfg(test)]
