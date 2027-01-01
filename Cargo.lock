@@ -3539,6 +3539,7 @@ dependencies = [
  "lunarlight-egress-fetch",
  "lunarlight-moth",
  "lunarlight-moth-fetch-handler",
+ "lunarlight-pace",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",

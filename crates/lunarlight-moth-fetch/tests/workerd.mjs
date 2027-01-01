@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { conform, leaving, listening, Lost, onFreePort, overHttp, said, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
+import { coldStart, inTurn } from "../../lunarlight-moth-fetch-handler/tests/at-once.mjs";
 import { cut, finished, waitedFor } from "./keys.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
@@ -55,11 +56,16 @@ export class Woken extends object(DurableObject, app, portsOf) {
   }
 }
 
-let served;
+// An application for each name a request says it is for, so that each test has a start of
+// its own, and an object's where it names one.
+const served = new Map();
 export default {
   fetch: (request, env, ctx) => {
-    served ??= host(app, portsOf(env));
-    return served.fetch(request, {
+    const object = request.headers.get("x-object");
+    if (object) return env.WAKES.getByName(object).fetch(request);
+    const name = request.headers.get("x-application") ?? "";
+    if (!served.has(name)) served.set(name, host(app, portsOf(env)));
+    return served.get(name).fetch(request, {
       waitUntil: (work) => ctx.waitUntil(work),
       wake: waker(env.WAKES),
       client: request.headers.get("cf-connecting-ip") ?? undefined,
@@ -114,8 +120,21 @@ try {
   });
   try {
     const send = overHttp(port);
+    // Several at once, of an application nothing started yet, and of one turn that one at a
+    // time has: with nothing wrong, with the first of them cut, one that has the turn, and
+    // one that waits for it; and the same of a Durable Object.
+    const atOnce = [
+      ...(await coldStart(send)),
+      ...(await coldStart(send, [["x-application", "cut"]], port)),
+      ...(await coldStart(send, [["x-object", "cold"]])),
+      ...(await coldStart(send, [["x-object", "cut"]], port)),
+    ];
+    for (const headers of [[], [["x-object", "cold"]]]) {
+      for (const at of [undefined, 1, 9]) atOnce.push(...(await inTurn(send, headers, port, at)));
+    }
     await listening(send);
     const failures = await conform(send, { unwinds: false, packs: false, files: false, leave: leaving(port, () => log) });
+    failures.push(...atOnce);
     const get = (path) => send({ method: "GET", path, headers: [["host", "localhost"]], body: "" });
     const region = await get("/region");
     if (region.body !== "eu-west") failures.push(`the variable a Worker hands in: ${region.status} ${region.body}`);

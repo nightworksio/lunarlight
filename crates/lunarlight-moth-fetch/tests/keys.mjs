@@ -1,7 +1,7 @@
 // What the scripts that serve the example `conformance_fetch` ask of its two groups with
 // an `Idempotency-Key`, `/waited` and `/finished`, whose work takes half a second and
 // answers how many times it began, and of `/slow`, which takes as long and has no key.
-import { request } from "node:http";
+import { hungUp } from "../../lunarlight-moth-fetch-handler/tests/at-once.mjs";
 
 const pause = (time) => new Promise((done) => setTimeout(done, time));
 
@@ -22,15 +22,6 @@ export const waitedFor = async (send) => {
   const other = await send(paying("/waited", "other"));
   if (other.body !== "2") failures.push(`a key of its own is work of its own: ${other.status} ${other.body}`);
   return failures;
-};
-
-// Sends a request to `port` of this machine and hangs up 200 ms later, unanswered.
-const hungUp = async (port, { method, path, headers }) => {
-  const outgoing = request({ host: "127.0.0.1", port, method, path, headers: headers.flat(), setHost: false, agent: false });
-  outgoing.on("error", () => {});
-  outgoing.end();
-  await pause(200);
-  outgoing.destroy();
 };
 
 // Each way the work of a request whose client hung up before it was answered is not gone

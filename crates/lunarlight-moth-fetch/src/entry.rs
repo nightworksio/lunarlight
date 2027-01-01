@@ -16,7 +16,8 @@ use lunarlight_egress_fetch::FetchTimer;
 use lunarlight_moth::{Hold, Line, Log as _, StartError, Then, Wake, next_look, note_panics};
 use lunarlight_moth_fetch_handler::{
     Answered, Answering, Build, Carried, Console, Erased, Gate, Given, Over, Ports, Unserved,
-    Voice, answered, head_of, instant, millis, respond, span_millis, told, woke,
+    Voice, answered, apart, apart_in_object, head_of, instant, millis, respond, span_millis, told,
+    woke,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::future_to_promise;
@@ -81,6 +82,19 @@ impl fmt::Display for Unstarted {
 /// serves several applications is written once.
 fn console(line: &Line) {
     Console.write(line);
+}
+
+/// The promise of `work`, run by the event this is called in and by no other, a
+/// call of a Durable Object where `object` says so.
+fn promised(
+    object: bool,
+    work: impl Future<Output = Result<JsValue, JsValue>> + 'static,
+) -> Promise {
+    if object {
+        future_to_promise(apart_in_object(work))
+    } else {
+        future_to_promise(apart(work))
+    }
 }
 
 /// A start under way, its context's type forgotten.
@@ -195,11 +209,14 @@ impl Served {
     /// made.
     pub fn fetch(&self, request: Request, given: JsValue) -> Promise {
         let served = self.clone();
-        future_to_promise(async move { served.answer(&request, given).await.map(JsValue::from) })
+        let given = Given::new(given);
+        let object = given.in_object();
+        promised(object, async move {
+            served.answer(&request, given).await.map(JsValue::from)
+        })
     }
 
-    async fn answer(&self, request: &Request, given: JsValue) -> Answered {
-        let given = Given::new(given);
+    async fn answer(&self, request: &Request, given: Given) -> Answered {
         let Some(host) = self.started().await else {
             return unserved(None, &Unserved::Unstarted);
         };
@@ -249,13 +266,15 @@ impl Served {
     /// the application logged what failed.
     pub fn run(&self, job: String, due: JsValue, given: JsValue) -> Promise {
         let served = self.clone();
-        future_to_promise(async move {
+        let given = Given::new(given);
+        let object = given.in_object();
+        promised(object, async move {
             served.ran(&job, &due, given).await?;
             Ok(JsValue::UNDEFINED)
         })
     }
 
-    async fn ran(&self, job: &str, due: &JsValue, given: JsValue) -> Result<(), JsValue> {
+    async fn ran(&self, job: &str, due: &JsValue, given: Given) -> Result<(), JsValue> {
         let host = self.host().await?;
         let due = at_or_now(due)?;
         let app = host.app.as_ref();
@@ -270,7 +289,7 @@ impl Served {
         };
         let after = After {
             host: Rc::clone(&host),
-            given: Given::new(given),
+            given,
             over: over(&self.ports),
         };
         after.worked();
@@ -288,7 +307,7 @@ impl Served {
     /// The promise is refused where the application did not start.
     pub fn jobs(&self) -> Promise {
         let served = self.clone();
-        future_to_promise(async move {
+        promised(false, async move {
             let host = served.host().await?;
             let jobs = host.app.jobs().into_iter().map(|job| {
                 let every = job
@@ -313,7 +332,7 @@ impl Served {
     /// is no instant.
     pub fn next(&self, after: JsValue) -> Promise {
         let served = self.clone();
-        future_to_promise(async move { served.next_due(&after).await })
+        promised(false, async move { served.next_due(&after).await })
     }
 
     async fn next_due(&self, after: &JsValue) -> Result<JsValue, JsValue> {
@@ -349,7 +368,7 @@ impl Served {
     /// The promise is refused where the application did not start.
     pub fn limits(&self) -> Promise {
         let served = self.clone();
-        future_to_promise(async move {
+        promised(false, async move {
             let limits = served.host().await?.limits();
             let body = limits.body.map_or(JsValue::UNDEFINED, |body| {
                 let body = u32::try_from(body).unwrap_or(u32::MAX);
