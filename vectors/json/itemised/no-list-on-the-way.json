@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "itemised/no-list-on-the-way",
+  "input": {
+    "text": "{\"list\":7}",
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "outer": "{\"list\":7}",
+      "items": []
+    }
+  }
+}

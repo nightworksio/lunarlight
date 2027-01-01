@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "itemised/the-list-twice",
+  "input": {
+    "text": "{\"list\":[{}],\"list\":[]}",
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

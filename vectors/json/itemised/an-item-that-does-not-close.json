@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "itemised/an-item-that-does-not-close",
+  "input": {
+    "text": "{\"list\":[{\"a\":[},{}]}",
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "error": "end"
+  }
+}

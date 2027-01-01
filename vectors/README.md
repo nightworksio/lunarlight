@@ -266,7 +266,7 @@ validator, and is written from the row.
 | `ident` | the head of `crates/lunarlight-ident/tests/vectors.rs`, and where each case's number comes from in [`ident/README.md`](ident/README.md) | the directory: `gtin/`, `iban/`, `vat/`, `kvk/`, `postcode/`, `phone/`, `dialling/`, `eleven/`, `mod97/` or `date/` |
 | `idna` | the head of `crates/lunarlight-idna/tests/vectors.rs` | the directory: `host/` |
 | `ip` | the head of `crates/lunarlight-ip/tests/vectors.rs` | the directories: `address/`, `carried/`, `range/read/`, `range/around/`, `range/contains/`, `key/`, `special/`, `public/` or `not-public/` |
-| `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `session/`, `canonical/`, `number/`, `quoted/`, `compact/`, `indented/`, `pointer/read/`, `pointer/resolve/`, `where/`, `duration/`, `rpc/call/`, `rpc/reply/`, `rpc/requests/` or `rpc/answers/` |
+| `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `session/`, `canonical/`, `number/`, `quoted/`, `compact/`, `indented/`, `pointer/read/`, `pointer/resolve/`, `where/`, `itemised/`, `duration/`, `rpc/call/`, `rpc/reply/`, `rpc/requests/` or `rpc/answers/` |
 | `jsonld` | the head of `crates/lunarlight-jsonld/tests/vectors.rs` | the directories: `read/`, `is/`, `duration/read/`, `duration/write/` or `script/` |
 | `ledger` | the head of `crates/lunarlight-ledger/tests/vectors.rs` | the directories: `due/`, `moments/`, `takes/` or `wakes/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/`, `line/`, `end/`, `measure/`, `shorten/`, `decode/`, `refusal/` or `without/` |

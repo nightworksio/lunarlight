@@ -1,0 +1,17 @@
+{
+  "component": "json",
+  "case": "itemised/longer-than-the-limits",
+  "input": {
+    "text": "{\"list\":[{}]}",
+    "limits": {
+      "bytes": 12,
+      "depth": 8
+    },
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

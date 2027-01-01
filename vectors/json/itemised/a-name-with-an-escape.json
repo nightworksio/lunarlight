@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "itemised/a-name-with-an-escape",
+  "input": {
+    "text": "{\"\\u006cist\":[{}]}",
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "outer": "{\"\\u006cist\":[[0]]}",
+      "items": [
+        "{}"
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "itemised/a-comma-before-the-list-ends",
+  "input": {
+    "text": "{\"list\":[{},]}",
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "error": "unexpected"
+  }
+}
