@@ -207,8 +207,6 @@ pub struct Found {
     pub(crate) app: Option<String>,
     marker: Option<String>,
     route: Option<String>,
-    /// The markers of the links in its text, beside its own.
-    linked: Vec<String>,
     pinned: Option<bool>,
     replies_to: Option<String>,
     crossposted: Option<bool>,
@@ -272,16 +270,13 @@ impl Page {
         &self.found
     }
 
-    /// The first of them whose own marker is `marker`, or else the first
-    /// that [`carries`](Found::carries) it, whose own
-    /// [`marker`](Found::marker) may be another.
+    /// The first of them that was posted with `marker`, whatever its text
+    /// links to.
     #[must_use]
     pub fn marked(&self, marker: &str) -> Option<&Found> {
-        let own = self
-            .found
+        self.found
             .iter()
-            .find(|found| found.marker() == Some(marker));
-        own.or_else(|| self.found.iter().find(|found| found.carries(marker)))
+            .find(|found| found.marker.as_deref() == Some(marker))
     }
 
     /// Where the next page begins, where there is one.
@@ -698,7 +693,6 @@ impl Target {
             app: app.map(ToOwned::to_owned),
             marker,
             route,
-            linked: Vec::new(),
             pinned,
             replies_to,
             crossposted: None,
@@ -709,6 +703,10 @@ impl Target {
 
     /// A Discord message the bot `account` posted, with the marker its
     /// embed's link carries and whether it is pinned.
+    ///
+    /// An embed an application wrote is `rich`. Another Discord made of a link
+    /// in the message's text, which says nothing of what the message is
+    /// (<https://discord.com/developers/docs/resources/message#embed-object-embed-types>).
     fn discord_found(&self, account: &Account, message: &Node<'_>) -> Option<Found> {
         if !account.is(at(message, "author").and_then(|author| text_at(&author, "id"))) {
             return None;
@@ -717,6 +715,7 @@ impl Target {
         let (marker, route) = owned_mark(
             at(message, "embeds")
                 .and_then(|embeds| items(&embeds)?.next())
+                .filter(|embed| text_at(embed, "type").is_none_or(|kind| kind == "rich"))
                 .and_then(|embed| text_at(&embed, "url"))
                 .and_then(|url| self.marked_link(url)),
         );
@@ -725,7 +724,6 @@ impl Target {
             app: None,
             marker,
             route,
-            linked: Vec::new(),
             pinned: flag(message, "pinned"),
             replies_to: None,
             crossposted: number(message, "flags").map(|flags| flags & DISCORD_CROSSPOSTED != 0),
@@ -769,7 +767,6 @@ impl Target {
             app: None,
             marker,
             route,
-            linked: Vec::new(),
             pinned: None,
             replies_to,
             crossposted: None,
@@ -778,26 +775,24 @@ impl Target {
         })
     }
 
-    /// A status of the Mastodon account `account`, with the markers the
-    /// links in its content carry, whether it is pinned to the profile, the
+    /// A status of the Mastodon account `account`, with the marker the last
+    /// link in its content carries, whether it is pinned to the profile, the
     /// status it replies to and its page.
     ///
-    /// Its own is the last: a post's link stands after all else a caller
-    /// wrote, whose text may link to another marked page.
+    /// A post's link stands after all else in it. A link before it is the
+    /// text's, which may hold a stranger's words, so its marker is another
+    /// post's and says nothing of this one.
     fn mastodon_found(&self, account: &Account, status: &Node<'_>) -> Option<Found> {
         if !account.is(at(status, "account").and_then(|owner| text_at(&owner, "id"))) {
             return None;
         }
         let id = text_at(status, "id").filter(|id| shaped(Vendor::Mastodon, id))?;
-        let mut marks: Vec<_> = text_at(status, "content")
-            .unwrap_or_default()
-            .split("href=\"")
-            .skip(1)
-            .filter_map(|rest| rest.split('"').next())
-            .filter_map(|url| self.marked_link(url))
-            .collect();
-        let (marker, route) = owned_mark(marks.pop());
-        let linked = marks.iter().map(|(other, _)| (*other).to_owned()).collect();
+        let (marker, route) = owned_mark(
+            text_at(status, "content")
+                .and_then(|html| html.rsplit_once("href=\""))
+                .and_then(|(_, last)| last.split('"').next())
+                .and_then(|url| self.marked_link(url)),
+        );
         let replies_to = text_at(status, "in_reply_to_id")
             .filter(|before| shaped(Vendor::Mastodon, before))
             .map(ToOwned::to_owned);
@@ -809,7 +804,6 @@ impl Target {
             app: None,
             marker,
             route,
-            linked,
             pinned: flag(status, "pinned"),
             replies_to,
             crossposted: None,

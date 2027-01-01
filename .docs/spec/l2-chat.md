@@ -252,13 +252,17 @@ others are in [L2 engines](l2.md).
   application chooses. `whoami` asks who the target posts as, and
   `history` asks for the channel's messages page by page, newest first,
   which `read_history` reads into the account's own, each with its marker,
-  whether it is pinned and the thread it replies in. A Mastodon post's link
-  stands last in it, after its footer, as its text may link to a page another
-  post is marked on: a status is found by each marker its links carry, and
-  its own is the last. A page that cannot be
-  read is refused rather than read as one that holds nothing. A post may
-  carry a route beside its marker, written only where the marker is, and
-  a target may let the marker replace a link's own fragment.
+  whether it is pinned and the thread it replies in. A page that
+  cannot be read is refused rather than read as one that holds nothing. A
+  post may carry a route beside its marker, written only where the marker
+  is, and a target may let the marker replace a link's own fragment.
+- No text a caller hands over names a post, as its words may be a
+  stranger's. A Mastodon post's link stands last in it, after its footer,
+  and its status is known by that last link alone; a Discord message is
+  known by an embed an application wrote, and by none Discord made of a
+  link in its text. Where a text, or a link given with no marker, leads to
+  a page another post is marked on, the fragment is written so that it
+  names none: `#lunarlight~release-1`.
 - A page of a Matrix room's history asks for 15 events: as many as the
   4 MiB read hold where each is as long as an event may be, with its
   newest edit and its thread's latest event beside it. It names the next

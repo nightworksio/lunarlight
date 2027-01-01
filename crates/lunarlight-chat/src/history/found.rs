@@ -14,26 +14,11 @@ impl Found {
     }
 
     /// The marker it was posted with under the target's name, where it was
-    /// posted with one: of a Mastodon status whose links carry several, the
-    /// last, which is the post's own link.
+    /// posted with one: that of a Mastodon status's last link, and of no link
+    /// before it, which is its text's.
     #[must_use]
     pub fn marker(&self) -> Option<&str> {
         self.marker.as_deref()
-    }
-
-    /// The markers the other links in a Mastodon status carry, in the order
-    /// they stand in.
-    #[must_use]
-    pub fn linked(&self) -> &[String] {
-        &self.linked
-    }
-
-    /// Whether it carries `marker` under the target's name: its own, or that
-    /// of another link in a Mastodon status, whose text may lead to a page
-    /// another post is marked on.
-    #[must_use]
-    pub fn carries(&self, marker: &str) -> bool {
-        self.marker() == Some(marker) || self.linked().iter().any(|linked| linked == marker)
     }
 
     /// The route it carries beside its marker, where it carries one: the
@@ -110,7 +95,6 @@ impl Found {
             app: None,
             marker: None,
             route: None,
-            linked: Vec::new(),
             pinned: Some(true),
             replies_to: None,
             crossposted: None,

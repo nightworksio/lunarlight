@@ -7,6 +7,8 @@
 //! its own. So a webhook writes the marker where the caller says its
 //! posts are read back so, and nowhere else.
 
+use std::borrow::Cow;
+
 use crate::error::{Error, Kind};
 use crate::target::{Target, Way};
 use crate::vendor::Vendor;
@@ -52,6 +54,28 @@ impl Target {
             marked: Marked::OnLinks,
             ..self
         })
+    }
+
+    /// `text`, a caller's, with no link in it that reads as a post's own.
+    ///
+    /// A Mastodon status is known by the link it ends with, and a Discord
+    /// message by the one its embed has, which Discord makes of a link in the
+    /// text where the message has no other. A caller's text may hold a
+    /// stranger's words, a title with the link of another post among them. So
+    /// where a link's fragment begins as a marker's does, its `-` is written
+    /// `~`, which neither a marker nor the name posts are marked under holds:
+    /// it leads to the same page, is as long, and names no post.
+    pub(crate) fn unclaimed<'t>(&self, text: &'t str) -> Cow<'t, str> {
+        let mark = format!("#{}-", self.marking);
+        let read = matches!(
+            self.vendor,
+            Vendor::Discord | Vendor::Mastodon | Vendor::Ntfy
+        );
+        if read && text.contains(&mark) {
+            Cow::Owned(text.replace(&mark, &format!("#{}~", self.marking)))
+        } else {
+            Cow::Borrowed(text)
+        }
     }
 
     /// Whether it is a Discord webhook that writes a post's marker on its

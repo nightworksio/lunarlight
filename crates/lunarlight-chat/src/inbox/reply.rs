@@ -231,7 +231,8 @@ impl Target {
                     segment(vendor, application)?
                 ))
                 .and_secret(Secret::named(TOKEN, segment(vendor, token.expose())?));
-                let content = ("content", New::String(part.body()));
+                let said = self.unclaimed(part.body());
+                let content = ("content", New::String(&said));
                 let components = button::discord(carried.buttons).map(|rows| ("components", rows));
                 let nobody = New::Object(vec![("parse", New::Array(Vec::new()))]);
                 let mentions = ("allowed_mentions", nobody);

@@ -465,7 +465,8 @@ impl Target {
                         let routed = route.map(|route| format!("{route}.")).unwrap_or_default();
                         format!("{page}#{}-{routed}{marker}", self.marking)
                     }
-                    _ => url.to_owned(),
+                    // One that carries none claims none either.
+                    _ => self.unclaimed(url).into_owned(),
                 };
                 let shown = if self.verbatim() {
                     url.clone()

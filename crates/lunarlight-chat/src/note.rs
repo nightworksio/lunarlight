@@ -247,7 +247,7 @@ impl Target {
         noting: Noting,
         key: Option<&IdempotencyKey>,
     ) -> String {
-        let body = text.body();
+        let body: &str = &self.unclaimed(text.body());
         match (&self.way, self.vendor) {
             (Way::Api { place, .. }, Vendor::Slack) => {
                 let mut members = vec![("channel", New::String(place))];

@@ -149,7 +149,6 @@ impl Target {
             app: None,
             marker,
             route,
-            linked: Vec::new(),
             pinned: None,
             replies_to: None,
             crossposted: None,

@@ -205,14 +205,15 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
         }
         Vendor::Mastodon => {
             let status = joined(first, title, text, None, BREAK);
-            // The link stands last, after all a caller wrote, so that the
-            // marker it carries is told from that of a link in the text.
+            let status = parted(&[&status, footer(head, first)], BREAK);
+            // The link stands last, after all a caller wrote, as the last link
+            // is the one a status is known by.
             let link = head
                 .link
                 .as_ref()
                 .filter(|_| first)
                 .map_or("", |(url, _)| url.as_str());
-            let status = parted(&[&status, footer(head, first), link], BREAK);
+            let status = parted(&[&target.unclaimed(&status), link], BREAK);
             mastodon(target, &status, writing)
         }
         Vendor::Ntfy => ntfy(target, head, &notice(head, part, first), first),
@@ -443,8 +444,8 @@ fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, firs
     let time = head.time.map(|at| at.to_string());
     let mentions = part.mentions();
     let mentioned = mentioned(Vendor::Discord, mentions);
-    let content = parted(&[text, &mentioned], BREAK);
-    let leading = parted(&[&mentioned, footer(head, first)], BREAK);
+    let content = parted(&[&target.unclaimed(text), &mentioned], BREAK);
+    let leading = parted(&[&mentioned, &target.unclaimed(footer(head, first))], BREAK);
     let edit = matches!(writing, Writing::Edit(_));
     let mut members = Vec::new();
     if first && (edit || !leading.is_empty()) {

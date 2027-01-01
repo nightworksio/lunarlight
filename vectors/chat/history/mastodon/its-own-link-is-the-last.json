@@ -24,24 +24,18 @@
           "replies_to": null,
           "crossposted": null,
           "system": false,
-          "thread": null,
-          "linked": [
-            "release-2"
-          ]
+          "thread": null
         },
         {
           "id": "204",
           "permalink": "https://mastodon.example/@bot/204",
-          "marker": "release-2",
+          "marker": null,
           "route": null,
           "pinned": false,
           "replies_to": null,
           "crossposted": null,
           "system": false,
-          "thread": null,
-          "linked": [
-            "release-1"
-          ]
+          "thread": null
         }
       ],
       "next": null
