@@ -33,8 +33,8 @@ pub enum Layer {
     /// `lines`, `units`, `idna`, `forges` and `places`; and above those
     /// `secret`, `rand` and `shown`.
     Base,
-    /// L1: `problem` and `directive`, which name none of the layer; a rank
-    /// above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`,
+    /// L1: `problem`, `directive` and `vendors`, which name none of the
+    /// layer; a rank above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`,
     /// `version`, `schedule`, `csv`, `ident`, `gitconfig`, `re2`, `tar`,
     /// `gzip`, `url`, `merge` and `settings`; above those `socket`, `sse`,
     /// `schema`, `exposition`, `wrangler` and `crypto`, which reads JSON
