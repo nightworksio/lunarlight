@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/mention-link-with-a-dot-after-its-host",
+  "input": {
+    "text": "[Ann](https://mention.example./@ann)\n",
+    "profile": {
+      "html": true,
+      "mentions": [
+        "https://mention.example/@"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "Ann",
+      "html": "<p>Ann</p>"
+    }
+  }
+}
