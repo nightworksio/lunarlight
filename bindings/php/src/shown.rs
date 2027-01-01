@@ -15,7 +15,9 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_shown::{Cut, ShownBytes, ShownLines, is_format, is_invisible};
+use lunarlight_shown::{
+    Cut, ShownBytes, ShownLines, is_default_ignorable, is_format, is_invisible,
+};
 
 use crate::identity::Classes;
 use crate::number::{count, whole};
@@ -138,6 +140,15 @@ impl Shown {
     #[php(sensitive(character))]
     pub fn is_invisible(character: BinarySlice<u8>) -> bool {
         one(character.into()).is_some_and(is_invisible)
+    }
+
+    /// Whether Unicode lets a reader pass over `character`, one character
+    /// in UTF-8, as if it were not there, by its property
+    /// `Default_Ignorable_Code_Point`. Nothing here escapes by it: it holds
+    /// every variation selector, which is ordinary in an emoji.
+    #[php(sensitive(character))]
+    pub fn is_default_ignorable(character: BinarySlice<u8>) -> bool {
+        one(character.into()).is_some_and(is_default_ignorable)
     }
 }
 

@@ -142,6 +142,7 @@ final class ShownClassesTest extends TestCase
         foreach (['', "\u{200b}\u{200b}", "a\u{200b}", "\u{200b}\n", "\xE2\x80", "\u{2028}a"] as $text) {
             self::assertFalse(Shown::isFormat($text), bin2hex($text));
             self::assertFalse(Shown::isInvisible($text), bin2hex($text));
+            self::assertFalse(Shown::isDefaultIgnorable($text), bin2hex($text));
         }
     }
 
