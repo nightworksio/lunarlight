@@ -116,11 +116,8 @@ type AddressMarks struct {
 // region's where usage differs there, as `você` is formal in `pt-PT` alone.
 func (t *Tag) Addressing(ctx context.Context) (AddressWords, error) {
 	words, err := native.Run(ctx, component, func(f *native.Frame) (AddressWords, error) {
-		var words AddressWords
-		if _, err := f.Call("lunarlight_tag_addressing", f.Handle(t.handle), f.OutBuffer()); err != nil {
-			return words, err
-		}
-		if err := f.TakeJSON(&words); err != nil {
+		words, err := native.JSONOf[AddressWords](f, "lunarlight_tag_addressing", f.Handle(t.handle))
+		if err != nil {
 			return words, err
 		}
 		return words, words.Addressing.known(words.Formal != nil && words.Informal != nil)
@@ -134,11 +131,8 @@ func (t *Tag) Addressing(ctx context.Context) (AddressWords, error) {
 // (NFC) first. A text that is not UTF-8 is refused as a request.
 func (t *Tag) AddressMarks(ctx context.Context, text string) (AddressMarks, error) {
 	marks, err := native.Run(ctx, component, func(f *native.Frame) (AddressMarks, error) {
-		var marks AddressMarks
-		if _, err := f.Call("lunarlight_tag_address_marks", f.Handle(t.handle), f.Text(text), f.OutBuffer()); err != nil {
-			return marks, err
-		}
-		if err := f.TakeJSON(&marks); err != nil {
+		marks, err := native.JSONOf[AddressMarks](f, "lunarlight_tag_address_marks", f.Handle(t.handle), f.Text(text))
+		if err != nil {
 			return marks, err
 		}
 		return marks, marks.Addressing.known(marks.Marks != nil)

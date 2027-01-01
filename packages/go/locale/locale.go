@@ -76,27 +76,15 @@ type Tag struct {
 	text   string
 }
 
-// texted is what the call text answers of handle, as its text.
-func texted(f *native.Frame, text string, handle *native.Handle) (string, error) {
-	if _, err := f.Call(text, f.Handle(handle), f.OutBuffer()); err != nil {
-		return "", err
-	}
-	return f.TakeText()
-}
-
 // tagged is the tag the call that wrote OutHandle answers, or nil where it
 // wrote none.
 func tagged(f *native.Frame) (*Tag, error) {
-	handle, err := f.TakeHandle("lunarlight_tag_free")
-	if err != nil || handle == nil {
-		return nil, err
+	handle := f.Handed("lunarlight_tag_free")
+	if handle == nil {
+		return nil, nil
 	}
-	text, err := texted(f, "lunarlight_tag_text", handle)
-	if err != nil {
-		f.Free(handle)
-		return nil, err
-	}
-	return &Tag{handle: handle, text: text}, nil
+	text, err := f.TextOf("lunarlight_tag_text", f.Handle(handle))
+	return &Tag{handle: handle, text: text}, err
 }
 
 // tagOf is the tag the call name answers of args.
@@ -107,7 +95,10 @@ func tagOf(ctx context.Context, name string, args func(f *native.Frame) []native
 		}
 		return tagged(f)
 	})
-	return tag, raised(err)
+	if err != nil {
+		return nil, raised(err)
+	}
+	return tag, nil
 }
 
 // ParseTag is the tag text writes. It refuses text with a [*TagError] of
@@ -142,17 +133,17 @@ func ReadAnySpelled(ctx context.Context, text string) (*Tag, Spelling, error) {
 		spelling Spelling
 	}
 	found, err := native.Run(ctx, component, func(f *native.Frame) (read, error) {
-		if _, err := f.Call("lunarlight_locale_read_any_spelled", f.Text(text), f.OutHandle(), f.OutStr()); err != nil {
-			return read{}, err
-		}
-		spelling, err := f.ReadStr()
+		spelling, err := f.StrOf("lunarlight_locale_read_any_spelled", f.Text(text), f.OutHandle())
 		if err != nil {
 			return read{}, err
 		}
 		tag, err := tagged(f)
 		return read{tag: tag, spelling: Spelling(spelling)}, err
 	})
-	return found.tag, found.spelling, raised(err)
+	if err != nil {
+		return nil, "", raised(err)
+	}
+	return found.tag, found.spelling, nil
 }
 
 // Text is the tag, as it is written.
@@ -172,11 +163,7 @@ func (t *Tag) Close() { t.handle.Close() }
 // where it has them.
 func (t *Tag) Parts(ctx context.Context) (map[string]any, error) {
 	parts, err := native.Run(ctx, component, func(f *native.Frame) (map[string]any, error) {
-		if _, err := f.Call("lunarlight_tag_parts", f.Handle(t.handle), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		parts := map[string]any{}
-		return parts, f.TakeJSON(&parts)
+		return native.JSONOf[map[string]any](f, "lunarlight_tag_parts", f.Handle(t.handle))
 	})
 	return parts, raised(err)
 }
@@ -224,10 +211,7 @@ func (t *Tag) name(ctx context.Context, name string) (string, bool, error) {
 		found bool
 	}
 	found, err := native.Run(ctx, component, func(f *native.Frame) (said, error) {
-		if _, err := f.Call(name, f.Handle(t.handle), f.OutBuffer()); err != nil {
-			return said{}, err
-		}
-		text, ok, err := f.TakeOptional()
+		text, ok, err := f.OptionalOf(name, f.Handle(t.handle))
 		return said{text: text, found: ok}, err
 	})
 	return found.text, found.found, raised(err)
@@ -248,10 +232,7 @@ func (t *Tag) OwnName(ctx context.Context) (string, bool, error) {
 // Direction is which way the language is written.
 func (t *Tag) Direction(ctx context.Context) (Direction, error) {
 	direction, err := native.Run(ctx, component, func(f *native.Frame) (Direction, error) {
-		if _, err := f.Call("lunarlight_tag_direction", f.Handle(t.handle), f.OutStr()); err != nil {
-			return "", err
-		}
-		said, err := f.ReadStr()
+		said, err := f.StrOf("lunarlight_tag_direction", f.Handle(t.handle))
 		return Direction(said), err
 	})
 	return direction, raised(err)
@@ -261,10 +242,7 @@ func (t *Tag) Direction(ctx context.Context) (Direction, error) {
 // [*TagError] of kind `unspellable`, with the part that cannot be said.
 func (t *Tag) Spelled(ctx context.Context, spelling Spelling) (string, error) {
 	text, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_locale_write_spelled", f.Text(string(spelling)), f.Handle(t.handle), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+		return f.TextOf("lunarlight_locale_write_spelled", f.Text(string(spelling)), f.Handle(t.handle))
 	})
 	return text, raised(err)
 }
