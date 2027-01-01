@@ -26,6 +26,8 @@ public struct RedactError: Refusal, Equatable {
         case known
         /// A key too short to draw markers with.
         case markerKey = "marker_key"
+        /// A text that cannot be written in place of a known value.
+        case replacement
         /// A value that holds more than ``Redactor/mostValues`` values.
         case tooMany = "too_many"
         /// A text that holds a secret a ``Gate`` was given, which the message

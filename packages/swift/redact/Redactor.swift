@@ -56,6 +56,18 @@ public struct Redactor: Sendable, CustomStringConvertible {
         }
     }
 
+    /// The name of each known value this looks for nowhere, as it is shorter than
+    /// ``RedactRules/shortestKnown`` says: `nil` for one without a name, and
+    /// never a value. Each is shown wherever it is written, so a caller that
+    /// finds any here warns of it, or refuses to go on.
+    public func leftOut() throws -> [String?] {
+        let read = try engine.json(handle) { frame in
+            lunarlight_redactor_left_out(frame.lend(handle), &frame.buffer, &frame.failure)
+        }
+        guard let names = read.items else { throw EngineError.broken("the engine answered no list of names") }
+        return names.map(\.asText)
+    }
+
     /// `text` without what the rules match, and what each rule took.
     public func redact(_ text: String) throws -> Redacted {
         let given = Array(text.utf8)

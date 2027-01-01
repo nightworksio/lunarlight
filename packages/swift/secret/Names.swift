@@ -36,9 +36,18 @@ private func holdsAny(_ text: [UInt8], _ wanted: [[UInt8]]) -> Bool {
     wanted.contains { find($0, in: text) != nil }
 }
 
+/// `raised`, a name in capitals, without what joins its words.
+private func unjoined(_ raised: [UInt8]) -> [UInt8] {
+    raised.filter { $0 != UInt8(ascii: "_") && $0 != UInt8(ascii: "-") && $0 != UInt8(ascii: " ") }
+}
+
+/// Whether a path segment holds one of the words that name a credential
+/// anywhere.
+func holdsACredentialWord(_ segment: [UInt8]) -> Bool { holdsAny(unjoined(raised(segment)), credentials) }
+
 func isSecret(_ name: [UInt8]) -> Bool {
     let upper = raised(name)
-    let joined = upper.filter { $0 != UInt8(ascii: "_") && $0 != UInt8(ascii: "-") && $0 != UInt8(ascii: " ") }
+    let joined = unjoined(upper)
     if holdsAny(joined, credentials) || holdsAny(joined, accounts) { return true }
     return upper.split(whereSeparator: { !isASCIIAlphanumeric($0) }).contains { word in
         wholes.contains { $0.elementsEqual(word) }

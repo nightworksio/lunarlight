@@ -51,6 +51,9 @@ final class SecretVectorTests: XCTestCase {
         case "withheld":
             try only(["lines"], input)
             return .ok(.list(try input.strings("lines").map(withheld)))
+        case "strict":
+            try only(["strict"], input)
+            return .ok(.list(try input.strings("strict").map(strictly)))
         case "excerpt":
             try only(["said", "most"], input)
             guard let most = input["most"]?.asInt else { throw Unanswerable("no most") }
@@ -120,6 +123,18 @@ final class SecretVectorTests: XCTestCase {
             "all": .text(standard.withheld(line, vouchedFor: { _ in true })),
             "secret": .bool(Secret.isNamed(by: line)), "login": login,
             "worded": .text(worded.withheld(everyLineOf: line)), "marker": .bool(Withholder(marker: line) != nil),
+        ]
+    }
+
+    private static func strictly(_ line: String) throws -> JSON {
+        let strict = Withholder.standard.strict()
+        guard let worded = Withholder(marker: "(set, not shown)") else { throw Unanswerable("a marker is refused") }
+        return [
+            "withheld": .text(strict.withheld(line)),
+            "all": .text(strict.withheld(line, vouchedFor: { _ in true })),
+            "credentials": .text(strict.withoutCredentials(line)),
+            "path": .text(strict.pathWithoutCredentials(line)),
+            "worded": .text(worded.strict().withheld(everyLineOf: line)),
         ]
     }
 
@@ -468,6 +483,26 @@ final class WithholderTests: XCTestCase {
         XCTAssertEqual(Withholder.standard.excerpt(word, most: 300), redacted)
         let worded = try XCTUnwrap(Withholder(marker: "(set, not shown)"))
         XCTAssertEqual(worded.excerpt(word, most: 300), "(set, not shown)")
+    }
+
+    func testWhatTheRulesWithholdAStrictReadingWithholdsToo() {
+        let plain = Withholder.standard
+        let strict = plain.strict()
+        XCTAssertEqual([plain.isStrict, strict.isStrict, strict.strict().isStrict], [false, true, true])
+        XCTAssertEqual(plain.pathWithoutCredentials("/rsskey/x"), "/rsskey/x")
+        XCTAssertEqual(strict.pathWithoutCredentials("/rsskey/x"), "/rsskey/\(redacted)")
+        let parts = ["monkey", "deploy-token", "token", "x", "commit", "", "4f3c2b1a4f3c2b1a4f3c"]
+        for one in parts {
+            for two in parts {
+                for three in parts {
+                    let path = "/\(one)/\(two)/\(three)/y"
+                    let shown = plain.pathWithoutCredentials(path).components(separatedBy: "/")
+                    let more = strict.pathWithoutCredentials(path).components(separatedBy: "/")
+                    XCTAssertEqual(shown.count, more.count, path)
+                    XCTAssertTrue(zip(shown, more).allSatisfy { $0 == $1 || $1 == redacted }, path)
+                }
+            }
+        }
     }
 
     func testATextWhoseReadEndsInWhiteSpaceOrThatEndsThereKeepsItsLastWord() {
