@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "flow/github-account-of-a-login-with-a-slash-is-a-bad-name",
+  "input": {
+    "forge": "github",
+    "call": {
+      "account": "a/b"
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

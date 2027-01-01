@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "flow/github-token-scopes-of-a-header-sent-twice",
+  "input": {
+    "forge": "github",
+    "call": {
+      "token_scopes": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-OAuth-Scopes",
+            "read:user"
+          ],
+          [
+            "X-OAuth-Scopes",
+            "repo"
+          ]
+        ],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "read:user",
+        "repo"
+      ],
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user",
+          "body": null
+        }
+      ]
+    }
+  }
+}

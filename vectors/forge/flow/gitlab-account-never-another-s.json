@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-account-never-another-s",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "account": "eve"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"id\": 1, \"username\": \"root\", \"name\": \"Administrator\"}, {\"id\": 7, \"username\": \"ana\", \"name\": \"Ana Vidal\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/users?username=eve",
+          "body": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "flow/github-token-scopes-of-a-classic-token",
+  "input": {
+    "forge": "github",
+    "call": {
+      "token_scopes": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-OAuth-Scopes",
+            "repo, read:user"
+          ]
+        ],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "repo",
+        "read:user"
+      ],
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user",
+          "body": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "component": "forge",
+  "case": "flow/github-pull-commits-with-the-accounts-they-are-tied-to",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pull_commits": 5
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"sha\": \"aaa\", \"html_url\": \"https://x.example/aaa\", \"commit\": {\"message\": \"m\", \"author\": {\"name\": \"Ada\", \"email\": \"ada@example.com\", \"date\": \"2026-01-01T00:00:00Z\"}, \"committer\": {\"name\": \"GitHub\", \"email\": \"noreply@github.com\", \"date\": \"2026-01-01T00:00:00Z\"}}, \"author\": {\"login\": \"ada\", \"id\": 3, \"type\": \"User\"}, \"committer\": {\"login\": \"web-flow\", \"id\": 19864447, \"type\": \"User\"}, \"parents\": []}, {\"sha\": \"bbb\", \"html_url\": \"https://x.example/bbb\", \"commit\": {\"message\": \"m\", \"author\": {\"name\": \"Ada\", \"email\": \"ada@example.com\", \"date\": \"2026-01-01T00:00:00Z\"}, \"committer\": {\"name\": \"GitHub\", \"email\": \"noreply@github.com\", \"date\": \"2026-01-01T00:00:00Z\"}}, \"author\": {}, \"committer\": null, \"parents\": []}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "sha": "aaa",
+            "message": "m",
+            "author": {
+              "name": "Ada",
+              "email": "ada@example.com",
+              "at": "2026-01-01T00:00:00Z"
+            },
+            "committer": {
+              "name": "GitHub",
+              "email": "noreply@github.com",
+              "at": "2026-01-01T00:00:00Z"
+            },
+            "login": "ada",
+            "parents": [],
+            "url": "https://x.example/aaa",
+            "author_account": {
+              "login": "ada",
+              "bot": false,
+              "id": 3
+            },
+            "committer_account": {
+              "login": "web-flow",
+              "bot": false,
+              "id": 19864447
+            }
+          },
+          {
+            "sha": "bbb",
+            "message": "m",
+            "author": {
+              "name": "Ada",
+              "email": "ada@example.com",
+              "at": "2026-01-01T00:00:00Z"
+            },
+            "committer": {
+              "name": "GitHub",
+              "email": "noreply@github.com",
+              "at": "2026-01-01T00:00:00Z"
+            },
+            "login": null,
+            "parents": [],
+            "url": "https://x.example/bbb",
+            "author_account": null,
+            "committer_account": null
+          }
+        ],
+        "whole": true,
+        "total": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/pulls/5/commits?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

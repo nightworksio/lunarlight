@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "flow/github-account-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "account": "nobody"
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/users/nobody",
+          "body": null
+        }
+      ]
+    }
+  }
+}

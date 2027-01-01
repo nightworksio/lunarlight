@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-account-by-an-id-not-there",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "account_by_id": 9
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"404 User Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/users/9",
+          "body": null
+        }
+      ]
+    }
+  }
+}

@@ -28,6 +28,9 @@
 //!   "marker" }`, as `open_pull` and `keep_comment` take them; what it
 //!   finds is written `{ "kept", "pull" }`, `kept` as a kept comment's is
 //!   and `pull` as the core's `pull` writes one.
+//! - `pull_commits`: a pull request's number, its commits listed as
+//!   `counted_queue` lists a queue, each as `commit` writes one with `{
+//!   "author_account", "committer_account" }` beside.
 //! - `reviews`: a pull request's number. A review is written `{ "id",
 //!   "author", "state", "said", "commit", "association", "official",
 //!   "dismissed", "submitted" }`.
@@ -62,9 +65,9 @@
 //!   asks of is not there.
 
 use lunarlight_forge::{
-    Account, Approval, Comment, Error, Flow, Kept, LabelEvent, Located, Merge, MergeMethod, Merged,
-    NewPull, On, Owner, PullRequest, PushRecord, QueueEntry, Repository, Review, Step, Update,
-    Visibility,
+    Account, Approval, Comment, Commit, Error, Flow, Kept, LabelEvent, Located, Merge, MergeMethod,
+    Merged, NewPull, On, Owner, PullRequest, PushRecord, QueueEntry, Repository, Review, Step,
+    Update, Visibility,
 };
 use lunarlight_testkit::exchange;
 use serde::Deserialize;
@@ -73,7 +76,7 @@ use serde_json::{Value as Json, json};
 
 use crate::call::{Made, acted, got, listed, made, polled};
 use crate::forge_core::counted;
-use crate::item::{pull, time};
+use crate::item::{commit, pull, time};
 use crate::rest::{owner_named, queue_entry, which_named};
 
 #[derive(Deserialize)]
@@ -220,6 +223,9 @@ pub(crate) fn flow(
                 .keep_pull(&pull, &asked.by, &asked.marker)
                 .map(|flow| got(flow, kept_pull))
         }
+        "pull_commits" => repository
+            .pull_commits(read(value))
+            .map(|list| counted(list, tied)),
         "reviews" => repository
             .reviews(read(value))
             .map(|list| listed(list, review)),
@@ -351,6 +357,14 @@ fn account(account: Option<&Account>) -> Json {
         Json::Null,
         |account| json!({ "login": account.login(), "bot": account.bot(), "id": account.id() }),
     )
+}
+
+/// A commit, with the accounts its forge tied it to.
+fn tied(found: &Commit) -> Json {
+    let mut written = commit(found);
+    written["author_account"] = account(found.author_account());
+    written["committer_account"] = account(found.committer_account());
+    written
 }
 
 fn accounts(accounts: &[Account]) -> Json {
