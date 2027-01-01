@@ -313,16 +313,14 @@ impl<S: Sql> SqlKv<S> {
     ) -> Result<Option<(Vec<Statement>, Kept)>, StoreError> {
         let mut params = vec![self.store.as_str().into(), name.into()];
         let Some(expected) = write.expected() else {
-            return Ok(Some(match write {
-                Write::Set { value, .. } => {
-                    (vec![self.unheld(params, value.clone())], Kept::Made(at))
-                }
-                _ => {
-                    let gone = format!("DELETE FROM lunarlight_kv WHERE {}", self.about());
-                    let made = self.unheld(params.clone(), Vec::new());
-                    (vec![made, Statement::change(gone, params)], Kept::Unstamped)
-                }
-            }));
+            if let Write::Set { value, .. } = write {
+                let made = self.unheld(params, value.clone());
+                return Ok(Some((vec![made], Kept::Made(at))));
+            }
+            let gone = format!("DELETE FROM lunarlight_kv WHERE {}", self.about());
+            let made = self.unheld(params.clone(), Vec::new());
+            let gone = Statement::change(gone, params);
+            return Ok(Some((vec![made, gone], Kept::Unstamped)));
         };
         let Some((epoch, version)) = parsed(expected) else {
             return Ok(None);
