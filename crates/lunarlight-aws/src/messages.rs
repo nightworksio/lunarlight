@@ -158,7 +158,7 @@ pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<
         .public("status", status)
 }
 
-/// What is one of the messages that ends in `answered`, or one around it. The code is the service's name for the error, such as AccessDenied, and stays as it is.
+/// What is one of the messages that ends in `answered`, or one around it. The code is the service's name for the error, such as `AccessDenied`, and stays as it is.
 pub(crate) fn part_code<'m>(what: &'m dyn Says, code: &'m str) -> Message<'m> {
     let english = format!("{what}, {code}");
     Message::new("aws.part.code", english)
@@ -426,7 +426,7 @@ pub(crate) const fn explained_s3_listing_means() -> Sentence<'static> {
     Sentence::plain("aws.explained.s3.listing.means", "No key was read from it, and nothing was changed.")
 }
 
-/// S3 is AWS's service that keeps objects, each in a bucket under a key. ListObjectsV2 and ListBucketResult are names in its API, and stay as they are.
+/// S3 is AWS's service that keeps objects, each in a bucket under a key. `ListObjectsV2` and `ListBucketResult` are names in its API, and stay as they are.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_s3_listing_todo() -> Sentence<'static> {
     Sentence::plain("aws.explained.s3.listing.todo", "Check that the endpoint is S3's or one that speaks its API whole: it answers ListObjectsV2 with a ListBucketResult.")
@@ -480,7 +480,7 @@ pub(crate) const fn explained_s3_piece_means() -> Sentence<'static> {
     Sentence::plain("aws.explained.s3.piece.means", "Nothing was read from the answer, and nothing was changed.")
 }
 
-/// S3 is AWS's service that keeps objects, each in a bucket under a key. HEAD, Content-Length, ETag and Range are names of HTTP's, and stay as they are.
+/// S3 is AWS's service that keeps objects, each in a bucket under a key. HEAD, Content-Length, `ETag` and Range are names of HTTP's, and stay as they are.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_s3_piece_todo() -> Sentence<'static> {
     Sentence::plain("aws.explained.s3.piece.todo", "Check that the endpoint is S3's or one that speaks its API whole: it answers a HEAD with a Content-Length and an ETag, and a Range with those bytes.")

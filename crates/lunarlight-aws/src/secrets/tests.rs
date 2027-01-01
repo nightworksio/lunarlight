@@ -1,5 +1,5 @@
 use lunarlight_http::{Headers, Method};
-use lunarlight_said::Says as _;
+use lunarlight_said::Says;
 use lunarlight_secret::SecretText;
 use serde_json::json;
 
@@ -213,7 +213,7 @@ fn a_secret_holds_an_object_of_values_and_its_refusal_names_no_value() {
         );
         assert!(!said.contains("hunter2"));
         assert_eq!(
-            refused.said().json(),
+            Says::said(&refused).json(),
             r#"{"id":"aws.secrets.not_text","arguments":{"name":null}}"#
         );
     }
@@ -361,7 +361,7 @@ fn a_refusal_is_named_by_its_type_and_says_what_it_said_withheld() {
     assert_eq!((error.code(), error.said()), (None, None));
     assert_eq!(error.to_string(), "Secrets Manager answered 500");
     assert_eq!(
-        error.said().json(),
+        Says::said(&error).json(),
         concat!(
             r#"{"id":"aws.part.status","arguments":{"what":"#,
             r#"{"id":"aws.secrets.refused","arguments":{}},"status":500}}"#

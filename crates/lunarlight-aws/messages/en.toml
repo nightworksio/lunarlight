@@ -122,7 +122,7 @@ arguments.what = { kind = "message", shown = "public" }
 arguments.status = { kind = "whole", shown = "public" }
 
 [part.code]
-note = "What is one of the messages that ends in `answered`, or one around it. The code is the service's name for the error, such as AccessDenied, and stays as it is."
+note = "What is one of the messages that ends in `answered`, or one around it. The code is the service's name for the error, such as `AccessDenied`, and stays as it is."
 message = "{$what}, {$code}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.code = { kind = "text", shown = "private", holds = "name" }
@@ -304,7 +304,7 @@ note = "It is the listing that no key was read from."
 message = "No key was read from it, and nothing was changed."
 
 [explained.s3.listing.todo]
-note = "S3 is AWS's service that keeps objects, each in a bucket under a key. ListObjectsV2 and ListBucketResult are names in its API, and stay as they are."
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. `ListObjectsV2` and `ListBucketResult` are names in its API, and stay as they are."
 message = "Check that the endpoint is S3's or one that speaks its API whole: it answers ListObjectsV2 with a ListBucketResult."
 
 [explained.s3.part.what]
@@ -340,7 +340,7 @@ note = "It is the answer of S3's that nothing was read from."
 message = "Nothing was read from the answer, and nothing was changed."
 
 [explained.s3.piece.todo]
-note = "S3 is AWS's service that keeps objects, each in a bucket under a key. HEAD, Content-Length, ETag and Range are names of HTTP's, and stay as they are."
+note = "S3 is AWS's service that keeps objects, each in a bucket under a key. HEAD, Content-Length, `ETag` and Range are names of HTTP's, and stay as they are."
 message = "Check that the endpoint is S3's or one that speaks its API whole: it answers a HEAD with a Content-Length and an ETag, and a Range with those bytes."
 
 [explained.payload.not_http.what]
