@@ -407,7 +407,7 @@ fn it_is_an_http_of_any_kind_and_shows_no_closure() {
         "{shown}"
     );
     assert!(
-        shown.ends_with("hints: [], targeted: true, drawing: false, unsettled: 0 }"),
+        shown.ends_with("hints: [], reset: true, targeted: true, drawing: false, unsettled: 0 }"),
         "{shown}"
     );
     http.finish().unwrap();
