@@ -666,10 +666,21 @@ that finds no place is answered `503` as `busy`, with a `Retry-After`, so its
 sender tries again rather than being taken and dropped.
 
 Each piece starts once its answer is written, and is cut at its deadline,
-25 seconds unless `Later::deadline` says otherwise. The last argument is
-told why where the work is left undone: it ran for its deadline, or its host
-stopped first. A host that stops names each such piece in its log, by the
+25 seconds unless `Later::deadline` says otherwise. As many run at once as
+there are places, or as `Later::at_once` says; one that waits for its turn has
+its deadline counted from it. The last argument is told why where the work is
+left undone: it ran for its deadline, it panicked, or its host stopped first. A host that stops names each such piece in its log, by the
 name the handler gave it, through `App::undone`.
+
+A job or a chat session leaves work in the same places. Make a `Leave` before
+the application, keep it where they reach it, and hand it over:
+
+<!-- from: crates/lunarlight-moth/src/later.rs -->
+
+```rust
+let leave = Leave::new(Later::new(NonZeroUsize::MIN), timer);
+let app = App::new(Shop { leave: leave.clone() }).leaving(&leave);
+```
 
 [What each host does](../spec/moth-hosts.md#work-a-handler-leaves) is in the
 specification.

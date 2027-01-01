@@ -197,7 +197,9 @@
 //! - [`App::later`]: the work a handler leaves through a [`Leave`] to be
 //!   done once its answer is written, held to a [`Later`]'s bound, a
 //!   request past it answered `503` as [`Busy`]; each piece cut at its
-//!   deadline, and named by [`App::undone`] where its host stops first.
+//!   deadline, and named by [`App::undone`] where its host stops first; and
+//!   [`App::leaving`], for an application whose jobs or chat sessions leave
+//!   work too.
 //! - [`App::liveness`], [`App::readiness`] and [`App::doctor`]: whether
 //!   the application is up, whether it is ready, as the checks of a
 //!   [`Health`] say, and `lunarlight-doctor`'s report of every check, past

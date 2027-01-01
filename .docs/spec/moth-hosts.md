@@ -182,6 +182,7 @@ refuses to start the application, as it refuses one of a schedule.
 | Cloudflare Workers | at each firing of the trigger of every job | one firing, one run |
 | Spin | at each tick | one of the ticks runs it |
 | AWS Lambda | at each event of the rule of its name | one event, one run |
+| Azure Functions | at each invocation of its timer's function | one invocation, one run |
 | Any host of `wasi:http`, Fastly Compute | never: the application does not start | |
 
 The core's `next_look` is the rule a host that keeps a timer looks by, so the
@@ -241,7 +242,23 @@ every host, through `conformance::later`.
 Each piece is started among the work after the answer, `App::afterwards`, and
 cut at its deadline by the timer the host handed the request over with, as
 `App::answer_from` takes one. Its last argument is told `Undone::Late` where
-the deadline cut it, and `Undone::Stopped` where its host stopped first.
+the deadline cut it, `Undone::Panicked` where it panicked, and
+`Undone::Stopped` where its host stopped first.
+
+- **As many at once as the application says.** `Later::at_once` bounds how many
+  run beside each other, in one process or isolate. The others wait in the order
+  they were left, hold their places, and have their deadlines counted from their
+  turns.
+- **Each ends alone.** However a piece ends, its place is let go of and the
+  pieces beside it go on. What a panic said is a line of the application's log.
+  The shared suite asks it of each host whose process unwinds, by
+  `panickedLater`.
+- **A WebAssembly build unwinds nothing.** On Workers, a host of `wasi:http`,
+  Spin and Fastly a panic ends the instance, so no piece is told and none beside
+  it goes on. A Workers isolate that goes on after one keeps the place taken.
+- **Outside a request**, a job or a chat session leaves work through a
+  `Leave::new` that `App::leaving` handed the application, in the same places.
+  Its host starts it with the work after the answers.
 
 | Host | It starts | A stop |
 |---|---|---|
@@ -914,6 +931,9 @@ Lambda's runtime API as values over any client.
   in EventBridge Scheduler, whichever group it is in, by the event Scheduler
   sends where its target names no input: one from `aws.scheduler`. One that
   names an input sends that instead, which is no scheduled event.
+- **An event of the program's own.** One that is none of these goes to the
+  function `Lambda::otherwise` names, and the work after the answers is done
+  after it too. Where none is named it fails as `Runtime.UnhandledEvent`.
 - **What it gives.** `store-dynamodb`'s store in a table, SQS as
   `queue`'s sender, the files port in an S3 bucket through
   `files-s3`, each directory a marker, `egress-reqwest`'s client, the
@@ -942,13 +962,28 @@ served over `moth-hyper`, as a native process is, and opens nothing.
 - **Invocations.** Every other trigger is a `POST` to the path of its
   function's name, `/<name>`, of a JSON object of `Data` and `Metadata`.
   It is answered with `Outputs`, `Logs` and `ReturnValue`, a status other
-  than `200` failing it. A path of one segment is never a client's while
-  the route prefix is not empty, so no client invokes a function.
+  than `200` failing it. The route prefix alone keeps a client off that
+  path, so an application with a job or a queue is not served where the
+  prefix is empty, a parameter, or the name of one of them, and the error
+  says what to change. An application with neither is served under any.
+- **The route prefix.** No trigger and no header names it to a handler. It is
+  read where the Functions host reads it: the setting
+  `AzureFunctionsJobHost__extensions__http__routePrefix`
+  [over](https://learn.microsoft.com/en-us/azure/azure-functions/functions-host-json#override-hostjson-values)
+  `host.json`, in `AzureWebJobsScriptRoot` or the directory the handler is
+  started in, and `api`
+  [where neither names one](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-http-webhook#hostjson-settings).
+  A `configurationProfile` of a custom handler takes that default away. A
+  setting's name is read whatever its case, with `__` or `:` between its parts.
+- **A prefix that is not known.** Where `host.json` is there and cannot be
+  read, is no plain JSON, or is not found and nothing says where it is, the
+  handler does not serve unless `Azure::route_prefix` names the prefix.
 - **Scheduled jobs.** A timer's function fires the job of its name. The
   job is handed the last instant of its own schedule from an hour before
   `Metadata.sys.UtcNow` to a second after it, or that instant itself
   where it names none there. A job that fails is answered `500`, its
-  words naming the job and not the fault.
+  words naming the job and not the fault. The timer of a job of a moment is
+  a look: the job runs for its moment where that has come by `UtcNow`.
 - **Queues.** A queue's function hands `Data.message` to the consumer of
   the queue of its name, its try `Metadata.DequeueCount`. A message done
   is answered `200`, and the Functions host deletes it. One tried again
