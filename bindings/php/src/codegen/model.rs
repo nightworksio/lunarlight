@@ -173,10 +173,13 @@ impl Found<'_, '_> {
                     self.ty(option, &within(at, &["option", &place.to_string()]));
                 }
             }
-            Shape::Alias(ty) => self.ty(ty, at),
             // A shape the crate reads and this class does not know has no
             // place of its own to name.
-            _ => {}
+            _ => {
+                if let Shape::Alias(ty) = shape {
+                    self.ty(ty, at);
+                }
+            }
         }
     }
 

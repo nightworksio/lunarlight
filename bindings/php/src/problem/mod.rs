@@ -18,9 +18,11 @@ mod code;
     feature = "gateway",
     feature = "ical",
     feature = "mail",
+    feature = "messageformat",
     feature = "oauth",
     feature = "openid",
     feature = "redact",
+    feature = "statement",
     feature = "token",
     feature = "toml",
     feature = "webpush"

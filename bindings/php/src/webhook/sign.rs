@@ -7,7 +7,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_rand::{Random, RandomError};
+use lunarlight_rand::Undrawn;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{Outgoing, SendingKey};
 
@@ -133,7 +133,9 @@ impl Signer {
         if let Some(sent) = sent {
             outgoing = outgoing.sent(sent.engine());
         }
-        let crypto = RustCrypto::new(Unneeded);
+        // An Ed25519 signature, the one a private key signs a delivery with,
+        // is made from the key and the message alone.
+        let crypto = RustCrypto::new(Undrawn);
         let signed = match &self.key {
             Held::Shared(key) => {
                 let key = key.engine();
@@ -180,17 +182,4 @@ fn unsigned(refusal: lunarlight_webhook::Unsigned) -> PhpException {
         .map(|reason| Unsigned::thrown(reason, refusal))
         .ok_or(kind)
         .unwrap_or_else(failure::uncased)
-}
-
-/// The source of random bytes of a signer that draws none: an Ed25519
-/// signature, the one a private key signs a delivery with, is made from the
-/// key and the message alone. So the signer is handed no source of them.
-struct Unneeded;
-
-impl Random for Unneeded {
-    fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-        Err(RandomError::unavailable(
-            "an Ed25519 signature draws no random bytes",
-        ))
-    }
 }

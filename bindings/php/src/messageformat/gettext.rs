@@ -14,7 +14,9 @@ use super::Unreadable;
 use crate::entries::runtime_exception;
 use crate::failure::value_error;
 #[cfg(feature = "problem")]
-use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
+use crate::problem::made::explained_if_made;
+#[cfg(feature = "problem")]
+use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, thrown_by_factories};
 
 /// An expression that has no value for a count. Its message says why.
@@ -28,18 +30,11 @@ use crate::thrown::{Made, thrown_by_factories};
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]
+#[derive(Default)]
 pub struct Unevaluable {
-    error: EvaluationError,
-}
-
-/// A division by zero, which PHP never makes of a final class of an
-/// extension with no constructor.
-impl Default for Unevaluable {
-    fn default() -> Self {
-        Self {
-            error: EvaluationError::DivisionByZero,
-        }
-    }
+    /// The crate's error, which none is where PHP made the exception with no
+    /// constructor, which PHP never does of a final class of an extension.
+    error: Option<EvaluationError>,
 }
 
 #[php_impl]
@@ -48,12 +43,13 @@ impl Unevaluable {
     /// `too_deep`.
     #[php(getter)]
     pub fn get_reason(&self) -> &'static str {
-        self.error.kind()
+        self.error
+            .map_or_else(Default::default, EvaluationError::kind)
     }
 
     /// The same name, which every refusal answers as its kind.
     pub fn kind(&self) -> &'static str {
-        self.error.kind()
+        self.get_reason()
     }
 }
 
@@ -63,14 +59,15 @@ impl Unevaluable {
 #[php_impl_interface]
 impl Explain for Unevaluable {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        Ok(explained(&self.error, code))
+        explained_if_made(self.error.as_ref(), code)
     }
 }
 
 /// The `Unevaluable` of an expression that has no value for a count, to be
 /// thrown.
 fn unevaluable(error: EvaluationError) -> PhpException {
-    Made::of(Unevaluable { error }, &error).thrown()
+    let fields = Unevaluable { error: Some(error) };
+    Made::of(fields, &error).thrown()
 }
 
 /// The count `text` writes, in decimal.

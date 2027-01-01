@@ -123,10 +123,11 @@ pub(crate) use unmade::thrown_by_factories;
 ))]
 pub(crate) use unmade::never_made;
 // What tells that an object only the extension makes was not made by it:
-// `secret` with every component that turns it on, and the explanation of
-// an error PHP made with no constructor.
+// `yaml`, `secret` with every component that turns it on, and the
+// explanation of an error PHP made with no constructor.
 #[cfg(any(
     feature = "secret",
+    feature = "yaml",
     all(
         feature = "problem",
         any(
@@ -137,8 +138,10 @@ pub(crate) use unmade::never_made;
             feature = "gateway",
             feature = "ical",
             feature = "mail",
+            feature = "messageformat",
             feature = "oauth",
             feature = "openid",
+            feature = "statement",
             feature = "token",
             feature = "toml",
             feature = "webpush"

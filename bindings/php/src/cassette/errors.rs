@@ -109,10 +109,11 @@ impl Refused {
     /// Where a credential still is, and nothing where that is not why.
     #[php(getter)]
     pub fn get_places(&self) -> Vec<String> {
-        match &self.error {
-            Some(lunarlight_cassette::Refused::Leak(leaks)) => leaks.places().to_vec(),
-            _ => Vec::new(),
+        let mut places = Vec::new();
+        if let Some(lunarlight_cassette::Refused::Leak(leaks)) = &self.error {
+            places.extend_from_slice(leaks.places());
         }
+        places
     }
 }
 
