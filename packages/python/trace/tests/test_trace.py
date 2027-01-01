@@ -244,3 +244,23 @@ def test_a_logger_keeps_each_record_in_the_span_it_was_written_in() -> None:
     assert repr(logger) == "Logger(Counts(ended=1, dropped=0, undrawn=0, sent=1, rejected=0, failed=0), pending=0)"
     with pytest.raises(ValueError, match="signal is none of"):
         Endpoint.grpc("https://collector.example", "spans")  # type: ignore[arg-type]
+
+
+def test_a_flush_stops_where_nothing_is_left_to_take() -> None:
+    tracer = Tracer("notes", Endpoint.json(COLLECTOR), Redactor(), limits=Limits(batch=1))
+    for name in ("one", "two"):
+        begun = tracer.begin(name)
+        assert begun is not None
+        begun.end()
+
+    def send(export: Export) -> Sent:
+        # Another sender takes what is left meanwhile.
+        tracer.take()
+        return Sent(200, body=b"{}")
+
+    assert tracer.flush(send) == 1
+
+
+def test_an_endpoint_says_how_what_is_sent_to_it_is_written() -> None:
+    assert Endpoint.json(COLLECTOR).encoding == "json"
+    assert Endpoint.protobuf(COLLECTOR).encoding == "protobuf"

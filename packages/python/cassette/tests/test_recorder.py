@@ -28,6 +28,7 @@ from lunarlight.cassette import (
 )
 from lunarlight.redact import Keys
 from lunarlight.secret import Secret, SecretText
+from lunarlight_native import Fault, _native
 from lunarlight_testing import at_once, shared, tables, vector
 
 VALUE = "not-a-real-token-made-for-this-test"
@@ -261,3 +262,58 @@ def test_a_clock_that_calls_back_into_its_own_recorder_waits_for_nothing() -> No
 
     at_once([send], seconds=10)
     assert len(recorder.cassette().exchanges()) == 1
+
+
+def test_a_recording_is_dated_by_the_host_s_clock_where_it_is_handed_none() -> None:
+    before = datetime.now(UTC).replace(microsecond=0)
+    recorder = Recorder(lambda request: Response(200))
+    recorder.send(SIGNED)
+    recorded = recorder.cassette().recorded_at
+    assert recorded is not None
+    assert before <= datetime.fromisoformat(recorded) <= datetime.now(UTC)
+
+
+def test_a_recorder_of_what_is_no_recording_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"."):
+        Recorder(lambda request: Response(200), timing="yes")  # type: ignore[arg-type]
+
+
+def test_a_recording_that_still_holds_a_credential_is_handed_to_nobody() -> None:
+    recorder = Recorder(lambda request: Response(200), scrub=Scrub(knowing=[Secret(VALUE)]))
+    recorder.send(Request("GET", f"https://api.example/{VALUE.encode().hex()}"))
+    with pytest.raises(Refused) as refused:
+        recorder.cassette()
+    assert refused.value.kind == "leak"
+    assert VALUE not in str(refused.value)
+
+
+def test_a_cassette_longer_than_is_read_is_not_written() -> None:
+    most = tables("cassette")["LIMITS"]["bytes"]
+    body = "x" * most
+    text = (
+        '{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://api.example/","headers":[],'
+        f'"body":{{"text":["{body}"]}}}},"failure":"broken"}}]}}'
+    )
+    with pytest.raises(ReadError) as refused:
+        Cassette(text, most_bytes=2 * most).written()
+    assert refused.value.kind == "too_long"
+
+
+class _Asking:
+    """An engine whose send asks the host what no client answers."""
+
+    def send(self, *_: object) -> object:
+        return self
+
+    question = '{"port": "clock", "call": "now"}'
+
+    def answer(self, _: str) -> object:
+        raise AssertionError("it was answered")
+
+
+def test_a_question_that_is_none_of_a_client_is_a_fault(monkeypatch: pytest.MonkeyPatch) -> None:
+    recorder = Recorder(lambda request: Response(200))
+    monkeypatch.setattr(_native, "Task", _Asking)
+    object.__setattr__(recorder, "_native", _Asking())
+    with pytest.raises(Fault, match="does not answer"):
+        recorder.send(SIGNED)

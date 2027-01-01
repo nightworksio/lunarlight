@@ -9,7 +9,7 @@ import inspect
 
 import pytest
 
-from lunarlight_native import Fault, Refusal
+from lunarlight_native import Failure, Fault, Refusal, error, require
 
 PACKAGES = (
     "cassette",
@@ -71,3 +71,21 @@ def test_a_refusal_of_one_kind_says_it(package: str, name: str, kind: str) -> No
     assert isinstance(made, Refusal)
     assert isinstance(made, ValueError)
     assert (made.kind, str(made)) == (kind, "said")
+
+
+def _failure(kind: str) -> Failure:
+    return Failure(f'{{"kind": "{kind}", "message": "what it said", "detail": {{}}}}')
+
+
+@pytest.mark.parametrize(("kind", "raised"), [("fault", Fault), ("request", ValueError), ("another", ValueError)])
+def test_a_failure_of_no_kind_of_a_package_s_is_the_library_s_own(kind: str, raised: type[Exception]) -> None:
+    made = error(_failure(kind), {})
+    assert type(made) is raised
+    assert str(made) == "what it said"
+
+
+def test_a_package_is_refused_by_a_build_without_it_or_of_another_version() -> None:
+    with pytest.raises(ImportError, match="is built without nothing"):
+        require("nothing", "0.0.0")
+    with pytest.raises(ImportError, match=r"and this package is 0\.0\.0-other"):
+        require("secret", "0.0.0-other")

@@ -9,8 +9,9 @@ from ipaddress import ip_address
 
 import pytest
 
-from lunarlight.egress import Address, Dialed, Egress, NotAHost, Outward, Refused, SpecialUse
+from lunarlight.egress import Address, Dialed, Egress, NotAHost, Outward, Refused, SpecialUse, _looked_up
 from lunarlight.secret import HostFault, Misdirected, MisdirectedKind, Secret, SecretText
+from lunarlight_native import Fault, _native
 from lunarlight_testing import tables
 
 VALUE = "tok-not-a-real-token"
@@ -125,3 +126,18 @@ def test_a_url_is_shown_without_what_may_be_a_credential() -> None:
     opened = Egress().opening(url, lambda host: ["192.88.99.10"])
     assert opened.url.expose() == url
     assert repr(opened) == "Opened(wss://api.out-there/live?[REDACTED], addresses=('192.88.99.10',))"
+
+
+class _Asking:
+    """An engine that asks the host what no resolver answers."""
+
+    question = '{"port": "clock", "call": "now"}'
+
+    def answer(self, _: str) -> object:
+        raise AssertionError("it was answered")
+
+
+def test_a_question_that_is_none_of_a_resolver_is_a_fault(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_native, "Task", _Asking)
+    with pytest.raises(Fault, match="does not answer"):
+        _looked_up(_Asking, nobody)

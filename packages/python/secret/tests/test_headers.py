@@ -17,7 +17,7 @@ from typing import Final
 
 import pytest
 
-from lunarlight.secret import SecretText, _names
+from lunarlight.secret import SecretHeader, SecretText, _names
 from lunarlight.secret._withheld import path_without_credentials
 from lunarlight_testing import read, tables, vector
 
@@ -198,3 +198,8 @@ def test_the_drawn_names_are_withheld_as_the_rule_says() -> None:
     given, expected = vector(dict(read("http"))[case], "http", case)
     assert [withholds(name) for name in given["texts"]] == expected["ok"]
     assert {True, False} == set(expected["ok"])
+
+
+def test_a_parameter_whose_escapes_are_no_utf_8_is_withheld() -> None:
+    shown = str(SecretHeader("link", "<https://a.example/>; title*=%FF"))
+    assert shown == f"link: <https://a.example/>; title*={REDACTED}"
