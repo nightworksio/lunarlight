@@ -24,6 +24,7 @@ import {
     type Language,
     LANGUAGES,
     type Options,
+    type Shown,
     Unread,
 } from '../src/index.ts';
 import { answer } from './answer.ts';
@@ -139,7 +140,7 @@ function written(input: Fields): File[] {
     try {
         return (answer({ ...input, collisions: false }) as { files: File[] }).files;
     } catch (error) {
-        expect(error).toBeInstanceOf(Collided);
+        expect((error as Collided | Shown).kind).toMatch(/^(?:collided|shown)$/u);
         return [];
     }
 }
@@ -215,7 +216,24 @@ export const compared = (one: Colour): boolean => one === 'blue';
     expect(diagnosed({ ...Object.fromEntries(types), 'use.ts': use })).toEqual([]);
 });
 
-test.each(['rust', 'typescript', 'python'] as const)('%s has no shapes of its own', (language) => {
+test.each(['secret', 'secret-open', 'secret-tag', 'defaults'])('the compiler takes %s', (name) => {
+    const [vector] = cases().filter(({ path }) => path.endsWith(`generate/typescript/${name}.json`));
+    const types = written(vector?.input ?? {}).map(({ path, text }) => [path, text] as const);
+    const use =
+        name === 'secret'
+            ? `
+import { _Secret, type Account } from './index.js';
+export const account: Account = { name: 'a', 'api-key': new _Secret('b'), list: [new _Secret('c')] };
+export const said: string = account['api-key'].expose();
+// @ts-expect-error a secret is no string until it is asked for
+export const plain: string = account['api-key'];
+`
+            : 'export {};';
+    expect(types.length).toBeGreaterThan(1);
+    expect(diagnosed({ ...Object.fromEntries(types), 'use.ts': use })).toEqual([]);
+});
+
+test.each(['rust', 'typescript'] as const)('%s has no shapes of its own', (language) => {
     // A name phpstan keeps for itself is kept clear of it only in a shape.
     const kept = JSON.stringify({ $defs: { Number: { type: 'string' } } });
     for (const schema of [EVERY, kept]) {

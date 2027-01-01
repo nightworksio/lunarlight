@@ -1,7 +1,8 @@
 // The names the types of a language are written by, and the objects a value of a named type is one
 // of, for what writes a client beside them, as the crate finds them.
 
-import type { Model } from '@nightworksio/lunarlight-schema';
+import { append } from '@nightworksio/lunarlight-shared';
+import { type Model, plain } from '@nightworksio/lunarlight-schema';
 
 import type { Language } from '../escape.ts';
 import { type Item, keyed, Plan, refers } from './plan.ts';
@@ -68,7 +69,7 @@ function reach(
             if (
                 keys === undefined ||
                 shape.options.some(
-                    (option, at) => keys[at] === undefined && option.kind !== 'named',
+                    (option, at) => keys[at] === undefined && plain(option).kind !== 'named',
                 )
             ) {
                 return false;
@@ -87,7 +88,22 @@ function reach(
                 return reach(model, plan, other, seen, found);
             });
         }
-        case 'alias':
-            return shape.type.kind === 'named' && reach(model, plan, shape.type.name, seen, found);
+        case 'alias': {
+            const type = plain(shape.type);
+            if (type.kind === 'named') {
+                return reach(model, plan, type.name, seen, found);
+            }
+            // A named object marked a secret is written in place, under a name of its own.
+            if (type.kind !== 'inline' || type.shape.kind === 'untagged') {
+                return false;
+            }
+            const items: Item[] = [];
+            refers(item.body, items);
+            append(
+                found,
+                items.map((each) => each.name),
+            );
+            return true;
+        }
     }
 }

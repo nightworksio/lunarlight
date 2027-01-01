@@ -39,6 +39,7 @@ export {
     type File,
     Generator,
     type Options,
+    Shown,
     Unread,
 } from './generate.ts';
 export { names, objects } from './generate/objects.ts';
