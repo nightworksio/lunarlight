@@ -26,12 +26,13 @@ with tarfile.open(out / f"{name}-{said['version']}.tgz", "w:gz") as packed:
             packed.add(each, arcname=f"package/{each}")
 """
 # An npm of VERSION that holds the packages HELD names, says how it was
-# published to, and refuses the first publish of REFUSE for its rate.
+# called, answers `stage list` of redact with STAGED, refuses DENY, and refuses
+# the first stage of REFUSE for its rate.
 NPM = """#!/usr/bin/env python3
 import os, pathlib, sys
 arguments = sys.argv[1:]
 if arguments == ["--version"]:
-    print(os.environ.get("VERSION", "11.6.2"))
+    print(os.environ.get("VERSION", "11.15.0"))
     sys.exit(0)
 with open(os.environ["CALLS"], "a") as calls:
     config = pathlib.Path(os.environ.get("NPM_CONFIG_USERCONFIG", "/none"))
@@ -43,8 +44,14 @@ if arguments[0] == "view":
         sys.exit(0)
     print("npm error code E404", file=sys.stderr)
     sys.exit(1)
+if arguments[:2] == ["stage", "list"]:
+    print(os.environ.get("STAGED", "[]") if "redact" in arguments[2] else "[]")
+    sys.exit(int(os.environ.get("UNLISTED", "0")))
+if os.environ.get("DENY") and os.environ["DENY"] in arguments[2]:
+    print("npm error code E403", file=sys.stderr)
+    sys.exit(1)
 refused = pathlib.Path(os.environ["CALLS"] + ".refused")
-if os.environ.get("REFUSE") and os.environ["REFUSE"] in arguments[1] and not refused.exists():
+if os.environ.get("REFUSE") and os.environ["REFUSE"] in arguments[2] and not refused.exists():
     refused.write_text("")
     print("npm error code E429", file=sys.stderr)
     sys.exit(1)
@@ -99,38 +106,69 @@ class Npm(unittest.TestCase):
     def packed(self):
         self.assertEqual(self.npm("pack", str(self.out)).returncode, 0)
 
-    def test_each_version_npm_lacks_is_published_with_provenance_and_the_rest_left(self):
+    def test_each_version_npm_lacks_is_staged_with_provenance_and_the_rest_left(self):
         self.packed()
         ran = self.npm("publish", str(self.out), HELD="@nightworksio/lunarlight-redact@0.1.0", NPM_TOKEN="a-token")
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertIn("npm holds @nightworksio/lunarlight-redact 0.1.0 already", ran.stdout)
-        published = [line for line in self.called() if line.startswith("publish")]
-        self.assertEqual(published, [
-            f"publish {self.out}/nightworksio-lunarlight-secret-0.1.0.tgz --provenance --access public | a-token | "
-            "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}",
+        self.assertEqual(self.stagings(), [
+            f"stage publish {self.out}/nightworksio-lunarlight-secret-0.1.0.tgz --provenance --access public "
+            "--tag latest | a-token | //registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}",
         ])
+        self.assertIn("1 of 2 packages are staged; the owner approves them", ran.stdout)
+        # Nothing of it can put a version on npm with no approval.
+        self.assertFalse(any(line.startswith("publish") for line in self.called()))
         self.assertNotIn("a-token", ran.stdout + ran.stderr)
 
     def test_without_a_token_npm_is_left_to_prove_the_run_itself(self):
         self.packed()
         ran = self.npm("publish", str(self.out))
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
-        self.assertTrue(all(" |  | " in line for line in self.called() if line.startswith("publish")))
+        self.assertEqual(len(self.stagings()), 2)
+        self.assertTrue(all(" |  | " in line for line in self.stagings()))
+        self.assertFalse(any(line.startswith("stage list") for line in self.called()))
+
+    def test_a_pre_release_is_staged_as_next_and_never_as_the_latest(self):
+        for path in (self.root / "packages/ts").glob("*/package.json"):
+            path.write_text(path.read_text().replace("0.1.0", "0.1.0-rc.1"))
+        self.packed()
+        self.assertEqual(self.npm("publish", str(self.out)).returncode, 0)
+        self.assertEqual([" --tag next |" in line for line in self.stagings()], [True, True])
+
+    def test_a_version_staged_already_is_left_and_another_version_staged_is_not_it(self):
+        self.packed()
+        for version, unlisted, times in (("0.1.0", "0", 1), ("0.0.9", "0", 2), ("0.1.0", "1", 2)):
+            with self.subTest(version=version, unlisted=unlisted):
+                self.calls.unlink(missing_ok=True)
+                ran = self.npm("publish", str(self.out), NPM_TOKEN="a-token", UNLISTED=unlisted,
+                               STAGED=json.dumps([{"id": "1", "version": version}]))
+                self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertEqual(len(self.stagings()), times)
+
+    def test_a_package_npm_refuses_is_named_once_every_other_is_staged(self):
+        self.packed()
+        ran = self.npm("publish", str(self.out), DENY="redact")
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn("npm did not stage @nightworksio/lunarlight-redact 0.1.0;", ran.stdout)
+        self.assertTrue(any("secret" in line for line in self.stagings()))
+
+    def stagings(self) -> list[str]:
+        return [line for line in self.called() if line.startswith("stage publish")]
 
     def test_a_publish_refused_for_the_rate_is_tried_again(self):
         self.packed()
         ran = self.npm("publish", str(self.out), REFUSE="secret")
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
-        self.assertEqual(sum("secret" in line for line in self.called() if line.startswith("publish")), 2)
+        self.assertEqual(sum("secret" in line for line in self.stagings()), 2)
 
     def test_a_refusal_an_npm_too_old_or_no_package_stops_the_run(self):
         self.packed()
         npm = self.top / "bin/npm"
         npm.write_text(NPM.replace('refused = pathlib', 'sys.exit(1)\nrefused = pathlib'))
         self.assertEqual(self.npm("publish", str(self.out)).returncode, 1)
-        too_old = self.npm("publish", str(self.out), VERSION="10.9.2")
+        too_old = self.npm("publish", str(self.out), VERSION="11.14.9")
         self.assertEqual(too_old.returncode, 1)
-        self.assertIn("npm 10.9.2 cannot publish by trusted publishing", too_old.stdout)
+        self.assertIn("npm 11.14.9 cannot stage a version", too_old.stdout)
         self.assertEqual(self.npm("publish", str(self.top)).returncode, 1)
         self.assertEqual(self.npm("yank", str(self.out)).returncode, 2)
 
