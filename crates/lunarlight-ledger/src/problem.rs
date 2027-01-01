@@ -2,7 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::LedgerError;
+use crate::{LedgerError, messages};
 
 /// The database is for whoever runs the program to mend, and the wakes of a
 /// job for whoever wrote it. The detail is the error's own sentence with the
@@ -11,32 +11,33 @@ impl Explain for LedgerError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Self::Layout(_) => (
-                "The tables of the scheduled jobs could not be made.",
-                "No job is claimed until they are, so none runs on its schedule.",
-                "Let the program make tables in its database, as the detail says what it refused, then start it again.",
+                messages::explained_layout_what(),
+                messages::explained_layout_means(),
+                messages::explained_layout_todo(),
             ),
             Self::Store(_) => (
-                "The tables of the scheduled jobs could not be read or written.",
-                "No run was claimed, so a job that is due stays due; a wake that was asked for may not be kept.",
-                "Check that the database answers, then try again.",
+                messages::explained_store_what(),
+                messages::explained_store_means(),
+                messages::explained_store_todo(),
             ),
             Self::Row => (
-                "The table of the scheduled jobs holds a row with no time in it.",
-                "The job it names does not run, and every other job does.",
-                "Take the job's row out of `lunarlight_cron`: the job is then written in anew, and runs from its next time on.",
+                messages::explained_row_what(),
+                messages::explained_row_means(),
+                messages::explained_row_todo(),
             ),
             Self::Full => (
-                "The job waits for as many wakes as are kept of one.",
-                "It is not woken for this time, and the wakes it has stay as they are.",
-                "Keep the times in a table of your own, and wake the job for the soonest of them alone.",
+                messages::explained_full_what(),
+                messages::explained_full_means(),
+                messages::explained_full_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::{Said, Says as _};
     use lunarlight_store::{MigrateError, StoreError};
 
     use super::*;
@@ -81,6 +82,11 @@ mod tests {
             assert!(problem.means().starts_with(means), "{}", problem.means());
             assert!(problem.todo().starts_with(todo), "{}", problem.todo());
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error:?}");
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(error.said().json())
+            );
         }
     }
 }

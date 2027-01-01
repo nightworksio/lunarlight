@@ -1,0 +1,68 @@
+# Why the ledger of a program's scheduled jobs could not be laid out, read or
+# written. What the database says of it follows, where it said anything.
+
+[error.layout]
+note = "A scheduled job is work a program runs at set times, and the table is where it keeps which it ran."
+message = "the table of the scheduled jobs could not be made"
+
+[error.store]
+note = "A scheduled job is work a program runs at set times, and the table is where it keeps which it ran."
+message = "the table of the scheduled jobs could not be read or written"
+
+[error.row]
+note = "A scheduled job is work a program runs at set times, and the table is where it keeps which it ran."
+message = "the table of the scheduled jobs holds a row of no job"
+
+[error.full]
+note = "A wake is a time a job is asked to run at, beside those of its schedule. The ledger is the table that keeps them."
+message = "the job has as many wakes as the ledger holds of one"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.layout.what]
+note = "A scheduled job is work a program runs at set times, and the table is where it keeps which it ran."
+message = "The tables of the scheduled jobs could not be made."
+
+[explained.layout.means]
+note = "A scheduled job is work a program runs at set times, and the table is where it keeps which it ran. To claim a run is to take it, so that no other process runs it too."
+message = "No job is claimed until they are, so none runs on its schedule."
+
+[explained.layout.todo]
+note = "The detail is the database's own account of what went wrong."
+message = "Let the program make tables in its database, as the detail says what it refused, then start it again."
+
+[explained.store.what]
+note = "A scheduled job is work a program runs at set times, and the table is where it keeps which it ran."
+message = "The tables of the scheduled jobs could not be read or written."
+
+[explained.store.means]
+note = "A scheduled job is work a program runs at set times, and the table is where it keeps which it ran. To claim a run is to take it, so that no other process runs it too. A wake is a time a job is asked to run at, beside those of its schedule."
+message = "No run was claimed, so a job that is due stays due; a wake that was asked for may not be kept."
+
+[explained.store.todo]
+note = "The database is the one the program keeps its jobs in."
+message = "Check that the database answers, then try again."
+
+[explained.row.what]
+note = "A scheduled job is work a program runs at set times, and the table is where it keeps which it ran."
+message = "The table of the scheduled jobs holds a row with no time in it."
+
+[explained.row.means]
+note = "The row is one of the table a program keeps in it which jobs it ran."
+message = "The job it names does not run, and every other job does."
+
+[explained.row.todo]
+note = "`lunarlight_cron` is the name of a table, and stays as it is."
+message = "Take the job's row out of `lunarlight_cron`: the job is then written in anew, and runs from its next time on."
+
+[explained.full.what]
+note = "A wake is a time a job is asked to run at, beside those of its schedule."
+message = "The job waits for as many wakes as are kept of one."
+
+[explained.full.means]
+note = "A wake is a time a job is asked to run at, beside those of its schedule."
+message = "It is not woken for this time, and the wakes it has stay as they are."
+
+[explained.full.todo]
+note = "A wake is a time a job is asked to run at, beside those of its schedule."
+message = "Keep the times in a table of your own, and wake the job for the soonest of them alone."

@@ -330,7 +330,9 @@ a platform's cron or a timer, and runs what it claims.
   due at the next take.
 - A `LedgerError` is `layout`, `store`, `row` or `full`. Behind the
   `problem` feature it explains itself as a `Problem`: what became of the
-  job, and what whoever runs the program does about it.
+  job, and what whoever runs the program does about it. What it says is a
+  message of the crate's catalog, with the database's fault withheld, and
+  `sentence()` is the same without the fault.
 - `vectors/ledger/` holds which instant is due and what takes in turn come
   to, of a schedule, of a moment and of wakes.
 

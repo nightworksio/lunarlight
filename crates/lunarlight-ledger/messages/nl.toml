@@ -1,0 +1,83 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[error.layout]
+message = "de tabel van de geplande taken kon niet worden gemaakt"
+state = "draft"
+source = "56ce44b2619c1f36"
+
+[error.store]
+message = "de tabel van de geplande taken kon niet worden gelezen of geschreven"
+state = "draft"
+source = "6798bfbe90ef5d7b"
+
+[error.row]
+message = "de tabel van de geplande taken bevat een rij die bij geen taak hoort"
+state = "draft"
+source = "bcf8b73f3429459a"
+
+[error.full]
+message = "de taak heeft zoveel wekmomenten als het grootboek er van één bewaart"
+state = "draft"
+source = "2ce69fb3440df06b"
+
+[explained.layout.what]
+message = "De tabellen van de geplande taken konden niet worden gemaakt."
+state = "draft"
+source = "e93313aa431fdca8"
+
+[explained.layout.means]
+message = "Geen taak wordt opgeëist totdat ze er zijn, dus geen ervan draait volgens zijn schema."
+state = "draft"
+source = "9caa7a05b9baba18"
+
+[explained.layout.todo]
+message = "Laat het programma tabellen maken in zijn database, waarvan het detail zegt wat die weigerde, en start het dan opnieuw."
+state = "draft"
+source = "fed231842bb5d40c"
+
+[explained.store.what]
+message = "De tabellen van de geplande taken konden niet worden gelezen of geschreven."
+state = "draft"
+source = "0ff10c472c866e9f"
+
+[explained.store.means]
+message = "Er is geen uitvoering opgeëist, dus een taak die aan de beurt is blijft aan de beurt; een gevraagd wekmoment is misschien niet bewaard."
+state = "draft"
+source = "9815c6897a7a5b0d"
+
+[explained.store.todo]
+message = "Controleer dat de database antwoordt, en probeer het dan opnieuw."
+state = "draft"
+source = "3d5f80062d61a746"
+
+[explained.row.what]
+message = "De tabel van de geplande taken bevat een rij zonder tijd."
+state = "draft"
+source = "3c3cd398338b0e34"
+
+[explained.row.means]
+message = "De taak die hij noemt draait niet, en elke andere taak wel."
+state = "draft"
+source = "1baec898b0de8c22"
+
+[explained.row.todo]
+message = "Haal de rij van de taak uit `lunarlight_cron`: de taak wordt dan opnieuw ingeschreven, en draait vanaf zijn volgende tijd."
+state = "draft"
+source = "983a3f267d2259a7"
+
+[explained.full.what]
+message = "De taak wacht op zoveel wekmomenten als er van één worden bewaard."
+state = "draft"
+source = "aab29683a14859e2"
+
+[explained.full.means]
+message = "Hij wordt voor deze tijd niet gewekt, en de wekmomenten die hij heeft blijven zoals ze zijn."
+state = "draft"
+source = "d054345caa342451"
+
+[explained.full.todo]
+message = "Bewaar de tijden in een eigen tabel, en wek de taak alleen voor de eerste ervan."
+state = "draft"
+source = "8bfbaeacf18328ea"

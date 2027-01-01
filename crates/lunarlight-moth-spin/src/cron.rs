@@ -57,7 +57,7 @@ impl Broke {
     /// fault, which an operator reads in the component's log.
     fn said(&self) -> String {
         match self {
-            Self::Ledger(broke) => broke.said().to_owned(),
+            Self::Ledger(broke) => broke.sentence().to_string(),
             Self::Job(failed) => failed.to_string(),
             Self::Unwoken(said) => said.clone(),
             Self::Visibility => "the queues' polling claims a message for no while".to_owned(),
