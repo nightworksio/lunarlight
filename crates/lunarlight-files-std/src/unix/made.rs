@@ -225,6 +225,11 @@ pub(super) fn renamed(
     let looked = statat(&source, from.name(), AtFlags::SYMLINK_NOFOLLOW)
         .map_err(|error| refused(from, error))?;
     plain(from, &looked)?;
+    // What is moved stands at its own name, which some systems say they moved
+    // it to.
+    if from == to {
+        return Ok(false);
+    }
     let Reached {
         here: target, way, ..
     } = making_way(directory, to, Making::new(kept, calls))?;
