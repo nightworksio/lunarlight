@@ -27,6 +27,9 @@ import {
 } from '@nightworksio/lunarlight-forge';
 import { blank, segment } from '@nightworksio/lunarlight-forge/family/ask';
 import { same } from '@nightworksio/lunarlight-forge/family/files';
+import { KindedError, type Message, messageOf } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * The most paths one set names: each is one request to read, and the most that change are this
@@ -61,11 +64,11 @@ export type Asked = (path: string, held: Uint8Array | undefined) => Wanted;
  * Forgejo refuse a commit of several files without saying which differed, and the conflict then
  * names none. What it came from is its `cause`.
  */
-export class WriteError extends Error {
+export class WriteError extends KindedError<string> {
     override readonly name = 'WriteError';
 
     /** `wanted`, or the kind of the refusal. */
-    readonly kind: string;
+    declare readonly kind: string;
 
     /** The file the error is of, where it is of one. */
     readonly path: string | undefined;
@@ -80,17 +83,21 @@ export class WriteError extends Error {
         commits: readonly string[],
         cause: unknown,
     ) {
-        let what = `what \`${path ?? ''}\` should hold was not told`;
-        if (kind !== 'wanted') {
-            // Why, in the words of the refusal, or its kind where what was thrown is no error.
-            const why = cause instanceof Error ? cause.message : kind;
-            what = `${why}, after ${commits.length} commits were made`;
-        }
-        super(what, { cause });
-        this.kind = kind;
+        const wanted = kind === 'wanted';
+        const what = wanted ? messages.writeUntold(path ?? '') : refused(cause, commits);
+        super(kind, what, { cause });
         this.path = path;
         this.commits = commits;
     }
+}
+
+/**
+ * Why a write was refused, as the forge's refusal says it, and how many commits were made before
+ * it. What is no `ForgeError` is what a caller's own client threw, so nothing answered.
+ */
+function refused(cause: unknown, commits: readonly string[]): Message {
+    const why = cause instanceof ForgeError ? messageOf(cause) : messages.reasonUnanswered();
+    return messages.writeRefused(why, commits.length);
 }
 
 /** One file that changes: its path, and a change with its write added. */
