@@ -583,7 +583,7 @@ class Reader {
     member(member: Node): void {
         const key = member.name();
         const keywords = this.keywords;
-        if (key === this.#index.secret) {
+        if (key === this.#index.marker) {
             if (member.kind !== 'bool') {
                 throw this.#error('invalid', key);
             }
