@@ -48,24 +48,27 @@ and `_`, which `tables.json` holds as `LONGEST_SHOWN_NAME` and
 `SHOWN_NAME_SIGNS`. A known value of any other name, or of none, is written
 as the marker.
 
-A known value is found as it is written, and in each line as it reads
-decoded, three times: with each `%` and two hexadecimal digits, in either
-case, read as the byte they write, as a URL has it; the same with `+` as a
-space, as a form has it; and with JSON's `\"`, `\\`, `\/`, `\b`, `\f`, `\n`,
-`\r`, `\t` and `\u` and four digits in either case read as what they say, a
-pair of `\u` for a character past U+FFFF, as a JSON string has it. A value
-found in a reading takes out the bytes it was read from. What says no byte
-or no character, as a `%` without two digits after it or half a pair alone,
-is read as it is.
+A known value is found as it is written, and in each line as it reads decoded,
+three times: with each `%` and two hexadecimal digits, in either case, read as
+the byte they write, as a URL has it; the same with `+` as a space, as a form
+has it; and with JSON's `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t` and `\u`
+and four digits in either case read as what they say, a pair of `\u` for a
+character past U+FFFF, as a JSON string has it.
 
-Where matches overlap, their one marker names them only where every known
-value among them has the one name that is shown; what a key or a shape takes
-with them does not change that. A line left after the last reading is the
-marker, and so is a line too long to be read. A named marker already in the
-text is a wall, as the marker is, and where a marker of one's own shares text
-with one, the two are one wall. A known value that holds each wall it shares
-text with whole, and is none of them, is removed with them, as one marker; one
-that holds a part of a wall is left.
+A value found in a reading takes out the bytes it was read from. What says no
+byte or no character, as a `%` without two digits after it or half a pair
+alone, is read as it is.
+
+Where matches overlap, their one marker names them only where every known value
+among them has the one name that is shown; what a key or a shape takes with
+them does not change that. A line left after the last reading is the marker,
+and so is a line too long to be read. A named marker already in the text is a
+wall, as the marker is, and where a marker of one's own shares text with one,
+the two are one wall.
+
+A known value that holds each wall it shares text with whole, and is none of
+them, is removed with them, as one marker; one that holds a part of a wall is
+left.
 
 An end of a private key with no beginning above it runs back over the lines
 of its body however long they are. A stream holds no more than
@@ -170,13 +173,13 @@ quote or the space before the next `name=`.
 A key behind an `=` written escaped, one of `ESCAPED_EQUALS` in any case,
 has its value read as in a query, and `ESCAPED_AMPERSAND` ends it too.
 
-After a flag named for a key, the next word is a value where a space or a
-comma is before it, it is not one of `BETWEEN`, it starts with none of `:`,
-`=` and `>`, it is no `name=` of its own, and the line has no word of
-`PROSE`. Elsewhere it is one where it reads as random or another flag
-follows it. A long flag of `LOGINS` takes any `name:password` where the
-line has a command of `LOGIN_COMMANDS`, and one of a single letter where
-it has `curl`.
+After a flag named for a key, the next word is a value where a space or a comma
+is before it, it is not one of `BETWEEN`, it starts with none of `:`, `=` and
+`>`, it is no `name=` of its own, and the line has no word of `PROSE`.
+
+Elsewhere it is one where it reads as random or another flag follows it. A long
+flag of `LOGINS` takes any `name:password` where the line has a command of
+`LOGIN_COMMANDS`, and one of a single letter where it has `curl`.
 
 A value below its key takes at most `MOST_BELOW` lines with something on
 them. The next such line goes as `overlong`, and ends the value.
@@ -340,9 +343,11 @@ one the shorter lacks.
 Values learned while the process runs, for a redactor of `rules`. `learned`
 holds `shortest`, the fewest characters a value is removed at, and for some
 `timed`, the time a clock starts at, `margin` and `retained` in seconds,
-`many`, and `spelled`. A `timed` of `system` leaves the values the clock
-they are made with, the system's, which every language gives them unless a
-caller turns it off; `at` is not used with it. `steps` is a list, each an object of one key:
+`many`, and `spelled`. A `timed` of `system` leaves the values the clock they
+are made with, the system's, which every language gives them unless a caller
+turns it off; `at` is not used with it.
+
+`steps` is a list, each an object of one key:
 
 | Step | What it does | Its answer |
 |------|--------------|------------|

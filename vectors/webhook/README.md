@@ -16,11 +16,12 @@ Check a new one with `gitleaks dir vectors/webhook`.
 
 The tokens of the `openid` and `id_token` vectors are signed with RSA, ECDSA
 (P-256 and P-384) and Ed25519 keys made for these vectors and those of
-[`openid/`](../openid/README.md) alone, which are test keys with no other
-use. Only their public halves are here, as each
-vector's `jwks`. The Ed25519 key `ed-two` signed its tokens through OpenSSL,
-and its private half was not kept. A token `signed-by-nobody` is another
-vector's with its signature written over.
+[`openid/`](../openid/README.md) alone, which are test keys with no other use.
+Only their public halves are here, as each vector's `jwks`.
+
+The Ed25519 key `ed-two` signed its tokens through OpenSSL, and its private
+half was not kept. A token `signed-by-nobody` is another vector's with its
+signature written over.
 
 The tokens of the `bot_framework` vectors, and every token whose key is
 named `rfc7515`, are signed with the RSA key of RFC 7515, appendix A.2, and
@@ -69,10 +70,11 @@ one that names no key takes the only key that was read.
 `{ "ok": { "proof", "id", "key", "digest" } }`. `proof` is `signed` where the
 vendor signed the body, and `presented` where a credential came with it and
 nothing signs it. `id` is `<scheme>:<id>`, with the id the vendor signed or
-else the SHA-256 of everything it signed, in hex. It is `null` where nothing
-was signed. An ID token's, and a Bot Framework token's, is `openid:` and the
-SHA-256 of its first two parts and the dot between them, as they were
-presented.
+else the SHA-256 of everything it signed, in hex.
+
+It is `null` where nothing was signed. An ID token's, and a Bot Framework
+token's, is `openid:` and the SHA-256 of its first two parts and the dot
+between them, as they were presented.
 
 `key` is the `id` of the key that held, `null` where it has none. `digest` is
 the SHA-256 of the body, in lower-case hex, signed or not, so that a reader
