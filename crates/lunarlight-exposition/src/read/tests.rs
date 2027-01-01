@@ -219,6 +219,44 @@ fn a_bound_is_respelled_in_a_histogram_alone_and_only_where_it_is_a_number() {
 }
 
 #[test]
+fn a_bound_and_a_quantile_stay_as_the_exporter_wrote_them_where_that_is_asked() {
+    let text = "\
+# TYPE wait histogram
+wait_bucket{le=\"10\"} 1
+wait_bucket{le=\"1e1\"} 1
+# TYPE size summary
+size{quantile=\"0.50\"} 1
+# EOF
+";
+    let spelled = |reading: Reading| -> Vec<String> {
+        let read = reading.read(text.as_bytes()).unwrap();
+        let samples = read.iter().flat_map(|family| &family.samples);
+        samples.map(|sample| sample.labels[0].1.clone()).collect()
+    };
+    for format in [Format::Text, Format::OpenMetrics] {
+        let reading = Reading::new(format);
+        assert_eq!(spelled(reading), ["10.0", "10.0", "0.5"], "{format:?}");
+        assert_eq!(
+            spelled(reading.as_written()),
+            ["10", "1e1", "0.50"],
+            "{format:?}"
+        );
+    }
+}
+
+#[test]
+fn a_reading_holds_its_own_limits_and_else_the_readers() {
+    let reading = Reading::new(Format::Text);
+    assert_eq!(reading, reading.limits(Limits::new()));
+    let error = reading
+        .limits(Limits::new().samples(1))
+        .as_written()
+        .read(b"a 1\na 1\n")
+        .unwrap_err();
+    assert_eq!((error.kind(), error.at()), ("too_many_samples", 4));
+}
+
+#[test]
 fn a_name_declared_on_its_own_is_its_own_family() {
     let text = "# TYPE a counter\na_total 1\n# TYPE a_total gauge\na_total 2\n# EOF\n";
     let read = families(text, Format::OpenMetrics);

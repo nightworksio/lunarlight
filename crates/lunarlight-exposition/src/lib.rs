@@ -30,7 +30,8 @@
 //! The bound of a bucket and the quantile of a summary are written in one
 //! way in every sample read, `OpenMetrics`' own, `10.0` for `10`, as
 //! Prometheus stores them, so that a series keeps its name when its process
-//! changes format.
+//! changes format. [`Reading::as_written`] leaves them as the exporter wrote
+//! them, for what keeps a series under the name its scrape gave it.
 //!
 //! Neither format has native histograms in its stable version, and a text
 //! that holds one is refused. `OpenMetrics` 2.0, which is experimental, and
@@ -101,7 +102,7 @@ pub use error::{Error, Kind, WriteError, WriteKind};
 pub use family::{Exemplar, Family, MetricType, Part, Sample, Value};
 pub use format::{Format, MediaError};
 pub use limits::Limits;
-pub use read::read;
+pub use read::{Reading, read};
 pub use write::Writing;
 
 /// The files of this crate's catalog, each its name and its text, for
