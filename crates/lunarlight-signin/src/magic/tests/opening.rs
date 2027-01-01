@@ -343,7 +343,8 @@ fn a_key_that_cannot_check_a_token_is_the_applications_fault() {
     let token = sent(&links(), &held);
     let (who, sessions, followed) = (listed(), Sessions::new(), following(&token));
     let kv: &FakeKv = &held.kv;
-    let ports = over(&who, kv, &Broken, &held);
+    let refusing = FakeCrypto::refusing();
+    let ports = over(&who, kv, &refusing, &held);
     let unchecked = Err(SignInRefusal::Setting {
         what: "link's keys",
     });

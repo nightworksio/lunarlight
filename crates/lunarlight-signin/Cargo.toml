@@ -90,7 +90,7 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519
 # The store in memory whose next answer can fail, the clock a test moves,
 # random bytes drawn in order, a provider that answers as scripted, and
 # the check that a future may move to another thread.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "store"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "http", "rand", "store"] }
 
 [lints]
 workspace = true
