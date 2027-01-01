@@ -8,7 +8,7 @@ import { shownLines } from '@nightworksio/lunarlight-shown';
  * The most bytes one step's summary may hold on GitHub Actions. A runner refuses a summary over it,
  * and then shows none of it.
  */
-export const STEP_SUMMARY = 1_048_576;
+export const MOST_STEP_SUMMARY_BYTES = 1_048_576;
 
 /** Each character Markdown or HTML would read as syntax. */
 const SYNTAX = /[&<>!#$*:@[\\\]_`|~]/g;
@@ -74,7 +74,7 @@ export function summary(
     head: string,
     sections: readonly string[],
     leftOut: (cut: LeftOut) => string,
-    within: number = STEP_SUMMARY,
+    within: number = MOST_STEP_SUMMARY_BYTES,
 ): string {
     // How many bytes the head and the first `kept` sections are, for each `kept` from none.
     let size = byteLength(head);

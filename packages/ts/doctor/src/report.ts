@@ -1,4 +1,4 @@
-import { STEP_SUMMARY } from '@nightworksio/lunarlight-ci';
+import { MOST_STEP_SUMMARY_BYTES as STEP_SUMMARY } from '@nightworksio/lunarlight-ci';
 import { utf8 } from '@nightworksio/lunarlight-shared';
 import { parseObject } from '@nightworksio/lunarlight-json';
 
