@@ -1,0 +1,34 @@
+{
+  "component": "moth",
+  "case": "hosts/body/empty",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/echo"
+      },
+      {
+        "method": "PUT",
+        "path": "/elsewhere/empty"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "PUT empty of 0 bytes"
+      }
+    ]
+  }
+}

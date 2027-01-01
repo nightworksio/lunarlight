@@ -23,7 +23,7 @@
 //! ```
 //!
 //! The options of `conform` say what a host has not: `unwinds`, `packs`,
-//! `streams`, `files`, `clients`, for one that is told no address of a
+//! `streams`, `holds`, `files`, `clients`, for one that is told no address of a
 //! request's client, and `leave`. A case that needs what a host has not is
 //! not asked of it. It is asked instead what a host without it answers, where
 //! the suite says.
@@ -84,6 +84,9 @@
 //!   `POST /later/panicked` leaves a piece that panics, and
 //!   `GET /later/told` answers why it was told it is not done, `panicked`,
 //!   or `nothing` until it is: a host whose process unwinds is asked both.
+//! - Where [`holding`] added them, for a host that holds a connection open:
+//!   `GET /ticks`, a stream of the events `one`, `two` and `three`; and `GET
+//!   /talk`, a WebSocket that says back each text it is told.
 //! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
@@ -284,6 +287,19 @@ pub fn streaming(app: App<()>) -> Result<App<()>, RouteError> {
         .get("/numbers", numbers)?
         .get("/sized", sized)?
         .get("/large", large)
+}
+
+/// `app`, with a stream of events and a socket: for a host that holds a
+/// connection open past its answer. It is added last, as what it answers is
+/// an application that holds one.
+///
+/// # Errors
+///
+/// [`RouteError`] where one cannot be added, which none of them is.
+#[cfg(all(feature = "sse", feature = "socket"))]
+pub fn holding<K: crate::Hold>(app: App<(), K>) -> Result<App<(), crate::Held>, RouteError> {
+    app.events("/ticks", held::ticks)?
+        .socket("/talk", held::talk)
 }
 
 /// `app`, its handlers' work after their answers held to [`PLACES`], with
@@ -588,6 +604,8 @@ async fn member(path: Path) -> String {
     path.get("name").unwrap_or_default().to_owned()
 }
 
+#[cfg(all(feature = "sse", feature = "socket"))]
+mod held;
 mod panicking;
 
 #[cfg(test)]

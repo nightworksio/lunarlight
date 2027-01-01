@@ -1,0 +1,28 @@
+{
+  "component": "moth",
+  "case": "hosts/streaming/events",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/ticks",
+        "reads": [
+          "cache-control"
+        ]
+      }
+    ],
+    "needs": "holding"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream"
+        },
+        "body": "data: one\n\ndata: two\n\ndata: three\n\n"
+      }
+    ]
+  }
+}

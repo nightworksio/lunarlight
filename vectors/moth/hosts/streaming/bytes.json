@@ -1,0 +1,25 @@
+{
+  "component": "moth",
+  "case": "hosts/streaming/bytes",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/copied",
+        "bytes": "4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+      }
+    ],
+    "needs": "streaming"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "bytes": "4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+      }
+    ]
+  }
+}

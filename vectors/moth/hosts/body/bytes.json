@@ -1,0 +1,204 @@
+{
+  "component": "moth",
+  "case": "hosts/body/bytes",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "AAECAwQFBgcICQoLDA0ODw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "EBESExQVFhcYGRobHB0eHw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "ICEiIyQlJicoKSorLC0uLw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "MDEyMzQ1Njc4OTo7PD0+Pw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "QEFCQ0RFRkdISUpLTE1OTw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "UFFSU1RVVldYWVpbXF1eXw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "YGFiY2RlZmdoaWprbG1ubw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "cHFyc3R1dnd4eXp7fH1+fw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "gIGCg4SFhoeIiYqLjI2Ojw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "kJGSk5SVlpeYmZqbnJ2enw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "oKGio6SlpqeoqaqrrK2urw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "sLGys7S1tre4ubq7vL2+vw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "wMHCw8TFxsfIycrLzM3Ozw=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "0NHS09TV1tfY2drb3N3e3w=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "4OHi4+Tl5ufo6err7O3u7w=="
+      },
+      {
+        "method": "POST",
+        "path": "/echo",
+        "bytes": "8PHy8/T19vf4+fr7/P3+/w=="
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": " !\"#$%&'()*+,-./"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "0123456789:;<=>?"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "@ABCDEFGHIJKLMNO"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "PQRSTUVWXYZ[\\]^_"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "`abcdefghijklmno"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "pqrstuvwxyz{|}~\u007f"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "bytes": "gIGCg4SFhoeIiYqLjI2Ojw=="
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "bytes": "kJGSk5SVlpeYmZqbnJ2enw=="
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "bytes": "oKGio6SlpqeoqaqrrK2urw=="
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "bytes": "sLGys7S1tre4ubq7vL2+vw=="
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "bytes": "wMHCw8TFxsfIycrLzM3Ozw=="
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "bytes": "0NHS09TV1tfY2drb3N3e3w=="
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "bytes": "4OHi4+Tl5ufo6err7O3u7w=="
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "bytes": "8PHy8/T19vf4+fr7/P3+/w=="
+      }
+    ]
+  }
+}

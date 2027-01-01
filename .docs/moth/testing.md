@@ -239,9 +239,14 @@ by a path, as the cases are the repository's.
 | `unwinds: false` | ends with a panic |
 | `packs: false` | has a platform that packs its answers |
 | `streams: false` | hands over a request or an answer whole |
+| `holds: false` | lets go of each request once it is answered |
 | `files: false` | gives its application no files |
 | `clients: false` | is told no client's address, as `wasmtime serve` is not, which `moth-wasi`'s suite is asked under |
 | `leave: false` | cannot let go of a client that takes nothing; otherwise what `leaving` makes |
+
+A host that holds a connection serves `conformance::holding(app)`, added last,
+which has a stream of events and a socket. The suite asks for the stream with
+the rest, and `talking(port)` asks for the socket.
 
 A host told no address is asked what it answers without one. No `Peer` is
 there, a `Forwarded` is not believed, a rate limit by the client holds nobody,
