@@ -79,7 +79,8 @@ pub enum Kind {
     /// late that the token would expire past
     /// [`MOST_SECOND`](crate::MOST_SECOND).
     BadTime,
-    /// A kept hash is not `sha256:` and 64 lowercase hex digits.
+    /// A kept hash is not `sha256:` and 64 lowercase hex digits, or, read by
+    /// [`Hash::read_hex`](crate::Hash::read_hex), not those digits alone.
     BadHash,
     /// A code is asked to have fewer than
     /// [`FEWEST_DIGITS`](crate::FEWEST_DIGITS) or more than

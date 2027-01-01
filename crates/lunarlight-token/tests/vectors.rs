@@ -143,7 +143,11 @@ mod runner {
             assert_eq!(Hash::read(&hash.to_string()), Ok(hash));
             return Ok(json!(hash.to_string()));
         }
-        let hash = Hash::read(text(&input["written"]))?;
+        let hash = if path.starts_with("hash/hex/") {
+            Hash::read_hex(text(&input["hex"]))
+        } else {
+            Hash::read(text(&input["written"]))
+        }?;
         Ok(json!(hash.holds(token)))
     }
 

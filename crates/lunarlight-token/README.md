@@ -65,7 +65,8 @@ What is here:
   its SHA-256, compared with a presented token in constant time, and
   `Token`, the token itself, which never prints. `Token::random`
   makes one from random bytes alone, for a token that carries nothing
-  and is only ever looked up by its hash.
+  and is only ever looked up by its hash. A store that keeps the
+  digits without the prefix is read by `Hash::read_hex`.
 - `Codes`, one-time codes of `DIGITS` digits under a shared key:
   `Codes::mint` draws a `Code` for a purpose and a subject, and
   answers the `KeptCode` the application keeps in its place, the
