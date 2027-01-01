@@ -15,7 +15,7 @@ import {
     chacha20Poly1305Sealed,
     poly1305,
 } from '../src/chacha.ts';
-import { open, openUnder, seal, sealUnder } from '../src/index.ts';
+import { open, openEarlier, openUnder, seal, sealUnder } from '../src/index.ts';
 import { tables } from '../../tools/files.ts';
 import { leftovers } from '../../tools/leftovers.ts';
 import { handed, wiped } from './handed.ts';
@@ -218,6 +218,28 @@ describe('the Sealer port', () => {
             const empty = await seal(key(), token, new Uint8Array());
             expect(empty).toHaveLength(SALT + NONCE + TAG);
             expect((await open(key(), token, empty)).expose()).toEqual(new Uint8Array());
+        }
+    });
+
+    test('a value of the earlier form opens by name alone and as it was sealed', async () => {
+        const nonce = '000102030405060708090a0b';
+        for (const [cipher, text] of [
+            ['AES-256-GCM', '47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1'],
+            ['ChaCha20-Poly1305', '2331508903256f5fb85b5c636dc3de7b469c366cbebcb3b0f60f'],
+        ] as const) {
+            const token: Sealing = { purpose: 'token', bound: utf8('bound'), cipher };
+            const earlier = bytes(nonce + text);
+            const opened = await openEarlier(key(), token, earlier);
+            expect(opened.expose()).toEqual(utf8('ghs_minted'));
+            const unsealed = { name: 'CryptoError', kind: 'unsealed', secretName: 'APP' };
+            await expect(open(key(), token, earlier)).rejects.toMatchObject(unsealed);
+            const sealed = await seal(key(), token, utf8('ghs_minted'));
+            const short = earlier.slice(0, NONCE + TAG - 1);
+            for (const other of [sealed, earlier.slice(0, -1), short, new Uint8Array()]) {
+                await expect(openEarlier(key(), token, other)).rejects.toMatchObject(unsealed);
+            }
+            const empty = { ...token, purpose: 'other' };
+            await expect(openEarlier(key(), empty, earlier)).rejects.toMatchObject(unsealed);
         }
     });
 

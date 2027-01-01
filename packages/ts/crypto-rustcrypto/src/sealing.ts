@@ -46,7 +46,8 @@ const DRAWN = SALT + NONCE;
 
 /**
  * The key HKDF-SHA256 derives from `key` for `purpose` and `cipher` with the value's `salt`, from
- * a copy of its bytes that is wiped once it is derived.
+ * a copy of its bytes that is wiped once it is derived. An empty salt is the salt of zeros RFC
+ * 5869 takes where none is given.
  */
 function derived(key: SharedKey, purpose: string, cipher: Cipher, salt: Bytes): Promise<Bytes> {
     return withBytes(key.exposeBytes(), (bytes) =>
@@ -126,15 +127,49 @@ export async function seal(
  * other data, with another cipher, or changed since, and where it is too short to be a salt, a
  * nonce and a tag.
  */
-export async function open(key: SharedKey, sealing: Sealing, sealed: Bytes): Promise<SecretBytes> {
+export function open(key: SharedKey, sealing: Sealing, sealed: Bytes): Promise<SecretBytes> {
+    return opened(key, sealing, SALT, sealed);
+}
+
+/**
+ * What `sealed` holds, sealed under `key` as `sealing` says in the earlier form, as the `Sealer`
+ * port's `open_earlier` reads it: a nonce, the ciphertext and the tag, under the key derived with
+ * no salt. {@link seal} writes none, and {@link open} opens none.
+ *
+ * It is for an application whose store holds values in that form, which asks for it by name once
+ * {@link open} refused a value, and seals what it held with {@link seal} when next it writes it. A
+ * build that reads the earlier form alone opens nothing {@link seal} wrote, so going back to one
+ * costs what was written since. Whoever makes a value that opens here holds the key and could seal
+ * one {@link open} takes, for the same purpose and data alone; but all values of one purpose are
+ * under one key in this form, so it is let go of once none is left.
+ *
+ * It throws the `CryptoError` of `unsealed` that {@link open} throws, which tells no reason from
+ * another, and throws it for a value {@link seal} wrote.
+ */
+export function openEarlier(
+    key: SharedKey,
+    sealing: Sealing,
+    sealed: Bytes,
+): Promise<SecretBytes> {
+    return opened(key, sealing, 0, sealed);
+}
+
+/** What `sealed` holds, whose first `salted` bytes are the salt its key is derived with. */
+async function opened(
+    key: SharedKey,
+    sealing: Sealing,
+    salted: number,
+    sealed: Bytes,
+): Promise<SecretBytes> {
     const cipher = cipherOf(sealing);
     const unsealed = (): never => throwing(new CryptoError('unsealed', key.name()));
-    if (sealed.length < DRAWN + TAG) {
+    const drawn = salted + NONCE;
+    if (sealed.length < drawn + TAG) {
         return unsealed();
     }
-    const salt = sealed.subarray(0, SALT);
-    const nonce = sealed.subarray(SALT, DRAWN);
-    const body = sealed.subarray(DRAWN);
+    const salt = sealed.subarray(0, salted);
+    const nonce = sealed.subarray(salted, drawn);
+    const body = sealed.subarray(drawn);
     const plain = await withBytes(await derived(key, sealing.purpose, cipher, salt), (under) =>
         cipher === 'AES-256-GCM'
             ? aesOpened(under, nonce, sealing.bound, body)

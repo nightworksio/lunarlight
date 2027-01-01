@@ -267,7 +267,7 @@ The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `digest/`, `bucket/`, `rollout/`, `base64/`, `base64url/`, `hex/`,
 `jwk-write/` and `password/`.
 
-Those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x509/make/`,
+Those of `sign/`, `verify/`, `seal/`, `open/`, `open-earlier/`, `x509/chain/`, `x509/make/`,
 `x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `x5c/` and `vapid/token/` are the
 adapter's. The sealed box is a
 port of the crate whose implementations are Rust's.

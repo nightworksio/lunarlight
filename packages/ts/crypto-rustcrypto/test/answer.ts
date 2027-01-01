@@ -55,6 +55,7 @@ import {
     hmacHolds,
     open,
     openCoded,
+    openEarlier,
     openPush,
     openUnder,
     publicOf,
@@ -76,6 +77,7 @@ const READS: Readonly<Record<string, readonly string[]>> = {
     'agreement-public': ['private'],
     seal: ['under', 'purpose', 'bound', 'plain', 'drawn', 'cipher'],
     open: ['under', 'purpose', 'bound', 'sealed', 'cipher'],
+    'open-earlier': ['under', 'purpose', 'bound', 'sealed', 'cipher'],
     'seal-under': ['key', 'bound', 'plain', 'drawn'],
     'open-under': ['key', 'bound', 'sealed'],
     'push-seal': ['public', 'auth', 'plain', 'padding', 'drawn'],
@@ -246,6 +248,8 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
             return seal(shared(), sealing(), bytes(input['plain']), drawing(text(input['drawn'])));
         case 'open':
             return (await open(shared(), sealing(), bytes(input['sealed']))).expose();
+        case 'open-earlier':
+            return (await openEarlier(shared(), sealing(), bytes(input['sealed']))).expose();
         case 'seal-under':
             return sealUnder(
                 sealingKey(),

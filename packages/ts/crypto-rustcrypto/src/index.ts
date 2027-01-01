@@ -20,7 +20,7 @@
  * - {@link seal} and {@link open} are the `Sealer` port: a value sealed with AES-256-GCM by
  *   WebCrypto, or with ChaCha20-Poly1305 of RFC 8439 by code of its own, which WebCrypto does not
  *   carry, under the key HKDF-SHA256 derives for the purpose and the cipher, byte for byte as the
- *   crate seals it.
+ *   crate seals it. {@link openEarlier} reads, by name alone, a value kept in the earlier form.
  * - {@link bundled} writes a certificate and its private key in a PKCS#12 bundle, as a server
  *   that takes the two as one file reads it: encrypted under PBES2, with AES-256-CBC under keys
  *   PBKDF2-HMAC-SHA256 derives from a password that may be empty, and held to an HMAC-SHA256, byte
@@ -73,5 +73,5 @@ export {
     type Unbundling,
     unbundled,
 } from './pkcs12/read.ts';
-export { open, openUnder, seal, sealUnder } from './sealing.ts';
+export { open, openEarlier, openUnder, seal, sealUnder } from './sealing.ts';
 export { type MacHash, hmac, hmacHolds, mac, macHolds, publicOf, sign, verify } from './signing.ts';
