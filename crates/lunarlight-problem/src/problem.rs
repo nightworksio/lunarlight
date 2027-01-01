@@ -385,18 +385,16 @@ impl Problem {
     /// [`MemberError`], for the reasons [`with_member`](Self::with_member)
     /// gives.
     pub fn try_member(&mut self, name: &str, value: &str) -> Result<(), MemberError> {
-        match &mut self.beside {
-            Some(held) => held.members.add(name, value),
-            None => {
-                let mut members = Members::default();
-                members.add(name, value)?;
-                self.beside = Some(Box::new(Beside {
-                    members,
-                    ..Beside::default()
-                }));
-                Ok(())
-            }
+        if let Some(held) = &mut self.beside {
+            return held.members.add(name, value);
         }
+        let mut members = Members::default();
+        members.add(name, value)?;
+        self.beside = Some(Box::new(Beside {
+            members,
+            ..Beside::default()
+        }));
+        Ok(())
     }
 
     /// Its extension members, each its name and the JSON text of its
