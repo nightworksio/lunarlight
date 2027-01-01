@@ -115,6 +115,17 @@ request opens. The other values are in [L1 values](l1.md).
   `unconnected()` says why: `timed_out`, `untrusted` for a certificate
   refused, or `other`, as where the client does not tell.
   `vectors/http/unanswered/`.
+- `StreamedHttp` port: `stream(Request) -> Future<Result<Streamed,
+  HttpError>>`, answered once the head is there. `Streamed::piece()` is the
+  next piece of the body as it arrives, `None` at its end, or a
+  `PieceError`: `too_long` in place of the piece that passes what the
+  request reads, or the `HttpError` of a body that broke off or took too
+  long. The end and an error are final, a body announced as too long is
+  not read, and `whole()` reads the rest as `Http` answers it. `Streamed`
+  counts for every adapter, which hands it a `BodyPieces`; a policy's
+  rule wraps the pieces (`around`). It is a port beside `Http`, so a
+  client that has only whole bodies is not one where the code is built.
+  Rust only.
 - Media-type constants: `JSON`, `PROBLEM`. `MediaType` reads a
   `Content-Type`; `essence` is its base value, and `is_json` and `is_xml`
   read the name or the `+json` and `+xml` suffix.

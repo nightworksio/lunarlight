@@ -199,6 +199,9 @@
 //!   caller that needs it as a trait object, and [`HttpError`] for why
 //!   nothing answered, with an [`UnconnectedKind`] where no connection was
 //!   made.
+//! - [`StreamedHttp`], the port beside it for a response whose body is read
+//!   as it arrives: a [`Streamed`] hands its body over a piece at a time,
+//!   and refuses the piece that passes the most bytes its request reads.
 //!
 //! With the `http` feature, which is off by default, a server built on the
 //! `http` crate hands its requests and answers through as this crate's.
@@ -284,6 +287,7 @@ mod service_answer;
 pub mod session;
 mod shared;
 pub mod status;
+mod streamed;
 pub mod structured;
 pub mod target;
 pub mod template;
@@ -331,6 +335,9 @@ pub use retirement::{Retirement, RetirementError};
 pub use security::{OpenerPolicy, Referrer, ResourcePolicy, SecurityHeaders, SecurityPart};
 pub use service_answer::ServiceAnswer;
 pub use session::{Session, SessionError, SessionKind, Signed};
+pub use streamed::{
+    BodyPieces, DynBodyPieces, DynStreamedHttp, PieceError, Streamed, StreamedHttp,
+};
 pub use target::{QueryReading, Target, TargetError, TargetKind};
 pub use template::{FillError, PathTemplate, TemplateError, encode_segment, is_segment_value};
 

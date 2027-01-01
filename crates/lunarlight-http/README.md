@@ -201,6 +201,9 @@ What is here:
   caller that needs it as a trait object, and `HttpError` for why
   nothing answered, with an `UnconnectedKind` where no connection was
   made.
+- `StreamedHttp`, the port beside it for a response whose body is read
+  as it arrives: a `Streamed` hands its body over a piece at a time,
+  and refuses the piece that passes the most bytes its request reads.
 
 With the `http` feature, which is off by default, a server built on the
 `http` crate hands its requests and answers through as this crate's.
