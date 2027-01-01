@@ -425,6 +425,12 @@ silent for its whole lifetime.
 A person can take a claim from a holder that lives, by `claim.seize` and the
 fence they saw. The holder finds out at its next renewal.
 
+exFAT, as on many an external drive, names no file in one step on a Mac, so a
+claim is refused there. `claim.reserving(true)` takes it all the same.
+
+A crash in the moment it is made then leaves it held by somebody unknown,
+`Taken::Unread`, until a person frees it by `claim.seize_unread`.
+
 `held.fence()` is higher each time the claim is taken. Send it with each
 write and refuse a lower one, and a holder that lost its claim and does not
 know it writes nothing.
