@@ -128,11 +128,12 @@ impl fmt::Display for Encoding {
 ///    [`windows_1252`](Self::windows_1252), bytes that are not UTF-8 are
 ///    read as Windows-1252, every one of them, a mark of UTF-8 they open
 ///    with included, since bytes that are not UTF-8 were not written as
-///    UTF-8. Every byte is a character there, so the name of a
-///    counterparty stays a name rather than marks of what could not be
-///    read, and every language reads the file into the same text. A file
-///    has one encoding: one stray byte reads the whole file as
-///    Windows-1252, never a part of it.
+///    UTF-8.
+///
+/// Every byte is a character in Windows-1252, so the name of a counterparty
+/// stays a name rather than marks of what could not be read, and every
+/// language reads the file into the same text. A file has one encoding: one
+/// stray byte reads the whole file as Windows-1252, never a part of it.
 ///
 /// Bytes that are none of these are refused. Nothing is ever replaced: a
 /// byte that is not UTF-8, or half of a UTF-16 surrogate pair without its
