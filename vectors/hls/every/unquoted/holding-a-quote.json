@@ -1,0 +1,46 @@
+{
+  "component": "hls",
+  "case": "every/unquoted/holding-a-quote",
+  "input": {
+    "playlist": "#EXT-X-KEY:URI=a\"b,c\"\n#EXT-X-KEY:URI=k\"\n#EXT-X-KEY:URI='q'\n",
+    "replace": {
+      "a\"b": "/1",
+      "k\"": "/2",
+      "'q'": "/3"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "a\"b",
+          "reference": "a\"b",
+          "resolved": null
+        },
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "k\"",
+          "reference": "k\"",
+          "resolved": null
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "'q'",
+          "reference": "'q'",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-KEY:URI=\"/1\",c\"\n#EXT-X-KEY:URI=\"/2\"\n#EXT-X-KEY:URI=\"/3\"\n"
+    }
+  }
+}

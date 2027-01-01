@@ -1,0 +1,26 @@
+{
+  "component": "hls",
+  "case": "every/whole/an-address-of-a-host",
+  "input": {
+    "playlist": "#EXT-X-NEW:https://a.example/x,URI=\"k\"\n#EXT-X-NEW:no/scheme\n#EXT-X-NEW:1a://k\n#EXT-X-NEW://k\n",
+    "replace": {
+      "https://a.example/x,URI=\"k\"": "/x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-NEW",
+          "attribute": null,
+          "written": "https://a.example/x,URI=\"k\"",
+          "reference": "https://a.example/x,URI=\"k\"",
+          "resolved": "https://a.example/x,URI=\"k\""
+        }
+      ],
+      "written": "#EXT-X-NEW:/x\n#EXT-X-NEW:no/scheme\n#EXT-X-NEW:1a://k\n#EXT-X-NEW://k\n"
+    }
+  }
+}
