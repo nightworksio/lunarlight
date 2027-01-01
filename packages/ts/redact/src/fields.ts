@@ -328,13 +328,15 @@ export function fieldsIn(
 
 /**
  * Where the last word of the value that is there starts, which may be a flag, and its last byte is, which
- * may be the sign of a key. Not where a quote ends the value and a word with it: it is a part of a text.
+ * may be the sign of a key. Not where a quote ends the value and the line, or a mark of a list does after
+ * it: it is a part of a text. Before a blank the quote may as well begin one.
  */
 function endingOf(line: Uint8Array, [start, end]: Range): readonly number[] {
     const last = back(line, isAround, end, start);
     const flag = back(line, isOfFlag, last, start);
     const close = run(line, isBackslash, end);
-    const isText = isQuote(line[close]) && isApart(line[close + 1]);
+    const next = line[close + 1];
+    const isText = isQuote(line[close]) && isApart(next) && !isSpace(next);
     return isText ? [flag] : [flag, last - 1];
 }
 
