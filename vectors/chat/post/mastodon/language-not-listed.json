@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/language-not-listed",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "language": "nld"
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_language"
+  }
+}
