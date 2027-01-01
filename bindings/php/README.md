@@ -308,6 +308,12 @@ since PIE builds from source with `phpize` alone. Each archive is named:
 php_lunarlight-<version>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>[-zts].zip
 ```
 
+An archive for Linux loads on glibc 2.17 or later, as the Python wheels do:
+`build.sh` links it against that one with zig, `glibc.sh` holds every symbol it
+takes to it, and a release loads each archive there before anything is
+published, in a PHP built on that system (`oldest.sh`). A library you build
+yourself needs the glibc of the machine you build it on.
+
 A thread-safe (ZTS) PHP on Linux takes the archive named with `-zts`, built
 against one. macOS's archives are for a PHP that is not thread-safe, and
 Windows is not built.

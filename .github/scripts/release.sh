@@ -38,6 +38,10 @@ mkdir -p "$out"
 
 case "$what" in
   ext)
+    # An archive for Linux loads on an older glibc than the runner's.
+    if [[ "$(uname -s)" == Linux ]]; then
+      export LUNARLIGHT_OLDEST_GLIBC=1
+    fi
     built="$(bindings/php/build.sh default)"
     php_version="$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
     case "$(uname -m)" in
