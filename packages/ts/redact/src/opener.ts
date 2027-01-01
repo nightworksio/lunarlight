@@ -19,8 +19,11 @@ export const KNOWN_TAG: string = String.raw`^!(?:!(?:str|binary|int|float|bool|n
 
 const knownTag = new Pattern(KNOWN_TAG);
 const isProperty = noneOf(' \t');
-/** What ends a word of YAML between brackets, and a statement: no tag and no anchor ends in one. */
-const isFlowMark = anyOf(',;)]}');
+/**
+ * What ends a word of YAML between brackets, a statement, and a key before its value: no tag and no
+ * anchor ends in one.
+ */
+const isNoEnd = anyOf(',;)]}:=');
 
 /**
  * The words that a here-document is ended with by custom, each alone or several joined by `_`, in
@@ -47,12 +50,13 @@ const isOfWord = members((byte) => /\w/.test(String.fromCodePoint(byte)));
  * The tag and the anchor at `from`, in either order, where something follows them, or nothing does
  * and it is a tag that is known: each word that may be a password that begins with their sign,
  * without it, and where what they stand before starts. The line `ends` where `line` does, or a
- * marker follows.
+ * marker follows. Before the header of a block, each is one whatever it ends with.
  */
 export function propertiesAt(
     line: Uint8Array,
     from: number,
     ends: boolean,
+    isBlock = false,
 ): { readonly words: readonly Range[]; readonly at: number } {
     const words: Range[] = [];
     let at = from;
@@ -65,7 +69,7 @@ export function propertiesAt(
         const isKnown = knownTag.test(line.subarray(at, end));
         // Where the line does not end with it, a marker follows, which the word may go on with.
         const isLast = after === line.length ? ends : has(line, '#', after);
-        if (!isKnown && (isLast || isFlowMark(line[end - 1]))) {
+        if (!isKnown && (isLast || (!isBlock && isNoEnd(line[end - 1])))) {
             break;
         }
         if (!isKnown) {

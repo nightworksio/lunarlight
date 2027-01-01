@@ -68,7 +68,7 @@ test('each secret of a line goes that goes on a line of its own', () => {
             const part = draw(5) === 0 ? one(listed) : `${one(HANDED)}${one(words)}`;
             return [part.replace('@', `${SECRET}${at}`), `${SECRET}${at}`] as const;
         });
-        const line = parts.map(([part]) => part).join(one([' ', ' ; ', ' && ', ' | ', ', ']));
+        const line = parts.map(([part]) => part).join(one([' ', ';', '&&', '|', '&', ' ; ', ' && ', ' | ', ', ']));
         const shown = redactor.text(line);
         for (const [part, secret] of parts) {
             const isLeft = redactor.text(part).includes(secret);
@@ -90,6 +90,48 @@ test('a plain word is no proof for the one after it', () => {
             }
         }
     }
+});
+
+test('a secret is read as one whatever the command that is glued to it is called', () => {
+    const redactor = new Redactor();
+    const handed = ['mysql -p@', 'mysql -p-@', 'curl -un:@', 'curl -u n:@', 'tool --password @', 'mysql -p"@"'];
+    const next = ['sshpass -p "#"', 'dbpassword=#', 'gh-token --token #', 'mysql -p#', 'passwd', 'ls'];
+    for (const first of handed) {
+        for (const second of next) {
+            for (const sign of [';', '|', '||', '&', '&&', ' ; ']) {
+                const line = `${first}${sign}${second}`.replace('@', `${SECRET}0`).replace('#', `${SECRET}1`);
+                expect(redactor.text(line), line).not.toContain(SECRET);
+            }
+        }
+    }
+});
+
+test('a flag is read behind what looks like an anchor, and glued to a list', () => {
+    const redactor = new Redactor();
+    for (const line of [
+        ...['"password": &curl -u n:@', '"password": !tool --token @', '"password": &sshpass -p @'],
+        ...['"password": &tool --token @', '"password": !!str --token @', '"password": &curl -un:@'],
+        ...['password: [token=]--password @ --host -', 'password: [token=]mysql -p@'],
+        ...['password: [token=]--password @x=--password -', '"password": [1]--token @', '"a": {"b": 1}--token @'],
+    ]) {
+        expect(redactor.text(line.replace('@', SECRET)), line).not.toContain(SECRET);
+    }
+    // And one that no flag is behind is an anchor.
+    expect(redactor.text('password: &base -s3cret')).toBe('password: &base [REDACTED]');
+});
+
+test('a key within what is hidden hides the value after it', () => {
+    const redactor = new Redactor();
+    for (const line of [
+        ...['--token <<EOTpassword: @', '--token <<EOTpassword= @', '--token <<EOT}token= @'],
+        ...['password = <<EOT"token": @', 'token=<<<!password = @', 'Authorization: &&Authorization: #@'],
+        ...['password=`a`)@', '"password": `a`&@', '--token password = @:|token=[', "token=<<<token={ '@"],
+        ...['password= ```@', 'password = `a password: `;@', 'password = Xyztoken=`@', 'password: &token: @'],
+    ]) {
+        expect(redactor.text(line.replace('@', SECRET)), line).not.toContain(SECRET);
+    }
+    // What begins a value and has nothing of it left gives the setting before it none.
+    expect(redactor.text('password= Hunter=`[REDACTED]')).not.toContain('Hunter');
 });
 
 test('a secret may begin with a dash', () => {

@@ -80,7 +80,11 @@ const isString = anyOf('"\'');
 const isLetterOfName = members((byte) => /[A-Za-z0-9-]/.test(String.fromCodePoint(byte)));
 const COMMA = 0x2c;
 const isOperator = anyOf(':=>');
-const isCommand = noneOf(' \t"\'\\/;|&($`');
+const isCommand = noneOf(' \t"\'\\/;|&($`]}');
+/** What ends a list or an object, and no word: what is glued to one is read as a word of its own. */
+const isCloser = anyOf(']}');
+/** What a bare word of a shell goes on at: after any other begins another command. */
+const isOfCommand = noneOf(';|&');
 
 /** An argument: where it starts, and where it is between its quotes, if it has any. */
 interface Argument {
@@ -110,6 +114,8 @@ interface Login {
 export class Flags extends LineReader {
     /** The commands that are in the line, once a flag has made them matter. */
     #commands: ReadonlySet<string> | undefined;
+    /** The word that a flag was read in last. */
+    #read: Range = [0, 0];
     /** What a here-document that is an argument of the line is read by. */
     readonly #site: Site;
 
@@ -124,34 +130,58 @@ export class Flags extends LineReader {
     }
 
     /** What the flag says that starts at `at`, where it is one that has a credential. */
-    read(at: number): Read {
+    read(at: number): readonly Read[] {
         const line = this.line;
-        if (isWord(line[at - 1])) {
-            return { found: [] };
+        // A word may have a list end at every byte, and is read for a flag once.
+        const isWithin = this.#read[0] < at && at < this.#read[1];
+        if (isWithin || (isWord(line[at - 1]) && !isCloser(line[at - 1]))) {
+            return [];
         }
         const end = run(line, isFlag, at);
+        this.#read = [at, end];
+        // `-ps3cret;sshpass` ends as a key does, and that is the name of the next command: what is
+        // glued to the flag is its own all the same, and what the name takes is read as well.
+        const isJoined = run(line, isOfCommand, at, end) < end;
         // A key is compared without its dashes.
-        const [key, name] = named(line, [at, end], this.keys) ?? [];
-        if (key !== undefined && name !== undefined) {
-            return this.#given(key, end, (argument) => {
-                const value = this.#named(end, argument);
-                return value && !isNamed(this.references, name, line.subarray(...value))
-                    ? value
-                    : undefined;
-            });
+        const key = named(line, [at, end], this.keys);
+        const known = isJoined || !key ? this.#known(at, end) : undefined;
+        if (key) {
+            return [...(known ? [known] : []), this.#keyed(end, key)];
         }
-        const password = position(this.keys, 'password');
-        const login = this.#unnamed(at, end);
-        if (login && password >= 0) {
-            return this.#given(password, login.end, login.value);
-        }
-        // `--password-stdin <<EOF` is given the password by what it reads.
+        return [known ?? this.#input(at, end)];
+    }
+
+    /** What the flag says that ends at `end` and is named for a key. */
+    #keyed(end: number, [key, name]: readonly [key: number, name: string]): Read {
+        return this.#given(key, end, (argument) => {
+            const value = this.#named(end, argument);
+            return value && !isNamed(this.references, name, this.line.subarray(...value))
+                ? value
+                : undefined;
+        });
+    }
+
+    /**
+     * What the flag between `at` and `end` says where its command reads a credential:
+     * `--password-stdin <<EOF` is given the password by that.
+     */
+    #input(at: number, end: number): Read {
+        const line = this.line;
         const [input] = named(line, [at, end - STDIN.length], this.keys) ?? [];
         if (input !== undefined && has(line, STDIN, end - STDIN.length)) {
             const { found, opener } = this.#given(input, end, () => undefined);
             return found.length > 0 || this.#isHere(end) ? { found, opener } : { found: [] };
         }
         return { found: [] };
+    }
+
+    /** What the flag between `at` and `end` says, where it is one that is known for what it takes. */
+    #known(at: number, end: number): Read | undefined {
+        const password = position(this.keys, 'password');
+        const login = this.#unnamed(at, end);
+        return login && password >= 0
+            ? this.#given(password, login.end, login.value)
+            : undefined;
     }
 
     /**
