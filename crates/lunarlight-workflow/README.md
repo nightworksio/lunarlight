@@ -41,7 +41,7 @@ What is here:
   whatever wakes the program, a timer or a scheduled job.
 
 ```rust
-use lunarlight_testkit::{StoppedClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 use lunarlight_workflow::{
     Attempt, Engine, Failure, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
     Stop, Workflow, WorkflowName, Workflows,
