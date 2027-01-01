@@ -113,7 +113,7 @@ fn an_error_names_its_vendor_its_answer_and_its_sizes_and_never_what_was_said() 
     assert!(error.transient());
     assert_eq!(
         error.to_string(),
-        "Discord: the vendor refused for its rate limit (429 0), and asked to wait 1.5 s"
+        "Discord: the vendor refused for its rate limit (429): 0, and asked to wait 1.5 s"
     );
     let bare = Error::of(Kind::Refused, Vendor::Teams).answered(400, None, None, None);
     assert_eq!(
@@ -208,7 +208,7 @@ fn an_error_keeps_the_vendor_s_sentence_apart_and_names_the_scopes_it_needs() {
     assert_eq!(error.needed(), Some("chat:write"));
     assert_eq!(
         error.to_string(),
-        "Slack: the vendor did not take the credential, or it may not post there (200 missing_scope), needing chat:write"
+        "Slack: the vendor did not take the credential, or it may not post there (200): missing_scope, needing chat:write"
     );
     let bare = Error::of(Kind::Refused, Vendor::Discord);
     assert_eq!(bare.message(), None);
@@ -226,9 +226,10 @@ fn an_error_is_a_message_whose_parts_hold_the_vendor_s_code_apart() {
     assert_eq!(
         Says::said(&error).json(),
         concat!(
-            r#"{"id":"chat.part.wait","arguments":{"what":{"id":"chat.part.status_code","#,
-            r#""arguments":{"what":{"id":"chat.part.vendor","arguments":{"vendor":"Discord","#,
-            r#""what":{"id":"chat.reason.rate_limited","arguments":{}}}},"status":429,"#,
+            r#"{"id":"chat.part.wait","arguments":{"what":{"id":"chat.part.code","#,
+            r#""arguments":{"what":{"id":"http.answer.status","arguments":{"fault":"#,
+            r#"{"id":"chat.part.vendor","arguments":{"vendor":"Discord","#,
+            r#""what":{"id":"chat.reason.rate_limited","arguments":{}}}},"status":429}},"#,
             r#""code":null}},"seconds":"1.5"}}"#
         )
     );
