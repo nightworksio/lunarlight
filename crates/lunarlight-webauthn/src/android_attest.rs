@@ -13,9 +13,11 @@
 //! (<https://developer.android.com/privacy-and-security/security-key-attestation>)
 //! asks, in this order:
 //!
-//! 1. the description is read, names the challenge the server drew, lets
-//!    no other app use the key, and says the keystore made the key rather
-//!    than took it in from outside;
+//! 1. the description is read, and is the only one in the chain, as one
+//!    nearer to the root would be of a key that may have written this one;
+//!    it names the challenge the server drew, lets no other app use the
+//!    key, and says the keystore made the key rather than took it in from
+//!    outside;
 //! 2. the key is kept, and its attestation made, at the security level
 //!    the check takes or above, the trusted environment by default, and
 //!    the secure hardware itself says it made the key;
@@ -51,7 +53,7 @@ use lunarlight_crypto::x509::{Certificate, ChainError, MOST_CHAIN};
 use lunarlight_crypto::{PublicKey, Verifier, decode_base64url};
 use serde_json::{Map, Value};
 
-use crate::attestation::{Description, KEY_DESCRIPTION, Trust, X5c, certificates, rooted};
+use crate::attestation::{Trust, X5c, certificates, described, rooted};
 use crate::error::{Error, Kind};
 use crate::party::{Keystore, MOST_CONFIGURATION_BYTES, Unrooted, listed_once, root, texts};
 use crate::status::StatusList;
@@ -326,7 +328,7 @@ impl AndroidAttest {
     ///
     /// It is refused by the first check it fails, in this order: the chain
     /// holds 1 to [`MOST_CHAIN`] certificates ([`Kind::Chain`]), each read
-    /// ([`Kind::Certificate`]); the first carries a description, which
+    /// ([`Kind::Certificate`]); the first alone carries a description, which
     /// names the app once at the most, names `challenge`, lets no other app
     /// use the key and says the keystore made it
     /// ([`Kind::KeyDescription`]); the key is kept at the security level
@@ -357,10 +359,7 @@ impl AndroidAttest {
             },
         };
         let (own, chain) = certificates(&x5c)?;
-        let description = own
-            .extension(KEY_DESCRIPTION)
-            .and_then(|extension| Description::read(extension.value()))
-            .ok_or(Kind::KeyDescription)?;
+        let description = described(&chain).ok_or(Kind::KeyDescription)?;
         let application = match description.applications()[..] {
             [] => None,
             [named] => Some(Application::read(named).ok_or(Kind::KeyDescription)?),

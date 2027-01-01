@@ -75,6 +75,11 @@ fn a_key_is_in_hardware_where_both_levels_and_the_hardware_s_list_say_so() {
 }
 
 #[test]
+fn a_chain_of_no_certificate_describes_no_key() {
+    assert!(super::described(&[]).is_none());
+}
+
+#[test]
 fn a_key_description_not_written_as_one_is_not_read() {
     let good = described([1, 1], b"", "", SIGNS);
     for cut in 0..good.len() {

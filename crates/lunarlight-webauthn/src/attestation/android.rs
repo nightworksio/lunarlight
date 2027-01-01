@@ -24,6 +24,7 @@
 
 use lunarlight_crypto::Verifier;
 use lunarlight_crypto::der::{self, Class, Reader, Tag};
+use lunarlight_crypto::x509::Certificate;
 
 use super::{Signed, Statement, Trust, certificates, rooted, signed_by, signing_algorithm};
 use crate::error::{Error, Kind};
@@ -31,7 +32,7 @@ use crate::party::Keystore;
 use crate::record::Attestation;
 
 /// The extension the key's description is written in.
-pub(crate) const KEY_DESCRIPTION: &str = "1.3.6.1.4.1.11129.2.1.17";
+const KEY_DESCRIPTION: &str = "1.3.6.1.4.1.11129.2.1.17";
 
 /// The authorizations read here, by their numbers.
 const PURPOSE: u32 = 1;
@@ -76,10 +77,7 @@ pub(super) async fn checked<V: Verifier + ?Sized>(
     if own.key() != signed.key.key() {
         return Err(Kind::AttestedKey.into());
     }
-    let description = own
-        .extension(KEY_DESCRIPTION)
-        .and_then(|extension| Description::read(extension.value()))
-        .ok_or(Kind::KeyDescription)?;
+    let description = described(&chain).ok_or(Kind::KeyDescription)?;
     if description.challenge != signed.client_hash
         || description.software.all_applications
         || description.hardware.all_applications
@@ -100,6 +98,24 @@ pub(super) async fn checked<V: Verifier + ?Sized>(
         return Err(Kind::Revoked.into());
     }
     rooted(verifier, trust, &chain, false).await
+}
+
+/// The description the key's own certificate carries, the first of `chain`,
+/// where no certificate above it carries one.
+///
+/// A phone may keep a key that certifies other keys (`ATTEST_KEY`), and one
+/// taken in from outside is known outside too: whoever holds it writes what
+/// they like below it. Android's "Verify hardware-backed key pairs with key
+/// attestation" therefore trusts the description nearest to the root alone,
+/// and a chain whose own certificate does not carry that one says nothing
+/// of its own key.
+pub(crate) fn described(chain: &[Certificate]) -> Option<Description<'_>> {
+    let (own, above) = chain.split_first()?;
+    let nearest = above
+        .iter()
+        .all(|certificate| certificate.extension(KEY_DESCRIPTION).is_none());
+    let extension = own.extension(KEY_DESCRIPTION).filter(|_| nearest)?;
+    Description::read(extension.value())
 }
 
 /// What a key's description says, as far as it is read here.
