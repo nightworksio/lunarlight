@@ -52,12 +52,13 @@ func TestTheConstantsAreTheCrates(t *testing.T) {
 		}
 	}
 	limits := cloudevents.DefaultLimits()
+	bounds, _ := tables["LIMITS"].(map[string]any)
 	for name, own := range map[string]int{
-		"MOST_BYTES": limits.Bytes, "MOST_DEPTH": limits.Depth,
-		"MOST_EXTENSIONS": limits.Extensions, "MOST_EVENTS": limits.Events,
+		"bytes": limits.Bytes, "depth": limits.Depth,
+		"extensions": limits.Extensions, "events": limits.Events,
 	} {
-		if most, ok := vectors.Int(tables[name]); !ok || most != int64(own) {
-			t.Errorf("%s is %d, and the crate's is %v", name, own, tables[name])
+		if most, ok := vectors.Int(bounds[name]); !ok || most != int64(own) {
+			t.Errorf("%s is %d, and the crate's is %v", name, own, bounds[name])
 		}
 	}
 	modes := []string{
