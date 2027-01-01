@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # What a build of ext-lunarlight needs from the machine, for the scripts that
-# source this file: library.sh, build.sh, glibc.sh, oldest.sh and
-# .github/scripts/php-ext.sh.
+# source this file: library.sh, build.sh, glibc.sh, oldest.sh, sanitized.sh
+# and .github/scripts/php-ext.sh.
 
 # The oldest glibc a release's archives for Linux load on, manylinux2014's,
 # as the Python wheels' is (python-wheel.sh): that of RHEL 7, older than that

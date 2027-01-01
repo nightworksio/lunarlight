@@ -250,7 +250,8 @@ class Suites(unittest.TestCase):
 
     def test_a_workspace_of_its_own_reaches_its_own_suites_and_the_rules(self):
         rules = {"clippy", "rust"}
-        self.assertEqual(suites(["bindings/php/src/lib.rs"]), rules | {"php", "php-platforms"})
+        self.assertEqual(suites(["bindings/php/src/lib.rs"]), rules | {"php", "php-platforms", "php-sanitized"})
+        self.assertEqual(suites(["bindings/php/tests/CsvClassesTest.php"]), rules | {"php", "php-platforms"})
         self.assertEqual(suites(["packages/python/uv.lock"]), rules | {"python", "wheels"})
         self.assertEqual(suites(["packages/go/doc.go"]), rules | {"go"})
         self.assertEqual(suites(["packages/swift/hls/Playlist.swift"]), rules | {"c"})
@@ -294,7 +295,7 @@ class Suites(unittest.TestCase):
                 self.assertFalse(found.all())
 
     def test_a_workflow_reaches_its_own_suites_and_the_gate_every_one(self):
-        self.assertEqual(suites([".github/workflows/php.yml"]), {"clippy", "rust", "php", "php-platforms"})
+        self.assertEqual(suites([".github/workflows/php.yml"]), {"clippy", "rust", "php", "php-platforms", "php-sanitized"})
         for path in (".github/workflows/ci.yml", ".github/workflows/kit-rust.yml", ".github/scripts/wasm.sh"):
             asked: list[str] = []
             reach([path], asked=asked)

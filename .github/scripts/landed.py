@@ -64,6 +64,7 @@ JOBS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
         (r"php-ext ([0-9.]+|features)|extension / (coverage|mutants|mutants shard .+)|package / (coverage|mutants)",
          ("php",)),
         (r"php-ext [0-9.]+ (macos|zts)", ("php-platforms",)),
+        (r"php-ext [0-9.]+ (nts|zts) sanitized", ("php-sanitized",)),
     ],
     "python.yml": [
         (r"python|python-features|python-coverage|python-mutants [0-9]+|native / (coverage|mutants|mutants shard .+)",
