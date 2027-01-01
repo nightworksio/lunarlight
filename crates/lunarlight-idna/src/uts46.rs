@@ -25,6 +25,12 @@ use crate::punycode;
 /// far below this.
 pub const MOST_LABEL_CHARACTERS: usize = 4096;
 
+/// The capital `ẞ`, which the mapping writes as `ß`, and `ß` itself.
+/// Transitional processing writes either as `ss`, as IDNA2003 did (UTS #46,
+/// section 4).
+const CAPITAL_SHARP_S: char = '\u{1e9e}';
+const SHARP_S: char = '\u{df}';
+
 /// [`ACE`] as the characters a mapped label is read as, so a label is
 /// matched against it without building it again for each label.
 const ACE_CHARACTERS: [char; 4] = ['x', 'n', '-', '-'];
@@ -110,7 +116,8 @@ impl Options {
     }
 
     /// Whether the four characters IDNA2003 and IDNA2008 read apart, `ß`,
-    /// final sigma and the two joiners, are mapped as IDNA2003 mapped them.
+    /// final sigma and the two joiners, are mapped as IDNA2003 mapped them,
+    /// and the capital `ẞ` as `ß` is.
     #[must_use]
     pub const fn with_transitional_processing(self, transitional: bool) -> Self {
         self.with(TRANSITIONAL, transitional)
@@ -297,7 +304,11 @@ pub fn to_unicode(domain: &str, options: Options) -> Result<String, Error> {
 fn processed(domain: &str, options: Options) -> Result<Vec<Vec<char>>, Error> {
     let mapping = Mapping::get();
     let mut mapped = Vec::with_capacity(domain.len());
-    for character in domain.chars() {
+    for written in domain.chars() {
+        let character = match written {
+            CAPITAL_SHARP_S if options.transitional_processing() => SHARP_S,
+            _ => written,
+        };
         match mapping.status(character) {
             Status::Ignored => {}
             Status::Mapped(target) => mapped.extend_from_slice(target),
