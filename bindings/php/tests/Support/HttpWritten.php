@@ -75,6 +75,8 @@ final class HttpWritten
     /** @return list<array{string, string}> the headers a case writes */
     private static function security(Input $input): array
     {
+        // Read before anything is made, as a name that is none is refused there.
+        $encrypted = $input->any('encrypted') === true;
         $headers = SecurityHeaders::strict();
         if ($input->has('csp')) {
             $headers = $headers->csp(self::policy($input->list('csp')));
@@ -114,7 +116,7 @@ final class HttpWritten
         $drawn = $input->maybe('nonce');
         $nonce = $drawn === null ? null : Nonce::fromRandom(self::bytes($drawn));
 
-        return $headers->write($input->any('encrypted') === true, $nonce);
+        return $headers->write($encrypted, $nonce);
     }
 
     /** @param list<mixed> $directives each its name and its sources */
