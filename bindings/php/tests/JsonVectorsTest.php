@@ -204,10 +204,12 @@ final class JsonVectorsTest extends VectorsTestCase
     /** The edit `edit` asks for, planned on `document`. */
     private static function planned(Input $edit, Document $document): Edits
     {
+        // Read before the value is made, as a number JSON does not spell so is refused there.
+        $op = $edit->text('op');
         $path = self::path($edit);
         $value = self::written($edit->any('value'));
 
-        return match ($edit->text('op')) {
+        return match ($op) {
             'set' => $document->set($path, $value),
             'put' => $document->put($path, $value),
             'insert' => $document->insert($path, $edit->text('key'), $value),
