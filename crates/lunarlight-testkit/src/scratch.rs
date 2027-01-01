@@ -102,7 +102,7 @@ impl Made {
 impl Drop for Made {
     fn drop(&mut self) {
         drop(std::fs::remove_dir_all(&self.path));
-        drop(self.held.take());
+        self.held = None;
         own().remove(&self.name);
     }
 }
