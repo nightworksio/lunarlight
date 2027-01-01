@@ -92,11 +92,8 @@ impl Hidden {
             }
             stood = stood.saturating_add(1);
         }
-        let heir = if making.gives() {
-            Some(owners(&above).map_err(refusal)?)
-        } else {
-            None
-        };
+        let heir = making.gives().then(|| owners(&above));
+        let heir = heir.transpose().map_err(refusal)?;
         let name = directory.staging("unpacked");
         match (calls.make)(&above, OsStr::new(&name), mode(OWNERS)) {
             Ok(()) => {}
@@ -365,6 +362,15 @@ fn take_old_through(
     }
 }
 
+/// What was `asked` of something whose name was read: nothing where that was
+/// taken away since.
+fn still<T>(asked: rustix::io::Result<T>) -> rustix::io::Result<Option<T>> {
+    match asked {
+        Err(Errno::NOENT) => Ok(None),
+        asked => asked.map(Some),
+    }
+}
+
 /// When the newest of `here` and all it holds was last changed, no more than
 /// `deep` levels down.
 fn newest(here: &OwnedFd, deep: usize) -> rustix::io::Result<Option<SystemTime>> {
@@ -379,12 +385,7 @@ fn newest(here: &OwnedFd, deep: usize) -> rustix::io::Result<Option<SystemTime>>
                 Ok(seen::changed(&looked))
             }
         });
-        match inner {
-            Ok(inner) => newest_yet = newest_yet.max(inner),
-            // Taken away since its name was read.
-            Err(Errno::NOENT) => {}
-            Err(error) => return Err(error),
-        }
+        newest_yet = newest_yet.max(still(inner)?.flatten());
     }
     Ok(newest_yet)
 }
@@ -393,8 +394,8 @@ fn newest(here: &OwnedFd, deep: usize) -> rustix::io::Result<Option<SystemTime>>
 type Moved = (Vec<u8>, Stat);
 
 /// The directories whose owner is to have fewer rights than a move asks for, by
-/// their path, each as it was settled.
-type Shut = BTreeMap<Vec<u8>, Stat>;
+/// their path: the mode each is to have, and what it was as it was settled.
+type Shut = BTreeMap<Vec<u8>, (u32, Stat)>;
 
 /// One putting in place.
 struct Merge<'a> {
@@ -488,8 +489,9 @@ impl Merge<'_> {
         }
         if let Some(restored) = self.plan.directories.get(path) {
             self.restored(here, *restored)?;
-            if restored.mode.is_some_and(|bits| bits & OWNERS != OWNERS) {
-                shut.insert(path.to_vec(), fstat(here).map_err(broke)?);
+            if let Some(bits) = restored.mode.filter(|bits| bits & OWNERS != OWNERS) {
+                let settled = fstat(here).map_err(broke)?;
+                shut.insert(path.to_vec(), (bits, settled));
             }
         }
         Ok(way.and((self.calls.fsync)(here)))
@@ -521,15 +523,13 @@ impl Merge<'_> {
             let refused = |misplaced: Misplaced| misplaced.under(shown(name.to_bytes()));
             let ours = look((from, one)).map_err(|error| refused(broke(error)))?;
             let inner = joined(path, name.to_bytes());
-            let standing = match look((to, one)) {
-                Ok(standing) => standing,
-                Err(Errno::NOENT) if is_directory(&ours) => {
+            let standing = still(look((to, one))).map_err(|error| refused(broke(error)))?;
+            let Some(standing) = standing else {
+                if is_directory(&ours) {
                     let old = open((from, one)).map_err(|error| refused(broke(error)))?;
                     self.named(&old, &inner).map_err(refused)?;
-                    continue;
                 }
-                Err(Errno::NOENT) => continue,
-                Err(error) => return Err(refused(broke(error))),
+                continue;
             };
             if is_directory(&ours) {
                 let (old, new) = (open((from, one)), open((to, one)));
@@ -643,11 +643,9 @@ impl Merge<'_> {
             {
                 continue;
             }
-            match look(aside) {
-                Ok(back) if is_moved(&back, looked) => {}
-                Ok(back) => ours &= moved_to(aside, standing, &back, self.calls).is_ok(),
-                Err(_) => ours = false,
-            }
+            ours &= look(aside).is_ok_and(|back| {
+                is_moved(&back, looked) || moved_to(aside, standing, &back, self.calls).is_ok()
+            });
         }
         ours
     }
@@ -658,11 +656,7 @@ impl Merge<'_> {
     /// keeps its own.
     fn tightened(&self, to: &OwnedFd, moved: &[Moved], shut: &Shut) -> Flushed {
         let mut way = Ok(());
-        for (path, settled) in shut.iter().rev() {
-            let bits = self.plan.directories.get(path);
-            let Some(bits) = bits.and_then(|restored| restored.mode) else {
-                continue;
-            };
+        for (path, (bits, settled)) in shut.iter().rev() {
             if moved.iter().any(|(whole, _)| lies_in(path, whole)) {
                 let tightened = reached(to, path)
                     .and_then(|(above, name)| open((&above, name)))
@@ -670,7 +664,7 @@ impl Merge<'_> {
                         if !same(&fstat(&here)?, settled) {
                             return Err(Errno::STALE);
                         }
-                        (self.calls.fchmod)(&here, mode(bits))?;
+                        (self.calls.fchmod)(&here, mode(*bits))?;
                         (self.calls.fsync)(&here)
                     });
                 way = way.and(tightened);

@@ -217,6 +217,23 @@ fn a_file_and_a_directory_have_the_time_the_archive_says_where_that_is_asked_for
     }
 }
 
+// Windows takes no directory away that holds a file that is open.
+#[cfg(unix)]
+#[test]
+fn a_hidden_directory_that_is_gone_as_times_are_given_leaves_nothing() {
+    let time = Time::new(1_000_000_000, 0).unwrap();
+    let packed = archive(&[file("a", b"a").modified_at(time)]);
+    let dir = scratch("unpack-untouched");
+    let files = Directory::new(dir.path());
+    let mut unpacking = files.unpacking(Place::Root, Unpack::new().times(true));
+    unpacking.push(&packed).unwrap();
+    let hidden = names(dir.path());
+    assert_eq!(hidden.len(), 1);
+    std::fs::remove_dir_all(dir.path().join(&hidden[0])).unwrap();
+    assert_eq!(unpacking.finish().unwrap_err().kind(), "files");
+    assert_eq!(names(dir.path()), Vec::<String>::new());
+}
+
 #[test]
 fn what_a_process_that_died_was_unpacking_is_swept_once_all_of_it_is_old() {
     let dir = scratch("unpack-swept");

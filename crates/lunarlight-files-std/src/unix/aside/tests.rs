@@ -9,7 +9,7 @@ use rustix::fd::OwnedFd;
 use rustix::fs::{Gid, Mode, Uid, fstat};
 use rustix::io::Errno;
 
-use super::{Calls, Hidden, SYSTEM, hand, lies_in, take_old, take_old_through};
+use super::{Calls, Hidden, SYSTEM, hand, lies_in, still, take_old, take_old_through};
 use crate::Directory;
 use crate::aside::{Misplaced, Plan, Restored};
 use crate::tests::{below, names, scratch};
@@ -498,4 +498,144 @@ fn nobody_but_root_gives_anything_away() {
 fn a_path_lies_in_a_directory_by_whole_names() {
     assert!(lies_in(b"a/b", b"a") && lies_in(b"a", b"a"));
     assert!(!lies_in(b"ab", b"a") && !lies_in(b"a", b"a/b"));
+}
+
+#[test]
+fn what_was_taken_away_since_its_name_was_read_is_nothing_and_no_other_refusal_is() {
+    assert_eq!(still(Ok(1)), Ok(Some(1)));
+    assert_eq!(still(Err::<u32, _>(Errno::NOENT)), Ok(None));
+    assert_eq!(still(Err::<u32, _>(Errno::ACCESS)), Err(Errno::ACCESS));
+}
+
+#[test]
+fn a_hidden_name_that_is_taken_is_told_from_one_that_is_refused() {
+    let dir = scratch("aside-made");
+    let files = Directory::new(dir.path());
+    let made = |error: Errno| {
+        let calls = Calls {
+            make: &move |_, _, _| Err(error),
+            ..SYSTEM
+        };
+        let made = Hidden::make_through(&files, Place::Root, Kept::SHARED, &calls);
+        made.map(|made| made.is_some())
+    };
+    assert_eq!(made(Errno::EXIST), Ok(false));
+    let refused = made(Errno::ACCESS).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Refused);
+}
+
+/// The system lets a program give what is its own to itself, whoever it is.
+#[test]
+fn a_file_is_given_by_its_handle() {
+    let dir = scratch("aside-given");
+    let here = OwnedFd::from(std::fs::File::open(dir.path()).unwrap());
+    let was = fstat(&here).unwrap();
+    let (user, group) = (Uid::from_raw(was.st_uid), Gid::from_raw(was.st_gid));
+    assert_eq!((SYSTEM.fchown)(&here, user, group), Ok(()));
+    let now = fstat(&here).unwrap();
+    assert_eq!((now.st_uid, now.st_gid), (was.st_uid, was.st_gid));
+}
+
+#[test]
+fn a_directory_no_archive_names_is_made_only_where_the_caller_says_so() {
+    let dir = scratch("aside-named");
+    let root = dir.path();
+    std::fs::create_dir(root.join("to")).unwrap();
+    let naming = |named: &[&[u8]]| {
+        let named = named
+            .iter()
+            .map(|path| (path.to_vec(), Restored::default()));
+        Plan {
+            makes: false,
+            directories: named.collect(),
+            ..plan()
+        }
+    };
+    for (named, at) in [
+        (&[][..], &["d"][..]),
+        (&[b"d".as_slice()][..], &["in", "d"][..]),
+    ] {
+        let refused = through(root, &naming(named), &SYSTEM).unwrap_err();
+        assert_eq!(refused.at, at);
+        assert_eq!(refused.why.unwrap().0, FilesErrorKind::Absent);
+        assert_eq!(names(&root.join("to")), Vec::<String>::new());
+    }
+    assert_eq!(through(root, &naming(&[b"d", b"d/in"]), &SYSTEM), Ok(None));
+    assert_eq!(names(&root.join("to/d")), ["in", "y"]);
+}
+
+/// A name that is no text is given aside, where a file the archive names so
+/// stands in its way, or the system refuses it.
+#[test]
+fn a_name_given_aside_is_taken_or_refused_as_any_other() {
+    for (refuses, kind) in [(false, None), (true, Some(FilesErrorKind::Refused))] {
+        let dir = scratch(&format!("aside-given-{refuses}"));
+        let root = dir.path();
+        std::fs::create_dir(root.join("to")).unwrap();
+        let given = Plan {
+            names: BTreeMap::from([((Vec::new(), "z".to_owned()), b"a".to_vec())]),
+            ..plan()
+        };
+        let place = |from: &OwnedFd, name: &OsStr, to: &OwnedFd, new: &OsStr| {
+            if refuses {
+                return Err(Errno::IO);
+            }
+            (SYSTEM.place)(from, name, to, new)
+        };
+        let calls = Calls {
+            place: &place,
+            ..SYSTEM
+        };
+        let refused = through(root, &given, &calls).unwrap_err();
+        assert_eq!(refused.at, ["a"]);
+        assert_eq!(refused.why.map(|why| why.0), kind);
+        assert_eq!(names(&root.join("to")), Vec::<String>::new());
+    }
+}
+
+/// A file named by a link has both names until the old one is taken away, and
+/// where that is refused it is left with neither at its place.
+#[test]
+fn a_file_whose_old_name_cannot_be_taken_away_is_not_at_its_place() {
+    let dir = scratch("aside-both");
+    let root = dir.path();
+    std::fs::create_dir(root.join("to")).unwrap();
+    let link = |from: &OwnedFd, name: &OsStr, to: &OwnedFd, new: &OsStr| {
+        (SYSTEM.link)(from, name, to, new)?;
+        rustix::fs::unlinkat(from, name, rustix::fs::AtFlags::empty())
+    };
+    let calls = Calls {
+        link: &link,
+        ..UNPLACED
+    };
+    let refused = through(root, &plan(), &calls).unwrap_err();
+    assert_eq!(refused.at, ["a"]);
+    assert_eq!(refused.why.unwrap().0, FilesErrorKind::Absent);
+    assert_eq!(names(&root.join("to")), Vec::<String>::new());
+}
+
+/// Somebody puts a file at a name once it was looked at, and takes the
+/// directory away that others were moved into: theirs is refused and left, and
+/// what cannot be reached is not moved back.
+#[test]
+fn what_is_put_or_taken_away_since_it_was_looked_at_is_left() {
+    let dir = scratch("aside-late");
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("to/d")).unwrap();
+    let place = |from: &OwnedFd, name: &OsStr, to: &OwnedFd, new: &OsStr| {
+        if name == "z" {
+            std::fs::write(root.join("to/z"), "theirs").unwrap();
+            std::fs::rename(root.join("to/d"), root.join("away")).unwrap();
+        }
+        (SYSTEM.place)(from, name, to, new)
+    };
+    let calls = Calls {
+        place: &place,
+        ..SYSTEM
+    };
+    let refused = through(root, &plan(), &calls).unwrap_err();
+    assert_eq!((refused.at, refused.why), (vec!["z".to_owned()], None));
+    assert_eq!(names(&root.join("to")), ["z"]);
+    assert_eq!(read(root, "to/z"), "theirs");
+    assert_eq!(names(&root.join("away")), ["in", "y"]);
 }

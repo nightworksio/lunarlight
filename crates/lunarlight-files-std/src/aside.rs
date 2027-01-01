@@ -173,6 +173,28 @@ fn stand_in(segment: &[u8]) -> String {
     text
 }
 
+/// What `make` makes at the first of its hidden names that is free, for what
+/// goes `into` a place.
+///
+/// # Errors
+///
+/// As `make` refuses, and where each of as many names as are tried is taken.
+fn untaken<T>(
+    into: Place<'_>,
+    mut make: impl FnMut() -> Result<Option<T>, FilesError>,
+) -> Result<T, FilesError> {
+    for _ in 0..=ATTEMPTS {
+        if let Some(made) = make()? {
+            return Ok(made);
+        }
+    }
+    Err(FilesError::at(
+        FilesErrorKind::Refused,
+        into,
+        "every hidden name is taken",
+    ))
+}
+
 /// `number` as a platform counts people and groups. Its largest says that an
 /// owner is left as it is, and is nobody's.
 fn person(number: u64) -> Option<u32> {
@@ -215,20 +237,14 @@ impl Aside {
 
     /// The hidden directory, made where it is not there yet.
     fn hidden(&mut self) -> Result<&platform::aside::Hidden, UnpackError> {
-        for _ in 0..=ATTEMPTS {
-            if self.at.is_some() {
-                break;
-            }
-            let into = Place::from(self.into.as_ref());
-            self.at = platform::aside::Hidden::make(&self.directory, into, self.how.kept)?;
-        }
-        self.at.as_ref().ok_or_else(|| {
-            UnpackError::Files(FilesError::at(
-                FilesErrorKind::Refused,
-                Place::from(self.into.as_ref()),
-                "every hidden name is taken",
-            ))
-        })
+        let (files, kept) = (&self.directory, self.how.kept);
+        let into = Place::from(self.into.as_ref());
+        let make = || platform::aside::Hidden::make(files, into, kept);
+        let at = match self.at.take() {
+            Some(at) => at,
+            None => untaken(into, make)?,
+        };
+        Ok(self.at.insert(at))
     }
 
     /// Where the entry whose path has `left` goes, once the leading segments
@@ -301,7 +317,8 @@ impl Aside {
             self.unpacked.passed_over.push(PassedOver { path, kind });
             return Ok(());
         }
-        if !text && !cfg!(unix) {
+        #[cfg(not(unix))]
+        if !text {
             return Err(UnpackError::NoText { path: shown });
         }
         let way = self.way(&left, &shown)?;
@@ -441,7 +458,18 @@ impl Aside {
                 .map(|((within, name), made)| ((within, made), name))
                 .collect(),
         };
-        match at.put(&plan) {
+        let put = at.put(&plan);
+        self.answered(put, stood)
+    }
+
+    /// What is answered where its hidden directory was `put` so, `stood` steps
+    /// of the way to its place being there before.
+    fn answered(
+        &mut self,
+        put: Result<Option<String>, Misplaced>,
+        stood: usize,
+    ) -> Result<Unpacked, UnpackError> {
+        match put {
             Ok(None) => Ok(std::mem::take(&mut self.unpacked)),
             Ok(Some(detail)) => Err(UnpackError::Files(FilesError::at(
                 FilesErrorKind::Unflushed,

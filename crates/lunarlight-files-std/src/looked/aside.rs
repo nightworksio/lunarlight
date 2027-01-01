@@ -156,18 +156,23 @@ pub(crate) fn take_old(
     }
 }
 
+/// What was `asked` of something whose name was read: nothing where that was
+/// taken away since.
+fn still<T>(asked: std::io::Result<T>) -> std::io::Result<Option<T>> {
+    match asked {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        asked => asked.map(Some),
+    }
+}
+
 /// When the newest of what stands at `at` and all it holds was last changed.
 fn newest(at: &Path) -> std::io::Result<SystemTime> {
     let looked = std::fs::symlink_metadata(at)?;
     let mut newest_yet = looked.modified()?;
     if looked.is_dir() {
         for name in names(at)? {
-            match newest(&at.join(name)) {
-                Ok(inner) => newest_yet = newest_yet.max(inner),
-                // Taken away since its name was read.
-                Err(error) if error.kind() == ErrorKind::NotFound => {}
-                Err(error) => return Err(error),
-            }
+            let inner = still(newest(&at.join(name)))?;
+            newest_yet = newest_yet.max(inner.unwrap_or(newest_yet));
         }
     }
     Ok(newest_yet)
@@ -232,10 +237,8 @@ fn held(at: &Path) -> std::io::Result<File> {
 
 /// Whether `error` says that something stands at a name.
 fn is_taken(error: &Error) -> bool {
-    matches!(
-        error.kind(),
-        ErrorKind::AlreadyExists | ErrorKind::DirectoryNotEmpty
-    )
+    let kind = error.kind();
+    kind == ErrorKind::AlreadyExists || kind == ErrorKind::DirectoryNotEmpty
 }
 
 /// Gives `what` stands at `from` the name `to` and that name alone, where
@@ -277,21 +280,19 @@ impl Merge<'_> {
         for name in names(from).map_err(|error| broke(&error))? {
             let (old, new) = (from.join(&name), to.join(&name));
             let inner = joined(path, name.as_bytes());
-            let standing = match (self.calls.look)(&new) {
-                Ok(standing) => standing,
-                Err(error) if error.kind() == ErrorKind::NotFound => {
-                    self.named(&old, &inner)
-                        .map_err(|misplaced| misplaced.under(name))?;
-                    continue;
-                }
-                Err(error) => return Err(broke(&error).under(name)),
-            };
-            let way = match (old.is_dir(), standing.is_dir()) {
-                (true, true) => self.checked(&old, &new, &inner),
-                (true, false) => Err(no_directory()),
+            let standing = still((self.calls.look)(&new));
+            let way = match (
+                old.is_dir(),
+                standing.map_err(|error| broke(&error).under(&name))?,
+            ) {
+                (_, None) => self.named(&old, &inner),
+                (true, Some(standing)) if standing.is_dir() => self.checked(&old, &new, &inner),
+                (true, Some(_)) => Err(no_directory()),
                 (false, _) if !self.plan.replaces => Err(Misplaced::taken()),
-                (false, true) => Err(broke(&ErrorKind::IsADirectory.into())),
-                (false, false) => Ok(()),
+                (false, Some(standing)) if standing.is_dir() => {
+                    Err(broke(&ErrorKind::IsADirectory.into()))
+                }
+                (false, Some(_)) => Ok(()),
             };
             way.map_err(|misplaced| misplaced.under(name))?;
         }

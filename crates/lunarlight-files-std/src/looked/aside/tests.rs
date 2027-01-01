@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_files::{FilesErrorKind, Kept, Place};
 
-use super::{Calls, Hidden, SYSTEM, newest, take_old};
+use super::{Calls, Hidden, SYSTEM, newest, still, take_old};
 use crate::Directory;
 use crate::aside::{Misplaced, Plan, Restored};
 use crate::tests::{below, link_directory, names, scratch};
@@ -203,4 +203,113 @@ fn a_tree_is_taken_away_with_all_it_holds_once_it_is_old_and_nothing_it_points_a
     filled(&files).take_away();
     assert_eq!(names(&root.join("to")), Vec::<String>::new());
     assert_eq!(read(root, "elsewhere/kept"), "kept");
+}
+
+#[test]
+fn what_was_taken_away_since_its_name_was_read_is_nothing_and_no_other_refusal_is() {
+    assert_eq!(still(Ok(1)).unwrap(), Some(1));
+    let refused = |kind: ErrorKind| still(Err::<u32, _>(kind.into()));
+    assert_eq!(refused(ErrorKind::NotFound).unwrap(), None);
+    let denied = refused(ErrorKind::PermissionDenied).unwrap_err();
+    assert_eq!(denied.kind(), ErrorKind::PermissionDenied);
+}
+
+#[test]
+fn a_directory_no_archive_names_is_made_only_where_the_caller_says_so() {
+    let dir = scratch("looked-aside-named");
+    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    std::fs::create_dir(root.join("to")).unwrap();
+    let naming = |named: &[&[u8]]| {
+        let restored = Restored {
+            #[cfg(unix)]
+            mode: None,
+            #[cfg(unix)]
+            owner: None,
+            modified: None,
+        };
+        let named = named.iter().map(|path| (path.to_vec(), restored));
+        Plan {
+            makes: false,
+            directories: named.collect(),
+            ..plan(false)
+        }
+    };
+    for (named, at) in [
+        (&[][..], &["d"][..]),
+        (&[b"d".as_slice()][..], &["in", "d"][..]),
+    ] {
+        let refused = through(&files, &naming(named), &SYSTEM).unwrap_err();
+        assert_eq!(refused.at, at);
+        assert_eq!(refused.why.unwrap().0, FilesErrorKind::Absent);
+        assert_eq!(names(&root.join("to")), Vec::<String>::new());
+    }
+    let all = naming(&[b"d", b"d/in"]);
+    assert_eq!(through(&files, &all, &SYSTEM), Ok(()));
+    assert_eq!(names(&root.join("to/d")), ["in", "y"]);
+}
+
+#[test]
+fn what_cannot_be_looked_at_is_refused_before_anything_is_moved() {
+    let dir = scratch("looked-aside-unlooked");
+    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    std::fs::create_dir(root.join("to")).unwrap();
+    let look = |at: &Path| {
+        if at.ends_with("to/z") {
+            return Err(ErrorKind::PermissionDenied.into());
+        }
+        (SYSTEM.look)(at)
+    };
+    let calls = Calls {
+        look: &look,
+        ..SYSTEM
+    };
+    let refused = through(&files, &plan(false), &calls).unwrap_err();
+    assert_eq!(refused.at, ["z"]);
+    assert_eq!(refused.why.unwrap().0, FilesErrorKind::Refused);
+    assert_eq!(names(&root.join("to")), Vec::<String>::new());
+}
+
+/// A file put at a directory's name once that was looked at is somebody
+/// else's, and refused as it would have been before.
+#[test]
+fn a_file_put_where_a_directory_goes_since_it_was_looked_at_is_refused() {
+    let dir = scratch("looked-aside-late");
+    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    std::fs::create_dir(root.join("to")).unwrap();
+    let make = |at: &Path| {
+        if at.ends_with("to/d") {
+            std::fs::write(at, "theirs").unwrap();
+        }
+        (SYSTEM.make)(at)
+    };
+    let calls = Calls {
+        make: &make,
+        ..SYSTEM
+    };
+    let refused = through(&files, &plan(false), &calls).unwrap_err();
+    assert_eq!(refused.at, ["d"]);
+    assert_eq!(refused.why.unwrap().0, FilesErrorKind::Escaped);
+    assert_eq!(names(&root.join("to")), ["d"]);
+    assert_eq!(read(root, "to/d"), "theirs");
+}
+
+/// A file named by a link has both names until the old one is taken away, and
+/// where that is refused it is left with neither at its place.
+#[test]
+fn a_file_whose_old_name_cannot_be_taken_away_is_not_at_its_place() {
+    let dir = scratch("looked-aside-both");
+    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    std::fs::create_dir(root.join("to")).unwrap();
+    let link = |from: &Path, to: &Path| {
+        (SYSTEM.link)(from, to)?;
+        std::fs::remove_file(from)
+    };
+    let calls = Calls {
+        link: &link,
+        ..SYSTEM
+    };
+    let refused = through(&files, &plan(false), &calls).unwrap_err();
+    assert_eq!(refused.at, ["a"]);
+    assert_eq!(refused.why.unwrap().0, FilesErrorKind::Absent);
+    assert_eq!(names(&root.join("to")), Vec::<String>::new());
 }

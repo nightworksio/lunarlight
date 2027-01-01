@@ -117,6 +117,15 @@ impl Staged for StagedFile {
     }
 }
 
+/// Whether a file was `removed`. One that a power cut brings back is there for
+/// the next sweep, so whether the removal reached the disk is nobody's concern.
+fn flushed_or_not(removed: Result<bool, FilesError>) -> Result<bool, FilesError> {
+    match removed {
+        Err(error) if error.reason() == FilesErrorKind::Unflushed => Ok(true),
+        removed => removed,
+    }
+}
+
 impl Directory {
     /// Whether a sweep takes away a file called `name`, once it is old.
     fn sweeps(&self, name: &str) -> bool {
@@ -160,14 +169,9 @@ impl Directory {
         Ok(left)
     }
 
-    /// Takes away the file at `path`, and answers whether one was there. One
-    /// that a power cut brings back is there for the next sweep, so whether the
-    /// removal reached the disk is nobody's concern.
+    /// Takes away the file at `path`, and answers whether one was there.
     fn swept(&self, path: &Below) -> Result<bool, FilesError> {
-        match self.remove_blocking(path) {
-            Err(error) if error.reason() == FilesErrorKind::Unflushed => Ok(true),
-            answer => answer,
-        }
+        flushed_or_not(self.remove_blocking(path))
     }
 
     /// What [`StagedFiles::stage`] does, on this thread.

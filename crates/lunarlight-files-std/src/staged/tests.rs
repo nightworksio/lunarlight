@@ -138,6 +138,45 @@ fn a_sweep_leaves_what_another_writer_left_unless_it_is_asked_for_every_one() {
 }
 
 #[test]
+fn a_file_swept_and_not_flushed_was_swept_and_one_that_is_refused_was_not() {
+    let refused = |reason| Err(FilesError::new(reason, &below("a"), "an I/O error"));
+    assert_eq!(flushed_or_not(Ok(true)), Ok(true));
+    assert_eq!(flushed_or_not(Ok(false)), Ok(false));
+    assert_eq!(flushed_or_not(refused(FilesErrorKind::Unflushed)), Ok(true));
+    let other = refused(FilesErrorKind::Refused);
+    assert_eq!(flushed_or_not(other.clone()), other);
+}
+
+/// A name no path may have is passed over, with all a directory of it holds.
+#[cfg(unix)]
+#[test]
+fn a_name_that_no_path_reaches_is_not_gone_into() {
+    let made = scratch("swept-unnamed");
+    let files = Directory::new(made.path()).sweeping_every_writer();
+    let unnamed = made.path().join("a\\b");
+    fs::create_dir(&unnamed).unwrap();
+    for at in [&unnamed, made.path()] {
+        fs::write(at.join(".a._.1.2.writing"), b"half").unwrap();
+    }
+    let later = SystemTime::now() + Duration::from_hours(1);
+    assert_eq!(files.sweep_blocking(later, 9), Ok(1));
+    assert_eq!(names(&unnamed), [".a._.1.2.writing"]);
+}
+
+#[test]
+fn a_tree_deeper_than_any_a_program_keeps_is_refused_and_not_gone_through() {
+    let made = scratch("swept-deep");
+    let files = Directory::new(made.path()).sweeping_every_writer();
+    let later = SystemTime::now() + Duration::from_hours(1);
+    let deep = |levels: usize| made.path().join(vec!["d"; levels].join("/"));
+    fs::create_dir_all(deep(DEPTH)).unwrap();
+    assert_eq!(files.sweep_blocking(later, 9), Ok(0));
+    fs::create_dir(deep(DEPTH + 1)).unwrap();
+    let refused = files.sweep_blocking(later, 9).unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::TooDeep);
+}
+
+#[test]
 fn a_file_written_at_the_very_moment_a_sweep_begins_from_is_kept() {
     let made = scratch("swept-at");
     let files = Directory::new(made.path()).sweeping_every_writer();

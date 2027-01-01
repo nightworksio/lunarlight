@@ -217,6 +217,41 @@ fn a_name_that_is_no_text_is_held_to_every_rule_of_a_name() {
     assert_eq!(names(dir.path()), Vec::<String>::new());
 }
 
+/// Whoever is no root gives nothing away, and an owner no platform has is
+/// refused whoever unpacks it.
+#[test]
+fn an_owner_an_archive_names_is_held_to_be_one_there_can_be() {
+    let dir = scratch("unpack-owned");
+    let files = Directory::new(dir.path());
+    let of = |user, group| archive(&[file("x", b"x").owned_by(Owner { user, group })]);
+    let (nobody, past) = (u64::from(u32::MAX), 1 << 32);
+    let how = Unpack::new().owners(true);
+    for (user, group) in [(nobody, 0), (0, nobody), (past, 0), (0, past)] {
+        let refused = files
+            .unpack(&of(user, group), Place::Root, how)
+            .unwrap_err();
+        let said = refused.to_string();
+        assert!(
+            said.contains("its owner is none this platform has"),
+            "{said}"
+        );
+        assert_eq!(names(dir.path()), Vec::<String>::new());
+    }
+    // One who asks for no owners is told of none.
+    let unpacked = files.unpack(&of(past, past), Place::Root, Unpack::new());
+    assert_eq!(unpacked.unwrap().files(), [below("x")]);
+    // One's own is given to oneself, by root, and by nobody else to anybody.
+    let (user, group) = (rustix::process::geteuid(), rustix::process::getegid());
+    let own = of(user.as_raw().into(), group.as_raw().into());
+    let into = below("own");
+    files.unpack(&own, Place::Below(&into), how).unwrap();
+    let given = std::fs::metadata(dir.path().join("own/x")).unwrap();
+    assert_eq!(
+        (given.uid(), text(&dir.path().join("own/x"))),
+        (user.as_raw(), "x".to_owned())
+    );
+}
+
 /// Run by root alone, by `.github/scripts/files-root.sh`: nobody else
 /// gives a file away, and a test that passes for them proves nothing.
 #[test]
