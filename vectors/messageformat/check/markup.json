@@ -16,6 +16,10 @@
         "Ann <a.b@notes.example",
         "<a href={$url}>x</a>",
         "<my-tag {$x}/> </b",
+        "<x_y>a</x_y>",
+        "<x_y>a</x_z>",
+        "<svg:a.b>x</svg:a>",
+        "<b~>x <i|j>",
         "{{<b>{#i}</b>}}",
         ".input {$n :string} .match $n a {{<b>}} * {{</b>}}"
       ]
@@ -28,7 +32,11 @@
         "<a href={$url}>x</a>": [],
         "<b>x": [["unpaired_markup", "b", 0, 4]],
         "<b>x</b><br><img src=a/>": [],
+        "<b~>x <i|j>": [],
         "<my-tag {$x}/> </b": [],
+        "<svg:a.b>x</svg:a>": [["unpaired_markup", "svg:a", 0, 18], ["unpaired_markup", "svg:a.b", 0, 18]],
+        "<x_y>a</x_y>": [],
+        "<x_y>a</x_z>": [["unpaired_markup", "x_z", 0, 12], ["unpaired_markup", "x_y", 0, 12]],
         "Ann <a.b@notes.example": [],
         "Ann <ann@notes.example>": [],
         "a < b > c <3 </>": [],
