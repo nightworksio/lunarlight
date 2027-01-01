@@ -194,6 +194,10 @@ them:
   action it carries (`Pressing`, `Target::pressed_answer`,
   `Inbox::read_press`). A `Syncing` says since when it syncs, how
   long it waits and how many of a room's messages it asks for.
+- Each event a homeserver sends is read by itself, so that no member of
+  one room stops the commands of all: one that cannot be read is
+  `Interaction::Unreadable`, and passed over in a page of history, which
+  counts them (`Page::unreadable`).
 - An `Error` keeps the vendor's own words for why
   (`Error::message`) and the scopes Slack says a token lacks
   (`Error::needed`), and one for a post too narrow says how long

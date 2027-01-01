@@ -95,6 +95,26 @@ pub(crate) fn no_lists(element: &Json) -> [Json; 5] {
     ]
 }
 
+/// Items of a list, each closed by its own bracket, that no reader takes for
+/// an object of JSON: a member named twice, half of a character, a value
+/// left out, and a list.
+pub(crate) const UNREADABLE: [&str; 4] = [
+    r#"{"type":"m.room.message","type":"m.room.message"}"#,
+    r#"{"type":"\ud800"}"#,
+    r#"{"type":}"#,
+    "[1]",
+];
+
+/// A Matrix event whose content nests `deep` lists, as any member of a room
+/// may send one, as it is written.
+pub(crate) fn nested(deep: usize) -> String {
+    format!(
+        r#"{{"type":"m.room.message","content":{}{}}}"#,
+        "[".repeat(deep),
+        "]".repeat(deep)
+    )
+}
+
 /// The bodies of `requests`, as each is sent.
 pub(crate) fn bodies(requests: &[Request]) -> Vec<Json> {
     requests

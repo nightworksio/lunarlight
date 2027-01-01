@@ -26,6 +26,9 @@
 //! "kind": "completing", "name", "focused", "typed", "place", "user",
 //! "reply", "workspace", "parent", "roles" }`.
 //!
+//! An event of a Matrix transaction or a sync that cannot be read is
+//! `{ "kind": "unreadable" }`, in its place among the others.
+//!
 //! The calls answered here:
 //!
 //! - `callback`: `input` is a delivery, as `interaction/` has it, with
@@ -292,6 +295,7 @@ fn said(read: &Interaction) -> Json {
     match read {
         Interaction::Ping => json!({ "kind": "ping" }),
         Interaction::Other => json!({ "kind": "other" }),
+        Interaction::Unreadable => json!({ "kind": "unreadable" }),
         Interaction::Command(command) => json!({
             "kind": "command",
             "name": command.name(),

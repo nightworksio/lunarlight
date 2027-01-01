@@ -268,6 +268,9 @@ others are in [L2 engines](l2.md).
   newest edit and its thread's latest event beside it. It names the next
   page for as long as the homeserver names an end, a page of no events
   among them, and none where it ends at the token it starts at.
+- Each event of a Matrix page and each notice of a Gotify one is read by
+  itself as well, as a page asked for again is the same page. One that
+  cannot be read is passed over, and `Page::unreadable` counts them.
 - A Discord webhook reads no history and marks nothing, unless it is
   asked to mark its links: a bot that reads the channel then finds the
   webhook's posts under the webhook's own id, by the marker on each link.
@@ -376,6 +379,15 @@ others are in [L2 engines](l2.md).
   says since when, how long it waits, 30 seconds at most, and how many of
   a room's messages it asks for: 20, or 1 to 100 as the caller sets. The
   bytes read of an answer grow with what is asked past 20.
+- Matrix bounds the bytes of an event and not its depth, and a transaction
+  or a sync that is refused comes again as it was. So each event is read by
+  itself, and one that cannot be read, nested too deep or with a member
+  named twice, is `Interaction::Unreadable` in its place: the transaction is
+  taken and the sync goes on.
+- A caller counts and logs such an event with nothing of what it held. What
+  lies beside the events, such as what is sent to the bot's device, is not
+  read at all. The body itself is held to its bytes, and to naming each
+  member once, as any delivery is.
 - A Matrix bot may sync every room it is joined to, and each command
   says the room it was given in. Its first sync asks for no message. Its
   inbox knows its user by id, or by the localpart an application service

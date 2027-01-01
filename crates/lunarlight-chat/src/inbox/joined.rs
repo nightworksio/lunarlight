@@ -16,12 +16,13 @@
 use lunarlight_http::Request;
 use lunarlight_json::Node;
 
-use super::matrix::{Own, command};
-use super::sync::{Synced, Syncing, sync_url, timeline_events};
+use super::matrix::{Own, apart, said};
+use super::sync::{Synced, Syncing, sync_url, timeline, timeline_events};
 use super::{Inbox, Interaction, Taking, document, user_id};
 use crate::answer::MOST_ID_BYTES;
 use crate::error::{Error, Kind};
 use crate::history::{Account, Cursor, at, text_at};
+use crate::sifted::Step;
 use crate::target::{Target, room_id};
 use crate::vendor::Vendor;
 
@@ -112,7 +113,8 @@ impl Inbox {
     /// [`read_sync`](Self::read_sync) reads one room's, with the room as
     /// its [`place`](super::Command::place), room by room in the order
     /// the answer names them; and where the next sync begins. The answer
-    /// to the first sync gives no command.
+    /// to the first sync gives no command, and an event that cannot be read
+    /// is [`Interaction::Unreadable`], as it is there.
     ///
     /// A room whose name is not a room's id gives none.
     ///
@@ -126,7 +128,9 @@ impl Inbox {
             return Err(Error::of(Kind::Unsupported, self.vendor()));
         };
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
-        let read = document(body, asked.most_bytes(MOST_JOINED_BYTES)).ok_or_else(unread)?;
+        let most = asked.most_bytes(MOST_JOINED_BYTES);
+        let sifted = apart(body, most, &timeline(Step::Each)).ok_or_else(unread)?;
+        let read = document(&sifted, most).ok_or_else(unread)?;
         let answer = read.root();
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
@@ -140,7 +144,7 @@ impl Inbox {
                 interactions.extend(
                     given
                         .iter()
-                        .filter_map(|event| command(prefix, own, name, event)),
+                        .filter_map(|event| said(prefix, own, Some(name), event)),
                 );
             }
         }

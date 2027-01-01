@@ -6,10 +6,14 @@
 use jiff::Timestamp;
 use lunarlight_json::{Node, Value};
 
-use super::{Command, Context, Interaction, MOST_DELIVERY_BYTES, Reply, To, document, user_id};
+use super::{
+    Command, Context, Interaction, MOST_DELIVERY_BYTES, MOST_DELIVERY_DEPTH, Reply, To, document,
+    user_id,
+};
 use crate::answer::shaped;
 use crate::history::{at, list_at, text_at};
 use crate::request::MATRIX_MESSAGE;
+use crate::sifted::{Step, sifted};
 use crate::target::room_id;
 use crate::vendor::Vendor;
 use crate::write::{MATRIX_REPLACE, MATRIX_THREAD};
@@ -52,29 +56,51 @@ impl Own {
 /// The commands of the transaction `body`: each text message that starts
 /// with the word `prefix`, sent by anyone but `own`, in the order they were
 /// sent. An edit is passed over, so a command is not given again by
-/// correcting a typo in it. None where it is no transaction.
+/// correcting a typo in it. An event that cannot be read is
+/// [`Interaction::Unreadable`] in its place. None where it is no transaction.
 pub(super) fn read(prefix: &str, own: &Own, body: &[u8]) -> Option<Vec<Interaction>> {
-    let read = document(body, MOST_DELIVERY_BYTES)?;
+    let sifted = apart(body, MOST_DELIVERY_BYTES, &[Step::Named("events")])?;
+    let read = document(&sifted, MOST_DELIVERY_BYTES)?;
     let events: Vec<Node<'_>> = list_at(&read.root(), "events")?.collect();
     Some(
         events
             .iter()
-            .filter_map(|event| {
-                let room = text_at(event, "room_id")?;
-                command(prefix, own, room, event)
-            })
+            .filter_map(|event| said(prefix, own, None, event))
             .collect(),
     )
 }
 
-/// The command the event `event` in the room `room` gives, where it is
-/// one.
-pub(super) fn command(
+/// `body`, of at most `most` bytes, each event of the lists `way` leads to
+/// read apart from the others, as [`sifted`] writes it, and nothing beside
+/// them. A homeserver bounds the bytes of an event and not its depth, and
+/// sends a transaction it has no answer to again, so one that nests deep
+/// takes itself alone out of what is read. None where the body is longer, or
+/// is not JSON around its events.
+pub(super) fn apart(body: &[u8], most: usize, way: &[Step<'_>]) -> Option<Vec<u8>> {
+    (body.len() <= most)
+        .then(|| sifted(body, MOST_DELIVERY_DEPTH, way, &[]))
+        .flatten()
+}
+
+/// What `event`, of the list [`apart`] read, says: the command it gives in
+/// the room `room`, or in the one it names where the list is of many, and
+/// [`Interaction::Unreadable`] where it was not read.
+pub(super) fn said(
     prefix: &str,
     own: &Own,
-    room: &str,
+    room: Option<&str>,
     event: &Node<'_>,
 ) -> Option<Interaction> {
+    if !matches!(event.value(), Value::Object(_)) {
+        return Some(Interaction::Unreadable);
+    }
+    let room = room.or_else(|| text_at(event, "room_id"))?;
+    command(prefix, own, room, event)
+}
+
+/// The command the event `event` in the room `room` gives, where it is
+/// one.
+fn command(prefix: &str, own: &Own, room: &str, event: &Node<'_>) -> Option<Interaction> {
     if text_at(event, "type") != Some(MATRIX_MESSAGE) {
         return None;
     }

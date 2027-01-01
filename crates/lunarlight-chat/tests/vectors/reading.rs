@@ -148,12 +148,16 @@ pub(crate) fn history(input: Json) -> Result<Json, Error> {
 }
 
 /// A page as a case expects it: `{ "found", "next" }`, and `truncated`
-/// where the vendor held older messages back.
+/// where the vendor held older messages back, and `unreadable`, how many of
+/// its messages could not be read, where any could not.
 fn paged(page: &Page) -> Json {
     let found: Vec<Json> = page.found().iter().map(found).collect();
     let mut shown = json!({ "found": found, "next": page.next().map(Cursor::as_str) });
     if page.truncated() {
         shown["truncated"] = json!(true);
+    }
+    if page.unreadable() > 0 {
+        shown["unreadable"] = json!(page.unreadable());
     }
     shown
 }

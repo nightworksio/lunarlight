@@ -71,7 +71,8 @@
 //!   "status", "headers", "body" }`, its answer, and `expect` `{ "ok": {
 //!   "found", "next" } }`, each message found as `{ "id", "permalink",
 //!   "marker", "pinned", "replies_to" }`, each `null` where there is none,
-//!   with `truncated` where the vendor held older messages back, and
+//!   with `truncated` where the vendor held older messages back,
+//!   `unreadable` where messages could not be read, how many, and
 //!   `route`, `crossposted`, `system` and `thread` as
 //!   `vectors/reading.rs` says.
 //! - `pins/<vendor>/…`: `input` is `{ "target" }` and `expect` the request

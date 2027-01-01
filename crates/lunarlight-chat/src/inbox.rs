@@ -347,6 +347,13 @@ pub enum Interaction {
     /// another app's interaction, a Teams activity that is not a message
     /// to the bot.
     Other,
+    /// An event of a Matrix transaction or a sync that cannot be read,
+    /// where it stands among the others: nested deeper than is read, with a
+    /// member named twice, or no object in JSON. It is passed over, and the
+    /// rest is read, as whoever is in one room may send it and it would
+    /// else stop every command in all of them. It says nothing of what the
+    /// event held, so a caller may count and log it as it is.
+    Unreadable,
 }
 
 /// How a service sends in, and what is kept of it to read a delivery.
@@ -674,7 +681,8 @@ impl Inbox {
     ///
     /// Discord and Teams send one in each delivery, and Slack one command
     /// or each action of a press; a Matrix transaction carries the commands
-    /// of many events, and none where it carries no command. A Discord
+    /// of many events, and none where it carries no command, each event
+    /// read by itself and [`Interaction::Unreadable`] where it cannot be. A Discord
     /// interaction the bot's own Gateway session received is read by
     /// [`read_dispatch`](Self::read_dispatch), and what a Slack app's own
     /// Socket Mode session received by

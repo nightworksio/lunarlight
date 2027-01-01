@@ -13,6 +13,8 @@
 //! so that one thing told along several routes to one channel is found once
 //! for each.
 
+use std::borrow::Cow;
+
 use jiff::Timestamp;
 use lunarlight_http::{Method, Request, Response, is_segment_value};
 use lunarlight_json::{Limits, Node, Options, Value, parse_unique};
@@ -261,6 +263,7 @@ pub struct Page {
     found: Vec<Found>,
     next: Option<Cursor>,
     truncated: bool,
+    unreadable: usize,
 }
 
 impl Page {
@@ -291,6 +294,7 @@ impl Page {
             found,
             next,
             truncated: false,
+            unreadable: 0,
         }
     }
 }
@@ -445,7 +449,9 @@ impl Target {
     /// few events the page holds; Discord's and Mastodon's next page
     /// begins before the oldest message of a page that is full, and
     /// Gotify's before the notice its page says it ends at. A Matrix
-    /// edit or a redacted event is no message of its own.
+    /// edit or a redacted event is no message of its own. A Matrix event or
+    /// a Gotify notice that cannot be read is passed over, and
+    /// [`unreadable`](Page::unreadable) counts it.
     ///
     /// # Errors
     ///
@@ -461,29 +467,36 @@ impl Target {
             return self.read_topic(account, response);
         }
         let back = self.reading_back(account)?;
-        self.listing(response, |root| match self.vendor {
-            Vendor::Slack => {
-                let found = self.listed(back, account, at(root, "messages")?)?;
-                Some(Page::of(found, slack_next(root)))
-            }
-            Vendor::Matrix => {
-                let found = self.listed(back, account, at(root, "chunk")?)?;
-                Some(Page::of(found, matrix_next(root)))
-            }
-            Vendor::Gotify => {
-                let found = self.listed(back, account, at(root, "messages")?)?;
-                Some(Page::of(found, notices::next(&at(root, "paging")?)))
-            }
-            _ => {
-                let full = if self.vendor == Vendor::Mastodon {
-                    PAGE_STATUSES
-                } else {
-                    PAGE_MESSAGES
-                };
-                let found = self.listed(back, account, *root)?;
-                Some(Page::of(found, oldest(root, full, self.vendor)))
-            }
-        })
+        self.listing_of(
+            response,
+            |body| apart(self.vendor, body),
+            |root| match self.vendor {
+                Vendor::Slack => {
+                    let found = self.listed(back, account, at(root, "messages")?)?;
+                    Some(Page::of(found, slack_next(root)))
+                }
+                Vendor::Matrix => {
+                    let events = at(root, "chunk")?;
+                    let found = self.listed(back, account, events)?;
+                    Some(Page::of(found, matrix_next(root)).passing_over(&events))
+                }
+                Vendor::Gotify => {
+                    let notices = at(root, "messages")?;
+                    let found = self.listed(back, account, notices)?;
+                    let next = notices::next(&at(root, "paging")?);
+                    Some(Page::of(found, next).passing_over(&notices))
+                }
+                _ => {
+                    let full = if self.vendor == Vendor::Mastodon {
+                        PAGE_STATUSES
+                    } else {
+                        PAGE_MESSAGES
+                    };
+                    let found = self.listed(back, account, *root)?;
+                    Some(Page::of(found, oldest(root, full, self.vendor)))
+                }
+            },
+        )
     }
 
     /// Whether the target reads its messages back, for `account`: Slack's
@@ -544,18 +557,30 @@ impl Target {
         response: &Response,
         read: impl FnOnce(&Node<'_>) -> Option<T>,
     ) -> Result<T, Error> {
+        self.listing_of(response, |body| Some(Cow::Borrowed(body)), read)
+    }
+
+    /// The same of what `apart` makes of the answer's body, and as one that
+    /// is not read where it makes nothing of it.
+    fn listing_of<T>(
+        &self,
+        response: &Response,
+        apart: impl FnOnce(&[u8]) -> Option<Cow<'_, [u8]>>,
+        read: impl FnOnce(&Node<'_>) -> Option<T>,
+    ) -> Result<T, Error> {
         let vendor = self.vendor;
         let unread =
             || Error::of(Kind::Refused, vendor).answered(response.status, None, None, None);
         if !response.succeeded() {
             return Err(self.refusal(response).unwrap_or_else(unread));
         }
-        let text = response
+        let body = response
             .body
             .as_deref()
             .filter(|body| body.len() <= MOST_PAGE_BYTES)
-            .and_then(|body| std::str::from_utf8(body).ok())
+            .and_then(apart)
             .ok_or_else(unread)?;
+        let text = std::str::from_utf8(&body).map_err(|_| unread())?;
         // A member named twice is read as the first by some readers and the
         // last by others, so such an answer is not read.
         let document = parse_unique(
@@ -912,10 +937,12 @@ pub(crate) enum Back<'t> {
     Gotify { base: &'t str },
 }
 
+mod apart;
 mod found;
 pub(crate) mod notices;
 mod topic;
 
+use apart::apart;
 pub use notices::PAGE_NOTICES;
 pub use topic::MOST_TOPIC_BYTES;
 

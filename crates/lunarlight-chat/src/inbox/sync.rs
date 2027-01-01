@@ -14,12 +14,13 @@ use std::time::Duration;
 use lunarlight_http::Request;
 use lunarlight_json::{New, Node};
 
-use super::matrix::command;
+use super::matrix::{apart, said};
 use super::{Inbox, Interaction, Taking, document};
 use crate::act::escaped;
 use crate::error::{Error, Kind};
 use crate::history::{Cursor, at, optional_list_at, text_at};
 use crate::request::MATRIX_MESSAGE;
+use crate::sifted::Step;
 use crate::target::{Target, Way, room_id};
 use crate::vendor::Vendor;
 
@@ -166,7 +167,8 @@ pub struct Synced {
 }
 
 impl Synced {
-    /// The commands given, in the order they were given.
+    /// The commands given, in the order they were given, and
+    /// [`Interaction::Unreadable`] for each event among them that cannot be read.
     #[must_use]
     pub fn interactions(&self) -> &[Interaction] {
         &self.interactions
@@ -244,7 +246,9 @@ impl Inbox {
     /// given in it, read as a transaction's are, those that start with the
     /// inbox's prefix, from anyone but its own user, an edit passed over;
     /// and where the next sync begins. The answer to the first sync gives
-    /// no command.
+    /// no command. An event that cannot be read is
+    /// [`Interaction::Unreadable`] in its place, and the next sync begins after
+    /// it as after any other.
     ///
     /// # Errors
     ///
@@ -260,7 +264,9 @@ impl Inbox {
             return Err(Error::of(Kind::BadPlace, Vendor::Matrix));
         }
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
-        let read = document(body, asked.most_bytes(MOST_SYNC_BYTES)).ok_or_else(unread)?;
+        let most = asked.most_bytes(MOST_SYNC_BYTES);
+        let sifted = apart(body, most, &timeline(Step::Named(room))).ok_or_else(unread)?;
+        let read = document(&sifted, most).ok_or_else(unread)?;
         let answer = read.root();
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
@@ -273,7 +279,7 @@ impl Inbox {
         let interactions = match asked.begins() {
             Some(_) => events
                 .iter()
-                .filter_map(|event| command(prefix, own, room, event))
+                .filter_map(|event| said(prefix, own, Some(room), event))
                 .collect(),
             None => Vec::new(),
         };
@@ -282,6 +288,18 @@ impl Inbox {
             next: Cursor::new(next),
         })
     }
+}
+
+/// The way from a sync's answer to the events of the timeline of `room`, a
+/// room joined, or of each.
+pub(super) const fn timeline(room: Step<'_>) -> [Step<'_>; 5] {
+    [
+        Step::Named("rooms"),
+        Step::Named("join"),
+        room,
+        Step::Named("timeline"),
+        Step::Named("events"),
+    ]
 }
 
 /// The events of the timeline of `room`, a room a sync names as joined.
