@@ -176,24 +176,21 @@ fn a_bot_in_no_place_is_moved_signed_anew_and_given_a_room() {
 
 /// What Discord and Slack say a command's answer goes through.
 fn asked(vendor: Vendor) -> Reply {
-    let read = match vendor {
-        Vendor::Discord => {
-            let inbox = crate::Inbox::discord("1").unwrap();
-            let body = r#"{"application_id":"1","type":2,"id":"2","token":"hidden","channel_id":"3","user":{"id":"4"},"data":{"name":"ping"}}"#;
-            let effects = crate::testing::dispatched("INTERACTION_CREATE", body);
-            let [Effect::Dispatch(dispatch)] = &effects[..] else {
-                panic!("{effects:?} is no dispatch");
-            };
-            inbox.read_dispatch(dispatch).unwrap()
-        }
-        _ => {
-            let payload = r#"{"command":"/ping","text":"","channel_id":"C1","user_id":"U1","response_url":"https://hooks.slack.com/commands/hidden"}"#;
-            let effects = crate::testing::enveloped("slash_commands", payload);
-            let [SlackEffect::Envelope(envelope)] = &effects[..] else {
-                panic!("{effects:?} is no envelope");
-            };
-            crate::Inbox::slack().read_envelope(envelope).unwrap()
-        }
+    let read = if vendor == Vendor::Discord {
+        let inbox = crate::Inbox::discord("1").unwrap();
+        let body = r#"{"application_id":"1","type":2,"id":"2","token":"hidden","channel_id":"3","user":{"id":"4"},"data":{"name":"ping"}}"#;
+        let effects = crate::testing::dispatched("INTERACTION_CREATE", body);
+        let [Effect::Dispatch(dispatch)] = &effects[..] else {
+            panic!("{effects:?} is no dispatch");
+        };
+        inbox.read_dispatch(dispatch).unwrap()
+    } else {
+        let payload = r#"{"command":"/ping","text":"","channel_id":"C1","user_id":"U1","response_url":"https://hooks.slack.com/commands/hidden"}"#;
+        let effects = crate::testing::enveloped("slash_commands", payload);
+        let [SlackEffect::Envelope(envelope)] = &effects[..] else {
+            panic!("{effects:?} is no envelope");
+        };
+        crate::Inbox::slack().read_envelope(envelope).unwrap()
     };
     match &read[..] {
         [Interaction::Command(command)] => command.reply().clone(),

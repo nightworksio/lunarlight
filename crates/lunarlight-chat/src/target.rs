@@ -571,10 +571,10 @@ impl Target {
     /// [`matrix`](Self::matrix) refuses one.
     pub fn in_room(self, room: &str) -> Result<Self, Error> {
         let vendor = self.vendor;
-        let (base, token) = match (self.way, vendor) {
-            (Way::Api { base, token, .. }, Vendor::Matrix) => (base, token),
-            (Way::Unplaced { base, token }, Vendor::Matrix) => (base, token),
-            _ => return Err(Error::of(Kind::Unsupported, vendor)),
+        let (Way::Api { base, token, .. } | Way::Unplaced { base, token }, Vendor::Matrix) =
+            (self.way, vendor)
+        else {
+            return Err(Error::of(Kind::Unsupported, vendor));
         };
         let way = Way::Api {
             base,
