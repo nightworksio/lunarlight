@@ -329,7 +329,7 @@ function valuesIn(list: Uint8Array, start: number, takes: (name: string) => bool
         if (equals === -1) {
             return values;
         }
-        const named = nameBefore(list, equals);
+        const named = nameBefore(list, place, equals);
         const name = upper(lossy(list.subarray(...named)));
         const opens = blanksPast(list, equals + 1);
         const quoted = list[opens] === QUOTE;
@@ -355,16 +355,18 @@ function valuesIn(list: Uint8Array, start: number, takes: (name: string) => bool
 }
 
 /**
- * Where the attribute's name right before the `=` at `equals` is, which is nowhere where there is
- * none. What stands before a name, a tag's `:` if nothing else, is in none.
+ * Where the attribute's name right before the `=` at `equals` is, in what stands from `place` on,
+ * which is nowhere where there is none. A tag's own name is before `place`, so it names no value
+ * where a blank and an `=` follow it.
  */
-function nameBefore(list: Uint8Array, equals: number): Range {
-    const ended = blankless(list, equals);
+function nameBefore(list: Uint8Array, place: number, equals: number): Range {
+    const before = list.subarray(place, equals);
+    const ended = blankless(before, before.length);
     let named = ended;
-    while (NAMING.has(Number(list[named - 1]))) {
+    while (NAMING.has(Number(before[named - 1]))) {
         named -= 1;
     }
-    return [named, ended];
+    return [place + named, place + ended];
 }
 
 /**
