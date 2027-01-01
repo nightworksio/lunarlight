@@ -184,21 +184,24 @@ mod tests {
     }
 
     /// The read-ahead is four times the excerpt, and 1024 characters at the
-    /// least: a credential that ends within it is withheld, and one that
-    /// runs on past it is cut before it is known.
+    /// least: a credential that ends within it is withheld by itself, and one
+    /// that runs on past it goes with the whole word it is in.
     #[test]
     fn an_excerpt_reads_four_times_as_far_and_1024_characters_at_the_least() {
-        let prefix = "refused https://ana:".chars().count();
-        for (most, ahead) in [(300, 1200), (25, 1024), (256, 1024), (257, 1028)] {
-            // The `@` is the last character read, or the first one not.
-            let read = addressed(ahead - prefix - 1);
-            assert!(
-                !Quoted::excerpt(&read, most).as_str().contains("ana:x"),
+        let around = "refused https://ana:@host.example ".chars().count();
+        for (most, ahead) in [(300, 1200), (40, 1024), (256, 1024), (257, 1028)] {
+            // The space after the word is the last character read, or the
+            // first one not.
+            let read = format!("{} tail", addressed(ahead - around));
+            assert_eq!(
+                Quoted::excerpt(&read, most).as_str().trim_end(),
+                format!("refused https://{REDACTED}@host.example"),
                 "{most}"
             );
-            let unread = addressed(ahead - prefix);
-            assert!(
-                Quoted::excerpt(&unread, most).as_str().contains("ana:x"),
+            let unread = format!("{} tail", addressed(ahead - around + 1));
+            assert_eq!(
+                Quoted::excerpt(&unread, most).as_str(),
+                format!("refused {REDACTED}"),
                 "{most}"
             );
         }
