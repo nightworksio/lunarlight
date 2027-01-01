@@ -14,7 +14,7 @@ mail, on every host alike.
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_mailer::{Api, Apis, Mail, Mailbox, Mailer};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{StoppedClock, FakeRandom, ScriptedHttp, answered};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered};
 
 const POSTMARK: &str = "https://api.postmarkapp.com/email";
 let json = Headers::received([("Content-Type", "application/json")]);
