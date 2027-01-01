@@ -5,8 +5,9 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_yaml::{Error, Kind, Scalar};
+use lunarlight_yaml::{Error, Kind};
 
+use super::tree::Written;
 use super::{Document, Node, Options, YamlError, utf8};
 use crate::failure;
 use crate::number::count;
@@ -81,11 +82,13 @@ impl Edit {
         Ok(self.0.as_ref().and_then(|file| Node::in_file(file, &steps)))
     }
 
-    /// Writes the scalar `path` names as `value`, `null`, a bool, an int
-    /// or a string, in the style the old one was written in where that
-    /// style holds it, a block after `|` or `>` among them. A string is
+    /// Writes the scalar `path` names as `value`, `null`, a bool, an int,
+    /// a string or a `Tree`, in the style the old one was written in where
+    /// that style holds it, a block after `|` or `>` among them. A string is
     /// quoted where the readers `Options::$quoting` names would read it as
-    /// anything else.
+    /// anything else. A sequence or a mapping is a block below the key, or
+    /// stands in brackets where the scalar does, and the comment beside the
+    /// scalar stays where it is.
     ///
     /// # Errors
     ///
@@ -94,21 +97,25 @@ impl Edit {
     /// `Reason::Mismatch` where it steps into a scalar or names an item by
     /// what is no index, `Reason::NotScalar` where it names a sequence or a
     /// mapping, and `Reason::Shared` where it reaches its value through an
-    /// alias or an anchor; the bounds over the text that would be written;
+    /// alias or an anchor; `Reason::LongKey` where a key of `value` would be
+    /// written in more than 1024 characters, and `Reason::Tag` where a tag
+    /// in it is none, or the options take no tags; the bounds over the text
+    /// that would be written, and a mapping of `value` with a key twice;
     /// and `Reason::Layout` where that text says anything else but the new
     /// value. A `TypeError` where a step is no string, or `value` is none
     /// of those; a `ValueError` where a step or `value` is not UTF-8.
     #[php(sensitive(path, value))]
     pub fn set(&mut self, path: &ZendHashTable, value: &Zval) -> Result<(), PhpException> {
         let steps = steps(path)?;
-        let scalar = scalar(value)?;
-        self.edited(|file| file.set(&steps, scalar))
+        let written = Written::read(value)?;
+        self.edited(|file| file.set(&steps, written.tree()))
     }
 
     /// Writes the scalar `path` names as `value`, as `set()` writes it, and
     /// adds the keys on the way that a block mapping does not have, each in
     /// a line of its own after the mapping's last member. A file that holds
-    /// no document is an empty mapping.
+    /// no document is an empty mapping, and so is a null the path steps
+    /// into.
     ///
     /// # Errors
     ///
@@ -121,23 +128,47 @@ impl Edit {
     #[php(sensitive(path, value))]
     pub fn put(&mut self, path: &ZendHashTable, value: &Zval) -> Result<(), PhpException> {
         let steps = steps(path)?;
-        let scalar = scalar(value)?;
-        self.edited(|file| file.put(&steps, scalar))
+        let written = Written::read(value)?;
+        self.edited(|file| file.put(&steps, written.tree()))
     }
 
-    /// Adds `value` as an item after the last of the sequence at `path`, a
-    /// line of its own or in the brackets the others stand in.
+    /// Writes `value` at `path` as `put()` does, but for where the first key
+    /// it adds goes: before the member at `index`, from 0, of the block
+    /// mapping that lacks it, above the comments right above that member. A
+    /// key that is there is set where it stands.
     ///
     /// # Errors
     ///
-    /// As `set()`, but `Reason::Mismatch` where `path` names no sequence,
+    /// As `put()`, `Reason::NoPath` where `index` is past the mapping's
+    /// members, and a `ValueError` where it is below zero.
+    #[php(sensitive(path, value))]
+    pub fn put_at(
+        &mut self,
+        path: &ZendHashTable,
+        index: i64,
+        value: &Zval,
+    ) -> Result<(), PhpException> {
+        let index = count(index, "an index")?;
+        let steps = steps(path)?;
+        let written = Written::read(value)?;
+        self.edited(|file| file.put_at(&steps, index, written.tree()))
+    }
+
+    /// Adds `value` as an item after the last of the sequence at `path`, a
+    /// line of its own or in the brackets the others stand in. A null there
+    /// is made a sequence of the one item.
+    ///
+    /// # Errors
+    ///
+    /// As `set()`, but `Reason::Mismatch` where `path` names no sequence and
+    /// no null,
     /// and `Reason::Layout` where the item cannot be written there with
     /// every other value as it is.
     #[php(sensitive(path, value))]
     pub fn push(&mut self, path: &ZendHashTable, value: &Zval) -> Result<(), PhpException> {
         let steps = steps(path)?;
-        let scalar = scalar(value)?;
-        self.edited(|file| file.push(&steps, scalar))
+        let written = Written::read(value)?;
+        self.edited(|file| file.push(&steps, written.tree()))
     }
 
     /// Adds `value` to the sequence at `path` as its item at `index`, from
@@ -156,8 +187,8 @@ impl Edit {
     ) -> Result<(), PhpException> {
         let index = count(index, "an index")?;
         let steps = steps(path)?;
-        let scalar = scalar(value)?;
-        self.edited(|file| file.insert_at(&steps, index, scalar))
+        let written = Written::read(value)?;
+        self.edited(|file| file.insert_at(&steps, index, written.tree()))
     }
 
     /// Takes out the item at `index`, from 0, of the sequence at `path`,
@@ -210,29 +241,4 @@ fn steps(path: &ZendHashTable) -> Result<Vec<&str>, PhpException> {
                 .map_err(|_| failure::value_error("a step is UTF-8"))
         })
         .collect()
-}
-
-/// `value` as the scalar an edit writes.
-///
-/// # Errors
-///
-/// A `TypeError` where it is no null, bool, int or string, and a
-/// `ValueError` where it is a string that is not UTF-8.
-fn scalar(value: &Zval) -> Result<Scalar<'_>, PhpException> {
-    if value.is_null() {
-        return Ok(Scalar::Null);
-    }
-    if let Some(flag) = value.bool() {
-        return Ok(Scalar::Bool(flag));
-    }
-    if let Some(integer) = value.long() {
-        return Ok(Scalar::Integer(integer));
-    }
-    let text = value
-        .zend_str()
-        .ok_or_else(|| failure::type_error("a value is null, a bool, an int or a string"))?;
-    let text = text
-        .as_str()
-        .map_err(|_| failure::value_error("a value is UTF-8"))?;
-    Ok(Scalar::Text(text))
 }

@@ -38,6 +38,15 @@ final class YamlNoTraceShowsTest extends TestCase
                     return null;
                 },
             ],
+            'a value written with a tag where none is taken' => [
+                static function (): mixed {
+                    Yaml\Edit::read('a: 1')->put(['a'], Yaml\Tree::sequence([
+                        Yaml\Tree::tagged('!secret', self::SECRET),
+                    ]));
+
+                    return null;
+                },
+            ],
         ];
     }
 

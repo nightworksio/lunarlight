@@ -106,8 +106,8 @@ pub(crate) use unmade::made_by_factories;
     feature = "yaml"
 ))]
 pub(crate) use unmade::thrown_by_factories;
-// What reads an object only the extension makes: `schedule`, and `secret`
-// with every component that turns it on.
+// What reads an object only the extension makes: `schedule`, `yaml`, and
+// `secret` with every component that turns it on.
 #[cfg(any(
     feature = "activitypub",
     feature = "config",
@@ -118,7 +118,8 @@ pub(crate) use unmade::thrown_by_factories;
     feature = "schedule",
     feature = "token",
     feature = "toml",
-    feature = "webpush"
+    feature = "webpush",
+    feature = "yaml"
 ))]
 pub(crate) use unmade::never_made;
 // What tells that an object only the extension makes was not made by it:
