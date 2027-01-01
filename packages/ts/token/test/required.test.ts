@@ -7,6 +7,7 @@ import { expect, test } from 'vitest';
 
 import {
     Codes,
+    Hash,
     Keys,
     ModuleRequired,
     Signing,
@@ -19,6 +20,8 @@ import {
 import { fake } from './fake.ts';
 
 const KEY = SharedKey.of(new SecretBytes(new Uint8Array(32).fill(7), 'KEY'));
+/** The hash of `t`, kept before a module is required. */
+const KEPT = Hash.of('t');
 const NOW = new StoppedClock(new Date(1_800_000_000_000));
 
 test('a module that is refused where one is required is thrown at, and so is every call', async () => {
@@ -28,6 +31,8 @@ test('a module that is refused where one is required is thrown at, and so is eve
         Signing.hmac('k1', KEY).mint(NOW, { purpose: 'invite', lasts: 60 }),
     ).rejects.toThrow('the module is required for token');
     expect(() => Token.random()).toThrow(ModuleRequired);
+    expect(() => Hash.of('t')).toThrow(ModuleRequired);
+    expect(() => KEPT.holds('t')).toThrow(ModuleRequired);
     await expect(Codes.of(KEY).mint('sign-in', 'ada')).rejects.toThrow(ModuleRequired);
     const totp = Totp.fromBase32('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
     await expect(totp.check(NOW, '123456')).rejects.toThrow(ModuleRequired);
@@ -57,6 +62,13 @@ test('a module that is taken answers every call', async () => {
     expect(module.asked).toHaveLength(3);
     expect(await totp.check(new StoppedClock(new Date(59_000)), '94287082', 1)).toBeUndefined();
     expect(module.asked).toHaveLength(4);
+    expect(Hash.of('t').equals(KEPT)).toBe(true);
+    expect([KEPT.holds('t'), KEPT.holds('u')]).toEqual([true, false]);
+    expect(module.asked.slice(4)).toEqual([
+        { token: { secret: 0 } },
+        { token: { secret: 0 }, written: KEPT.toString() },
+        { token: { secret: 0 }, written: KEPT.toString() },
+    ]);
 });
 
 test('the requirement stays where no module is given after', async () => {

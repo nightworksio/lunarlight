@@ -6,6 +6,7 @@ import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { HASH_PREFIX } from './bounds.ts';
 import { TokenError } from './error.ts';
+import { handed, hashHolds, hashed } from './wasm.ts';
 
 /** The digits of a kept hash, as they are written. */
 const HEX = /^[0-9a-f]{64}$/;
@@ -27,7 +28,10 @@ export class Hash {
 
     /** The hash of `token`, as it is presented. */
     static of(token: string): Hash {
-        return new Hash(hex(sha256(utf8(token))));
+        const asked = handed();
+        return asked === undefined
+            ? new Hash(hex(sha256(utf8(token))))
+            : Hash.read(hashed(asked, token));
     }
 
     /** The hash a store kept, as `toString` writes it; refused as `bad_hash` where it is not so. */
@@ -72,7 +76,10 @@ export class Hash {
 
     /** Whether this is the hash of `token`, compared in constant time. */
     holds(token: string): boolean {
-        return this.equals(Hash.of(token));
+        const asked = handed();
+        return asked === undefined
+            ? this.equals(Hash.of(token))
+            : hashHolds(asked, this.toString(), token);
     }
 
     /** Whether the two are the same hash, compared in constant time. */

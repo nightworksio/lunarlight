@@ -12,10 +12,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { counted, reaching } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
-import { Codes, Keys, Signing, Token, TokenError, useWasm, whyNot } from '../src/index.ts';
+import { Codes, Hash, Keys, Signing, Token, TokenError, useWasm, whyNot } from '../src/index.ts';
 import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
-import { cases } from './cases.ts';
+import { handing } from './cases.ts';
 import { type Fake, fake } from './fake.ts';
 
 const KEY = SharedKey.of(new SecretBytes(new Uint8Array(32).fill(7), 'KEY'));
@@ -29,6 +29,7 @@ afterEach(async () => {
 const LENDING = [
     'tokenMint',
     'tokenRead',
+    'tokenHash',
     'codeMint',
     'codeKept',
     'codeHolds',
@@ -71,6 +72,7 @@ function throwing(thrown: unknown) {
         tokenMint: fails,
         tokenRead: fails,
         tokenRandom: fails,
+        tokenHash: fails,
         codeMint: fails,
         codeKept: fails,
         codeHolds: fails,
@@ -84,7 +86,7 @@ test('every vector is answered through the module, and each reaches it', async (
     const count = counted({ ...module });
     expect(await useWasm(count.module)).toBe(true);
     expect(whyNot()).toBeUndefined();
-    const all = cases().filter((vector) => !String(vector.input['kind']).startsWith('hash'));
+    const all = handing();
     expect(all.length).toBeGreaterThan(100);
     expect(await failures(all, reaching(count, answer))).toEqual([]);
     // What is handed beside a request is what it names, each once, and nothing else.
@@ -234,9 +236,12 @@ test('a code minted through the module is kept and holds as the own code keeps i
 test("the module's refusals are read as the package's, and what is none of its kinds is not", async () => {
     const codes = Codes.of(KEY);
     const kept = await codes.kept('sign-in', 'ada', '123456');
+    const hash = Hash.of('t');
     expect(await useWasm(throwing({ kind: 'expired', message: 'expired' }))).toBe(true);
     await expect(codes.kept('sign-in', 'ada', '123456')).rejects.toThrow(new TokenError('expired'));
     expect(() => Token.random()).toThrow(new TokenError('expired'));
+    expect(() => Hash.of('t')).toThrow(new TokenError('expired'));
+    expect(() => hash.holds('t')).toThrow(new TokenError('expired'));
     expect(await useWasm(throwing({ kind: 'request', message: 'no JSON' }))).toBe(true);
     await expect(codes.holds(kept, 'sign-in', 'ada', '123456')).rejects.toThrow(TypeError);
     const other = { kind: 'other', message: 'what' };

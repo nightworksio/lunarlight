@@ -11,3 +11,13 @@ export function cases(): Vector[] {
         path.startsWith('code/') || path.startsWith('totp/') ? 2 : 1,
     );
 }
+
+/**
+ * The cases a module answers: every one but a kept hash that is not written as one, which the
+ * package refuses as it reads it, before it has a token to ask about.
+ */
+export function handing(): Vector[] {
+    return cases().filter(
+        ({ input, expect }) => input['kind'] !== 'hash' || !('error' in (Object(expect) as object)),
+    );
+}
