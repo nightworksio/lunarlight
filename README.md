@@ -26,6 +26,9 @@ by shared test vectors.
 [NightWorks](https://nightworks.io) keeps it, for its own projects first and
 then for anyone who wants one of these pieces without a framework.
 
+The code is written with AI, under its owner's direction. NightWorks' own
+applications are built on it.
+
 It is tested by the line and by the mutant: in every language but Swift, CI
 fails on a line no test runs, and on a fault put into the code that no test
 notices. Nobody outside the project has audited it. [Stability](.docs/stability.md) says what is tested
