@@ -26,8 +26,8 @@ const DNS_NAME_BYTES = 253;
 const DOT = 0x2e;
 const HYPHEN = 0x2d;
 
-/** The ASCII STD3 takes in a label: letters in lower case, digits and the hyphen. */
-const STD3 = /^[a-z0-9-]$/u;
+/** The ASCII STD3 does not take in a label: all but letters in lower case, digits and the hyphen. */
+const NOT_STD3 = /[\u0000-,./:-`{-\u007f]/u;
 
 /** What an A-label starts with, as code points. */
 const ACE_POINTS: readonly number[] = points(ACE);
@@ -89,8 +89,9 @@ export const STRICT: Options = {
  */
 export function toAscii(domain: string, options: Options = OPTIONS): string {
     const written = processed(domain, options).map((label) => {
-        if (label.every((code) => code < 0x80)) {
-            return fromPoints(label);
+        const text = fromPoints(label);
+        if (ascii(text)) {
+            return text;
         }
         // Punycode is at a loss past 2^32 alone, which no label of so few characters, each of them
         // below the last a name may hold, comes near.
@@ -146,10 +147,7 @@ function processed(domain: string, options: Options): number[][] {
             labels.push(label);
             continue;
         }
-        const encoded = label.slice(ACE_POINTS.length);
-        const decoded = encoded.every((code) => code < 0x80)
-            ? fromPunycode(fromPoints(encoded))
-            : undefined;
+        const decoded = fromPunycode(fromPoints(label.slice(ACE_POINTS.length)));
         if (decoded === undefined || decoded.every((code) => code < 0x80)) {
             throw new IdnaError('punycode');
         }
@@ -216,7 +214,7 @@ function check(tables: Tables, label: readonly number[], options: Options): void
         if (kind !== 'valid' && kind !== 'deviation') {
             throw new IdnaError('disallowed');
         }
-        if (options.useStd3AsciiRules && code < 0x80 && !STD3.test(String.fromCodePoint(code))) {
+        if (options.useStd3AsciiRules && NOT_STD3.test(String.fromCodePoint(code))) {
             throw new IdnaError('std3');
         }
     }
@@ -232,7 +230,6 @@ function check(tables: Tables, label: readonly number[], options: Options): void
 function dnsLength(name: string): boolean {
     const bare = name.endsWith('.') ? name.slice(0, -1) : name;
     return (
-        bare.length >= 1 &&
         bare.length <= DNS_NAME_BYTES &&
         bare.split('.').every((label) => label.length >= 1 && label.length <= DNS_LABEL_BYTES)
     );

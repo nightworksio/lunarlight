@@ -1,8 +1,8 @@
 // Normalization Form C, as the Rust crate writes it: every composite taken apart, the marks in
-// canonical order, and put together again. A Hangul syllable is composed and taken apart by
-// arithmetic, as Unicode writes it (section 3.12), rather than by the tables.
+// canonical order, and put together again. A Hangul syllable is composed by arithmetic, as Unicode
+// writes it (section 3.12), rather than by the tables.
 
-import { append } from '@nightworksio/lunarlight-shared';
+import { fromPoints } from '@nightworksio/lunarlight-shared';
 
 import type { Tables } from './table.ts';
 
@@ -25,19 +25,16 @@ export function nfc(tables: Tables, text: readonly number[]): number[] {
 
 /** Whether `label` is in Normalization Form C: written as NFC writes it. */
 export function normalized(tables: Tables, label: readonly number[]): boolean {
-    const written = nfc(tables, label);
-    return written.length === label.length && written.every((code, at) => code === label[at]);
+    return fromPoints(nfc(tables, label)) === fromPoints(label);
 }
 
-/** `text` with every composite taken apart, to the last part. */
+/**
+ * `text` with every composite taken apart, to the last part. A Hangul syllable is left whole: a
+ * consonant after it joins it as it would its jamo, and no mark is ordered among them.
+ */
 function decomposedOf(tables: Tables, text: readonly number[]): number[] {
     const decomposed: number[] = [];
     for (const code of text) {
-        const jamo = syllable(code);
-        if (jamo !== undefined) {
-            append(decomposed, jamo);
-            continue;
-        }
         const pending = [code];
         for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
             const parts = tables.parts(next);
@@ -49,21 +46,6 @@ function decomposedOf(tables: Tables, text: readonly number[]): number[] {
         }
     }
     return decomposed;
-}
-
-/**
- * The jamo a Hangul syllable is written with: a leading consonant, a vowel and, where it has one, a
- * trailing consonant; nothing where `code` is no syllable.
- */
-function syllable(code: number): number[] | undefined {
-    const index = code - S_BASE;
-    if (index < 0 || index >= S_COUNT) {
-        return undefined;
-    }
-    const trailing = index % T_COUNT;
-    const leading = L_BASE + Math.floor(index / N_COUNT);
-    const vowel = V_BASE + Math.floor((index % N_COUNT) / T_COUNT);
-    return trailing > 0 ? [leading, vowel, T_BASE + trailing] : [leading, vowel];
 }
 
 /**

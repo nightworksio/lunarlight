@@ -202,11 +202,11 @@ export class Tables {
 function targets(words: readonly string[]): Targets {
     const read: [number, number, readonly number[]][] = [];
     for (const word of words) {
-        const at = word.indexOf('=');
-        const run = Runs.read([word.slice(0, at)]).runs()[0];
-        if (at >= 0 && run !== undefined) {
-            const codes = word
-                .slice(at + 1)
+        const [written, ...target] = word.split('=');
+        const run = Runs.read([String(written)]).runs()[0];
+        if (target.length > 0 && run !== undefined) {
+            const codes = target
+                .join('=')
                 .split('+')
                 .flatMap((part) => {
                     const code = pointOf(part);
