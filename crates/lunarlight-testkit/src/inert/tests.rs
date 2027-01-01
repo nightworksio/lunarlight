@@ -250,6 +250,41 @@ fn hostile_texts_are_strung_from_the_pieces_and_a_profile_writes_them_inert() {
 }
 
 #[test]
+fn a_link_to_a_mention_is_one_however_its_address_is_spelled() {
+    const WEB: &[&str] = &["https://mention.example/u"];
+    const CLEAR: &[&str] = &["http://mention.example"];
+    const MAIL: &[&str] = &["mailto:bot@"];
+    for (prefixes, url, led) in [
+        (WEB, "https://mention.example/u", true),
+        (WEB, "https://MENTION.example/u", true),
+        (WEB, "https://mention.example:443/u", true),
+        (WEB, "https://mention.example./u", true),
+        (WEB, "https://mention%2Eexample/%75", true),
+        (WEB, "https://a@mention.example/u", true),
+        (WEB, "https://mention.example/v", false),
+        (WEB, "https://mention.example", false),
+        (WEB, "https://mention.example?/u", false),
+        (WEB, "https://mention.example:80/u", false),
+        (WEB, "http://mention.example/u", false),
+        (WEB, "https://a.mention.example/u", false),
+        // A prefix of no path is that of every path of its host.
+        (CLEAR, "http://MENTION.example:80/u", true),
+        (CLEAR, "http://MENTION.example", true),
+        (CLEAR, "http://MENTION.example?u", true),
+        (CLEAR, "http://MENTION.example:443/u", false),
+        (MAIL, "mailto:bot%40b.example", true),
+        (MAIL, "mailto:a@b.example", false),
+    ] {
+        let linked =
+            Message::from_parts(url.to_owned(), Some(format!("<a href=\"{url}\">{url}</a>")));
+        // The text may hold an `@`, which is no matter here.
+        let profile = plain().sigils(&[]).html().mentions(prefixes);
+        let judged = check(&linked, &profile);
+        assert_eq!(judged.is_err(), led, "{url}: {judged:?}");
+    }
+}
+
+#[test]
 fn an_underscore_in_a_target_kept_as_written_stands_between_two_words() {
     let kept = shown().targets_as_written();
     let judged = |profile: &Profile<'_>, url: &str| {
