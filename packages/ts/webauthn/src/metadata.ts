@@ -25,6 +25,7 @@
 // once it is.
 
 import {
+    itemAt,
     jsonMembers,
     jsonUnique,
     lower,
@@ -263,17 +264,32 @@ export class MetadataService {
         const chain = this.#belowTheRoot(readAs('unreadable', () => token.certificates()));
         await chained(verify, check, chain);
         // A token's list of certificates holds one at the least.
-        const own = chain[0] as x509.Certificate;
+        const own = itemAt(chain, 0);
         const key = Jwk.publicOf(own.key());
-        try {
-            await token.verify(verify, algorithm, key as Jwk);
-        } catch {
+        // A key that JWS gives no form signs no token, and is refused as a signature that is wrong.
+        const signed = key !== undefined && (await signedBy(token, verify, algorithm, key));
+        if (!signed) {
             throw new MetadataError('signature');
         }
         if (!madeOutTo(own, this.#signer) || own.purposes()?.includes(FOR_A_SERVER) === false) {
             throw new MetadataError('signer');
         }
         return chain;
+    }
+}
+
+/** Whether `key` verifies `token` as `algorithm` signs. */
+async function signedBy(
+    token: Compact,
+    verify: Verify,
+    algorithm: Algorithm,
+    key: Jwk,
+): Promise<boolean> {
+    try {
+        await token.verify(verify, algorithm, key);
+        return true;
+    } catch {
+        return false;
     }
 }
 
