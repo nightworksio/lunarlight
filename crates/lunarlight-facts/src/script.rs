@@ -67,7 +67,9 @@ impl Dialect {
         Some(match extension {
             "js" | "jsx" | "mjs" | "cjs" => Self::JavaScript,
             // `.d` before it, so that a module called `d.ts` is no declaration.
-            "ts" | "mts" | "cts" if name.ends_with(".d") => Self::Declarations,
+            "ts" | "mts" | "cts" if matches!(name.rsplit_once('.'), Some((_, "d"))) => {
+                Self::Declarations
+            }
             "ts" | "mts" | "cts" => Self::TypeScript,
             "tsx" => Self::Tsx,
             "vue" => Self::Vue,
