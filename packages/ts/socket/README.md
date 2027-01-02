@@ -43,7 +43,8 @@ handshake.unsendable(); // why it cannot be sent, or undefined
 - Text is checked for UTF-8 as it arrives. A message longer than the
   bound, 16 MiB by default (`MESSAGE`), is refused with `too_long`.
 - `frame` writes a client's masked frame and `unmasked` a server's. A
-  control frame's payload is at most `CONTROL`, 125 bytes.
+  control frame's payload is at most `MOST_CONTROL_BYTES`,
+  125 bytes.
 - `sendable` says which close codes may be sent, and `closing` writes a
   close's payload.
 - `Handshake` holds the URL and the headers' values as `SecretText`.
