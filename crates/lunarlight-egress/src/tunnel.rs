@@ -15,7 +15,7 @@
 //! Nothing here reads a socket or writes one. [`Tunnels::read`] is handed
 //! the bytes received so far and says whether they are a whole head, what
 //! it asks for or why it is refused; [`Egress::tunnelling`] judges what it
-//! asks for; and [`OPENED`] and [`Refused::answer`] are the bytes to answer
+//! asks for; and [`OPENED`] and [`TunnelError::answer`] are the bytes to answer
 //! with. The caller connects, copies each side to the other, and hands the
 //! host first whatever the client sent after the head.
 //!
@@ -42,7 +42,7 @@ use lunarlight_socket::{Dial, NotADial, SocketError};
 use crate::egress::Egress;
 use crate::login::Admits;
 use crate::messages;
-use crate::outward::Inward;
+use crate::outward::InwardError;
 use crate::resolver::Resolver;
 
 /// What a tunnel opened is answered with: a `2xx` to a `CONNECT` has no
@@ -187,15 +187,15 @@ impl Tunnels {
     /// not let in, names no host and port as `CONNECT` names them, or a port
     /// not allowed, has no `Host`, unless it may be [left
     /// out](Self::without_host), or two of them, or carries content, as
-    /// [`Refused`] says.
-    pub fn read(&self, received: &[u8]) -> Result<Option<Tunnel>, Refused> {
+    /// [`TunnelError`] says.
+    pub fn read(&self, received: &[u8]) -> Result<Option<Tunnel>, TunnelError> {
         let start = blank_lines(received);
         let Some(found) = received
             .get(start..)
             .and_then(|rest| rest.windows(END.len()).position(|window| window == END))
         else {
             return if received.len() >= self.most {
-                Err(Refused::TooLong)
+                Err(TunnelError::TooLong)
             } else {
                 Ok(None)
             };
@@ -204,20 +204,20 @@ impl Tunnels {
         // The head ends after its empty line, within what was received.
         let head = lines_end.saturating_add(END.len());
         if head > self.most {
-            return Err(Refused::TooLong);
+            return Err(TunnelError::TooLong);
         }
         let lines = received.get(start..lines_end).unwrap_or_default();
-        let text = std::str::from_utf8(lines).map_err(|_| Refused::Head)?;
+        let text = std::str::from_utf8(lines).map_err(|_| TunnelError::Head)?;
         let mut lines = text.split(LINE_END);
         let asked = Line::read(lines.next().unwrap_or_default())?;
         let fields = lines.map(field).collect::<Result<Vec<_>, _>>()?;
         if asked.major != b'1' {
-            return Err(Refused::Version);
+            return Err(TunnelError::Version);
         }
         if asked.method != CONNECT {
-            return Err(Refused::Method);
+            return Err(TunnelError::Method);
         }
-        let fields = self.admits.admitted(fields).ok_or(Refused::Login)?;
+        let fields = self.admits.admitted(fields).ok_or(TunnelError::Login)?;
         let dial = target(asked.target)?;
         hosted(&fields, self.hostless || asked.minor == b'0')?;
         let content = ["content-length", "transfer-encoding"];
@@ -225,10 +225,10 @@ impl Tunnels {
             .iter()
             .any(|(name, _)| content.iter().any(|one| name.eq_ignore_ascii_case(one)))
         {
-            return Err(Refused::Content);
+            return Err(TunnelError::Content);
         }
         if !self.ports.contains(&dial.port()) {
-            return Err(Refused::UnlistedPort {
+            return Err(TunnelError::UnlistedPort {
                 host: dial.host().to_owned(),
                 port: dial.port(),
             });
@@ -264,12 +264,12 @@ struct Line<'h> {
 impl<'h> Line<'h> {
     /// `line` read, with each part one space from the next, the method a
     /// token and the version `HTTP/` a digit, a point and a digit.
-    fn read(line: &'h str) -> Result<Self, Refused> {
+    fn read(line: &'h str) -> Result<Self, TunnelError> {
         let mut parts = line.split(' ');
         let (Some(method), Some(target), Some(version), None) =
             (parts.next(), parts.next(), parts.next(), parts.next())
         else {
-            return Err(Refused::Head);
+            return Err(TunnelError::Head);
         };
         let digits =
             version
@@ -282,11 +282,11 @@ impl<'h> Line<'h> {
                     _ => None,
                 });
         let Some((major, minor)) = digits else {
-            return Err(Refused::Head);
+            return Err(TunnelError::Head);
         };
         let graphic = !target.is_empty() && target.bytes().all(|byte| byte.is_ascii_graphic());
         if !is_token(method) || !graphic {
-            return Err(Refused::Head);
+            return Err(TunnelError::Head);
         }
         Ok(Self {
             method,
@@ -299,48 +299,48 @@ impl<'h> Line<'h> {
 
 /// A field line read as its name and its value, the space around the value
 /// left out.
-fn field(line: &str) -> Result<(&str, &str), Refused> {
+fn field(line: &str) -> Result<(&str, &str), TunnelError> {
     // A line that opens with a space or a tab is folded onto the field
     // before it, which RFC 9112 lets a server refuse, and a name with a
     // space before its colon is refused by its rule.
-    let (name, value) = line.split_once(':').ok_or(Refused::Head)?;
+    let (name, value) = line.split_once(':').ok_or(TunnelError::Head)?;
     let value = value.trim_matches([' ', '\t']);
     match Headers::malformed(name, value) {
         None => Ok((name, value)),
-        Some(_) => Err(Refused::Head),
+        Some(_) => Err(TunnelError::Head),
     }
 }
 
 /// The dial `target` asks for: a host and a port, as `CONNECT` names them
 /// (RFC 9112, section 3.2.3), and nothing else of a URL.
-fn target(target: &str) -> Result<Dial, Refused> {
+fn target(target: &str) -> Result<Dial, TunnelError> {
     // A login is refused as a request's URL that names one is: readers
     // disagree about where it ends and the host begins, and a credential
     // for the proxy goes in `Proxy-Authorization`.
     if has_login(&format!("//{target}")) {
-        return Err(Refused::Inward(Inward::Addressed));
+        return Err(TunnelError::Inward(InwardError::Addressed));
     }
     if target.contains(['/', '?', '#']) {
-        return Err(Refused::Target);
+        return Err(TunnelError::Target);
     }
     let (host, port) = host_and_port(target).map_err(|why| match why {
-        AuthorityError::Port => Refused::Port,
-        _ => Refused::Target,
+        AuthorityError::Port => TunnelError::Port,
+        _ => TunnelError::Target,
     })?;
     // No port is assumed: RFC 9110 has a client name it, and a server
     // refuse one that does not, or names an empty or invalid one. A dial
     // refuses port 0 before it reads the host.
-    let port = port.ok_or(Refused::Port)?;
+    let port = port.ok_or(TunnelError::Port)?;
     Dial::plain(host, port).map_err(|why| match why {
-        NotADial::Host(why) => Refused::Host(why),
-        _ => Refused::Port,
+        NotADial::Host(why) => TunnelError::Host(why),
+        _ => TunnelError::Port,
     })
 }
 
 /// Nothing where `fields` hold the `Host` a request asks for: one, or none
 /// where it is `optional`, as it is before HTTP/1.1, whose value is a host
 /// and maybe a port (RFC 9112, section 3.2).
-fn hosted(fields: &[(&str, &str)], optional: bool) -> Result<(), Refused> {
+fn hosted(fields: &[(&str, &str)], optional: bool) -> Result<(), TunnelError> {
     let hosts: Vec<&str> = fields
         .iter()
         .filter(|(name, _)| name.eq_ignore_ascii_case("host"))
@@ -354,7 +354,7 @@ fn hosted(fields: &[(&str, &str)], optional: bool) -> Result<(), Refused> {
     if counted && hosts.iter().all(|host| host_and_port(host).is_ok()) {
         Ok(())
     } else {
-        Err(Refused::HostHeader)
+        Err(TunnelError::HostHeader)
     }
 }
 
@@ -409,15 +409,15 @@ impl<C, R: Resolver> Egress<C, R> {
     ///
     /// # Errors
     ///
-    /// Where the policy does not let it be made, as [`Inward`] says, in a
-    /// [`Refused::Inward`].
-    pub async fn tunnelling(&self, tunnel: Tunnel) -> Result<Tunnel, Refused> {
+    /// Where the policy does not let it be made, as [`InwardError`] says, in a
+    /// [`TunnelError::Inward`].
+    pub async fn tunnelling(&self, tunnel: Tunnel) -> Result<Tunnel, TunnelError> {
         let Tunnel {
             dial,
             head,
             headers,
         } = tunnel;
-        let dial = self.dialing(dial).await.map_err(Refused::Inward)?;
+        let dial = self.dialing(dial).await.map_err(TunnelError::Inward)?;
         Ok(Tunnel {
             dial,
             head,
@@ -438,7 +438,7 @@ impl<C, R: Resolver> Egress<C, R> {
 /// name the network's nameservers.
 #[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Refused {
+pub enum TunnelError {
     /// The head is no HTTP/1 request: a line not ended by `\r\n`, a request
     /// line that is not three parts one space apart, a field that is no
     /// name, colon and value, a field folded onto a second line, or a byte
@@ -484,7 +484,7 @@ pub enum Refused {
         port: u16,
     },
     /// The policy does not let the tunnel be made.
-    Inward(Inward),
+    Inward(InwardError),
     /// The tunnel could not be connected: for the caller to answer with.
     Unreached,
     /// The host did not take the connection in time: for the caller to
@@ -494,9 +494,9 @@ pub enum Refused {
 
 /// The kind, and never the host a refused port was asked of: the answer
 /// does not repeat it, and `{error:?}` is how most applications log an
-/// error. A match on [`Refused::UnlistedPort`] reads it for the proxy's
+/// error. A match on [`TunnelError::UnlistedPort`] reads it for the proxy's
 /// own log.
-impl fmt::Debug for Refused {
+impl fmt::Debug for TunnelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Head => f.write_str("Head"),
@@ -516,14 +516,14 @@ impl fmt::Debug for Refused {
                 .field("host", &format_args!("{REDACTED}"))
                 .field("port", port)
                 .finish(),
-            Self::Inward(inward) => f.debug_tuple("Inward").field(inward).finish(),
+            Self::Inward(inward) => f.debug_tuple("TunnelError").field(inward).finish(),
             Self::Unreached => f.write_str("Unreached"),
             Self::TimedOut => f.write_str("TimedOut"),
         }
     }
 }
 
-impl Refused {
+impl TunnelError {
     /// Why `error`, from connecting a tunnel the policy let through, ended
     /// it: [`TimedOut`](Self::TimedOut) where the wait ran out, before a
     /// connection was made or after, and [`Unreached`](Self::Unreached)
@@ -538,7 +538,7 @@ impl Refused {
 
     /// The kind, in `snake_case`: the same in every language, whatever the
     /// answer's body is worded as. A refusal of the policy is the
-    /// [`Inward`]'s own kind.
+    /// [`InwardError`]'s own kind.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -576,18 +576,18 @@ impl Refused {
             | Self::Host(_)
             | Self::HostHeader
             | Self::Content
-            | Self::Inward(Inward::Nameless | Inward::Addressed) => 400,
+            | Self::Inward(InwardError::Nameless | InwardError::Addressed) => 400,
             Self::UnlistedPort { .. }
             | Self::Inward(
-                Inward::Internal(_)
-                | Inward::SpecialUse(_)
-                | Inward::OneLabel
-                | Inward::Unlisted(_)
-                | Inward::Cleartext
-                | Inward::Own(_)
-                | Inward::Misdirected(_)
-                | Inward::Unresolved(_)
-                | Inward::Nowhere,
+                InwardError::Internal(_)
+                | InwardError::SpecialUse(_)
+                | InwardError::OneLabel
+                | InwardError::Unlisted(_)
+                | InwardError::Cleartext
+                | InwardError::Own(_)
+                | InwardError::Misdirected(_)
+                | InwardError::Unresolved(_)
+                | InwardError::Nowhere,
             ) => 403,
             Self::Method => 405,
             Self::Login => 407,
@@ -614,7 +614,7 @@ impl Refused {
     /// The client reads all of `said`. Match on the refusal to word it, and
     /// leave out what it holds for the proxy's log alone: where a port was
     /// refused ([`UnlistedPort`](Self::UnlistedPort)), and the address or the
-    /// resolver's words in an [`Inward`]. The refusal's `Display` is what may
+    /// resolver's words in an [`InwardError`]. The refusal's `Display` is what may
     /// be said of each.
     #[must_use]
     pub fn answer_saying(&self, said: &str) -> Vec<u8> {
@@ -651,14 +651,17 @@ const fn reason(status: u16) -> &'static str {
 /// Whether the policy refused it for what the host stands for, which the
 /// client is not told: an address inside or one of this host's own, none,
 /// or no answer from the resolver.
-pub(crate) const fn looked_up(why: &Inward) -> bool {
+pub(crate) const fn looked_up(why: &InwardError) -> bool {
     matches!(
         why,
-        Inward::Internal(_) | Inward::Own(_) | Inward::Nowhere | Inward::Unresolved(_)
+        InwardError::Internal(_)
+            | InwardError::Own(_)
+            | InwardError::Nowhere
+            | InwardError::Unresolved(_)
     )
 }
 
-impl Refused {
+impl TunnelError {
     /// What it says to the client, who may read all of it. A refusal for
     /// what the host stands for says one sentence whatever it stood for,
     /// and any refusal whose words are not all public says the same: the
@@ -700,9 +703,9 @@ impl Refused {
     }
 }
 
-lunarlight_said::says!(Refused);
+lunarlight_said::says!(TunnelError);
 
-impl std::error::Error for Refused {}
+impl std::error::Error for TunnelError {}
 
 #[cfg(test)]
 mod tests;

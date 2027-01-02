@@ -3,7 +3,7 @@
 use std::future::Future;
 
 use js_sys::{Array, Error, Function, Object, Promise, Reflect, Uint8Array};
-use lunarlight_egress::{Egress, Policy, Timed, Timeout, Unkept, as_judged, timer_millis};
+use lunarlight_egress::{Egress, HostedError, Policy, Timed, Timeout, as_judged, timer_millis};
 use lunarlight_http::{
     BodyPieces, Headers, Http, HttpError, Request, Response, ShownHeaders, Streamed, StreamedHttp,
     UnansweredKind,
@@ -112,9 +112,9 @@ pub struct FetchHttp {
 ///
 /// # Errors
 ///
-/// When the policy asks what `fetch` cannot keep, as [`Unkept`] says. The
+/// When the policy asks what `fetch` cannot keep, as [`HostedError`] says. The
 /// standard policy does, because it has names checked.
-pub fn client(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unkept> {
+pub fn client(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, HostedError> {
     let http = FetchHttp {
         idle: policy.idle,
         total: policy.total,
@@ -134,11 +134,11 @@ pub fn client(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Un
 ///
 /// # Errors
 ///
-/// When the policy asks what `fetch` cannot keep, as [`Unkept`] says.
+/// When the policy asks what `fetch` cannot keep, as [`HostedError`] says.
 pub fn client_through(
     policy: Policy,
     fetch: Function,
-) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unkept> {
+) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, HostedError> {
     let http = FetchHttp {
         idle: policy.idle,
         total: policy.total,

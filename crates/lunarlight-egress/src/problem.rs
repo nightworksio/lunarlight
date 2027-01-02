@@ -9,38 +9,38 @@ use lunarlight_problem::{Code, Explain, Problem};
 use lunarlight_said::{Message, Said, Says, Sentence};
 
 use crate::explained;
-use crate::hosted::Unkept;
+use crate::hosted::HostedError;
 use crate::hosts::NotAHost;
 use crate::list::{self, EntryFault};
-use crate::login::NotALogin;
+use crate::login::LoginError;
 use crate::origins::NotAnOrigin;
-use crate::outward::Inward;
+use crate::outward::InwardError;
 use crate::pins::PinListFault;
 use crate::proxy::{NotAProxy, ProxyFault};
 use crate::resolver::Unresolved;
-use crate::tunnel::{Refused, looked_up};
+use crate::tunnel::{TunnelError, looked_up};
 
 /// What to do about a refusal of the policy.
-fn instead(why: &Inward) -> Sentence<'static> {
+fn instead(why: &InwardError) -> Sentence<'static> {
     match why {
-        Inward::Nameless => explained::explained_inward_nameless(),
-        Inward::Addressed => explained::explained_inward_addressed(),
-        Inward::Unresolved(_) => explained::explained_inward_unresolved(),
-        Inward::Nowhere => explained::explained_inward_nowhere(),
-        Inward::Internal(_) => explained::explained_inward_internal(),
-        Inward::SpecialUse(_) => explained::explained_inward_special_use(),
-        Inward::OneLabel => explained::explained_inward_one_label(),
-        Inward::Unlisted(_) => explained::explained_inward_unlisted(),
-        Inward::Cleartext => explained::explained_inward_cleartext(),
-        Inward::Own(_) => explained::explained_inward_own(),
+        InwardError::Nameless => explained::explained_inward_nameless(),
+        InwardError::Addressed => explained::explained_inward_addressed(),
+        InwardError::Unresolved(_) => explained::explained_inward_unresolved(),
+        InwardError::Nowhere => explained::explained_inward_nowhere(),
+        InwardError::Internal(_) => explained::explained_inward_internal(),
+        InwardError::SpecialUse(_) => explained::explained_inward_special_use(),
+        InwardError::OneLabel => explained::explained_inward_one_label(),
+        InwardError::Unlisted(_) => explained::explained_inward_unlisted(),
+        InwardError::Cleartext => explained::explained_inward_cleartext(),
+        InwardError::Own(_) => explained::explained_inward_own(),
         // As the secret's own problem says it.
-        Inward::Misdirected(_) => explained::explained_tunnel_misdirected(),
+        InwardError::Misdirected(_) => explained::explained_tunnel_misdirected(),
     }
 }
 
 /// The same sentence as the error, with what to do about it. The internal
 /// address is left out here as it is there.
-impl Explain for Inward {
+impl Explain for InwardError {
     fn explain(&self, code: Code) -> Problem {
         // The secret's own problem says which it is and what binds it.
         if let Self::Misdirected(refused) = self {
@@ -62,7 +62,7 @@ impl Explain for Inward {
     }
 }
 
-impl Explain for Unkept {
+impl Explain for HostedError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Names => explained::explained_unkept_names(),
@@ -147,7 +147,7 @@ impl Explain for NotAProxy {
 
 /// The same sentence as the error, which holds nothing of the login, with
 /// what to do about it.
-impl Explain for NotALogin {
+impl Explain for LoginError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::NoUser | Self::NoPassword => explained::explained_login_filled(),
@@ -164,7 +164,7 @@ impl Explain for NotALogin {
 /// the policy for what the host stands for is told one thing to do whatever
 /// it stood for, as its answer is; another is told what to do as the
 /// policy's own refusal is.
-impl Explain for Refused {
+impl Explain for TunnelError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Head
@@ -257,52 +257,52 @@ mod tests {
     fn each_refusal_says_why_and_what_to_do() {
         for (why, what, todo) in [
             (
-                Inward::Nameless,
+                InwardError::Nameless,
                 "The address may not be reached: it is not a web address with a host.",
                 "Give an address that starts with https:// and names a host.",
             ),
             (
-                Inward::Addressed,
+                InwardError::Addressed,
                 "The address may not be reached: it names a user, and a credential goes in a header.",
                 "Take the user out of the address, and send it in a header.",
             ),
             (
-                Inward::Unresolved(Unresolved::new("no answer")),
+                InwardError::Unresolved(Unresolved::new("no answer")),
                 "The address may not be reached: its name could not be looked up: no answer.",
                 "Check the name, and that names can be looked up from here.",
             ),
             (
-                Inward::Nowhere,
+                InwardError::Nowhere,
                 "The address may not be reached: its host stands for no address that may be reached.",
                 "Check the name, and where it is meant to lead.",
             ),
             (
-                Inward::Internal(IpAddr::V4(Ipv4Addr::LOCALHOST)),
+                InwardError::Internal(IpAddr::V4(Ipv4Addr::LOCALHOST)),
                 "The address may not be reached: its host stands for an address that is not on the internet.",
                 "Give an address on the internet, or allow internal ones if this is your own service.",
             ),
             (
-                Inward::SpecialUse("local"),
+                InwardError::SpecialUse("local"),
                 "The address may not be reached: its host is a special-use name, which leads nowhere on the internet.",
                 "Give an address on the internet, or allow internal ones if this name is your own service's.",
             ),
             (
-                Inward::OneLabel,
+                InwardError::OneLabel,
                 "The address may not be reached: its host is a name of one label, which no host on the internet has.",
                 "Give an address on the internet, or name this host in the policy if it is your own service.",
             ),
             (
-                Inward::Unlisted("cdn.example".to_owned()),
+                InwardError::Unlisted("cdn.example".to_owned()),
                 "The address may not be reached: its host is not one the policy lists.",
                 "Give an address on a host the policy lists, or list the host if it is meant to be reached.",
             ),
             (
-                Inward::Cleartext,
+                InwardError::Cleartext,
                 "The address may not be reached: it is not secured, so no secret is sent in its handshake.",
                 "Give a wss:// address, or allow cleartext if nobody else is on the network.",
             ),
             (
-                Inward::Own(IpAddr::V4(Ipv4Addr::new(192, 88, 99, 10))),
+                InwardError::Own(IpAddr::V4(Ipv4Addr::new(192, 88, 99, 10))),
                 "The address may not be reached: its host stands for an address of this host's own.",
                 "Give the address of another host: what is sent to this one's own comes back to it.",
             ),
@@ -322,31 +322,31 @@ mod tests {
     fn each_policy_that_cannot_be_kept_says_what_to_change() {
         for (unkept, todo) in [
             (
-                Unkept::Names,
+                HostedError::Names,
                 "Leave names unchecked if the network itself refuses internal addresses, or allow them if this calls only your own services.",
             ),
             (
-                Unkept::SpecialUse,
+                HostedError::SpecialUse,
                 "Have special-use names refused, or allow internal addresses if this calls only your own services.",
             ),
             (
-                Unkept::Pins,
+                HostedError::Pins,
                 "Take the pins out, or send this from a host that can keep them.",
             ),
             (
-                Unkept::Roots,
+                HostedError::Roots,
                 "Take the authorities out, or send this from a host that can add them.",
             ),
             (
-                Unkept::Identity,
+                HostedError::Identity,
                 "Take the client's certificate out, or send this from a host that can show it.",
             ),
             (
-                Unkept::Proxy,
+                HostedError::Proxy,
                 "Take the proxy out, or send this from a host that can use one.",
             ),
             (
-                Unkept::Deadline,
+                HostedError::Deadline,
                 "Take the deadline out and keep a total for each request, or send this from a host that has a timer.",
             ),
         ] {
@@ -500,55 +500,55 @@ mod tests {
     #[test]
     fn a_tunnel_not_opened_says_why_as_its_answer_does_and_what_to_do() {
         let asked = "Ask with a CONNECT request of HTTP/1 whose target is a host and a port alone, such as api.example:443.";
-        let unhosted = Refused::Host(HostName::new("a b").unwrap_err());
+        let unhosted = TunnelError::Host(HostName::new("a b").unwrap_err());
         for (refused, todo) in [
-            (Refused::Head, asked),
-            (Refused::Version, asked),
-            (Refused::Method, asked),
-            (Refused::Target, asked),
-            (Refused::Port, asked),
+            (TunnelError::Head, asked),
+            (TunnelError::Version, asked),
+            (TunnelError::Method, asked),
+            (TunnelError::Target, asked),
+            (TunnelError::Port, asked),
             (unhosted, asked),
             (
-                Refused::Login,
+                TunnelError::Login,
                 "Send a Proxy-Authorization of HTTP Basic, with a user and a password the proxy lets in.",
             ),
             (
-                Refused::Cut,
+                TunnelError::Cut,
                 "Send the whole head of the request before closing the connection.",
             ),
             (
-                Refused::Late,
+                TunnelError::Late,
                 "Send the head of the request as soon as the connection is made.",
             ),
             (
-                Refused::TooLong,
+                TunnelError::TooLong,
                 "Send a shorter head, with fewer or shorter fields.",
             ),
             (
-                Refused::HostHeader,
+                TunnelError::HostHeader,
                 "Send one Host field, which names the host the tunnel goes to.",
             ),
             (
-                Refused::Content,
+                TunnelError::Content,
                 "Send the CONNECT without content, and without a Content-Length or a Transfer-Encoding.",
             ),
             (
-                Refused::UnlistedPort {
+                TunnelError::UnlistedPort {
                     host: "api.out-there".to_owned(),
                     port: 25,
                 },
                 "Ask for a port the policy lists, or list the port if it is meant to be reached.",
             ),
             (
-                Refused::Inward(Inward::Cleartext),
+                TunnelError::Inward(InwardError::Cleartext),
                 "Give a wss:// address, or allow cleartext if nobody else is on the network.",
             ),
             (
-                Refused::Unreached,
+                TunnelError::Unreached,
                 "Check that the host is up and takes connections on that port, then try again.",
             ),
             (
-                Refused::TimedOut,
+                TunnelError::TimedOut,
                 "Try again later, and check that the host is up.",
             ),
         ] {
@@ -569,10 +569,10 @@ mod tests {
         // stands for: each refusal for it is explained alike.
         let address = IpAddr::from([10, 0, 0, 7]);
         for refused in [
-            Refused::Inward(Inward::Unresolved(Unresolved::new("ns1.corp"))),
-            Refused::Inward(Inward::Nowhere),
-            Refused::Inward(Inward::Internal(address)),
-            Refused::Inward(Inward::Own(address)),
+            TunnelError::Inward(InwardError::Unresolved(Unresolved::new("ns1.corp"))),
+            TunnelError::Inward(InwardError::Nowhere),
+            TunnelError::Inward(InwardError::Internal(address)),
+            TunnelError::Inward(InwardError::Own(address)),
         ] {
             let problem = refused.explain(INWARD);
             assert_eq!(
@@ -594,10 +594,10 @@ mod tests {
         let filled = "Give the login a user and a password.";
         let sendable = "Write the user without a colon, and the user and the password without control characters.";
         for (refused, todo) in [
-            (NotALogin::NoUser, filled),
-            (NotALogin::NoPassword, filled),
-            (NotALogin::Colon, sendable),
-            (NotALogin::Control, sendable),
+            (LoginError::NoUser, filled),
+            (LoginError::NoPassword, filled),
+            (LoginError::Colon, sendable),
+            (LoginError::Control, sendable),
         ] {
             let problem = refused.explain(INWARD);
             assert_eq!(problem.code(), INWARD);
@@ -616,10 +616,10 @@ mod tests {
             lunarlight_secret::Secret::named("API_KEY", "tok-4f9a");
         let key = key.only_to(["api.example"]).unwrap();
         let refused = key.misdirected(Some("evil.example"), true).unwrap();
-        let why = Inward::Misdirected(refused.clone());
+        let why = InwardError::Misdirected(refused.clone());
         assert_eq!(why.to_string(), refused.to_string());
         let (problem, own) = (why.explain(INWARD), refused.explain(INWARD));
-        let tunnel = Refused::Inward(why).explain(INWARD);
+        let tunnel = TunnelError::Inward(why).explain(INWARD);
         assert_eq!(tunnel.todo(), own.todo());
         assert_eq!(problem.what(), own.what());
         assert_eq!(problem.todo(), own.todo());

@@ -273,9 +273,9 @@ impl Egress {
 }
 
 /// Why the policy lets no connection be made, as a host is told it.
-fn refused(why: &Inward) -> Failure {
+fn refused(why: &InwardError) -> Failure {
     match why {
-        Inward::Misdirected(refusal) => misdirected(refusal),
+        InwardError::Misdirected(refusal) => misdirected(refusal),
         _ => Failure::new(why.kind(), why).said_by(why),
     }
 }

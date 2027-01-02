@@ -57,7 +57,7 @@ pub struct Policy {
     /// the policy looks names up through, and the request fails as timed
     /// out, saying [`DEADLINE_PASSED`](Self::DEADLINE_PASSED). An adapter
     /// that has no timer to give a request up by refuses a policy with one,
-    /// as [`Unkept::Deadline`](crate::Unkept::Deadline).
+    /// as [`HostedError::Deadline`](crate::HostedError::Deadline).
     ///
     /// It is a request's: a dial and a WebSocket's handshake are held to
     /// [`connect`](Self::connect).

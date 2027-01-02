@@ -155,7 +155,7 @@ fn a_note_says_where_a_tunnel_went_and_how_it_ended() {
         );
         assert_eq!(end.to_string(), line);
     }
-    let own = Refused::Inward(Inward::Own(IpAddr::from([192, 0, 2, 1])));
+    let own = TunnelError::Inward(InwardError::Own(IpAddr::from([192, 0, 2, 1])));
     let refused = TunnelEnd {
         to: None,
         how: TunnelHow::Refused(own),

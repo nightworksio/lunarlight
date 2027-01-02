@@ -9,9 +9,9 @@ use lunarlight_secret::SecretText;
 
 use crate::destination::Destination;
 use crate::failed::unopened;
-use crate::hosted::{NoResolver, Timed, Unkept};
+use crate::hosted::{HostedError, NoResolver, Timed};
 use crate::origins::{self, Origins};
-use crate::outward::{self, Inward, Names};
+use crate::outward::{self, InwardError, Names};
 use crate::policy::{Outward, Policy, SpecialUse};
 use crate::redirect;
 use crate::resolver::Resolver;
@@ -94,15 +94,15 @@ impl<H> Egress<H, NoResolver> {
     ///
     /// # Errors
     ///
-    /// Where the policy asks what no such host can keep, as [`Unkept`] says.
+    /// Where the policy asks what no such host can keep, as [`HostedError`] says.
     /// [`Policy::STANDARD`] does: how names are left has to be said, as
     /// [`Outward::NamesUnchecked`] or [`Outward::InternalAllowed`], through
     /// [`Policy::outward`]. So does one with a [`deadline`](Policy::deadline),
     /// which a host with a timer keeps through
     /// [`hosted_on`](Egress::hosted_on).
-    pub fn hosted(client: H, policy: Policy) -> Result<Self, Unkept> {
-        let untimed = policy.deadline.map(|_| Unkept::Deadline);
-        match Unkept::of(&policy).or(untimed) {
+    pub fn hosted(client: H, policy: Policy) -> Result<Self, HostedError> {
+        let untimed = policy.deadline.map(|_| HostedError::Deadline);
+        match HostedError::of(&policy).or(untimed) {
             Some(unkept) => Err(unkept),
             None => Ok(Self::new(client, NoResolver, policy)),
         }
@@ -117,8 +117,8 @@ impl<H, T> Egress<H, Timed<T>> {
     /// # Errors
     ///
     /// As [`hosted`](Egress::hosted), but for the deadline.
-    pub fn hosted_on(client: H, timer: T, policy: Policy) -> Result<Self, Unkept> {
-        match Unkept::of(&policy) {
+    pub fn hosted_on(client: H, timer: T, policy: Policy) -> Result<Self, HostedError> {
+        match HostedError::of(&policy) {
             Some(unkept) => Err(unkept),
             None => Ok(Self::new(client, Timed::new(timer), policy)),
         }
@@ -180,7 +180,7 @@ impl<C, R: Resolver> Egress<C, R> {
     /// handshake is among them, whether this client sends it or a host is
     /// told that it may. So the secrets it carries are held to their hosts
     /// here, before anything else.
-    async fn judged(&self, request: Request) -> Result<Request, Inward> {
+    async fn judged(&self, request: Request) -> Result<Request, InwardError> {
         outward::held_to_its_secrets(&request)?;
         // Before anything is looked up: a host that is not listed is not
         // asked about.
@@ -222,7 +222,7 @@ impl<C, R: Resolver> Egress<C, R> {
 
 /// `request`, to wherever it leads, with its URL spelled so that any client
 /// reads the same host in it.
-fn anywhere(request: Request) -> Result<Request, Inward> {
+fn anywhere(request: Request) -> Result<Request, InwardError> {
     let destination = Destination::of(&request.url)?;
     Ok(Request {
         url: destination.spelled(request.url),

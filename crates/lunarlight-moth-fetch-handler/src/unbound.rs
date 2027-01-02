@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::fmt;
 
-use lunarlight_egress::Unkept;
+use lunarlight_egress::HostedError;
 
 /// A port the JavaScript did not hand in.
 ///
@@ -47,7 +47,7 @@ pub enum Unported {
     /// The port it sends through was not handed in.
     Unbound(Unbound),
     /// The policy asks what the port cannot keep.
-    Unkept(Unkept),
+    Unkept(HostedError),
 }
 
 impl Unported {
@@ -67,8 +67,8 @@ impl From<Unbound> for Unported {
     }
 }
 
-impl From<Unkept> for Unported {
-    fn from(unkept: Unkept) -> Self {
+impl From<HostedError> for Unported {
+    fn from(unkept: HostedError) -> Self {
         Self::Unkept(unkept)
     }
 }
@@ -111,9 +111,9 @@ mod tests {
                 "no port `fetch` was handed in".to_owned(),
             ),
             (
-                Unported::from(Unkept::Pins),
+                Unported::from(HostedError::Pins),
                 "unkept",
-                Unkept::Pins.to_string(),
+                HostedError::Pins.to_string(),
             ),
         ] {
             assert_eq!(unported.kind(), kind);

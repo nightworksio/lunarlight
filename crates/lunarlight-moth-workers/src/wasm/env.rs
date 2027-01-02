@@ -4,7 +4,7 @@
 use std::fmt;
 
 use js_sys::Function;
-use lunarlight_egress::{Egress, NoResolver, Policy, Timed, Unkept};
+use lunarlight_egress::{Egress, HostedError, NoResolver, Policy, Timed};
 use lunarlight_egress_fetch::{FetchHttp, FetchTimer};
 use lunarlight_egress_workers::Workers;
 use lunarlight_files_r2::{R2Files, R2Objects};
@@ -165,8 +165,8 @@ impl Env {
 ///
 /// # Errors
 ///
-/// When the policy asks what `fetch` cannot keep, as [`Unkept`] says.
-pub fn http(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unkept> {
+/// When the policy asks what `fetch` cannot keep, as [`HostedError`] says.
+pub fn http(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, HostedError> {
     lunarlight_egress_fetch::client(policy)
 }
 
@@ -176,8 +176,8 @@ pub fn http(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unke
 ///
 /// # Errors
 ///
-/// When the policy asks what a Worker cannot keep, as [`Unkept`] says.
-pub fn sockets(policy: Policy) -> Result<Egress<Workers, NoResolver>, Unkept> {
+/// When the policy asks what a Worker cannot keep, as [`HostedError`] says.
+pub fn sockets(policy: Policy) -> Result<Egress<Workers, NoResolver>, HostedError> {
     let connect = CONNECT.with(Function::clone);
     lunarlight_egress_workers::client(policy, connect)
 }

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lunarlight_egress::{
-    Admits, Hosts, Login, OPENED, OneLabel, Outward, Policy, Proxy, Refused, Resolver, Timeout,
+    Admits, Hosts, Login, OPENED, OneLabel, Outward, Policy, Proxy, Resolver, Timeout, TunnelError,
     Tunnels, Unresolved,
 };
 use lunarlight_egress_tokio::{
@@ -258,7 +258,7 @@ async fn a_refused_client_hears_what_the_application_writes_and_nothing_else() {
     let tunnels = Tunnels::to([port], Admits::Anyone);
     let proxy = TunnelProxy::resolving(Loopback::default(), named(), tunnels).unwrap();
     let proxy = proxy.answering(|refused| match refused {
-        Refused::UnlistedPort { .. } => refused.answer_saying("ask for another port"),
+        TunnelError::UnlistedPort { .. } => refused.answer_saying("ask for another port"),
         other => format!("HTTP/1.1 418 No\r\n\r\n{}", other.kind()).into_bytes(),
     });
     let proxy = Running::serving(proxy).await;
@@ -570,7 +570,7 @@ async fn a_client_that_is_not_let_in_holds_its_place_until_it_was_told() {
     assert!(answer.starts_with("HTTP/1.1 407 "), "{answer}");
     let (notes, lines) = proxy.stopped().await;
     assert!(matches!(notes[0], TunnelNote::Crowded(_)), "{lines:?}");
-    let refused = TunnelHow::Refused(Refused::Login);
+    let refused = TunnelHow::Refused(TunnelError::Login);
     assert_eq!([how(&notes[1]), how(&notes[2])], [&refused, &refused]);
     assert_eq!(notes.len(), 3, "{lines:?}");
 }

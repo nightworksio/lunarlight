@@ -68,7 +68,7 @@ impl Unresolved {
 
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one, the
-    /// same as the [`Inward`](crate::outward::Inward) that carries it.
+    /// same as the [`InwardError`](crate::outward::InwardError) that carries it.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         "unresolved"

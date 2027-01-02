@@ -98,13 +98,13 @@ What is here:
   and the refusal is the `Misdirected` an `HttpError` keeps.
   A dial and a WebSocket's handshake are held to them as well, before
   a name is looked up, and `Egress::dialing` and `Egress::opening`
-  refuse one as `Inward::Misdirected`.
+  refuse one as `InwardError::Misdirected`.
 - `NotAHost` and `NotAnOrigin`, an entry of either list that is
   refused, with the `EntryFault` that says what is wrong with it. A
   host on either list is one every client reaches: an A-label that
   writes no name UTS #46 takes, such as `xn--a`, is refused, as
   browsers, Node and the Rust clients refuse it.
-- `Unkept` and `NoResolver`, or `Timed` where it has a timer to keep a
+- `HostedError` and `NoResolver`, or `Timed` where it has a timer to keep a
   deadline by, for a host that looks names up itself,
   and so keeps less of a policy, with what every adapter for such a host
   says alike: `held_to_addresses`, the request or the connection it
@@ -120,13 +120,13 @@ What is here:
 - `Tunnels`, what a proxy reads a request for a tunnel with, HTTP's
   `CONNECT`: the bytes received read as a `Tunnel`, a host and a port that
   `Egress::tunnelling` judges as it judges a dial, and answered with
-  `OPENED` or a `Refused`'s answer, which says why. A refusal for what
+  `OPENED` or a `TunnelError`'s answer, which says why. A refusal for what
   the host stands for, inside, this host's own, nothing or not looked up, is
   answered alike, so a client maps no internal name; its `kind` tells the
   proxy's log which it was. It is told whom it `Admits`: anyone, or
   whoever sends one of the `Login`s it holds, each a user and a password a
-  client can send, or `NotALogin`. `Tunnels::without_host` takes a
-  request without a `Host`, and `Refused::answer_saying` answers one
+  client can send, or `LoginError`. `Tunnels::without_host` takes a
+  request without a `Host`, and `TunnelError::answer_saying` answers one
   refused in the caller's words. It reads and writes no socket: the proxy
   connects to the addresses the tunnel is held to, and copies each side to
   the other.
@@ -137,9 +137,9 @@ What is here:
   `DynResolver` for the caller that needs it as a trait object.
 
 With the `problem` feature, which is off by default, an
-`Inward`, a tunnel's `Refused`, an `Unresolved`,
+`InwardError`, a tunnel's `TunnelError`, an `Unresolved`,
 a `NotAHost`, a `NotAnOrigin`, a `NotAProxy`, a `NotAPinList`,
-and a `NotALogin` each explain themselves as a
+and a `LoginError` each explain themselves as a
 `lunarlight_problem::Problem`, and `lunarlight-clock`'s `NoTimeout`, below
 it, is explained with that crate's own `clock` feature.
 

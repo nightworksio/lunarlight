@@ -1,7 +1,7 @@
 //! A host of one label: refused unasked where a policy lets requests out on
 //! the internet alone, and let lead where it leads where the policy names it.
 
-use lunarlight_egress::outward::{Inward, addresses};
+use lunarlight_egress::outward::{InwardError, addresses};
 use lunarlight_egress::{Egress, Hosts, OneLabel, Outward, Policy};
 use lunarlight_http::{Http, Request, UnansweredKind};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
@@ -46,7 +46,7 @@ fn a_host_of_one_label_is_refused_before_anyone_is_asked() {
     }
     assert_eq!(
         answered(addresses(&near(), "db")).unwrap(),
-        Err(Inward::OneLabel)
+        Err(InwardError::OneLabel)
     );
 }
 

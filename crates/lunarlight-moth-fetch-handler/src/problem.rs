@@ -47,7 +47,7 @@ impl Explain for Unported {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_egress::Unkept;
+    use lunarlight_egress::HostedError;
 
     use super::*;
 
@@ -89,8 +89,8 @@ mod tests {
             unbound.explain(HOST)
         );
         assert_eq!(
-            Unported::from(Unkept::Pins).explain(HOST),
-            Unkept::Pins.explain(HOST)
+            Unported::from(HostedError::Pins).explain(HOST),
+            HostedError::Pins.explain(HOST)
         );
     }
 }
