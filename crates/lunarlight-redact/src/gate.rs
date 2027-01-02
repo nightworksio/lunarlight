@@ -311,7 +311,8 @@ const fn is_blank(byte: u8) -> bool {
 /// lines are joined as well as after, and Base64, hexadecimal and
 /// quoted-printable join their own.
 fn unbroken(text: &[u8]) -> impl Iterator<Item = Vec<u8>> {
-    let trimmed: [fn(&[u8]) -> &[u8]; 2] = [
+    type Kept = fn(&[u8]) -> &[u8];
+    let trimmed: [Kept; 2] = [
         |line| line,
         |line| {
             let start = line.iter().position(|byte| !is_blank(*byte));
