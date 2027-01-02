@@ -31,17 +31,17 @@ pub struct MultipartLimits(multipart::Limits);
 #[php_impl]
 impl MultipartLimits {
     /// The most bytes of a body that are read where none are given.
-    const MOST_BYTES: i64 = 33_554_432;
+    const BYTES: i64 = 33_554_432;
     /// The most parts that are read where none are given.
-    const MOST_PARTS: i64 = 1000;
+    const PARTS: i64 = 1000;
     /// The most bytes of one part's headers that are read where none are
     /// given.
-    const MOST_HEADER_BYTES: i64 = 8192;
+    const HEADER_BYTES: i64 = 8192;
     /// The most bytes of one part's content that are read where none are
     /// given.
-    const MOST_PART_BYTES: i64 = 33_554_432;
+    const PART_BYTES: i64 = 33_554_432;
     /// The most bytes of a part's name that are read where none are given.
-    const MOST_NAME_BYTES: i64 = 256;
+    const NAME_BYTES: i64 = 256;
 
     /// At most `mostBytes` bytes of a body and `mostParts` parts, and of
     /// one part `mostHeaderBytes` bytes of headers, `mostPartBytes`

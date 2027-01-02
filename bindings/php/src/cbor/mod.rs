@@ -68,12 +68,12 @@ pub struct Limits(lunarlight_cbor::Limits);
 #[php_impl]
 impl Limits {
     /// 64 KiB of bytes.
-    const MOST_BYTES: i64 = 64 * 1024;
+    const BYTES: i64 = 64 * 1024;
     /// 16 levels of maps and arrays, four times the four CTAP2 lets an
     /// authenticator write.
-    const MOST_DEPTH: i64 = 16;
+    const DEPTH: i64 = 16;
     /// 4096 items, each key and each value of a map one.
-    const MOST_ITEMS: i64 = 4096;
+    const ITEMS: i64 = 4096;
 
     /// The limits `bytes`, `depth` and `items`, each the reader's own where
     /// it is left out.

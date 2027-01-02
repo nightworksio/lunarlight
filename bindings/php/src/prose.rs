@@ -24,7 +24,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 
 /// The most bytes a character that starts among the bytes the crate reads
 /// ends past them: one of four bytes that starts at the last of them.
-const SPARE: usize = 3;
+const MOST_SPARE: usize = 3;
 
 /// Whether a text is prose or a token.
 #[php_class]
@@ -35,7 +35,7 @@ pub struct Prose;
 #[php_impl]
 impl Prose {
     /// How many bytes of a text are read: 16 KiB.
-    const READ: usize = READ;
+    const MOST_READ: usize = READ;
     /// The fewest letters of prose, where a caller sets none.
     const LEAST_LETTERS: u32 = Thresholds::new().least_letters;
     /// The fewest words of prose, where a caller sets none.
@@ -96,9 +96,11 @@ impl Prose {
 /// crate reads [`READ`] bytes of the text. A piece that is no UTF-8 is no
 /// shorter as U+FFFD than it was, so what the crate reads is made of the
 /// first [`READ`] of these bytes or fewer, and a character that starts
-/// among them ends within [`SPARE`] more. What is cut at the end of those
+/// among them ends within [`MOST_SPARE`] more. What is cut at the end of those
 /// starts past where the crate stops.
 fn read(bytes: &[u8], thresholds: &Thresholds) -> Kind {
-    let head = bytes.get(..READ.saturating_add(SPARE)).unwrap_or(bytes);
+    let head = bytes
+        .get(..READ.saturating_add(MOST_SPARE))
+        .unwrap_or(bytes);
     kind(&String::from_utf8_lossy(head), thresholds)
 }

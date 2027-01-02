@@ -9,7 +9,7 @@ use ext_php_rs::types::Zval;
 use jiff::Timestamp;
 
 use super::kept::{self, Members};
-use super::{MOST, MOST_COUNT, Target, Trip, UNREADABLE, drawn, millis};
+use super::{MOST_COUNT, MOST_MILLISECONDS, Target, Trip, UNREADABLE, drawn, millis};
 use crate::entries::{json_serializable, unexpected_value_exception};
 use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 use crate::{failure, time};
@@ -248,8 +248,8 @@ impl Outcome {
 const KEPT: Members = Members(&[
     ("failures", MOST_COUNT, false),
     ("trips", MOST_COUNT, false),
-    ("open_until_ms", MOST, true),
-    ("trial_until_ms", MOST, true),
+    ("open_until_ms", MOST_MILLISECONDS, true),
+    ("trial_until_ms", MOST_MILLISECONDS, true),
     ("target", MOST_COUNT, true),
 ]);
 
@@ -288,7 +288,7 @@ impl Breaker {
     /// The latest instant a breaker holds, in milliseconds since 1970:
     /// 2^53 − 1, the most a TypeScript number holds exactly, so that every
     /// language keeps the same breaker.
-    const MOST_INSTANT: i64 = MOST;
+    const MOST_INSTANT: i64 = MOST_MILLISECONDS;
     /// The most a count of a breaker is: what 32 bits hold.
     const MOST_COUNT: i64 = MOST_COUNT;
 

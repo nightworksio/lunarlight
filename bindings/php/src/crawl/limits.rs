@@ -24,34 +24,34 @@ pub struct Limits(pub(super) lunarlight_crawl::Limits);
 impl Limits {
     /// The most bytes of a robots.txt that are read, unless the limits say
     /// otherwise: 500 KiB, as RFC 9309 asks a crawler to read at least.
-    const MOST_BYTES: i64 = 512_000;
+    const BYTES: i64 = 512_000;
 
     /// The most rules of a robots.txt that are read, every group's
     /// together, unless the limits say otherwise.
-    const MOST_RULES: i64 = 10_000;
+    const RULES: i64 = 10_000;
 
     /// The most bytes of a rule's pattern, percent-encoded as it is
     /// matched, unless the limits say otherwise.
-    const MOST_RULE_BYTES: i64 = 2048;
+    const RULE_BYTES: i64 = 2048;
 
     /// The most wildcards of a rule, unless the limits say otherwise.
-    const MOST_WILDCARDS: i64 = 16;
+    const WILDCARDS: i64 = 16;
 
     /// The most bytes of a path asked about, percent-encoded as it is
     /// matched, unless the limits say otherwise.
-    const MOST_PATH_BYTES: i64 = 4096;
+    const PATH_BYTES: i64 = 4096;
 
     /// The most steps one question of a robots.txt takes, every rule's
     /// together, unless the limits say otherwise.
-    const MOST_STEPS: i64 = 1_000_000;
+    const STEPS: i64 = 1_000_000;
 
     /// The most bytes of a sitemap, as the sitemap protocol has it: 50 MiB.
-    const MOST_SITEMAP_BYTES: i64 = 52_428_800;
+    const SITEMAP_BYTES: i64 = 52_428_800;
 
     /// The most entries of a sitemap, as the sitemap protocol has it.
-    const MOST_ENTRIES: i64 = 50_000;
+    const ENTRIES: i64 = 50_000;
 
-    /// The reader's own limits, each its `MOST_` constant.
+    /// The reader's own limits, each its constant.
     pub fn __construct() -> Self {
         Self(lunarlight_crawl::Limits::new())
     }

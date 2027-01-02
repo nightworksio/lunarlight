@@ -14,8 +14,8 @@ use crate::thrown::made_by_factories;
 /// reader reads a document, so a value is compared only where it could be
 /// written as one and read back. Each level is a call, so a deeper value is
 /// refused before it is read, with `DEEPER`.
-const DEEPEST: usize = 127;
-/// What a value deeper than `DEEPEST` is refused with, apart from the rest.
+const MOST_DEPTH: usize = 127;
+/// What a value deeper than `MOST_DEPTH` is refused with, apart from the rest.
 const DEEPER: &str = "the value is nested deeper than the engine reads";
 
 /// Which values are held to their shape alone.
@@ -122,7 +122,7 @@ fn json(value: &Zval, depth: usize) -> Result<Value, PhpException> {
         return Ok(scalar);
     }
     let fields = match (value.array(), value.object()) {
-        _ if depth == DEEPEST => return Err(failure::type_error(DEEPER)),
+        _ if depth == MOST_DEPTH => return Err(failure::type_error(DEEPER)),
         (Some(array), _) if array.has_sequential_keys() => {
             return array
                 .values()

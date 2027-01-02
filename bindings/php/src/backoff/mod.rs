@@ -58,7 +58,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 /// The longest wait and the latest instant, in milliseconds: 2^53 − 1,
 /// some 285,000 years, the most a TypeScript number holds exactly, so that
 /// every language works a wait out alike.
-const MOST: i64 = (1 << 53) - 1;
+const MOST_MILLISECONDS: i64 = (1 << 53) - 1;
 
 /// What 32 bits hold: the most failures in a row, counts of a breaker,
 /// bursts and costs of a bucket, and hashes of a target, as Rust counts
@@ -68,7 +68,7 @@ const MOST_COUNT: i64 = 0xFFFF_FFFF;
 /// The kind of a kept breaker or bucket that is none, in every language.
 const UNREADABLE: &str = "unreadable";
 
-/// `wait` milliseconds, where it is from 0 to [`MOST`].
+/// `wait` milliseconds, where it is from 0 to [`MOST_MILLISECONDS`].
 ///
 /// # Errors
 ///
@@ -76,11 +76,11 @@ const UNREADABLE: &str = "unreadable";
 fn millis(wait: i64, what: &str) -> Result<Duration, PhpException> {
     u64::try_from(wait)
         .ok()
-        .filter(|_| wait <= MOST)
+        .filter(|_| wait <= MOST_MILLISECONDS)
         .map(Duration::from_millis)
         .ok_or_else(|| {
             failure::value_error(format!(
-                "{what} is a count of milliseconds from 0 to {MOST}, not {wait}"
+                "{what} is a count of milliseconds from 0 to {MOST_MILLISECONDS}, not {wait}"
             ))
         })
 }
@@ -119,7 +119,7 @@ pub(crate) fn drawn(drawn: Option<i64>) -> Result<Option<u16>, PhpException> {
 }
 
 /// `instant`, milliseconds since 1970, as PHP's integer. The crate holds
-/// every instant to [`MOST`], past the latest year a date holds and long
+/// every instant to [`MOST_MILLISECONDS`], past the latest year a date holds and long
 /// before the most an integer holds; one that were past it would be the
 /// most PHP holds.
 fn instant(instant: u64) -> i64 {
@@ -144,7 +144,7 @@ pub struct Backoff(lunarlight_backoff::Backoff);
 impl Backoff {
     /// The longest wait, in milliseconds: 2^53 − 1, the most a TypeScript
     /// number holds exactly, so that both languages work a wait out alike.
-    const MOST: i64 = MOST;
+    const MOST: i64 = MOST_MILLISECONDS;
     /// The most failures in a row a wait is asked for: what 32 bits hold,
     /// as in Rust.
     const MOST_FAILURES: i64 = MOST_COUNT;
@@ -156,7 +156,7 @@ impl Backoff {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where a wait is below 0 or above `MOST`.
+    /// A `ValueError` where a wait is below 0 or above `MOST_MILLISECONDS`.
     #[php(defaults(jitter = false))]
     pub fn __construct(first: i64, longest: i64, jitter: bool) -> Result<Self, PhpException> {
         Ok(Self(lunarlight_backoff::Backoff {
@@ -343,7 +343,7 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `hash` is not from 0 to `MOST`.
+    /// A `ValueError` where `hash` is not from 0 to `MOST_MILLISECONDS`.
     pub fn hashed(hash: i64) -> Result<Self, PhpException> {
         let hash = u32::try_from(hash).map_err(|_| {
             failure::value_error(format!(

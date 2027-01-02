@@ -151,12 +151,12 @@ pub struct Limits(pub(super) lunarlight_gateway::Limits);
 impl Limits {
     /// The most bytes of a frame that are read unless the limits say
     /// otherwise.
-    const MOST_BYTES: usize = lunarlight_gateway::Limits::new().most_bytes();
+    const BYTES: usize = lunarlight_gateway::Limits::new().most_bytes();
 
     /// How deep a frame is read unless the limits say otherwise.
-    const MOST_DEPTH: usize = lunarlight_gateway::Limits::new().most_depth();
+    const DEPTH: usize = lunarlight_gateway::Limits::new().most_depth();
 
-    /// The session's own limits, each its `MOST_` constant.
+    /// The session's own limits, each its constant.
     pub fn __construct() -> Self {
         Self(lunarlight_gateway::Limits::new())
     }
