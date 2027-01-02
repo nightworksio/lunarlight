@@ -277,6 +277,10 @@ HTTP fixtures, and `doctor` reports.
    id: a fresh runner hands the ids out again, so a test draws the name,
    as testkit's `Scratch` does, and `lunarlight-arch` holds it.
 
+An adapter's type is named `<Host><Port>`, `S3Objects`, and by its host
+alone where it carries out a family of ports, `RustCrypto`. The
+architecture test holds the first.
+
 A bound a crate fixes is a constant named `MOST_<WHAT>`, and one a caller
 sets is a bound of a `Limits`, which has one shape in every crate and twin:
 private bounds, `new()` and `Default` giving the reader's own limits, a
