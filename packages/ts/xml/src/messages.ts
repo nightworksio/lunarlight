@@ -11,8 +11,8 @@ export function kindSyntax(): said.Message {
 }
 
 /** An element is a tag, what is in it, and the tag that ends it. One element may be in another. */
-export function kindTooDeep(limit: number | bigint): said.Message {
-    return new said.Message('xml.kind.too_deep', `elements are nested deeper than ${limit}`, [
-        said.publicly('limit', said.whole(limit)),
+export function kindTooDeep(most: number | bigint): said.Message {
+    return new said.Message('xml.kind.too_deep', `elements are nested deeper than ${most}`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }

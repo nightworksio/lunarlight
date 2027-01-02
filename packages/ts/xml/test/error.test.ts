@@ -9,7 +9,7 @@ import { HtmlReader, KINDS, XmlError, kindSays } from '../src/index.ts';
 
 test('a refusal says its kind on the line it is at', () => {
     const deep = new XmlError('too_deep', utf8('a\r\nb\rc'), 5, 64);
-    expect([deep.name, deep.kind, deep.at, deep.line, deep.limit]).toEqual([
+    expect([deep.name, deep.kind, deep.at, deep.line, deep.most]).toEqual([
         'XmlError',
         'too_deep',
         5,
@@ -19,10 +19,10 @@ test('a refusal says its kind on the line it is at', () => {
     expect(deep.message).toBe('line 2: elements are nested deeper than 64');
     expect(JSON.parse(JSON.stringify(deep.said))).toEqual({
         id: 'lines.on_line',
-        arguments: { line: 2, fault: { id: 'xml.kind.too_deep', arguments: { limit: 64 } } },
+        arguments: { line: 2, fault: { id: 'xml.kind.too_deep', arguments: { most: 64 } } },
     });
     const syntax = new XmlError('syntax', utf8('\n<a'), 1);
-    expect([syntax.message, syntax.limit]).toEqual([
+    expect([syntax.message, syntax.most]).toEqual([
         'line 2: the markup is not written as XML writes it',
         0,
     ]);

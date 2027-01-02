@@ -10,13 +10,13 @@ test.each([
         messages.kindTooDeep(1),
         'elements are nested deeper than 1',
         'xml.kind.too_deep',
-        { limit: 1 },
+        { most: 1 },
     ],
     [
         messages.kindTooDeep(512n),
         'elements are nested deeper than 512',
         'xml.kind.too_deep',
-        { limit: 512 },
+        { most: 512 },
     ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
