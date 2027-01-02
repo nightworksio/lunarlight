@@ -97,6 +97,7 @@ const fn reference(character: char) -> Option<&'static str> {
 
 /// What a summary left out to fit, for the line that says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LeftOut {
     /// The most bytes the summary was given.
     pub limit: usize,
