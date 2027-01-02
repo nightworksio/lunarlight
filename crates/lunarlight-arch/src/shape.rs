@@ -12,6 +12,9 @@
 //!   An error struct that holds an enum of its reasons answers it from
 //!   `reason()`, and has no public field: what went wrong and where is read
 //!   through methods, so a field can change without breaking its users.
+//! - An error of several kinds is named `Error` or `<What>Error`, one that
+//!   is a single refusal has a name no other component gives, and a port
+//!   answers an error named so, as the `called` module says.
 //! - A bound that is fixed is a constant named `MOST_<WHAT>`, a default of
 //!   a `Limits` has its bound's name alone, and a refusal says its bound as
 //!   `most`, as the `bounds` module says, so a user learns one word for it
@@ -124,9 +127,14 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
         }
     }
     let crates = crates(table, workspace)?;
-    for component in crates.iter().filter(|read| read.row.role.is_component()) {
+    let components: Vec<&Surveyed<'_>> = crates
+        .iter()
+        .filter(|read| read.row.role.is_component())
+        .collect();
+    for component in &components {
         found.extend(held(component, table.prefix));
     }
+    found.extend(called::findings(&components, table.prefix));
     found.extend(explained::findings(workspace, &crates, table.prefix)?);
     Ok(found)
 }
@@ -137,6 +145,8 @@ struct Surveyed<'a> {
     package: &'a Package,
     row: &'a Fact,
     items: Vec<Item>,
+    /// The traits its files declare in `port!`.
+    ports: Vec<Item>,
 }
 
 /// Every crate of the workspace that the table places and that is no
@@ -147,10 +157,15 @@ fn crates<'a>(table: &'a Facts, workspace: &'a Workspace) -> Result<Vec<Surveyed
         if let Some(row) = table.row(&package.name)
             && row.role != Role::Tooling
         {
+            let files = shipped(package)?;
             found.push(Surveyed {
                 package,
                 row,
-                items: crate_items(workspace, &shipped(package)?),
+                items: crate_items(workspace, &files),
+                ports: files
+                    .iter()
+                    .flat_map(|file| called::declared(&workspace.label(&file.path), &file.tokens))
+                    .collect(),
             });
         }
     }
@@ -171,6 +186,7 @@ fn held(component: &Surveyed<'_>, prefix: &str) -> Vec<Finding> {
     };
     let mut found = errors(items, &listed(CLOSED));
     found.extend(ports(items, short == "port"));
+    found.extend(called::ports(&component.ports, short));
     found.extend(bounds::findings(items, &listed(bounds::CEILINGS)));
     found.extend(limits::findings(items));
     if short != "withheld" {
@@ -770,6 +786,7 @@ fn quotes(all: &[Item]) -> Vec<Finding> {
 
 mod answered;
 mod bounds;
+mod called;
 mod carried;
 mod explained;
 pub mod handed;
