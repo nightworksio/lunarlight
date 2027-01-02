@@ -75,7 +75,7 @@ source = "1a222ad36a38e83d"
 
 [kind.wrong_size]
 message = "een onderdeel kreeg niet zoveel bytes als het zegt te bevatten"
-state = "draft"
+state = "reviewed"
 source = "c40cff652cc79bb9"
 
 [at_header]
@@ -100,5 +100,5 @@ source = "0c8605850d214697"
 
 [explained.todo.repack]
 message = "Pak het opnieuw in met alleen bestanden en mappen, en zonder sparse bestanden."
-state = "draft"
+state = "reviewed"
 source = "076e64723675f7b7"
