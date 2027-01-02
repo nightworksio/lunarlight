@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/two-backticks-with-a-backslash-before-each-and-nothing-after",
+  "input": {
+    "text": "password=\\`\\`"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\\`\\`",
+      "report": {}
+    }
+  }
+}
