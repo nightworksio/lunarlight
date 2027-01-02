@@ -80,8 +80,8 @@ impl Turns for Given {
         let at = self.made.get();
         self.made.set(at.saturating_add(1));
         let crossed = Arc::clone(&self.crossed);
-        let crosses = move || crossed.lock().unwrap().push(at);
-        (Arc::new(crosses), flag.wait())
+        let over = move || crossed.lock().unwrap().push(at);
+        (Arc::new(over), flag.wait())
     }
 }
 
