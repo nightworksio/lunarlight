@@ -1,238 +1,234 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [kind.empty]
 message = "het is leeg"
-state = "draft"
+state = "reviewed"
 source = "3079e7f3eb756033"
 
 [kind.too_long]
 message = "het is langer dan wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "27fba79e70b29f3c"
 
 [kind.bad_registry]
 message = "het register is geen hostnaam of adres, met eventueel een poort"
-state = "draft"
+state = "reviewed"
 source = "71071cf91be7416d"
 
 [kind.bad_repository]
 message = "de repository bestaat niet uit namen in kleine letters verbonden door `/`, elk van letters en cijfers gescheiden door `.`, `_`, `__` of streepjes"
-state = "draft"
+state = "reviewed"
 source = "a19f42520c25aaba"
 
 [kind.bad_tag]
 message = "de tag is er geen die een register aanneemt"
-state = "draft"
+state = "reviewed"
 source = "a961d337270ea10d"
 
 [kind.bad_digest]
 message = "de digest is geen algoritme, `:` en de gecodeerde waarde"
-state = "draft"
+state = "reviewed"
 source = "f784264961087cd8"
 
 [kind.unsupported_algorithm]
 message = "de digest is van een ander algoritme dan SHA-256 en SHA-512, dus hij kan niet worden gecontroleerd"
-state = "draft"
+state = "reviewed"
 source = "3f1e844c5a962d8a"
 
 [kind.bad_platform]
 message = "het platform is geen `os/architecture` met eventueel een variant"
-state = "draft"
+state = "reviewed"
 source = "1e3e97893e8912c9"
 
 [kind.bad_url]
-message = "de URL is niet alleen het adres van een host via HTTP of HTTPS"
-state = "draft"
+message = "de URL is niet het kale adres van een host via HTTP of HTTPS"
+state = "reviewed"
 source = "8e0618f94f6f52bb"
 
 [kind.bad_credentials]
 message = "de gebruikersnaam bevat een `:`, of de gebruikersnaam of het wachtwoord een stuurteken, wat HTTP Basic niet kan dragen"
-state = "draft"
+state = "reviewed"
 source = "82c30cad95667c87"
 
 [kind.malformed]
 message = "het antwoord van het register is niet de JSON die het zou moeten zijn"
-state = "draft"
+state = "reviewed"
 source = "fca74873ddeee71d"
 
 [kind.unknown_media_type]
 message = "het manifest is van een mediatype dat niet wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "8052cd96afa02a4f"
 
 [kind.wrong_form]
 message = "het manifest is een index waar om een image werd gevraagd, of een image waar om een index werd gevraagd"
-state = "draft"
+state = "reviewed"
 source = "4759aeba4127d4b6"
 
 [kind.no_platform]
 message = "de index noemt geen image voor het platform"
-state = "draft"
+state = "reviewed"
 source = "fc783d85fa8f7939"
 
 [kind.wrong_digest]
 message = "de digest van de inhoud is niet die waarmee erom werd gevraagd"
-state = "draft"
+state = "reviewed"
 source = "1b9cc89299dbbded"
 
 [kind.wrong_size]
 message = "de inhoud is niet zo lang als zijn descriptor zegt"
-state = "draft"
+state = "reviewed"
 source = "5810011a2a40e730"
 
 [kind.too_many]
 message = "het register noemt meer tags of repositories dan worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "cca2463e6cd945a2"
 
 [kind.repeated]
 message = "de lijst van het register noemt een tag of een repository twee keer"
-state = "draft"
+state = "reviewed"
 source = "33c746d7b1af0fd8"
 
 [kind.elsewhere]
 message = "het register verwijst naar een andere origin dan de eigen"
-state = "draft"
+state = "reviewed"
 source = "4f2a62664f3be87a"
 
 [kind.no_location]
 message = "het register begon een upload zonder te zeggen waarheen die moet"
-state = "draft"
+state = "reviewed"
 source = "f36130dc65f45955"
 
 [kind.redirected]
 message = "de blob is doorgestuurd naar een origin die het register niet is gegeven"
-state = "draft"
+state = "reviewed"
 source = "c444bb4b18fb7238"
 
 [kind.bad_link]
 message = "de links van de lijst zijn niet geschreven zoals RFC 8288 zegt"
-state = "draft"
+state = "reviewed"
 source = "44ac0dd567577d1a"
 
 [kind.unauthorized]
 message = "de referentie is geweigerd, of wordt gevraagd op een manier waarop dit geen antwoord heeft"
-state = "draft"
+state = "reviewed"
 source = "f959ba512f1eaeeb"
 
 [kind.no_credentials]
 message = "het register vraagt om referenties via HTTP Basic, en er zijn er geen gegeven"
-state = "draft"
+state = "reviewed"
 source = "cb68cf24377d2d25"
 
 [kind.untrusted_realm]
 message = "het register stuurt zijn tokens vanaf een origin die niet de eigen is en ook niet een die het is gegeven"
-state = "draft"
+state = "reviewed"
 source = "af7d75505f6a0416"
 
 [kind.bad_challenge]
 message = "de challenge van het register kan niet worden gelezen"
-state = "draft"
+state = "reviewed"
 source = "e81528667083eff0"
 
 [kind.no_token]
 message = "de tokendienst antwoordde zonder token"
-state = "draft"
+state = "reviewed"
 source = "bc666c8025e2a4a2"
 
 [kind.answered]
 message = "het register antwoordde met een status die geen antwoord is op wat gevraagd werd"
-state = "draft"
+state = "reviewed"
 source = "0246ab2fc07f5f18"
 
 [kind.unanswered]
 message = "er kwam geen antwoord"
-state = "draft"
+state = "reviewed"
 source = "6c689b71c6a35296"
 
 [part.origin]
 message = "{$what} bij {$origin}"
-state = "draft"
+state = "reviewed"
 source = "d63e40daf047a0a1"
 
 [part.wait]
 message = "{$what}; het vraagt om {$seconds :integer useGrouping=never}s met rust gelaten te worden"
-state = "draft"
+state = "reviewed"
 source = "f6ff410238a8f075"
 
 [explained.written.what]
 message = "Het image, het register of het platform is niet geschreven zoals een register het leest."
-state = "draft"
+state = "reviewed"
 source = "780891f0e659a010"
 
 [explained.written.todo]
 message = "Schrijf het als `registry/repository:tag@sha256:…`, het register als een URL van zijn origin, en het platform als `os/architecture`."
-state = "draft"
+state = "reviewed"
 source = "80d37942d7ae6a72"
 
 [explained.credentials.what]
 message = "De referentie kan niet als HTTP Basic worden verstuurd."
-state = "draft"
+state = "reviewed"
 source = "0a729afeb1b16535"
 
 [explained.credentials.todo]
 message = "Geef een gebruikersnaam zonder `:`, en een gebruikersnaam en een wachtwoord zonder stuurtekens."
-state = "draft"
+state = "reviewed"
 source = "36b06aa29c21d7f8"
 
 [explained.unauthorized.what]
 message = "Het register vraagt om een referentie die dit niet kan geven."
-state = "draft"
+state = "reviewed"
 source = "f007d4fe7dbbe89c"
 
 [explained.unauthorized.todo]
 message = "Geef een gebruikersnaam en token die de repository mogen lezen of pushen, en noem de tokendienst van het register waar die op een andere origin staat."
-state = "draft"
+state = "reviewed"
 source = "61a2663b9fe5da33"
 
 [explained.no_credentials.what]
 message = "Het register vraagt om een gebruikersnaam en een wachtwoord, en er zijn er geen gegeven."
-state = "draft"
+state = "reviewed"
 source = "ff69d1953fddc4d7"
 
 [explained.no_credentials.todo]
 message = "Geef het register referenties die de repository mogen lezen of pushen."
-state = "draft"
+state = "reviewed"
 source = "62e6033c314de023"
 
 [explained.elsewhere.what]
 message = "Het register verwijst naar een origin die het niet is gegeven."
-state = "draft"
+state = "reviewed"
 source = "8cb247ea9cbd9171"
 
 [explained.elsewhere.todo]
 message = "Noem die origin voor het register waar het de eigen opslag van het register is."
-state = "draft"
+state = "reviewed"
 source = "11bbcbc4fb442db3"
 
 [explained.content.what]
 message = "Het register antwoordde met andere inhoud dan waarom werd gevraagd."
-state = "draft"
+state = "reviewed"
 source = "da38a747dae3408b"
 
 [explained.content.todo]
 message = "Controleer de digest waarom werd gevraagd, en meld het register als die klopt."
-state = "draft"
+state = "reviewed"
 source = "77919878ffc88ec8"
 
 [explained.no_platform.what]
 message = "Het image is niet gebouwd voor het gevraagde platform."
-state = "draft"
+state = "reviewed"
 source = "f587af25929a1027"
 
 [explained.no_platform.todo]
 message = "Kies een platform waarvoor het image is gebouwd, of een image dat ervoor is gebouwd."
-state = "draft"
+state = "reviewed"
 source = "c8414520c0dbcfec"
 
 [explained.too_many.what]
 message = "Het register noemt meer tags of repositories dan worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "1a795e1c519f104a"
 
 [explained.too_many.todo]
 message = "Verhoog de limiet op tags of repositories, of noem een andere repository."
-state = "draft"
+state = "reviewed"
 source = "301e37db8e4a87d0"
