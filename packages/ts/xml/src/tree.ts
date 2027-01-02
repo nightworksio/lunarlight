@@ -659,14 +659,14 @@ export class HtmlReader {
             return undefined;
         }
         const open = this.#open;
-        const bound =
-            scope === 'table'
-                ? open.anyNamed(TABLE_SCOPE)
-                : Math.max(
-                      open.boundary(),
-                      scope === 'list' ? open.anyNamed(['ol', 'ul']) : -1,
-                      scope === 'button' ? open.named('html', 'button') : -1,
-                  );
+        let bound = open.boundary();
+        if (scope === 'table') {
+            bound = open.anyNamed(TABLE_SCOPE);
+        } else if (scope === 'list') {
+            bound = Math.max(bound, open.anyNamed(['ol', 'ul']));
+        } else if (scope === 'button') {
+            bound = Math.max(bound, open.named('html', 'button'));
+        }
         return bound <= index ? index : undefined;
     }
 

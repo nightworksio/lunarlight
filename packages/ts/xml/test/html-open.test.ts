@@ -100,7 +100,7 @@ function agree(elements: Elements, open: Walked, step: number): void {
         walked(open, (each) => is(each, 'li') || is(each, 'dd')),
     );
     expect(elements.anyNamed([])).toBe(-1);
-    expect(elements.length).toBe(open.length);
+    expect(elements).toHaveLength(open.length);
 }
 
 test('what the elements keep is what a walk over them finds', () => {
