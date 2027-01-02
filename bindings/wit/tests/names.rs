@@ -20,6 +20,11 @@ mod held {
     /// The bridge's functions the world has no function of the same name for.
     const APART: &[(&str, &str, &str)] = &[
         (
+            "cloudevents",
+            "judged",
+            "it is `each`, whose answer is a list and no JSON",
+        ),
+        (
             "locale",
             "is_iso_639_1",
             "it is `is-iso639-one`: a word of a WIT name starts with a letter",
