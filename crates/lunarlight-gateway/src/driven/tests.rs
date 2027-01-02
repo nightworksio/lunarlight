@@ -151,6 +151,7 @@ fn a_wait_runs_to_the_deadline_and_a_deadline_come_is_ticked() {
     assert!(driver.effects.is_empty(), "ticked before the deadline");
     assert_eq!(held.ran(driver.waited()), Ok(None));
     assert_eq!(driver.effects.len(), 1, "the deadline come was not ticked");
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -159,4 +160,5 @@ fn a_wait_for_nothing_is_not_ready() {
     let sockets = ScriptedWebSockets::default();
     let mut driver = Driver::new(slack(), &sockets, &held.clock, &held.timer);
     assert_eq!(held.ran(driver.waited()), Err(Error::new(Reason::NotReady)));
+    assert_eq!(sockets.finish(), Ok(()));
 }
