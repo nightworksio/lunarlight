@@ -537,24 +537,33 @@ func (w *Withholder) withoutFragment(value string) string {
 	return value
 }
 
-// withoutParameters is the value with what follows its # withheld where it
-// holds a parameter or a key, and read as a path where it opens as one: a
-// page that is a whole application writes its routes there, as
-// `#/reset-token/<token>` or `#!/reset-token/<token>`.
+// withoutParameters is the value with what follows its # as shownBehind
+// shows it.
 func (w *Withholder) withoutParameters(value string) string {
-	address, fragment, _ := strings.Cut(value, "#")
-	standing := standsFor(fragment)
-	if strings.Contains(standing, "=") || readsAsKey(standing, false) || w.holdsARun(standing) {
-		return address + "#" + w.mark()
-	}
-	if !strings.HasPrefix(strings.TrimPrefix(standing, "!"), "/") {
+	address, fragment, found := strings.Cut(value, "#")
+	if !found {
 		return value
 	}
-	// The ! is no segment of the path.
-	if path, found := strings.CutPrefix(fragment, "!"); found {
-		return address + "#!" + w.withoutKeys(path)
+	return address + "#" + w.shownBehind(fragment)
+}
+
+// shownBehind is what is shown of what follows the ? or the # of an address:
+// nothing of it where it holds a parameter or a key, and the rest of a path
+// where it opens as one. A page that is a whole application writes its routes
+// there, as `#/reset-token/<token>` or `#!/reset-token/<token>`.
+func (w *Withholder) shownBehind(behind string) string {
+	standing := standsFor(behind)
+	if strings.Contains(standing, "=") || readsAsKey(standing, false) || w.holdsARun(standing) {
+		return w.mark()
 	}
-	return address + "#" + w.withoutKeys(fragment)
+	if !strings.HasPrefix(strings.TrimPrefix(standing, "!"), "/") {
+		return behind
+	}
+	// The ! is no segment of the path.
+	if path, found := strings.CutPrefix(behind, "!"); found {
+		return "!" + w.withoutKeys(path)
+	}
+	return w.withoutKeys(behind)
 }
 
 // addressed is a value with its logins and the keys of its paths withheld.
@@ -848,7 +857,18 @@ func (w *Withholder) withheldWord(word string) string {
 	if !isQueried {
 		queried = paired
 	}
-	return w.withoutFragment(queried)
+	return w.withoutAsked(w.withoutFragment(queried))
+}
+
+// withoutAsked is one word with the query of an address in it as a fragment
+// is shown, where no parameter says that it is one.
+func (w *Withholder) withoutAsked(word string) string {
+	address, rest, found := strings.Cut(word, "?")
+	if !found || !strings.Contains(address, "://") {
+		return word
+	}
+	ends := indexOr(rest, func(r rune) bool { return r == '#' })
+	return address + "?" + w.shownBehind(rest[:ends]) + rest[ends:]
 }
 
 // joined is one word that is a whole setting, `api_key=abc123` or
