@@ -235,7 +235,7 @@ source = "9cc6e51539c73d9b"
 
 [migration.failed_unknown]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is mislukt: {$reason}; of hij is bewaard, is niet bekend, want de registratie van de migraties kon daarna niet worden gelezen: {$read}"
-state = "draft"
+state = "reviewed"
 source = "68e362f8006fcea5"
 
 [migration.missing]
