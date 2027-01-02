@@ -257,7 +257,7 @@ impl Grant {
     /// A `ValueError` where the credential is not UTF-8.
     #[php(sensitive(value))]
     pub fn with_secret(&self, name: &str, value: &Secret) -> Result<Self, PhpException> {
-        Ok(Self(self.0.clone().with_secret(name, value.text()?)))
+        Ok(Self(self.0.clone().secret(name, value.text()?)))
     }
 
     /// The same grant, written for a token endpoint that may be plain

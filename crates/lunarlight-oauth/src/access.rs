@@ -144,7 +144,7 @@ impl AccessTokens {
     /// They, and those of another issuer. Of two with the keys of one
     /// issuer, the first is asked.
     #[must_use]
-    pub fn with_issuer(mut self, keys: ProviderKeys) -> Self {
+    pub fn issuer(mut self, keys: ProviderKeys) -> Self {
         self.issuers.push(Issuer::rfc9068(keys));
         self
     }
@@ -155,14 +155,14 @@ impl AccessTokens {
     /// # Errors
     ///
     /// As [`of_form`](Self::of_form) says.
-    pub fn with_form(mut self, keys: ProviderKeys, form: TokenForm) -> Result<Self, Error> {
+    pub fn form(mut self, keys: ProviderKeys, form: TokenForm) -> Result<Self, Error> {
         self.issuers.push(Issuer::writing(keys, form)?);
         Ok(self)
     }
 
     /// They, and those for another name the API is known by.
     #[must_use]
-    pub fn with_audience(mut self, audience: &str) -> Self {
+    pub fn audience(mut self, audience: &str) -> Self {
         self.audiences.push(audience.to_owned());
         self
     }

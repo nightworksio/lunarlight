@@ -23,7 +23,7 @@
 //!
 //! Nothing here sends a request or changes how an answer is read by itself:
 //! a form is handed to
-//! [`AccessTokens::with_form`](crate::AccessTokens::with_form), and the
+//! [`AccessTokens::form`](crate::AccessTokens::form), and the
 //! addresses are handed to [`Grant::request`](crate::Grant::request),
 //! [`Authorization::url`](crate::Authorization::url) and
 //! [`WellKnown`](crate::WellKnown) like any other. The answers of other

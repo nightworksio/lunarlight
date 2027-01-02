@@ -155,14 +155,12 @@ impl Accepting {
         for (keys, form) in &self.issuers {
             let keys = keys.made()?;
             made = match form {
-                Some(form) => made
-                    .with_form(keys, form.clone())
-                    .map_err(OAuthError::thrown)?,
-                None => made.with_issuer(keys),
+                Some(form) => made.form(keys, form.clone()).map_err(OAuthError::thrown)?,
+                None => made.issuer(keys),
             };
         }
         for audience in &self.audiences {
-            made = made.with_audience(audience);
+            made = made.audience(audience);
         }
         if let Some(leeway) = self.leeway {
             made = made.leeway(leeway);

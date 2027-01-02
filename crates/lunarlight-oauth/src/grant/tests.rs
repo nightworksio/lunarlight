@@ -248,7 +248,7 @@ fn the_device_code_of_rfc_8628_section_3_4() {
 fn another_grant_takes_its_own_parameters() {
     let request = Grant::extension("urn:ietf:params:oauth:grant-type:saml2-bearer")
         .with("realm", "example")
-        .with_secret("assertion", secret("PHNhbWxwOl..."))
+        .secret("assertion", secret("PHNhbWxwOl..."))
         .request("https://server.example.com/token", &Client::public("app"))
         .unwrap();
     assert_eq!(
@@ -578,7 +578,7 @@ fn every_credential_of_every_grant_is_left_empty_in_its_preview() {
                 Exchange::new(secret("s"), token_type::JWT).actor(secret("a"), token_type::JWT),
             )
             .audience("x")
-            .with_secret("extra", secret("e")),
+            .secret("extra", secret("e")),
             "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&audience=x&extra=\
              &subject_token=&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt\
              &actor_token=&actor_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt&client_id=app",
@@ -607,7 +607,7 @@ fn a_preview_is_refused_what_its_request_is_refused_but_an_empty_credential() {
         Grant::token_exchange(
             Exchange::new(secret(""), token_type::JWT).actor(secret(""), token_type::JWT),
         ),
-        Grant::client_credentials().with_secret("extra", secret("")),
+        Grant::client_credentials().secret("extra", secret("")),
     ];
     for grant in taken {
         assert_eq!(

@@ -3,7 +3,7 @@
 use crate::token_form::TokenForm;
 
 /// How a Keycloak realm writes its access tokens, for
-/// [`AccessTokens::with_form`](crate::AccessTokens::with_form).
+/// [`AccessTokens::form`](crate::AccessTokens::form).
 ///
 /// The `typ` of the header is `JWT`, or `at+jwt` for a client whose setting
 /// for the header's type says so; either is taken, since the claims are the
