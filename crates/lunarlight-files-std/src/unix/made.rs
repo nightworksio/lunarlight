@@ -14,7 +14,7 @@ use super::placed::{Hollow, Placed, is_moved, placed, same};
 use super::{
     Calls, Making, Reached, SYSTEM, created, making_way, mode, opened, refused, step, walked,
 };
-use crate::{Directory, below_itself, failed, nameless, unflushed, unready};
+use crate::{StdFiles, below_itself, failed, nameless, unflushed, unready};
 
 /// What a step that refuses to replace answered, or nothing where the name
 /// is taken, with nothing changed; its refusal, said of `path`, where it
@@ -31,7 +31,7 @@ fn taken<T>(path: &Below, answer: rustix::io::Result<T>) -> Result<Option<T>, Fi
 /// there, as `Files::create` says, with `meanwhile` run between reaching
 /// its directory and making the new file.
 pub(crate) fn create(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -42,7 +42,7 @@ pub(crate) fn create(
 
 /// [`create`], through `calls`.
 pub(super) fn created_new(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -87,10 +87,10 @@ pub(super) fn created_new(
 
 /// The file at `path` below `directory`, made new and empty with the mode
 /// `kept` asks for and held open to be written, as
-/// `Directory::create_open` says; nothing where something stands at its
+/// `StdFiles::create_open` says; nothing where something stands at its
 /// name.
 pub(crate) fn create_open(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -100,14 +100,14 @@ pub(crate) fn create_open(
 
 /// [`create_open`], through `calls`.
 pub(super) fn opened_new(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
 ) -> Result<Option<File>, FilesError> {
     let making = Making::new(kept, calls);
-    // Whether any of it is on the disk is not said: see `Directory::create_open`.
+    // Whether any of it is on the disk is not said: see `StdFiles::create_open`.
     let Reached { here, .. } = making_way(directory, path, making)?;
     meanwhile();
     opened_at(&here, path, making)
@@ -137,7 +137,7 @@ pub(super) fn opened_at(
 /// `Files::make_directory` says, with `meanwhile` run between reaching the
 /// directory it is in and making it.
 pub(crate) fn make_directory(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -147,7 +147,7 @@ pub(crate) fn make_directory(
 
 /// [`make_directory`], through `calls`.
 pub(super) fn made_directory(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -194,7 +194,7 @@ pub(super) fn plain(path: &Below, looked: &Stat) -> Result<FileType, FilesError>
 /// nothing stands there, as `Files::rename` says, with `meanwhile` run
 /// between looking at what is moved and moving it.
 pub(crate) fn rename(
-    directory: &Directory,
+    directory: &StdFiles,
     from: &Below,
     to: &Below,
     kept: Kept,
@@ -205,7 +205,7 @@ pub(crate) fn rename(
 
 /// [`rename`], through `calls`.
 pub(super) fn renamed(
-    directory: &Directory,
+    directory: &StdFiles,
     from: &Below,
     to: &Below,
     kept: Kept,

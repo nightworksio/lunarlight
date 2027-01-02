@@ -4,7 +4,7 @@ use super::*;
 
 /// `archive` unpacked below `into` in pieces of `cut` bytes.
 fn streamed(
-    files: &Directory,
+    files: &StdFiles,
     archive: &[u8],
     cut: usize,
     into: Place<'_>,
@@ -39,7 +39,7 @@ fn an_archive_that_arrives_in_pieces_is_unpacked_as_a_whole_one_is() {
     .enumerate()
     {
         let dir = scratch(&format!("unpack-streamed-{at}"));
-        let files = Directory::new(dir.path());
+        let files = StdFiles::new(dir.path());
         for (cut, name) in [(1000, "a"), (1 << 20, "b"), (packed.len(), "whole")] {
             let into = below(&format!("{name}/two"));
             let place = Place::Below(&into);
@@ -77,7 +77,7 @@ fn an_archive_that_arrives_in_pieces_is_unpacked_as_a_whole_one_is() {
 fn nothing_is_at_its_place_before_the_archive_ended_and_nothing_is_left_where_it_does_not() {
     let dir = scratch("unpack-unfinished");
     std::fs::create_dir(dir.path().join("d")).unwrap();
-    let files = Directory::new(dir.path()).writing_as("notes").unwrap();
+    let files = StdFiles::new(dir.path()).writing_as("notes").unwrap();
     let packed = archive(&[file("d/a", b"a"), file("b", b"b")]);
     let cut = packed.len() - 600;
     let begun = || {
@@ -119,7 +119,7 @@ fn nothing_is_at_its_place_before_the_archive_ended_and_nothing_is_left_where_it
 fn a_name_taken_deep_in_what_is_there_puts_back_all_that_was_moved() {
     for streams in [false, true] {
         let dir = scratch(&format!("unpack-all-or-none-{streams}"));
-        let files = Directory::new(dir.path());
+        let files = StdFiles::new(dir.path());
         std::fs::create_dir_all(dir.path().join("z/in")).unwrap();
         std::fs::write(dir.path().join("z/in/kept"), "kept").unwrap();
         let packed = archive(&[
@@ -143,7 +143,7 @@ fn a_name_taken_deep_in_what_is_there_puts_back_all_that_was_moved() {
 #[test]
 fn an_archive_larger_than_the_bound_on_all_of_it_leaves_nothing() {
     let dir = scratch("unpack-bound");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let packed = archive(&[file("a", &[1; 600]), file("b", &[2; 401])]);
     let most = |most| Unpack::new().limits(Limits::new().total_bytes(most));
     let whole = files.unpack(&packed, Place::Root, most(1000)).unwrap_err();
@@ -160,7 +160,7 @@ fn an_archive_larger_than_the_bound_on_all_of_it_leaves_nothing() {
 #[test]
 fn an_entry_that_is_not_made_is_told_by_its_name_and_its_kind() {
     let dir = scratch("unpack-told");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     // A type of the writer's own, made of a pipe's header.
     let mut packed = archive(&[other("own", EntryKind::Fifo), file("a", b"a")]);
     packed[156] = b'Z';
@@ -204,7 +204,7 @@ fn a_file_and_a_directory_have_the_time_the_archive_says_where_that_is_asked_for
     for asked in [true, false] {
         let dir = scratch(&format!("unpack-times-{asked}"));
         std::fs::create_dir(dir.path().join("there")).unwrap();
-        let files = Directory::new(dir.path());
+        let files = StdFiles::new(dir.path());
         let how = Unpack::new().times(asked);
         files.unpack(&packed, Place::Root, how).unwrap();
         for path in ["d", "d/in", "d/in/a", "there/b"] {
@@ -224,7 +224,7 @@ fn a_hidden_directory_that_is_gone_as_times_are_given_leaves_nothing() {
     let time = Time::new(1_000_000_000, 0).unwrap();
     let packed = archive(&[file("a", b"a").modified_at(time)]);
     let dir = scratch("unpack-untouched");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let mut unpacking = files.unpacking(Place::Root, Unpack::new().times(true));
     unpacking.push(&packed).unwrap();
     let hidden = names(dir.path());
@@ -237,7 +237,7 @@ fn a_hidden_directory_that_is_gone_as_times_are_given_leaves_nothing() {
 #[test]
 fn what_a_process_that_died_was_unpacking_is_swept_once_all_of_it_is_old() {
     let dir = scratch("unpack-swept");
-    let files = Directory::new(dir.path()).writing_as("notes").unwrap();
+    let files = StdFiles::new(dir.path()).writing_as("notes").unwrap();
     let aside = dir.path().join(".unpacked.notes.1.2.writing");
     std::fs::create_dir_all(aside.join("d")).unwrap();
     std::fs::write(aside.join("d/a"), "a").unwrap();
@@ -249,7 +249,7 @@ fn what_a_process_that_died_was_unpacking_is_swept_once_all_of_it_is_old() {
     held.unwrap().set_times(times).unwrap();
     // The directories are new, though the file says an old time.
     assert_eq!(files.sweep_blocking(hour, 9), Ok(0));
-    let others = Directory::new(dir.path()).writing_as("other").unwrap();
+    let others = StdFiles::new(dir.path()).writing_as("other").unwrap();
     assert_eq!(others.sweep_blocking(later, 9), Ok(0));
     assert_eq!(files.sweep_blocking(later, 9), Ok(1));
     assert_eq!(names(dir.path()), Vec::<String>::new());

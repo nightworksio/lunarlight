@@ -13,7 +13,7 @@ mod processes {
     use lunarlight_claim_std::StdPresence;
     use lunarlight_clock::Timer;
     use lunarlight_files::Below;
-    use lunarlight_files_std::Directory;
+    use lunarlight_files_std::StdFiles;
     use lunarlight_rand::SystemRandom;
     use lunarlight_testkit::{Scratch, answered};
 
@@ -28,7 +28,7 @@ mod processes {
     const TURNS: usize = 25;
 
     /// The claim the processes contend for.
-    type Contended = Claim<Directory, Sleeps, StdPresence<SystemRandom>>;
+    type Contended = Claim<StdFiles, Sleeps, StdPresence<SystemRandom>>;
 
     /// A timer that holds its thread, as a command with no runtime waits.
     struct Sleeps;
@@ -44,7 +44,7 @@ mod processes {
     /// its lifetime outlasts the test.
     fn claim(root: &Path) -> Contended {
         Claim::new(
-            Directory::new(root),
+            StdFiles::new(root),
             Sleeps,
             StdPresence::new(root.join("marks"), SystemRandom),
             Below::new("claims/count").unwrap(),

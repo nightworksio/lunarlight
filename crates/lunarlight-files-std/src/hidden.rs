@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, MOST_SEGMENT_BYTES, Place};
 
-use crate::{Directory, failed};
+use crate::{StdFiles, failed};
 
 /// What ends the hidden name of a file being written.
 const WRITING: &str = ".writing";
@@ -68,7 +68,7 @@ fn cut(name: &str, most: usize) -> &str {
     name.get(..end.unwrap_or_default()).unwrap_or_default()
 }
 
-impl Directory {
+impl StdFiles {
     /// The same, its hidden files saying that `writer` wrote them, and a sweep
     /// taking away those that say so and no other: the program's name, which no
     /// other program that writes below the directory has.
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn each_write_has_a_hidden_name_of_its_own_beside_the_file() {
-        let files = Directory::new("/srv/state");
+        let files = StdFiles::new("/srv/state");
         let (one, other) = (files.staging("kept.json"), files.staging("kept.json"));
         assert!(one.starts_with(".kept.json._."), "{one}");
         assert_eq!(writer_of(&one), Some("_"));
@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn a_writer_is_named_in_few_letters() {
-        let named = |writer: &str| Directory::new("/srv/state").writing_as(writer);
+        let named = |writer: &str| StdFiles::new("/srv/state").writing_as(writer);
         for writer in ["a", "notes-2", "a".repeat(32).as_str()] {
             assert!(named(writer).is_ok(), "{writer}");
         }
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn a_file_whose_name_is_as_long_as_one_may_be_is_written() {
         let made = scratch("long-name");
-        let files = Directory::new(made.path()).writing_as("notes").unwrap();
+        let files = StdFiles::new(made.path()).writing_as("notes").unwrap();
         let long = "a".repeat(MOST_SEGMENT_BYTES);
         assert_eq!(files.staging(&long).len(), MOST_SEGMENT_BYTES);
         let at = below(&long);
@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn no_file_is_put_at_a_name_a_sweep_takes_away() {
         let made = scratch("hidden-name");
-        let files = Directory::new(made.path());
+        let files = StdFiles::new(made.path());
         let (kept, hidden) = (below("a"), below(".a.notes.1.2.writing"));
         files.write_blocking(&kept, b"", Kept::PRIVATE).unwrap();
         let shouted = below(".A.Notes.1.2.WRITING");

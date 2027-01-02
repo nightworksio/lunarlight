@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use lunarlight_files::{FilesErrorKind, Kept, Place};
 
 use super::{Calls, Hidden, SYSTEM, newest, still, take_old};
-use crate::Directory;
+use crate::StdFiles;
 use crate::aside::{Misplaced, Plan, Restored};
 use crate::tests::{below, link_directory, names, scratch};
 
@@ -26,7 +26,7 @@ fn plan(replaces: bool) -> Plan {
 
 /// A hidden directory in `to` below `files`, filled by the calls an archive is
 /// unpacked by.
-fn filled(files: &Directory) -> Hidden {
+fn filled(files: &StdFiles) -> Hidden {
     let to = below("to");
     let hidden = Hidden::make(files, Place::Below(&to), Kept::SHARED);
     let hidden = hidden.unwrap().unwrap();
@@ -41,7 +41,7 @@ fn filled(files: &Directory) -> Hidden {
     hidden
 }
 
-fn through(files: &Directory, plan: &Plan, calls: &Calls<'_>) -> Result<(), Misplaced> {
+fn through(files: &StdFiles, plan: &Plan, calls: &Calls<'_>) -> Result<(), Misplaced> {
     filled(files).put_through(plan, calls)
 }
 
@@ -65,7 +65,7 @@ fn what_is_aside_goes_to_its_place_both_ways_and_into_what_is_there() {
     };
     for (at, calls) in [SYSTEM, linkless].into_iter().enumerate() {
         let dir = scratch(&format!("looked-aside-put-{at}"));
-        let (root, files) = (dir.path(), Directory::new(dir.path()));
+        let (root, files) = (dir.path(), StdFiles::new(dir.path()));
         std::fs::create_dir_all(root.join("to/d")).unwrap();
         std::fs::write(root.join("to/d/kept"), "kept").unwrap();
         assert_eq!(through(&files, &plan(false), &calls), Ok(()), "{at}");
@@ -76,7 +76,7 @@ fn what_is_aside_goes_to_its_place_both_ways_and_into_what_is_there() {
     }
     // What is missing of the way is made in it, and goes with it in one step.
     let dir = scratch("looked-aside-put-way");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let into = below("to/new");
     std::fs::create_dir(dir.path().join("to")).unwrap();
     let hidden = Hidden::make(&files, Place::Below(&into), Kept::SHARED);
@@ -103,7 +103,7 @@ fn what_is_aside_goes_to_its_place_both_ways_and_into_what_is_there() {
 #[test]
 fn what_was_moved_goes_back_where_a_later_name_is_refused() {
     let dir = scratch("looked-aside-undone");
-    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    let (root, files) = (dir.path(), StdFiles::new(dir.path()));
     std::fs::create_dir_all(root.join("to/d")).unwrap();
     let refused = Cell::new(false);
     let link = |from: &Path, to: &Path| {
@@ -126,7 +126,7 @@ fn what_was_moved_goes_back_where_a_later_name_is_refused() {
 #[test]
 fn what_stands_in_the_way_is_seen_before_anything_is_moved() {
     let dir = scratch("looked-aside-checked");
-    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    let (root, files) = (dir.path(), StdFiles::new(dir.path()));
     std::fs::create_dir_all(root.join("to/d")).unwrap();
     std::fs::write(root.join("to/d/y"), "theirs").unwrap();
     let taken = through(&files, &plan(false), &SYSTEM).unwrap_err();
@@ -160,7 +160,7 @@ fn what_stands_in_the_way_is_seen_before_anything_is_moved() {
 #[test]
 fn a_directory_is_given_its_time_and_a_tree_is_as_new_as_the_newest_in_it() {
     let dir = scratch("looked-aside-times");
-    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    let (root, files) = (dir.path(), StdFiles::new(dir.path()));
     std::fs::create_dir(root.join("to")).unwrap();
     let at = UNIX_EPOCH.checked_add(Duration::from_secs(1_000_000_000));
     let restored = Restored {
@@ -186,7 +186,7 @@ fn a_directory_is_given_its_time_and_a_tree_is_as_new_as_the_newest_in_it() {
 #[test]
 fn a_tree_is_taken_away_with_all_it_holds_once_it_is_old_and_nothing_it_points_at() {
     let dir = scratch("looked-aside-taken");
-    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    let (root, files) = (dir.path(), StdFiles::new(dir.path()));
     std::fs::create_dir(root.join("to")).unwrap();
     std::fs::create_dir(root.join("elsewhere")).unwrap();
     std::fs::write(root.join("elsewhere/kept"), "kept").unwrap();
@@ -217,7 +217,7 @@ fn what_was_taken_away_since_its_name_was_read_is_nothing_and_no_other_refusal_i
 #[test]
 fn a_directory_no_archive_names_is_made_only_where_the_caller_says_so() {
     let dir = scratch("looked-aside-named");
-    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    let (root, files) = (dir.path(), StdFiles::new(dir.path()));
     std::fs::create_dir(root.join("to")).unwrap();
     let naming = |named: &[&[u8]]| {
         let restored = Restored {
@@ -251,7 +251,7 @@ fn a_directory_no_archive_names_is_made_only_where_the_caller_says_so() {
 #[test]
 fn what_cannot_be_looked_at_is_refused_before_anything_is_moved() {
     let dir = scratch("looked-aside-unlooked");
-    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    let (root, files) = (dir.path(), StdFiles::new(dir.path()));
     std::fs::create_dir(root.join("to")).unwrap();
     let look = |at: &Path| {
         if at.ends_with("to/z") {
@@ -274,7 +274,7 @@ fn what_cannot_be_looked_at_is_refused_before_anything_is_moved() {
 #[test]
 fn a_file_put_where_a_directory_goes_since_it_was_looked_at_is_refused() {
     let dir = scratch("looked-aside-late");
-    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    let (root, files) = (dir.path(), StdFiles::new(dir.path()));
     std::fs::create_dir(root.join("to")).unwrap();
     let make = |at: &Path| {
         if at.ends_with("to/d") {
@@ -298,7 +298,7 @@ fn a_file_put_where_a_directory_goes_since_it_was_looked_at_is_refused() {
 #[test]
 fn a_file_whose_old_name_cannot_be_taken_away_is_not_at_its_place() {
     let dir = scratch("looked-aside-both");
-    let (root, files) = (dir.path(), Directory::new(dir.path()));
+    let (root, files) = (dir.path(), StdFiles::new(dir.path()));
     std::fs::create_dir(root.join("to")).unwrap();
     let link = |from: &Path, to: &Path| {
         (SYSTEM.link)(from, to)?;

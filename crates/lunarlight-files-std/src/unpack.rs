@@ -5,7 +5,7 @@ use std::fmt;
 use lunarlight_files::{Below, FilesError, Kept, Names, Place, Reading, Separators};
 use lunarlight_tar::{EntryKind, Limits, Others, Part};
 
-use crate::Directory;
+use crate::StdFiles;
 use crate::aside::Aside;
 
 /// The bits of a mode that let a file be read, by its owner, its group and
@@ -530,7 +530,7 @@ impl From<FilesError> for UnpackError {
 }
 
 /// An archive unpacked as it arrives, which
-/// [`Directory::unpacking`] begins: bytes go in by [`push`](Self::push), and
+/// [`StdFiles::unpacking`] begins: bytes go in by [`push`](Self::push), and
 /// [`finish`](Self::finish) puts what they held in its place.
 ///
 /// Let go of before that, it leaves nothing.
@@ -573,7 +573,7 @@ impl Unpacking {
     ///
     /// # Errors
     ///
-    /// As [`Directory::unpack`] refuses the archive, with nothing left of it,
+    /// As [`StdFiles::unpack`] refuses the archive, with nothing left of it,
     /// and that again for every call after. What stands in the way at its place
     /// is told by [`finish`](Self::finish).
     pub fn push(&mut self, piece: &[u8]) -> Result<(), UnpackError> {
@@ -604,7 +604,7 @@ impl Unpacking {
     ///
     /// # Errors
     ///
-    /// As [`Directory::unpack`] says, and what [`push`](Self::push) refused.
+    /// As [`StdFiles::unpack`] says, and what [`push`](Self::push) refused.
     pub fn finish(self) -> Result<Unpacked, UnpackError> {
         if let Some(error) = self.refused {
             return Err(error);
@@ -617,7 +617,7 @@ impl Unpacking {
     }
 }
 
-impl Directory {
+impl StdFiles {
     /// Unpacks the tar archive `archive` below `into`, on this thread, and
     /// answers what it made: all of it, or nothing.
     ///
@@ -683,7 +683,7 @@ impl Directory {
     ///
     /// ```
     /// use lunarlight_files::{Below, Place};
-    /// use lunarlight_files_std::{Directory, Unpack};
+    /// use lunarlight_files_std::{StdFiles, Unpack};
     /// use lunarlight_tar::{Entry, write};
     ///
     /// # let made = lunarlight_testkit::Scratch::new("lunarlight-unpacking")?;
@@ -691,7 +691,7 @@ impl Directory {
     /// let notes = Entry::file("notes.txt", 0o644, b"one line").map_err(|kind| kind.to_string())?;
     /// let archive = write(&[notes]);
     /// let into = Below::new("restored")?;
-    /// let mut unpacking = Directory::new(root).unpacking(Place::Below(&into), Unpack::new());
+    /// let mut unpacking = StdFiles::new(root).unpacking(Place::Below(&into), Unpack::new());
     /// for piece in archive.chunks(100) {
     ///     unpacking.push(piece)?;
     /// }

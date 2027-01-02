@@ -14,13 +14,13 @@ use std::time::SystemTime;
 use lunarlight_files::{Below, Entry, EntryKind, FilesError, FilesErrorKind, Kept, Place};
 
 use super::{Calls, SYSTEM, created, io, stepped, synced, walked};
-use crate::{Directory, NoText, below_itself, failed, found, nameless, no_text, unready};
+use crate::{NoText, StdFiles, below_itself, failed, found, nameless, no_text, unready};
 
 /// `contents` put at `path` below `directory` only where nothing stands
 /// there, as `Files::create` says, with `meanwhile` run between reaching
 /// its directory and making the new file.
 pub(crate) fn create(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -31,7 +31,7 @@ pub(crate) fn create(
 
 /// [`create`], through `calls`.
 fn created_new(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -190,10 +190,10 @@ fn is_hollow(at: &Path) -> bool {
 }
 
 /// The file at `path` below `directory`, made new and empty and held open
-/// to be written, as `Directory::create_open` says; nothing where something
+/// to be written, as `StdFiles::create_open` says; nothing where something
 /// stands at its name. A mode means nothing here and is not set.
 pub(crate) fn create_open(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -203,7 +203,7 @@ pub(crate) fn create_open(
 
 /// [`create_open`], through `calls`.
 fn opened_new(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -226,7 +226,7 @@ fn opened_new(
 /// nothing stands there, as `Files::rename` says, with `meanwhile` run
 /// between looking at what is moved and moving it.
 pub(crate) fn rename(
-    directory: &Directory,
+    directory: &StdFiles,
     from: &Below,
     to: &Below,
     kept: Kept,
@@ -237,7 +237,7 @@ pub(crate) fn rename(
 
 /// [`rename`], through `calls`.
 fn renamed(
-    directory: &Directory,
+    directory: &StdFiles,
     from: &Below,
     to: &Below,
     kept: Kept,
@@ -285,7 +285,7 @@ fn renamed(
 /// `Files::make_directory` says, with `meanwhile` run between reaching the
 /// directory it is in and looking at its name.
 pub(crate) fn make_directory(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -295,7 +295,7 @@ pub(crate) fn make_directory(
 
 /// [`make_directory`], through `calls`.
 fn made(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -327,7 +327,7 @@ fn made(
 /// Whether a plain file or a directory stands at `path` below `directory`,
 /// as `Files::exists` says.
 pub(crate) fn exists(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
@@ -337,7 +337,7 @@ pub(crate) fn exists(
 /// When what stands at `path` below `directory` was last changed, as
 /// `Files::modified` says.
 pub(crate) fn modified(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<SystemTime>, FilesError> {
@@ -363,7 +363,7 @@ fn told(path: &Below, time: std::io::Result<SystemTime>) -> Result<SystemTime, F
 /// where it is a link, and refused then; nothing where nothing stands
 /// there or a directory on the way is missing.
 fn seen(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
@@ -388,7 +388,7 @@ fn seen(
 /// `Files::list` says, with `meanwhile` run between reaching the directory
 /// and reading it.
 pub(crate) fn list(
-    directory: &Directory,
+    directory: &StdFiles,
     place: Place<'_>,
     most: usize,
     meanwhile: &dyn Fn(),

@@ -17,7 +17,7 @@ use super::{
     stage, unfollowed, write, written,
 };
 use crate::tests::{below, link_directory, link_file, names, scratch};
-use crate::{Directory, MOST_ATTEMPTS};
+use crate::{MOST_ATTEMPTS, StdFiles};
 
 /// The reason a call to `path` was refused for, which must have been.
 fn reason<T: std::fmt::Debug>(answered: Result<T, lunarlight_files::FilesError>) -> FilesErrorKind {
@@ -58,7 +58,7 @@ fn refused_at(name: &str) -> impl Fn(&Path) -> std::io::Result<std::fs::Metadata
 #[test]
 fn a_file_written_reads_back_whole_and_goes_when_taken_away() {
     let dir = scratch("looked-round");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("config/settings.json");
     assert_eq!(read(&files, &at, 64, &|| ()), Ok(None));
     assert_eq!(remove(&files, &at, &|| ()), Ok(false));
@@ -79,7 +79,7 @@ fn a_file_written_reads_back_whole_and_goes_when_taken_away() {
 #[test]
 fn a_file_is_opened_where_there_is_one() {
     let made = scratch("looked-open");
-    let files = Directory::new(made.path());
+    let files = StdFiles::new(made.path());
     let at = below("a");
     assert!(open(&files, &at, &|| ()).unwrap().is_none());
     std::fs::write(made.path().join("a"), "kept").unwrap();
@@ -90,7 +90,7 @@ fn a_file_is_opened_where_there_is_one() {
 #[test]
 fn each_call_runs_what_is_to_happen_meanwhile() {
     let dir = scratch("looked-meanwhile");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("a.txt");
     let ran = Cell::new(0);
     let meanwhile = || ran.set(ran.get() + 1);
@@ -105,7 +105,7 @@ fn each_call_runs_what_is_to_happen_meanwhile() {
 #[test]
 fn a_directory_is_made_only_where_the_write_says_so() {
     let dir = scratch("looked-making");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("a/b/c.txt");
     let unmade = write(&files, &at, b"c", Kept::SHARED.making(false), &|| ());
     assert_eq!(reason(unmade), FilesErrorKind::Absent);
@@ -120,7 +120,7 @@ fn what_is_not_a_plain_file_at_the_name_is_refused() {
     std::fs::write(dir.path().join("target.txt"), "outside").unwrap();
     link_file(&dir.path().join("target.txt"), &dir.path().join("link.txt"));
     std::fs::create_dir(dir.path().join("folder")).unwrap();
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     for name in ["link.txt", "folder"] {
         let read = read(&files, &below(name), 64, &|| ());
         assert_eq!(reason(read), FilesErrorKind::Escaped, "{name}");
@@ -143,7 +143,7 @@ fn a_directory_is_taken_away_only_where_it_holds_nothing_and_never_as_a_link() {
     let hollow = dir.path().join("hollow");
     std::fs::create_dir(&hollow).unwrap();
     link_directory(&hollow, &dir.path().join("linked"));
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let remove = |path: &str| remove_directory(&files, &below(path), &|| ());
     assert_eq!(reason(remove("full")), FilesErrorKind::Refused);
     assert_eq!(reason(remove("linked")), FilesErrorKind::Escaped);
@@ -179,7 +179,7 @@ fn a_link_or_a_file_on_the_way_is_refused_for_every_call() {
     std::fs::create_dir(&root).unwrap();
     link_directory(&dir.path().join("elsewhere"), &root.join("linked"));
     std::fs::write(root.join("plain"), "a file").unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     for step in ["linked", "plain"] {
         let at = below(&format!("{step}/x.txt"));
         assert_eq!(
@@ -197,17 +197,17 @@ fn a_link_or_a_file_on_the_way_is_refused_for_every_call() {
 fn a_root_that_is_missing_a_file_or_past_a_file_is_answered_by_what_it_is() {
     let dir = scratch("looked-root");
     let at = below("x.txt");
-    let missing = Directory::new(dir.path().join("missing"));
+    let missing = StdFiles::new(dir.path().join("missing"));
     assert_eq!(read(&missing, &at, 8, &|| ()), Ok(None));
     let wrote = write(&missing, &at, b"x", Kept::SHARED, &|| ());
     assert_eq!(reason(wrote), FilesErrorKind::Absent);
     std::fs::write(dir.path().join("file"), "a file").unwrap();
-    let file = Directory::new(dir.path().join("file"));
+    let file = StdFiles::new(dir.path().join("file"));
     assert_eq!(reason(read(&file, &at, 8, &|| ())), FilesErrorKind::Escaped);
     // Unix says of a root past a file that a file is no directory. Windows
     // says that the path is not found, as it does of a root that is
     // missing, so nothing is there to read.
-    let past = Directory::new(dir.path().join("file/below"));
+    let past = StdFiles::new(dir.path().join("file/below"));
     let unread = read(&past, &at, 8, &|| ());
     #[cfg(windows)]
     assert_eq!(unread, Ok(None));
@@ -220,7 +220,7 @@ fn a_look_the_platform_refuses_is_a_refusal() {
     let dir = scratch("looked-look");
     std::fs::create_dir(dir.path().join("a")).unwrap();
     std::fs::write(dir.path().join("a/x.txt"), "x").unwrap();
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("a/x.txt");
     let step = refused_at("a");
     let on_the_way = Calls {
@@ -247,7 +247,7 @@ fn a_file_gone_or_swapped_after_its_look_is_not_read() {
     let dir = scratch("looked-swapped");
     std::fs::write(dir.path().join("x.txt"), "x").unwrap();
     std::fs::create_dir(dir.path().join("folder")).unwrap();
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("x.txt");
     let gone = Calls {
         open: &|_| Err(Error::from(std::io::ErrorKind::NotFound)),
@@ -275,7 +275,7 @@ fn a_file_gone_or_swapped_after_its_look_is_not_read() {
 #[test]
 fn a_directory_put_on_the_way_as_it_is_made_is_refused() {
     let dir = scratch("looked-made");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("a/x.txt");
     let raced = Calls {
         make: &|_| Err(Error::from(std::io::ErrorKind::AlreadyExists)),
@@ -295,7 +295,7 @@ fn a_directory_put_on_the_way_as_it_is_made_is_refused() {
 #[test]
 fn a_hidden_name_already_taken_is_passed_over_until_every_try_is_spent() {
     let dir = scratch("looked-hidden");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("x.txt");
     let tries = Cell::new(0_u32);
     let taken_once = Calls {
@@ -342,7 +342,7 @@ fn a_hidden_name_already_taken_is_passed_over_until_every_try_is_spent() {
 #[test]
 fn a_file_that_cannot_be_written_is_taken_away_and_leaves_the_old_one() {
     let dir = scratch("looked-unwritten");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("x.txt");
     write(&files, &at, b"x", Kept::SHARED, &|| ()).unwrap();
     // Opened to be read alone, so that the platform refuses to write to it.
@@ -362,7 +362,7 @@ fn a_file_that_cannot_be_written_is_taken_away_and_leaves_the_old_one() {
 #[test]
 fn a_name_the_platform_reads_as_more_than_one_step_is_never_joined_to_the_root() {
     let dir = scratch("looked-not-plain");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("config/kept.json");
     write(&files, &at, b"kept", Kept::OWNER, &|| ()).unwrap();
     // A platform that reads the directory's name as a drive, say.
@@ -473,7 +473,7 @@ fn a_file_is_made_through_no_link_that_points_at_nothing() {
     assert_eq!(names(&elsewhere), Vec::<String>::new());
 
     // A write puts its file in place of the link, and not where it points.
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     write(&files, &below("pointer"), b"ours", Kept::SHARED, &|| ()).unwrap();
     assert_eq!(
         read(&files, &below("pointer"), 8, &|| ()),
@@ -494,7 +494,7 @@ fn a_link_put_at_the_name_after_its_look_is_opened_as_itself_and_refused() {
     let secret = dir.path().join("secret.txt");
     std::fs::write(&secret, "outside").unwrap();
     link_file(&secret, &root.join("x.txt"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     // The look answers as it did of the plain file the link took the
     // place of.
     let before = |_: &Path| (SYSTEM.look)(&secret);
@@ -523,7 +523,7 @@ fn a_junction_on_the_way_or_at_the_name_is_refused_for_every_call() {
         std::fs::read(root.join("joined/kept.json")).unwrap(),
         b"SECRET=kept"
     );
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let through = below("joined/kept.json");
     assert_eq!(
         reason(read(&files, &through, 64, &|| ())),
@@ -558,7 +558,7 @@ fn what_windows_reads_as_more_than_a_name_is_refused_before_it_is_reached() {
     let root = crate::tests::spoken(dir.path());
     std::fs::create_dir(root.join("config")).unwrap();
     std::fs::write(root.join("config/kept.json"), "state").unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     // A drive that stands first once its `.` is passed over is no path a
     // call takes, on any platform: it is refused as it is read, and the
     // same drive below a directory is the adapter's to refuse.
@@ -605,7 +605,7 @@ fn what_windows_reads_as_more_than_a_name_is_refused_before_it_is_reached() {
 #[test]
 fn a_file_is_staged_beside_its_place_and_lands_or_is_taken_away() {
     let made = scratch("looked-staged");
-    let files = Directory::new(made.path());
+    let files = StdFiles::new(made.path());
     let at = below("a");
     let staged = || stage(&files, &at, Kept::SHARED, &|| ()).unwrap();
     let mut landed = staged();
@@ -627,7 +627,7 @@ fn a_file_is_staged_beside_its_place_and_lands_or_is_taken_away() {
 #[test]
 fn a_staged_file_that_is_gone_is_taken_away_and_one_that_cannot_be_is_told() {
     let made = scratch("looked-taken-away");
-    let files = Directory::new(made.path());
+    let files = StdFiles::new(made.path());
     let at = below("a");
     for (put_back, taken) in [(false, true), (true, false)] {
         let staged = stage(&files, &at, Kept::SHARED, &|| ()).unwrap();

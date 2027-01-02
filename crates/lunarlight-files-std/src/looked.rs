@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separators};
 
-use crate::{Directory, MOST_ATTEMPTS, added, failed, found, larger, overwritten, unready};
+use crate::{MOST_ATTEMPTS, StdFiles, added, failed, found, larger, overwritten, unready};
 
 pub(crate) mod aside;
 mod more;
@@ -73,7 +73,7 @@ const SYSTEM: Calls<'static> = Calls {
 /// `Files::read` reaches one, with `meanwhile` run between reaching its
 /// directory and opening it.
 pub(crate) fn open(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<File>, FilesError> {
@@ -83,7 +83,7 @@ pub(crate) fn open(
 /// What `path` holds below `directory`, as `Files::read` says, with
 /// `meanwhile` run between reaching its directory and opening it.
 pub(crate) fn read(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     most: u64,
     meanwhile: &dyn Fn(),
@@ -94,7 +94,7 @@ pub(crate) fn read(
 /// The plain file at `path` below `directory`, opened to be read through
 /// `calls`.
 fn opening(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
@@ -134,7 +134,7 @@ fn opening(
 
 /// [`read`], through `calls`.
 fn reading(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     most: u64,
     meanwhile: &dyn Fn(),
@@ -156,10 +156,10 @@ fn reading(
 }
 
 /// `contents` written over the plain file at `path` below `directory`, as
-/// `Directory::overwrite_blocking` says, with `meanwhile` run between
+/// `StdFiles::overwrite_blocking` says, with `meanwhile` run between
 /// reaching its directory and opening it.
 pub(crate) fn overwrite(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     meanwhile: &dyn Fn(),
@@ -192,7 +192,7 @@ fn unfollowed(options: &mut OpenOptions) -> &mut OpenOptions {
 /// `contents` put at `path` below `directory`, as `Files::write` says, with
 /// `meanwhile` run between reaching its directory and making the new file.
 pub(crate) fn write(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -203,7 +203,7 @@ pub(crate) fn write(
 
 /// [`write`], through `calls`.
 fn written(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -238,7 +238,7 @@ pub(crate) struct Stage {
 /// `StagedFiles::stage` says, with `meanwhile` run between reaching its
 /// directory and making it.
 pub(crate) fn stage(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -248,7 +248,7 @@ pub(crate) fn stage(
 
 /// [`stage`], through `calls`.
 fn staged(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -303,7 +303,7 @@ impl Stage {
 /// `here`, and where it is. A name something stands at is passed over for
 /// the next, [`MOST_ATTEMPTS`] times at most.
 fn created(
-    directory: &Directory,
+    directory: &StdFiles,
     here: &Path,
     path: &Below,
     calls: &Calls<'_>,
@@ -322,7 +322,7 @@ fn created(
 
 /// Takes away the file `path` below `directory`, as `Files::remove` says.
 pub(crate) fn remove(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
@@ -341,7 +341,7 @@ pub(crate) fn remove(
 /// nothing, as `Files::remove_directory` says, with `meanwhile` run between
 /// reaching the directory it is in and looking at its name.
 pub(crate) fn remove_directory(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
@@ -350,7 +350,7 @@ pub(crate) fn remove_directory(
 
 /// [`remove_directory`], through `calls`.
 fn removed_directory(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
@@ -388,7 +388,7 @@ fn removed_directory(
 /// it is missing and `making` says so. Modes and whose a directory is are
 /// not asked here.
 fn walked(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     making: Option<Kept>,
     calls: &Calls<'_>,
@@ -420,7 +420,7 @@ fn named(name: &str) -> bool {
 /// The directory `names` lead to from the root, as [`walked`] reaches one,
 /// a refusal said of `place`.
 fn stepped(
-    directory: &Directory,
+    directory: &StdFiles,
     place: Place<'_>,
     names: &[String],
     making: Option<Kept>,

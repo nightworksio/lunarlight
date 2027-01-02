@@ -15,7 +15,7 @@ use super::{
     create, create_open, created_new, exists, list, made, make_directory, modified, opened_new,
     rename, renamed, seen, taken, told,
 };
-use crate::Directory;
+use crate::StdFiles;
 use crate::looked::{Calls, SYSTEM, overwrite};
 use crate::tests::{below, claimed, link_directory, link_file, names, project, shown, untouched};
 
@@ -32,7 +32,7 @@ fn denied<T>() -> std::io::Result<T> {
 fn a_file_is_made_only_where_none_is_and_what_is_there_is_left() {
     let (_dir, root, elsewhere) = project("looked-create");
     link_file(&elsewhere.join("kept.json"), &root.join("pointer"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let at = below("made/deep/claim");
 
     assert_eq!(create(&files, &at, b"first", Kept::OWNER, &|| ()), Ok(true));
@@ -62,7 +62,7 @@ fn a_file_is_made_only_where_none_is_and_what_is_there_is_left() {
 fn a_file_made_new_goes_through_no_link_and_makes_no_directory_it_is_not_to() {
     let (_dir, root, elsewhere) = project("looked-create-refused");
     link_directory(&elsewhere, &root.join("linked"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let through = create(&files, &below("linked/claim"), b"x", Kept::SHARED, &|| ());
     assert_eq!(reason(through), FilesErrorKind::Escaped);
     let unmaking = Kept::SHARED.making(false);
@@ -76,7 +76,7 @@ fn a_file_made_new_goes_through_no_link_and_makes_no_directory_it_is_not_to() {
 fn a_file_is_made_new_through_no_link_that_points_at_nothing() {
     let (_dir, root, elsewhere) = project("looked-create-dangling");
     link_file(&elsewhere.join("made"), &root.join("pointer"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let at = below("pointer");
 
     // The link is what stands at the name: it is taken, and nothing is
@@ -231,7 +231,7 @@ fn each_answer_of_the_step_is_read_as_taken_or_refused() {
 fn a_handle_is_handed_back_for_a_file_made_new_and_none_where_one_is() {
     let (_dir, root, elsewhere) = project("looked-open");
     link_file(&elsewhere.join("kept.json"), &root.join("pointer"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let at = below("streamed/big.tar");
 
     let mut handle = create_open(&files, &at, Kept::OWNER, &|| ())
@@ -302,7 +302,7 @@ fn a_handle_is_handed_back_for_a_file_made_new_and_none_where_one_is() {
 fn a_file_or_a_directory_is_moved_and_never_over_anything() {
     for calls in [SYSTEM, BARE] {
         let (_dir, root, elsewhere) = project("looked-move");
-        let files = Directory::new(&root);
+        let files = StdFiles::new(&root);
         let moves = |from: &str, to: &str| {
             let (from, to) = (below(from), below(to));
             renamed(&files, &from, &to, Kept::OWNER, &|| (), &calls)
@@ -360,7 +360,7 @@ fn a_directory_that_got_something_while_its_name_was_taken_is_left() {
         ..SYSTEM
     };
     let (from, new) = (below("config"), below("settings"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let moved = renamed(&files, &from, &new, Kept::OWNER, &|| (), &filled);
     assert_eq!(moved, Ok(false));
     assert_eq!(names(&to), ["theirs"]);
@@ -393,7 +393,7 @@ fn a_file_whose_old_name_cannot_be_taken_away_is_not_left_at_the_new_one() {
         ..SYSTEM
     };
     let (from, to) = (below("config/kept.json"), below("moved"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let moved = renamed(&files, &from, &to, Kept::OWNER, &|| (), &calls);
     assert_eq!(reason(moved), FilesErrorKind::Refused);
     assert!(!root.join("moved").exists());
@@ -402,7 +402,7 @@ fn a_file_whose_old_name_cannot_be_taken_away_is_not_left_at_the_new_one() {
 #[test]
 fn a_file_is_written_over_where_it_stands_and_through_no_link() {
     let (_dir, root, elsewhere) = project("looked-overwrite");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let at = below("config/kept.json");
     for contents in [&b"a longer state"[..], b"short"] {
         assert_eq!(overwrite(&files, &at, contents, &|| ()), Ok(true));
@@ -427,7 +427,7 @@ fn a_file_is_written_over_where_it_stands_and_through_no_link() {
 fn a_directory_is_made_once_and_never_where_a_file_or_a_link_stands() {
     let (_dir, root, elsewhere) = project("looked-mkdir");
     link_directory(&elsewhere, &root.join("linked"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
 
     assert_eq!(
         make_directory(&files, &below("a/b"), Kept::OWNER, &|| ()),
@@ -462,7 +462,7 @@ fn a_directory_is_made_once_and_never_where_a_file_or_a_link_stands() {
 #[test]
 fn a_directory_put_at_the_name_as_it_is_made_or_refused_by_the_platform_is_said() {
     let (_dir, root, _elsewhere) = project("looked-mkdir-raced");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let at = below("config/made");
     let raced = |_: &Path| Err(Error::from(ErrorKind::AlreadyExists));
     let refused = made(
@@ -530,7 +530,7 @@ fn a_file_and_a_directory_stand_at_their_names_and_a_link_is_refused() {
     let (_dir, root, elsewhere) = project("looked-exists");
     link_file(&elsewhere.join("kept.json"), &root.join("pointer"));
     link_directory(&elsewhere, &root.join("linked"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     assert_eq!(exists(&files, &below("config/kept.json"), &|| ()), Ok(true));
     assert_eq!(exists(&files, &below("config"), &|| ()), Ok(true));
     assert_eq!(exists(&files, &below("config/absent"), &|| ()), Ok(false));
@@ -553,7 +553,7 @@ fn a_file_and_a_directory_stand_at_their_names_and_a_link_is_refused() {
 #[test]
 fn a_time_is_told_as_the_platform_keeps_it_and_refused_where_it_tells_none() {
     let (_dir, root, _elsewhere) = project("looked-modified");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let kept = below("config/kept.json");
     let time = UNIX_EPOCH + Duration::new(1_800_000_000, 500_000_000);
     std::fs::File::options()
@@ -595,7 +595,7 @@ fn a_name_that_is_no_text_refuses_the_listing_here_too() {
     if std::fs::write(unnamed, "x").is_err() {
         return;
     }
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let refused = list(&files, Place::Root, 8, &|| ()).unwrap_err();
     assert_eq!(refused.reason(), FilesErrorKind::Refused);
     assert_eq!(refused.detail(), "a name in it is no text");
@@ -611,7 +611,7 @@ fn a_directory_is_listed_by_name_within_its_bound_and_nothing_followed() {
         std::fs::write(root.join(name), name).unwrap();
     }
     link_directory(&elsewhere, &root.join("linked"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
 
     let listed = list(&files, Place::Root, 5, &|| ()).unwrap().unwrap();
     assert_eq!(
@@ -648,7 +648,7 @@ fn a_directory_is_listed_by_name_within_its_bound_and_nothing_followed() {
             Some(why) => assert_eq!(reason(listed), why, "{at}"),
         }
     }
-    let rootless = Directory::new(root.join("absent"));
+    let rootless = StdFiles::new(root.join("absent"));
     assert_eq!(list(&rootless, Place::Root, 8, &|| ()), Ok(None));
     assert!(untouched(&elsewhere));
 }
@@ -656,7 +656,7 @@ fn a_directory_is_listed_by_name_within_its_bound_and_nothing_followed() {
 #[test]
 fn each_call_runs_what_is_to_happen_meanwhile() {
     let (_dir, root, _elsewhere) = project("looked-more-meanwhile");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let ran = Cell::new(0);
     let meanwhile = || ran.set(ran.get() + 1);
     create(&files, &below("claim"), b"a", Kept::SHARED, &meanwhile).unwrap();
@@ -686,7 +686,7 @@ fn what_windows_reads_as_more_than_a_name_is_neither_made_nor_looked_at() {
     // A root as a program names one, so Windows reads each name as it
     // reads any.
     let root = crate::tests::spoken(&dir.path().join("root"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     // A drive that stands first once its `.` is passed over is no path a
     // call takes, on any platform: it is refused as it is read, and the
     // same drive below a directory is the adapter's to refuse.
@@ -737,7 +737,7 @@ fn what_windows_reads_as_more_than_a_name_is_neither_made_nor_looked_at() {
 #[test]
 fn a_file_that_is_to_be_named_whole_is_refused_where_only_an_empty_one_takes_its_name() {
     let (_dir, root, _elsewhere) = project("looked-named-whole");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let kept = Kept::OWNER.named_whole(true);
     let create = |calls: &Calls<'_>| {
         created_new(&files, &below("config/claim"), b"ours", kept, &|| (), calls)

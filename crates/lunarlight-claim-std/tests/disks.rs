@@ -12,7 +12,7 @@ mod disks {
     use lunarlight_claim_std::StdPresence;
     use lunarlight_clock::Timer;
     use lunarlight_files::{Below, FilesErrorKind};
-    use lunarlight_files_std::Directory;
+    use lunarlight_files_std::StdFiles;
     use lunarlight_rand::SystemRandom;
     use lunarlight_testkit::answered;
 
@@ -30,7 +30,7 @@ mod disks {
         }
     }
 
-    type OnDisk = Claim<Directory, Sleeps, StdPresence<SystemRandom>>;
+    type OnDisk = Claim<StdFiles, Sleeps, StdPresence<SystemRandom>>;
 
     /// A directory of this test's own on the disk `variable` names.
     fn disk(variable: &str, test: &str) -> PathBuf {
@@ -42,7 +42,7 @@ mod disks {
 
     fn claim(root: &Path) -> OnDisk {
         Claim::new(
-            Directory::new(root),
+            StdFiles::new(root),
             Sleeps,
             StdPresence::new(root.join("marks"), SystemRandom),
             Below::new("claim").unwrap(),

@@ -12,28 +12,28 @@ use lunarlight_files::{
     Below, Cursor, DynOpened, DynStaged, Entry, Files, FilesError, FilesErrorKind, Kept, Opened,
     OpenedFiles, PassingRule, Place, Staged, StagedFiles, Version, Walk, Walked,
 };
-use lunarlight_files_std::{Directory, OpenedFile, StagedFile};
+use lunarlight_files_std::{OpenedFile, StagedFile, StdFiles};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::unbounded_channel;
 
 /// Files below a directory of the machine, behind the kit's files port,
 /// each call done on one of tokio's threads for blocking work.
 ///
-/// `lunarlight-files-std`'s [`Directory`] does its work on the thread that
+/// `lunarlight-files-std`'s [`StdFiles`] does its work on the thread that
 /// asks, and a disk may keep it waiting: on a thread that answers requests,
 /// every request on it would wait as well. Each call here is handed to
 /// tokio's threads for blocking work instead, and its future answers once
 /// it is done. A call whose thread panicked is refused, naming the path.
 #[derive(Debug, Clone)]
 pub struct TokioFiles {
-    directory: Arc<Directory>,
+    directory: Arc<StdFiles>,
 }
 
 impl TokioFiles {
     /// The files of `directory`, each call done on tokio's threads for
     /// blocking work.
     #[must_use]
-    pub fn new(directory: Directory) -> Self {
+    pub fn new(directory: StdFiles) -> Self {
         Self {
             directory: Arc::new(directory),
         }
@@ -41,18 +41,18 @@ impl TokioFiles {
 
     /// The same, its hidden files saying that `writer` wrote them, and a sweep
     /// taking away what `writer` left and no other program: see
-    /// [`Directory::writing_as`].
+    /// [`StdFiles::writing_as`].
     ///
     /// # Errors
     ///
-    /// As [`Directory::writing_as`] says.
+    /// As [`StdFiles::writing_as`] says.
     pub fn writing_as(self, writer: &str) -> Result<Self, FilesError> {
         let directory = Arc::unwrap_or_clone(self.directory);
         Ok(Self::new(directory.writing_as(writer)?))
     }
 
     /// The same, a sweep taking away what any program left: see
-    /// [`Directory::sweeping_every_writer`].
+    /// [`StdFiles::sweeping_every_writer`].
     #[must_use]
     pub fn sweeping_every_writer(self) -> Self {
         Self::new(Arc::unwrap_or_clone(self.directory).sweeping_every_writer())
@@ -60,7 +60,7 @@ impl TokioFiles {
 
     /// The directory the files are below.
     #[must_use]
-    pub fn directory(&self) -> &Directory {
+    pub fn directory(&self) -> &StdFiles {
         &self.directory
     }
 }

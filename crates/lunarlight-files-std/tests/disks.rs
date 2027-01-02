@@ -8,17 +8,17 @@ mod disks {
     use std::path::PathBuf;
 
     use lunarlight_files::{Below, FilesErrorKind, Kept, Place};
-    use lunarlight_files_std::{Directory, Unpack, UnpackError};
+    use lunarlight_files_std::{StdFiles, Unpack, UnpackError};
     use lunarlight_tar::{Entry, write};
 
     const DISKS: [&str; 2] = ["LUNARLIGHT_TEST_EXFAT", "LUNARLIGHT_TEST_FAT32"];
 
     /// A directory of this test's own on the disk `variable` names.
-    fn disk(variable: &str, test: &str) -> (Directory, PathBuf) {
+    fn disk(variable: &str, test: &str) -> (StdFiles, PathBuf) {
         let disk = std::env::var_os(variable).expect("disks.sh mounts the disks");
         let root = PathBuf::from(disk).join(test);
         std::fs::create_dir(&root).unwrap();
-        (Directory::new(&root), root)
+        (StdFiles::new(&root), root)
     }
 
     fn below(path: &str) -> Below {

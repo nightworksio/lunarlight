@@ -15,7 +15,7 @@ use rustix::io::Errno;
 
 use crate::hidden::writer_of;
 use crate::{
-    Directory, MOST_ATTEMPTS, added, failed, found, larger, overwritten, unflushed, unready,
+    MOST_ATTEMPTS, StdFiles, added, failed, found, larger, overwritten, unflushed, unready,
 };
 
 pub(crate) mod aside;
@@ -68,7 +68,7 @@ const CREATING: OFlags = OFlags::RDWR
 /// directory and opening it: nothing in a run, and in a test whatever another
 /// writer could do in that moment.
 pub(crate) fn open(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<File>, FilesError> {
@@ -76,10 +76,10 @@ pub(crate) fn open(
 }
 
 /// `contents` written over the plain file at `path` below `directory`, as
-/// `Directory::overwrite_blocking` says, with `meanwhile` run as [`open`]
+/// `StdFiles::overwrite_blocking` says, with `meanwhile` run as [`open`]
 /// runs it.
 pub(crate) fn overwrite(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     meanwhile: &dyn Fn(),
@@ -93,7 +93,7 @@ pub(crate) fn overwrite(
 /// The plain file at `path` below `directory`, opened as `how` says.
 fn opened_as(
     how: OFlags,
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<File>, FilesError> {
@@ -189,7 +189,7 @@ fn is_landing(
 /// What `path` holds below `directory`, as `Files::read` says, with
 /// `meanwhile` run as [`open`] runs it.
 pub(crate) fn read(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     most: u64,
     meanwhile: &dyn Fn(),
@@ -322,7 +322,7 @@ impl<'a> Making<'a> {
 /// `contents` put at `path` below `directory`, as `Files::write` says, with
 /// `meanwhile` run between reaching its directory and making the new file.
 pub(crate) fn write(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -333,7 +333,7 @@ pub(crate) fn write(
 
 /// [`write`], through `calls`.
 fn written(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -366,7 +366,7 @@ pub(crate) struct Stage {
 /// `StagedFiles::stage` says, with `meanwhile` run between reaching its
 /// directory and making it.
 pub(crate) fn stage(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -376,7 +376,7 @@ pub(crate) fn stage(
 
 /// [`stage`], through `calls`.
 fn staged(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -435,7 +435,7 @@ impl Stage {
 /// The file `path` is written to first, made new under a hidden name in
 /// `here` and given the owner and the mode `making` asks for, and that name.
 fn created(
-    directory: &Directory,
+    directory: &StdFiles,
     here: &OwnedFd,
     path: &Below,
     making: Making<'_>,
@@ -461,7 +461,7 @@ fn created(
 /// Takes away the file `path` below `directory`, as `Files::remove` says,
 /// with `meanwhile` run between reaching its directory and the removal.
 pub(crate) fn remove(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
@@ -478,7 +478,7 @@ pub(crate) fn remove(
 /// holds anything `ENOTEMPTY`, or `EEXIST` where a system says so, a
 /// refusal.
 pub(crate) fn remove_directory(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
@@ -488,7 +488,7 @@ pub(crate) fn remove_directory(
 /// Takes away what stands at `path`, as `how` says, through `calls`, and
 /// flushes the directory it was in: until then a power cut may bring it back.
 fn removed(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     how: AtFlags,
     meanwhile: &dyn Fn(),
@@ -509,7 +509,7 @@ fn removed(
 
 /// The directory `path` is in, held open, each step from the root down
 /// opened through the handle of the one above it and never through a link.
-fn walked(directory: &Directory, path: &Below) -> Result<OwnedFd, FilesError> {
+fn walked(directory: &StdFiles, path: &Below) -> Result<OwnedFd, FilesError> {
     stepped(directory, Place::Below(path), path.parents(), None).map(|reached| reached.here)
 }
 
@@ -530,7 +530,7 @@ struct Reached {
 /// missing step is made where the `Kept` of `making` says so, and each is held
 /// to be the writer's own where it says that.
 fn making_way(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     making: Making<'_>,
 ) -> Result<Reached, FilesError> {
@@ -550,7 +550,7 @@ fn owners(here: &OwnedFd) -> rustix::io::Result<(Uid, Gid)> {
 /// reaches one, or [`making_way`] where there is a `making`, a refusal said of
 /// `place`.
 fn stepped(
-    directory: &Directory,
+    directory: &StdFiles,
     place: Place<'_>,
     names: &[String],
     making: Option<Making<'_>>,

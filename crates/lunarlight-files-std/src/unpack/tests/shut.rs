@@ -8,7 +8,7 @@ use super::*;
 #[test]
 fn what_is_in_a_directory_that_is_shut_is_made_before_it_is_shut() {
     let dir = scratch("unpack-shut-first");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let shut = Entry::of("shut/", EntryKind::Directory, 0o500).unwrap();
     let packed = archive(&[shut, file("shut/in", b"in")]);
     let how = Unpack::new().permissions(true);

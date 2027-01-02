@@ -18,7 +18,7 @@ use crate::hidden::unhidden;
 #[cfg(unix)]
 use crate::unpack::Modes;
 use crate::unpack::{NoTextNames, PassedOver, SEPARATORS, Unpack, UnpackError, Unpacked};
-use crate::{Directory, MOST_ATTEMPTS, failed, platform, unready};
+use crate::{MOST_ATTEMPTS, StdFiles, failed, platform, unready};
 
 /// The most rights an owner has, which a directory that is filled gives its
 /// own until it is.
@@ -130,7 +130,7 @@ struct Way {
 
 /// An archive's entries, aside until all of them are there.
 pub(crate) struct Aside {
-    directory: Directory,
+    directory: StdFiles,
     how: Unpack,
     /// The place it is unpacked into.
     into: Option<Below>,
@@ -205,7 +205,7 @@ fn person(number: u64) -> Option<u32> {
 
 impl Aside {
     /// Nothing yet, for an archive unpacked into `into` below `directory`.
-    pub(crate) fn new(directory: &Directory, into: Place<'_>, how: Unpack) -> Self {
+    pub(crate) fn new(directory: &StdFiles, into: Place<'_>, how: Unpack) -> Self {
         Self {
             directory: directory.clone(),
             how,

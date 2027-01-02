@@ -4,7 +4,7 @@ use lunarlight_files::{FilesError, FilesErrorKind, Place};
 
 use super::{Aside, Misplaced, joined, path_of, person, stand_in, untaken};
 use crate::tests::{below, scratch};
-use crate::{Directory, MOST_ATTEMPTS, Unpack, UnpackError};
+use crate::{MOST_ATTEMPTS, StdFiles, Unpack, UnpackError};
 
 #[test]
 fn a_name_that_is_no_text_is_read_as_one_that_is_as_long() {
@@ -73,7 +73,7 @@ fn another_hidden_name_is_tried_where_one_is_taken_and_so_many_at_most() {
 #[test]
 fn what_is_at_its_place_and_not_flushed_is_told_as_that() {
     let dir = scratch("aside-unflushed");
-    let (files, into) = (Directory::new(dir.path()), below("notes"));
+    let (files, into) = (StdFiles::new(dir.path()), below("notes"));
     let mut aside = Aside::new(&files, Place::Below(&into), Unpack::new());
     let told = aside.answered(Ok(Some("an I/O error".to_owned())), 0);
     let told = told.unwrap_err();

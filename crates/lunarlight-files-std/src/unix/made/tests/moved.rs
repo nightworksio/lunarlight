@@ -7,7 +7,7 @@ use crate::unix::tests::pipe;
 #[test]
 fn a_file_is_moved_to_a_name_nothing_stands_at() {
     let (_dir, root, _elsewhere) = project("move");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let wide = Kept::SHARED.with_directory_mode(0o775);
 
     let moved = files.rename_blocking(&below("config/kept.json"), &below("moved/to/kept"), wide);
@@ -23,7 +23,7 @@ fn a_file_is_moved_to_a_name_nothing_stands_at() {
 #[test]
 fn a_directory_is_moved_with_what_it_holds() {
     let (_dir, root, _elsewhere) = project("move-directory");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     assert_eq!(
         files.rename_blocking(&below("config"), &below("settings"), Kept::OWNER),
         Ok(true)
@@ -41,7 +41,7 @@ fn nothing_is_moved_over_what_stands_at_the_new_name() {
     std::fs::write(root.join("other"), "other").unwrap();
     std::fs::create_dir(root.join("empty")).unwrap();
     symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let from = below("config/kept.json");
 
     for taken in ["other", "empty", "config", "pointer", "config/kept.json"] {
@@ -65,7 +65,7 @@ fn nothing_is_moved_over_what_stands_at_the_new_name() {
 #[test]
 fn what_is_not_there_is_not_moved() {
     let (_dir, root, _elsewhere) = project("move-absent");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     for from in ["config/absent", "nowhere/absent"] {
         let moved = files.rename_blocking(&below(from), &below("made/to"), Kept::OWNER);
         assert_eq!(reason(moved), FilesErrorKind::Absent, "{from}");
@@ -86,7 +86,7 @@ fn a_link_or_a_pipe_is_not_moved_and_nothing_is_moved_through_a_link() {
     symlink(elsewhere.join("kept.json"), root.join("pointer")).unwrap();
     symlink(&elsewhere, root.join("linked")).unwrap();
     pipe(&root.join("pipe"));
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let kept = below("config/kept.json");
 
     let link = files
@@ -122,7 +122,7 @@ fn a_link_or_a_pipe_is_not_moved_and_nothing_is_moved_through_a_link() {
 #[test]
 fn a_directory_is_not_moved_into_itself() {
     let (_dir, root, _elsewhere) = project("move-inside");
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let inside = files
         .rename_blocking(
             &below("config"),
@@ -152,7 +152,7 @@ fn a_link_swapped_in_for_what_is_moved_is_put_back_and_never_lands() {
     };
 
     let moved = rename(
-        &Directory::new(&root),
+        &StdFiles::new(&root),
         &below("config/kept.json"),
         &below("landed/kept.json"),
         Kept::OWNER,
@@ -180,7 +180,7 @@ fn another_file_swapped_in_for_what_is_moved_is_put_back_too() {
     };
 
     let moved = rename(
-        &Directory::new(&root),
+        &StdFiles::new(&root),
         &below("config/kept.json"),
         &below("landed.json"),
         Kept::OWNER,
@@ -206,7 +206,7 @@ fn a_move_after_a_link_was_swapped_in_above_lands_where_the_walk_reached() {
     };
 
     let moved = rename(
-        &Directory::new(&root),
+        &StdFiles::new(&root),
         &below("config/kept.json"),
         &below("to/kept.json"),
         Kept::OWNER,
@@ -222,7 +222,7 @@ fn a_move_after_a_link_was_swapped_in_above_lands_where_the_walk_reached() {
 /// `calls`.
 fn renamed_through(root: &Path, calls: &Calls<'_>) -> Result<bool, FilesError> {
     renamed(
-        &Directory::new(root),
+        &StdFiles::new(root),
         &below("config/kept.json"),
         &below("moved/kept.json"),
         Kept::OWNER,
@@ -241,7 +241,7 @@ fn a_file_or_a_directory_is_moved_on_every_file_system_and_never_over_anything()
         BARE,
     ] {
         let (_dir, root, _elsewhere) = project("move-fallen-back");
-        let files = Directory::new(&root);
+        let files = StdFiles::new(&root);
         let moves = |from: &str, to: &str| {
             let (from, to) = (below(from), below(to));
             renamed(&files, &from, &to, Kept::OWNER, &|| (), &calls)
@@ -302,7 +302,7 @@ fn what_was_swapped_in_for_what_is_moved_stays_at_its_name_on_every_file_system(
             std::fs::write(root.join("config/kept.json"), "theirs").unwrap();
         };
         let (from, to) = (below("config/kept.json"), below("landed.json"));
-        let files = Directory::new(&root);
+        let files = StdFiles::new(&root);
         let moved = renamed(&files, &from, &to, Kept::OWNER, &swap, &calls);
         assert_eq!(reason(moved), FilesErrorKind::Escaped);
         assert_eq!(names(&root), ["config"]);

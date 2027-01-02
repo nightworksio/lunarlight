@@ -6,7 +6,7 @@ use lunarlight_files::{
 use lunarlight_testkit::answered;
 
 use super::{Lists, walked};
-use crate::Directory;
+use crate::StdFiles;
 use crate::tests::{below, scratch};
 
 /// A tree whose paths sort apart from the names of its directories, with
@@ -32,7 +32,7 @@ fn paths(page: &Walked) -> Vec<&str> {
 /// by the listing of the platform and by the one that looks before it
 /// opens, which answer the same.
 fn page(
-    files: &Directory,
+    files: &StdFiles,
     at: &str,
     walk: Walk<'_>,
     after: &Cursor,
@@ -59,7 +59,7 @@ fn reason(answer: Result<Option<Walked>, FilesError>) -> FilesErrorKind {
 fn a_walk_names_the_files_below_a_directory_in_the_order_of_their_paths() {
     let dir = scratch("walk");
     grown(dir.path());
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let start = Cursor::start();
     let all = page(&files, ".", Walk::deep(), &start).unwrap().unwrap();
     assert_eq!(paths(&all), ["a.txt", "a/b", "a/c", "a/d/e", "a0", "b"]);
@@ -88,7 +88,7 @@ fn a_walk_names_the_files_below_a_directory_in_the_order_of_their_paths() {
 fn a_walk_goes_on_a_page_at_a_time_after_its_cursor() {
     let dir = scratch("walk-pages");
     grown(dir.path());
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let walk = Walk::deep().by(2);
     let first = page(&files, ".", walk, &Cursor::start()).unwrap().unwrap();
     assert_eq!(paths(&first), ["a.txt", "a/b"]);
@@ -124,7 +124,7 @@ fn a_walk_goes_on_a_page_at_a_time_after_its_cursor() {
     );
 }
 
-fn root_of(files: &Directory) -> String {
+fn root_of(files: &StdFiles) -> String {
     files.root().to_string_lossy().into_owned()
 }
 
@@ -133,7 +133,7 @@ fn a_cursor_is_taken_by_a_walk_of_the_root_and_the_directory_it_was_made_for() {
     let (dir, other) = (scratch("walk-bound"), scratch("walk-bound-other"));
     grown(dir.path());
     grown(other.path());
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let walk = Walk::deep().by(1);
     let start = Cursor::start();
     let below_a = page(&files, "a", walk, &start).unwrap().unwrap();
@@ -147,7 +147,7 @@ fn a_cursor_is_taken_by_a_walk_of_the_root_and_the_directory_it_was_made_for() {
         FilesErrorKind::BadCursor
     );
     // The same tree at another root is another's.
-    let elsewhere = Directory::new(other.path());
+    let elsewhere = StdFiles::new(other.path());
     assert_eq!(
         reason(page(&elsewhere, "a", walk, next)),
         FilesErrorKind::BadCursor
@@ -163,7 +163,7 @@ fn a_cursor_is_taken_by_a_walk_of_the_root_and_the_directory_it_was_made_for() {
 fn a_walk_is_of_a_directory_that_is_there() {
     let dir = scratch("walk-there");
     grown(dir.path());
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let start = Cursor::start();
     for absent in ["absent", "absent/deeper", "a/absent"] {
         assert_eq!(
@@ -179,7 +179,7 @@ fn a_walk_is_of_a_directory_that_is_there() {
             "{file}"
         );
     }
-    let rootless = Directory::new(dir.path().join("absent"));
+    let rootless = StdFiles::new(dir.path().join("absent"));
     assert_eq!(page(&rootless, ".", Walk::deep(), &start), Ok(None));
 }
 
@@ -187,7 +187,7 @@ fn a_walk_is_of_a_directory_that_is_there() {
 fn a_walk_goes_no_deeper_and_reads_no_more_than_it_is_bound_to() {
     let dir = scratch("walk-bounds");
     grown(dir.path());
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let start = Cursor::start();
     let too_deep = page(&files, ".", Walk::deep().within_depth(2), &start).unwrap_err();
     assert_eq!(too_deep, FilesError::too_deep(&below("a/d"), 2));
@@ -241,7 +241,7 @@ fn a_link_is_named_as_what_it_is_and_nothing_is_read_through_it() {
         .status()
         .unwrap();
     assert!(pipe.success());
-    let files = Directory::new(&root);
+    let files = StdFiles::new(&root);
     let start = Cursor::start();
     let all = page(&files, ".", Walk::deep(), &start).unwrap().unwrap();
     let named: Vec<(&str, EntryKind)> = all
