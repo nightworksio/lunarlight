@@ -203,7 +203,11 @@ public final class Withholder {
         String safe = withoutTokens(line);
         int at = Characters.indexOr(safe, one -> one == ':' || one == '=');
         if (at == safe.length()) {
-            return safe;
+            // Only a path's query can hold a key here, and a line that loses none is kept with
+            // its white space.
+            boolean asked =
+                    wordsOf(safe).stream().anyMatch(word -> !withoutAsked(word).equals(word));
+            return asked ? withheldWithin(safe) : safe;
         }
         String value = safe.substring(at + 1);
         // A name with nothing after it opens a block.
@@ -659,19 +663,36 @@ public final class Withholder {
     }
 
     /**
-     * One word with the query of an address in it as a fragment is shown, where no parameter says
-     * that it is one.
+     * One word with its query shown as far as no parameter says that it is one: of an address as a
+     * fragment of it is, and of a path, as a log writes a request, whole but for a key.
      */
     private String withoutAsked(String word) {
         int at = word.indexOf('?');
-        if (at < 0 || !word.substring(0, at).contains("://")) {
+        if (at < 0) {
             return word;
         }
-        int fragment = word.indexOf('#', at);
-        int ends = fragment < 0 ? word.length() : fragment;
-        return word.substring(0, at + 1)
-                + shownBehind(word.substring(at + 1, ends))
-                + word.substring(ends);
+        String front = word.substring(0, at);
+        String rest = word.substring(at + 1);
+        if (front.contains("://")) {
+            int ends = Characters.indexOr(rest, one -> one == '#');
+            return front + "?" + shownBehind(rest.substring(0, ends)) + rest.substring(ends);
+        }
+        // A quote around a path ends its query, and a `\` past its last `/` makes source of it, and
+        // no path.
+        int ends = Characters.indexOr(rest, one -> one == '#' || one == '"' || one == '\\');
+        boolean isPath = front.lastIndexOf('/') > front.lastIndexOf('\\');
+        return isPath && asksAKey(Escaped.read(rest.substring(0, ends)))
+                ? front + "?" + marker + rest.substring(ends)
+                : word;
+    }
+
+    /**
+     * Whether {@code query}, of a path in prose and read by what it stands for, holds a parameter
+     * whose name is secret, or is a key. A route in it is none, as prose keeps a path.
+     */
+    private boolean asksAKey(String query) {
+        boolean isRoute = query.startsWith("/") || query.startsWith("!/");
+        return !paired(query).equals(query) || (!isRoute && Drawn.isKey(query, false));
     }
 
     /** A word that is a whole setting, such as {@code api_key=…}, withheld, or none. */
