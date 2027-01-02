@@ -265,7 +265,9 @@ test('a module that broke off is asked nothing more, by any package that holds i
         }).toThrow(Fault);
         await expect(settled(asked, counting, own)).rejects.toThrow(Fault);
         // The package may name it as it names the first.
-        expect(() => through(asked, counting, () => new RangeError('named'))).toThrow('named');
+        expect(() => {
+            through(asked, counting, () => new RangeError('named'));
+        }).toThrow('named');
         expect(held.whyNot()).toBe(BROKEN);
     }
     expect(calls).toBe(0);
