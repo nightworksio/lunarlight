@@ -8,14 +8,19 @@ use Closure;
 use DateTimeImmutable;
 use Lunarlight\Cassette\Recorder;
 use Lunarlight\Clock\Clock;
+use Lunarlight\Gateway\Slack;
 use Lunarlight\Http\Jar;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Session;
+use Lunarlight\Http\Step;
 use Lunarlight\MessageFormat\Formatter;
 use Lunarlight\Redact\Learned;
+use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Random\Engine;
+use Random\Randomizer;
 use stdClass;
 use WeakReference;
 
@@ -41,6 +46,14 @@ final class CyclesTest extends TestCase
                     static fn(Request $request): Response => $box->held instanceof Response
                         ? $box->held
                         : new Response(204),
+                ),
+            ],
+            'a step, by what it found' => [static fn(stdClass $box): object => Step::done($box)],
+            'a session of a gateway, by its randomizer' => [
+                static fn(stdClass $box): object => new Slack\Session(
+                    Secret::of('slack-app-token'),
+                    new Slack\Settings(),
+                    new Randomizer(self::engine($box)),
                 ),
             ],
             'a jar, by its clock' => [static fn(stdClass $box): object => new Jar(self::clock($box))],
@@ -74,6 +87,21 @@ final class CyclesTest extends TestCase
         $box->held = $object;
 
         return WeakReference::create($object);
+    }
+
+    /** An engine that keeps `box`. */
+    private static function engine(stdClass $box): Engine
+    {
+        return new readonly class ($box) implements Engine {
+            public function __construct(public stdClass $box)
+            {
+            }
+
+            public function generate(): string
+            {
+                return 'eight by';
+            }
+        };
     }
 
     /** A clock that keeps `box`. */
