@@ -145,7 +145,7 @@ source = "cc0ef40281fcf4a0"
 
 [name.refused]
 message = "de naam is leeg of bevat een teken waarvoor zijn header geen plaats heeft"
-state = "draft"
+state = "reviewed"
 source = "638ac4856f4bc4da"
 
 [explained.credential.what]
@@ -210,17 +210,17 @@ source = "7967aafb20a50e44"
 
 [explained.name.what]
 message = "Een naam voor een beveiligingsheader is niet geschreven zoals de header er een aanneemt."
-state = "draft"
+state = "reviewed"
 source = "a3498f6eac8657e5"
 
 [explained.name.means]
 message = "Geen header bevat hem, en er is niets mee ingesteld."
-state = "draft"
+state = "reviewed"
 source = "4ec2f9b19f6c800a"
 
 [explained.name.todo]
 message = "Noem hem met letters, cijfers en de paar tekens die zijn header aanneemt, zoals `csp-endpoint`, en in kleine letters voor een rapportgroep of een functie van een browser."
-state = "draft"
+state = "reviewed"
 source = "eef6ba40e83f3d49"
 
 [unanswered.unsendable]
