@@ -95,6 +95,12 @@ fn a_time_the_clocks_repeat_fires_the_first_time_alone() {
         hourly.next_after(utc("2026-10-25T01:10:00Z")),
         Some(utc("2026-10-25T02:00:00Z"))
     );
+    // So it is where minutes of the second pass are named.
+    let every_quarter = schedule("*/15 * * * *", "Europe/Amsterdam");
+    assert_eq!(
+        every_quarter.next_after(utc("2026-10-25T01:10:00Z")),
+        Some(utc("2026-10-25T02:00:00Z"))
+    );
 }
 
 #[test]
@@ -119,6 +125,15 @@ fn the_times_end_where_the_wall_clock_does() {
     assert_eq!(none.next(), None);
     assert_eq!(none.next(), None);
     assert_eq!(daily.next_after(Timestamp::MAX), None);
+    // The minute after the last one begins at no instant, and ends the search.
+    for zone in ["UTC", "Asia/Tokyo", "America/New_York"] {
+        let minutes = schedule("* * * * *", zone);
+        assert_eq!(
+            fires(&minutes, "9999-12-30T21:58:00Z", 3),
+            ["9999-12-30T21:59:00Z", "9999-12-30T22:00:00Z"],
+            "{zone}"
+        );
+    }
 }
 
 #[test]
