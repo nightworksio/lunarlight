@@ -76,6 +76,7 @@ fn a_discord_session_the_process_stops_while_it_waits_loses_nothing() {
     assert_eq!(timer.ran(served).unwrap(), Ok(None));
     let closed = format!("CLOSE {RESUMING_CLOSE}");
     assert_eq!(sockets.transcript().last(), Some(&closed));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -94,6 +95,7 @@ fn a_discord_session_that_stops_is_told_and_nothing_is_kept() {
         (stopped.reason(), stopped.code()),
         (Reason::Closed, Some(4004))
     );
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 const HELLO_SLACK: &str = r#"{"type":"hello","num_connections":1}"#;
@@ -145,6 +147,7 @@ fn a_slack_session_is_ended_once_the_app_or_the_process_stops_it() {
         sockets.transcript().last().map(String::as_str),
         Some("CLOSE 1000")
     );
+    assert_eq!(sockets.finish(), Ok(()));
     assert_eq!(http.finish(), Ok(()));
     // Stopped by the process while it waits, it is ended all the same.
     let http = opening();
@@ -155,6 +158,8 @@ fn a_slack_session_is_ended_once_the_app_or_the_process_stops_it() {
     let driven = slack_over(&sockets, &http, &clock, &timer);
     let served = serve_slack(driven, &App { stops: false }, ready(()));
     assert_eq!(timer.ran(served).unwrap(), Ok(()));
+    assert_eq!(sockets.finish(), Ok(()));
+    assert_eq!(http.finish(), Ok(()));
 }
 
 #[test]
@@ -171,4 +176,5 @@ fn a_slack_session_slack_will_not_have_is_told() {
         Reason::Refused
     );
     assert_eq!(http.finish(), Ok(()));
+    assert_eq!(sockets.finish(), Ok(()));
 }
