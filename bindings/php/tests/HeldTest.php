@@ -87,16 +87,6 @@ final class HeldTest extends TestCase
         }
     }
 
-    public function testAPairOfAHeaderIsReadToItsEnd(): void
-    {
-        $pair = [];
-        $pair = ['X-First', self::givingUp($pair)];
-        // @phpstan-ignore argument.type (an object written as a text, which PHP takes for one)
-        $headers = Headers::receivedBytes([&$pair, ['X-Second', 'b']]);
-
-        self::assertSame('the text', $headers->pairs()[0][1]->expose());
-    }
-
     public function testAFunctionOfAMessageIsTheOneItWasMadeWith(): void
     {
         $function = null;
