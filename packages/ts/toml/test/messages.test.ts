@@ -109,6 +109,51 @@ test.each([
         'toml.setting',
         { setting: null, fault: { id: 'acme.within', arguments: {} } },
     ],
+    [messages.fixToml(), 'Correct the file at that place, as TOML writes it.', 'toml.fix.toml', {}],
+    [
+        messages.fixRefusedSetting(),
+        'Change the setting at that place to one this application takes.',
+        'toml.fix.refused_setting',
+        {},
+    ],
+    [
+        messages.fixDuplicateKey(),
+        'Keep one of the two, or move one into the table it belongs in.',
+        'toml.fix.duplicate_key',
+        {},
+    ],
+    [
+        messages.fixUnknownField(),
+        'Take the setting out, or correct its name.',
+        'toml.fix.unknown_field',
+        {},
+    ],
+    [
+        messages.fixMissingField(),
+        'Add the setting to the table it belongs in.',
+        'toml.fix.missing_field',
+        {},
+    ],
+    [messages.fixDuplicateField(), 'Keep one of the two.', 'toml.fix.duplicate_field', {}],
+    [
+        messages.fixInvalidType(),
+        'Write the value as the type the setting takes, such as text in quotes.',
+        'toml.fix.invalid_type',
+        {},
+    ],
+    [messages.fixInvalidValue(), 'Write a value the setting takes.', 'toml.fix.invalid_value', {}],
+    [
+        messages.fixInvalidLength(),
+        'Give the setting as many items as it takes.',
+        'toml.fix.invalid_length',
+        {},
+    ],
+    [
+        messages.fixUnknownVariant(),
+        'Write one of the names the setting takes.',
+        'toml.fix.unknown_variant',
+        {},
+    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
