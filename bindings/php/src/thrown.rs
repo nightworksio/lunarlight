@@ -41,14 +41,10 @@ pub(crate) use unmade::thrown_by_factories;
 // `secret` with every component that turns it on.
 #[cfg(thrown_never_made)]
 pub(crate) use unmade::never_made;
-// What tells that an object only the extension makes was not made by it:
-// `yaml`, `secret` with every component that turns it on, and the
-// explanation of an error PHP made with no constructor.
-#[cfg(any(
-    feature = "secret",
-    feature = "yaml",
-    all(feature = "problem", problem_made)
-))]
+// What tells that an object only the extension makes was not made by it, for
+// each class that reads what it holds by itself, and for the explanation of
+// an error PHP made with no constructor.
+#[cfg(any(thrown_unmade_object, all(feature = "problem", problem_made)))]
 pub(crate) use unmade::unmade_object;
 // What reads what such an object holds: `secret`, with every component that
 // turns it on.

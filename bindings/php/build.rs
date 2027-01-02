@@ -201,6 +201,7 @@ shared! {
         "ical", "ident", "ip", "json", "jsonld", "merge", "messageformat", "problem",
         "redact", "schedule", "secret", "sse", "statement", "toml", "units", "yaml",
     ],
+    thrown_unmade_object: ["crypto", "egress-tokio", "http", "mail", "yaml"],
     time_date: ["clock", "http", "ical", "openid", "schedule", "secret"],
     time_given: ["clock", "http", "ical", "schedule", "secret"],
     time_told: [
