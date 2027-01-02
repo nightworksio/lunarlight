@@ -275,7 +275,7 @@ state = "reviewed"
 source = "e4969a3cbbfaba4f"
 [chain.root_out_of_date]
 message = "de root die de keten heeft ondertekend is op dit moment niet geldig"
-state = "draft"
+state = "reviewed"
 source = "af8b24079133873d"
 [chain.unreadable_constraints]
 message = "de naambeperkingen van een autoriteit van de keten zijn er geen die hier worden gelezen"
@@ -748,7 +748,7 @@ state = "reviewed"
 source = "b6b45838e0b2e165"
 [explained.chain.root_out_of_date]
 message = "Geef de nieuwere uitgave van de root in plaats van de verlopen; een root buiten zijn data wordt alleen vertrouwd waar de aanroeper ze opzij zet."
-state = "draft"
+state = "reviewed"
 source = "99a0caf72d600418"
 [explained.chain.revoked]
 message = "Laat de sleutel opnieuw certificeren, en zoek uit waarom zijn certificaat of dat van zijn autoriteit is ingetrokken."
