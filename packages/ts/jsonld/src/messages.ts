@@ -21,20 +21,20 @@ export function durationTooLong(): said.Message {
 }
 
 /** A page of a site is read for the data it holds for machines. */
-export function stopTooLarge(limit: number | bigint): said.Message {
+export function stopTooLarge(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('jsonld.stop.too_large', `the page is larger than ${limit} byte`, given);
+    if (String(most) === '1') {
+        return new said.Message('jsonld.stop.too_large', `the page is larger than ${most} byte`, given);
     }
-    return new said.Message('jsonld.stop.too_large', `the page is larger than ${limit} bytes`, given);
+    return new said.Message('jsonld.stop.too_large', `the page is larger than ${most} bytes`, given);
 }
 
 /** A page of a site is read for the data it holds for machines. An element of a page may hold other elements. */
-export function stopTooDeep(limit: number | bigint): said.Message {
-    return new said.Message('jsonld.stop.too_deep', `the page nests its elements deeper than ${limit}`, [
-        said.publicly('limit', said.whole(limit)),
+export function stopTooDeep(most: number | bigint): said.Message {
+    return new said.Message('jsonld.stop.too_deep', `the page nests its elements deeper than ${most}`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 

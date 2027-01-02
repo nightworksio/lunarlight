@@ -27,19 +27,19 @@ test.each([
         messages.stopTooLarge(1),
         'the page is larger than 1 byte',
         'jsonld.stop.too_large',
-        { limit: 1 },
+        { most: 1 },
     ],
     [
         messages.stopTooLarge(2),
         'the page is larger than 2 bytes',
         'jsonld.stop.too_large',
-        { limit: 2 },
+        { most: 2 },
     ],
     [
         messages.stopTooDeep(2),
         'the page nests its elements deeper than 2',
         'jsonld.stop.too_deep',
-        { limit: 2 },
+        { most: 2 },
     ],
     [messages.stopSyntax(), 'the page ends inside a tag', 'jsonld.stop.syntax', {}],
 ])('%s', (message, english, id, given) => {

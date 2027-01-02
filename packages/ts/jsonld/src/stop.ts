@@ -17,15 +17,15 @@ export type StopKind = 'too_large' | 'too_deep' | 'syntax';
 export const STOP_KINDS: readonly StopKind[] = ['too_large', 'too_deep', 'syntax'];
 
 /** What each kind says of the limit it passed, as the Rust crate says it. */
-const SAID: Readonly<Record<StopKind, (limit: number) => Message>> = {
+const SAID: Readonly<Record<StopKind, (most: number) => Message>> = {
     too_large: messages.stopTooLarge,
     too_deep: messages.stopTooDeep,
     syntax: () => messages.stopSyntax(),
 };
 
 /** What `kind` says of `limit`. */
-export function stopSays(kind: StopKind, limit = 0): string {
-    return SAID[kind](limit).english;
+export function stopSays(kind: StopKind, most = 0): string {
+    return SAID[kind](most).english;
 }
 
 /**
@@ -37,15 +37,15 @@ export function stopSays(kind: StopKind, limit = 0): string {
 export class PageStop extends Refusal<StopKind> implements Says {
     override readonly name = 'PageStop';
     /** The limit the page passed, for a kind that is one: in bytes, or in elements within one another. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
     /** What it says, in no language. */
     readonly said: Said;
 
     /** @internal at the byte `at` of the page `html`, `limit` the limit it passed */
-    constructor(kind: StopKind, html: Uint8Array, at: number, limit = 0) {
-        const fault = SAID[kind](limit);
+    constructor(kind: StopKind, html: Uint8Array, at: number, most = 0) {
+        const fault = SAID[kind](most);
         super(kind, fault.english, html, at, 'newline');
-        this.limit = kind === 'syntax' ? undefined : limit;
+        this.most = kind === 'syntax' ? undefined : most;
         this.said = onLine(this.line, fault).said;
     }
 }

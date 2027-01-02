@@ -137,7 +137,7 @@ export function read(html: string, options: Options = new Options()): Page {
         } catch (error) {
             // The reader throws nothing but where and why it stops, which a page says as its own.
             const refused = thrownAs(error, XmlError);
-            stop = new PageStop(refused.kind, bytes, refused.at, refused.limit);
+            stop = new PageStop(refused.kind, bytes, refused.at, refused.most);
             break;
         }
         if (event.kind === 'eof') {

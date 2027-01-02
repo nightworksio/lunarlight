@@ -49,7 +49,7 @@ test('every bound and every kind is the Rust crate’s', () => {
     for (const kind of STOP_KINDS) {
         const stop = new PageStop(kind, utf8('<p>\n\r\n<p>'), 7, 3);
         const limit = kind === 'syntax' ? undefined : 3;
-        expect([stop.at, stop.line, stop.limit]).toEqual([7, 3, limit]);
+        expect([stop.at, stop.line, stop.most]).toEqual([7, 3, limit]);
         expect(stop.message).toBe(`line 3: ${stopSays(kind, 3)}`);
         expect(JSON.parse(JSON.stringify(stop.said))).toEqual({
             id: 'lines.on_line',
@@ -57,7 +57,7 @@ test('every bound and every kind is the Rust crate’s', () => {
                 line: 3,
                 fault: {
                     id: `jsonld.stop.${kind}`,
-                    arguments: kind === 'syntax' ? {} : { limit: 3 },
+                    arguments: kind === 'syntax' ? {} : { most: 3 },
                 },
             },
         });
@@ -241,7 +241,7 @@ test('a page past its bytes is not read', () => {
     expect(read('', short(0)).stop).toBeUndefined();
     // The line is that of the first byte past the limit.
     const lines = read('\u00e9\na\nb', short(5)).stop;
-    expect([lines?.at, lines?.line, lines?.limit]).toEqual([5, 3, 5]);
+    expect([lines?.at, lines?.line, lines?.most]).toEqual([5, 3, 5]);
     // A lone half of a character is the three bytes of U+FFFD, as Rust holds it.
     expect(read('\uD800', short(2)).stop?.kind).toBe('too_large');
     expect(read('\uD800', short(3)).stop).toBeUndefined();
@@ -264,7 +264,7 @@ test('a page too deep, or cut in a tag, keeps what came before the stop', () => 
     expect(texts(`<div>${OPEN}<div`)).toEqual(['<div']);
     const cut = read(`<div>${OPEN}</script><p`);
     expect(cut.blocks).toHaveLength(1);
-    expect([cut.stop?.kind, cut.stop?.at, cut.stop?.limit]).toEqual(['syntax', 49, undefined]);
+    expect([cut.stop?.kind, cut.stop?.at, cut.stop?.most]).toEqual(['syntax', 49, undefined]);
     const svg = read(`<svg>${OPEN}<b`);
     expect(svg.blocks.map((block) => block.span)).toEqual([[40, 40]]);
     expect([svg.stop?.kind, svg.stop?.at]).toEqual(['syntax', 40]);
