@@ -163,7 +163,7 @@ pub(super) struct Pattern {
 
 impl Pattern {
     /// The longest period that counts are walked through one by one.
-    pub(super) const SHORT: u64 = 1000;
+    pub(super) const MOST_WALKED: u64 = 1000;
 
     /// The pattern of Laravel's `forms` and CLDR's `rules` together.
     pub(super) fn of(forms: &PluralForms, rules: PluralRules) -> Self {
@@ -183,7 +183,7 @@ impl Pattern {
             }
             pattern.period = common(pattern.period, modulus);
             let short = common(pattern.short, modulus);
-            if short <= Self::SHORT {
+            if short <= Self::MOST_WALKED {
                 pattern.short = short;
             } else {
                 for turn in [first, after] {

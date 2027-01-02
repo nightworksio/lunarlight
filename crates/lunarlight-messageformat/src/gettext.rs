@@ -77,7 +77,7 @@ impl PluralForms {
     ///
     /// No node is written in more than 20 bytes, the digits of the largest
     /// number, and `nplurals=N; plural=` with the `;` at the end is 20 more.
-    pub const MOST_BYTES: usize = FRAME.len() + Node::WIDEST * Self::MOST_NODES;
+    pub const MOST_BYTES: usize = FRAME.len() + Node::MOST_WIDTH * Self::MOST_NODES;
 
     /// The most nodes an expression may have: each `n`, number and operator
     /// is one, and a parenthesis none.
