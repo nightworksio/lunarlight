@@ -136,7 +136,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
     assert_eq!(
         lifting,
         [
-            ("lunarlight-secret", 2),
+            ("lunarlight-secret", 3),
             ("lunarlight-clock", 1),
             ("lunarlight-testkit", 11),
             ("lunarlight-moth-azure", 1),
