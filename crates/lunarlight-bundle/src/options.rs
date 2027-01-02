@@ -35,6 +35,7 @@ usage: lunarlight-bundle --package <crate> --page <file> --out <directory> [opti
 
 /// What a build is asked for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Options {
     /// The crate.
     pub package: String,

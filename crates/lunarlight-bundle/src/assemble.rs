@@ -31,6 +31,7 @@ const BYTES: &str = "application/octet-stream";
 
 /// What a build made and was handed, before any of it is named.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Parts {
     /// What the app is called: its page writes the script that starts it as
     /// `/name.js`.
