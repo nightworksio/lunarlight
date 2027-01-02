@@ -1,5 +1,5 @@
 use super::*;
-use crate::any::types::ROUNDS;
+use crate::any::types::MOST_ROUNDS;
 
 /// A response of JSON of the component `name`.
 fn of(name: &str) -> String {
@@ -115,13 +115,17 @@ fn as_many_schemas_that_do_not_read_as_are_left_out_one_by_one_are_listed_and_on
             each.join(",")
         )
     };
-    let (contract, skipped) = read("get", &of("Good"), &components(ROUNDS));
+    let (contract, skipped) = read("get", &of("Good"), &components(MOST_ROUNDS));
     assert_eq!(types(&contract), ["Good"]);
     assert_eq!(contract.operations().len(), 1);
-    assert_eq!(skipped.len(), ROUNDS);
+    assert_eq!(skipped.len(), MOST_ROUNDS);
     assert!(skipped.iter().all(|part| part.reason() == Reason::Schema));
 
-    let more = one("get", &of("Good"), &components(ROUNDS.saturating_add(1)));
+    let more = one(
+        "get",
+        &of("Good"),
+        &components(MOST_ROUNDS.saturating_add(1)),
+    );
     let error = Contract::read_any(&more).unwrap_err();
     assert_eq!(error.reason(), Kind::Schema);
     assert!(error.at().starts_with("Bad"));
