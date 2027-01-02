@@ -97,7 +97,7 @@ test('what the docs say is what is written', () => {
         '## checks\n\n### one\n\n- the first\n\n1 of 2 left out.\n',
     );
     expect(summary('## checks\n', sections, cut, 5)).toBe('');
-    expect(summary('## checks\n', sections, cut).length).toBe(55);
+    expect(summary('## checks\n', sections, cut)).toHaveLength(55);
 });
 
 test('a line written in pieces is written as if all of it were held', () => {
