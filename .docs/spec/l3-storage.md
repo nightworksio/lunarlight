@@ -391,7 +391,7 @@ in [L3 files](l3-files.md), and the others in [L3 edges](l3.md).
   alone, and each request is signed with what `aws`'s `Provide` answers as
   it is sent.
   One given the process's nonce
-  (`DynamoDbKv::with_nonce`) draws nothing: each versionstamp is the nonce,
+  (`DynamoDbKv::nonce`) draws nothing: each versionstamp is the nonce,
   a `-` and how many had been made from it in the process before, which
   the stores of one process given one nonce count together. No other
   process that writes the table is ever given that nonce, and a drawn

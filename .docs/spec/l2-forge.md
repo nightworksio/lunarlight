@@ -99,7 +99,7 @@ The other engines that speak to a service are in
   know read as `Private`: GitHub's by name, those it owns alone,
   and a GitLab group's or user's projects, each page in one GraphQL query
   with each repository's default branch and topics, a group's subgroups
-  left out unless `List::with_subgroups` asks for them; Forgejo's through
+  left out unless `List::subgroups` asks for them; Forgejo's through
   its REST API, which offers no GraphQL. `vectors/forge/request/`,
   `pages/`.
 - GraphQL is asked beside the REST API, with the same headers and token,

@@ -76,8 +76,8 @@ The others are in [L2 engines](l2.md) and the pages it names.
 - `testkit`'s `FakeSamples` holds a test's series, fails, and answers late or
   never.
 - `Answer`, `Reply` and `Metadata` are `#[non_exhaustive]`, open to fields
-  to come; a store builds `Metadata` with `Metadata::new`, `with_help` and
-  `with_unit`. `Sample` and `Series` are plain data.
+  to come; a store builds `Metadata` with `Metadata::new`, `help` and
+  `unit`. `Sample` and `Series` are plain data.
 - An error is a `Kind`, the byte of the query it is about with its line and
   column, `1:5`, as Prometheus' API words one (the exception ADR-0008
   names), counted through `lunarlight-lines`, and no part of it. `Debug`

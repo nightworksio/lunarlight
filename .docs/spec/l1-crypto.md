@@ -163,7 +163,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   (`x509::Network`, an address and its first bits, or one address), in
   critical name constraints, and `of_any_name` is asked for where it may
   vouch for anything. It allows no authority below it unless
-  `with_path_length` says so, in critical basic constraints, and its key
+  `path_length` says so, in critical basic constraints, and its key
   signs certificates and revocation lists alone.
 - Each kind it is given none of is excluded whole, as RFC 5280 constrains
   each by itself and the CA/Browser Forum's Baseline Requirements have it
@@ -328,7 +328,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   or Python's `hashlib`.
 - One sealed form, which every adapter writes and opens: AES-256-GCM or
   ChaCha20-Poly1305 (RFC 8439), the `Cipher` a `Sealing` names
-  (`with_cipher`, AES-256-GCM where it names none), under the key
+  (`cipher`, AES-256-GCM where it names none), under the key
   HKDF-SHA256 derives from the shared key with a salt of 16 random bytes
   drawn for the value and `Sealing::info` as its info: the purpose for
   AES-256-GCM, and the purpose, a zero byte and `ChaCha20-Poly1305` for
