@@ -7,7 +7,7 @@
 
 use std::ops::Range;
 
-use super::{Fields, LONGEST_NAME, is_one_of};
+use super::{Fields, MOST_KEY_BYTES, is_one_of};
 use crate::scan::{self, Around, Quote, is_space};
 
 /// A tag that every YAML has, or that a program names by its address, and the
@@ -483,7 +483,7 @@ fn more_than_a_name(line: &[u8], command: Range<usize>) -> Option<Range<usize>> 
 /// Whether `word` ends a here-document by custom.
 fn is_delimiter(word: &[u8]) -> bool {
     // None is as long as a name may be.
-    word.len() <= LONGEST_NAME
+    word.len() <= MOST_KEY_BYTES
         && word
             .split(|byte| *byte == b'_')
             .all(|part| is_one_of(DELIMITERS, part))

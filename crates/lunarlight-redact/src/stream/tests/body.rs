@@ -103,7 +103,11 @@ fn a_body_right_after_what_a_rule_took_is_held_until_its_end_may_have_come() {
 fn the_lines_an_end_runs_back_over_go_with_it_though_they_are_let_go_of_before_it() {
     let redactor = Redactor::builder().build().unwrap();
     let full = format!("{}\n", "QUJD".repeat(16));
-    let (most, some, fewer) = (full.repeat(RUN), full.repeat(60), full.repeat(RUN - 1));
+    let (most, some, fewer) = (
+        full.repeat(MOST_RUN),
+        full.repeat(60),
+        full.repeat(MOST_RUN - 1),
+    );
     let end = joined("-----END PRIV<>ATE KEY-----");
     let several = |before: &str, after: &str| {
         format!("ok\n[REDACTED]{most}{before}{end}{after}{some}{end}{after}{fewer}")
@@ -111,7 +115,7 @@ fn the_lines_an_end_runs_back_over_go_with_it_though_they_are_let_go_of_before_i
     let closed = several("", "[REDACTED]") + &end;
     let expected = format!("ok\n{}", "[REDACTED]".repeat(6));
     assert_eq!(redactor.text(&closed), expected);
-    let worded = format!("a b c {full}").repeat(RUN);
+    let worded = format!("a b c {full}").repeat(MOST_RUN);
     for text in [
         several("", "[REDACTED]"),
         several("", " next "),
@@ -136,7 +140,7 @@ fn the_lines_an_end_runs_back_over_go_with_it_though_they_are_let_go_of_before_i
 fn an_end_is_read_with_the_lines_before_it_only_where_its_line_is_read() {
     let redactor = Redactor::builder().build().unwrap();
     let full = format!("{}\n", "QUJD".repeat(16));
-    let (most, some) = (full.repeat(RUN), full.repeat(60));
+    let (most, some) = (full.repeat(MOST_RUN), full.repeat(60));
     let end = joined("-----END PRIV<>ATE KEY-----");
     let long = format!("{end}{} {full}", " .".repeat(20));
     let text = format!("ok\n{most}{long}{some}{end} {most}no.");

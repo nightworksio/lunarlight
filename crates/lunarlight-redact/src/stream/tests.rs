@@ -1,7 +1,7 @@
 use lunarlight_testkit::Seeded;
 
 use super::*;
-use crate::block::{LONGEST_EDGE, RUN};
+use crate::block::{MOST_EDGE_BYTES, MOST_RUN};
 use crate::keys::Keys;
 use crate::redactor::Redactor;
 use crate::shape::Shape;
@@ -363,12 +363,12 @@ fn little_of_a_line_that_is_too_long_is_held() {
         .build()
         .unwrap();
     let mut stream = redactor.stream();
-    assert_eq!(stream.push(&vec![b'x'; LONGEST]), b"");
-    assert_eq!(stream.held.len(), LONGEST);
+    assert_eq!(stream.push(&vec![b'x'; LONGEST_LINE]), b"");
+    assert_eq!(stream.held.len(), LONGEST_LINE);
     assert_eq!(stream.push(b"x"), b"[REDACTED]");
-    assert_eq!(stream.held.len(), LONGEST_EDGE);
+    assert_eq!(stream.held.len(), MOST_EDGE_BYTES);
     assert_eq!(stream.push(&[b'x'; 99]), b"");
-    assert_eq!(stream.held.len(), LONGEST_EDGE);
+    assert_eq!(stream.held.len(), MOST_EDGE_BYTES);
     assert_eq!(stream.report().count("overlong"), 1);
 }
 
@@ -839,7 +839,7 @@ fn a_word_cut_where_a_line_too_long_is_forgotten_begins_no_body() {
     // What is kept of the line starts at the `M`, which the `A` before it
     // keeps from beginning a body in the line as a whole.
     let begun = joined("a AMIIEvQIB<>AD ");
-    let text = format!("{begun}{}\nb c", "y".repeat(LONGEST_EDGE));
+    let text = format!("{begun}{}\nb c", "y".repeat(MOST_EDGE_BYTES));
     let bytes = text.as_bytes();
     let stream = || redactor.stream().longest_line(24);
     assert_eq!(streamed(stream(), [bytes]).0, "[REDACTED]\nb c");

@@ -16,24 +16,26 @@ use lunarlight_testkit::tables::Tables;
 use lunarlight_withheld::{CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS};
 use serde_json::json;
 
-use crate::block::{BODY, BODY_START, FULL, HEADER, LONGEST_EDGE, NAME, PATTERN, RUN, WITHIN};
+use crate::block::{
+    BODY, BODY_START, FULL, HEADER, MOST_EDGE_BYTES, MOST_RUN, NAME, PATTERN, WITHIN,
+};
 use crate::checksum::Checksum;
 use crate::drawn::{DRAWN, DRAWN_BYTES};
 use crate::fields::flags::{BETWEEN, DATABASES, LOGIN_COMMANDS, LOGINS, PROSE};
 use crate::fields::opener::{DELIMITERS, ENTRY, KNOWN_TAG};
 use crate::fields::{
-    ABOUT, BELOW, ESCAPED_AMPERSAND, ESCAPED_EQUALS, LITERALS, LONGEST_NAME, NESTED, NEXT, NUMBER,
-    ONE_WORD, PLACE, SHORTEST_KEY, SHORTEST_PASSWORD, SOURCE, SOURCE_ENDS, WORDS,
+    ABOUT, BELOW, ESCAPED_AMPERSAND, ESCAPED_EQUALS, LITERALS, MOST_KEY_BYTES, NESTED, NEXT,
+    NUMBER, ONE_WORD, PLACE, SHORTEST_KEY, SHORTEST_PASSWORD, SOURCE, SOURCE_ENDS, WORDS,
 };
 use crate::keys::{ACCOUNTS, CREDENTIALS, PRIVATE_CONTENT, RESULTS, UNITS};
 use crate::reference;
-use crate::rules::READINGS;
+use crate::rules::MOST_READINGS;
 use crate::rules::body::MOST_HELD_BYTES;
-use crate::rules::marked::{LONGEST_SHOWN_NAME, SHORTEST_MARKER, SHOWN_NAME_SIGNS};
-use crate::scan::{LOOK, PREFIXES};
+use crate::rules::marked::{MOST_SHOWN_NAME, SHORTEST_MARKER, SHOWN_NAME_SIGNS};
+use crate::scan::{MOST_LOOK, PREFIXES};
 use crate::shape::{ESCAPED, RANDOM, SEGMENT, SHAPES, SLASH};
 use crate::spared::{GLUED, GLUED_AFTER, NAMED_MARKER};
-use crate::stream::LONGEST;
+use crate::stream::LONGEST_LINE;
 use crate::testing::PARTS;
 use crate::{Learned, MOST_LAYERS, MarkerKey};
 
@@ -65,10 +67,10 @@ fn the_tables_are_the_constants() {
         "KNOWN_TAG": KNOWN_TAG,
         "LITERALS": LITERALS,
         "LOGINS": LOGINS,
-        "LONGEST": LONGEST,
-        "LONGEST_EDGE": LONGEST_EDGE,
-        "LONGEST_NAME": LONGEST_NAME,
-        "LOOK": LOOK,
+        "LONGEST_LINE": LONGEST_LINE,
+        "MOST_EDGE_BYTES": MOST_EDGE_BYTES,
+        "MOST_KEY_BYTES": MOST_KEY_BYTES,
+        "MOST_LOOK": MOST_LOOK,
         "MARGIN_SECONDS": Learned::MARGIN.as_secs(),
         "MOST_BYTES": reference::MOST_BYTES,
         "MOST_HELD_BYTES": MOST_HELD_BYTES,
@@ -76,7 +78,7 @@ fn the_tables_are_the_constants() {
         "MOST_WORD_BYTES": reference::MOST_WORD_BYTES,
     });
     let more = json!({
-        "LONGEST_SHOWN_NAME": LONGEST_SHOWN_NAME,
+        "MOST_SHOWN_NAME": MOST_SHOWN_NAME,
         "NAME": NAME,
         "NAMED_MARKER": NAMED_MARKER,
         "NESTED": NESTED,
@@ -89,10 +91,10 @@ fn the_tables_are_the_constants() {
         "PREFIXES": PREFIXES,
         "PRIVATE_CONTENT": PRIVATE_CONTENT,
         "RANDOM": RANDOM,
-        "READINGS": READINGS,
+        "MOST_READINGS": MOST_READINGS,
         "RESULTS": RESULTS,
         "RETAINED_SECONDS": Learned::RETAINED.as_secs(),
-        "RUN": RUN,
+        "MOST_RUN": MOST_RUN,
         "SEGMENT": SEGMENT,
         "SHAPES": SHAPES
             .iter()

@@ -2,7 +2,7 @@ use super::body::MOST_HELD_BYTES;
 use super::marked::Showing;
 use super::*;
 use crate::Redactor;
-use crate::block::RUN;
+use crate::block::MOST_RUN;
 use crate::testing::{joined, known, pairs, taken};
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
@@ -305,7 +305,7 @@ fn an_end_with_no_beginning_runs_back_over_the_body_above_it() {
         ),
         (format!("a b\n{full}\n{full}\n{end}"), "a b\n[X]".to_owned()),
         (
-            format!("{}{end}", format!("{full}\n").repeat(RUN + 2)),
+            format!("{}{end}", format!("{full}\n").repeat(MOST_RUN + 2)),
             format!("{full}\n{full}\n[X]"),
         ),
     ] {
@@ -346,7 +346,10 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     assert_eq!(held(&format!("a b\nQUI=\n{full}\n")), 9);
     assert_eq!(held(&format!("a b\n{full}\nQUI=\n{full}\n")), 74);
     assert_eq!(held(&format!("1 w {full}\n")), 0);
-    assert_eq!(held(&format!("{full}\n").repeat(RUN + 1)), full.len() + 1);
+    assert_eq!(
+        held(&format!("{full}\n").repeat(MOST_RUN + 1)),
+        full.len() + 1
+    );
     // A long line of a body is held as a short one is, and so are the lines
     // an end in it runs back over.
     let long = "QUJD".repeat(129);
@@ -403,10 +406,10 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     assert_eq!(held(&format!("a b\n{full}\nQUI=\n{ended}")), 4);
     assert_eq!(held(&format!("a b\n{full}\n{end} next {full}\n")), 4);
     assert_eq!(held(&format!("a b\n{full}\n{end} QUI=\n{full}\n")), 100);
-    let many = format!("{full}\n").repeat(RUN);
+    let many = format!("{full}\n").repeat(MOST_RUN);
     assert_eq!(held(&format!("a b\n{many}{ended}")), 4);
     assert_eq!(held(&format!("a b\n{full}\n{many}{ended}")), 69);
-    assert_eq!(held(&ended.repeat(2 * RUN + 1)), ended.len());
+    assert_eq!(held(&ended.repeat(2 * MOST_RUN + 1)), ended.len());
     // The lines after a key that begins in a line are its own, but not those
     // an end before it takes.
     let begin = joined("-----BEGIN PRIV<>ATE KEY-----");

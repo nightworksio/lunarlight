@@ -5,12 +5,14 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::report::Report;
-use crate::rules::{Carried, Looked, OVERLONG, READINGS, Rules, Span, breaks, line_end, lines};
+use crate::rules::{
+    Carried, Looked, MOST_READINGS, OVERLONG, Rules, Span, breaks, line_end, lines,
+};
 use crate::scan;
 use crate::taken::{Mark, Places};
 
 /// The longest line that is read whole, unless the caller says otherwise.
-pub(crate) const LONGEST: usize = 64 * 1024;
+pub(crate) const LONGEST_LINE: usize = 64 * 1024;
 
 /// Redacts text that arrives in pieces.
 ///
@@ -157,7 +159,7 @@ impl Stream {
     pub(crate) fn new(rules: Arc<Rules>) -> Self {
         Self {
             rules,
-            longest: LONGEST,
+            longest: LONGEST_LINE,
             report: Report::default(),
             held: Vec::new(),
             covered: 0,
@@ -498,7 +500,7 @@ impl Stream {
 
 /// What each reading after the first starts a text with.
 fn afresh() -> Vec<Carried> {
-    vec![Carried::default(); READINGS]
+    vec![Carried::default(); MOST_READINGS]
 }
 
 #[cfg(test)]

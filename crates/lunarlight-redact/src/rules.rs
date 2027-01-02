@@ -7,7 +7,7 @@ use std::ops::Range;
 use aho_corasick::AhoCorasick;
 use lunarlight_secret::Secret;
 
-use crate::block::{LONGEST_EDGE, Line, Lines, Open};
+use crate::block::{Line, Lines, MOST_EDGE_BYTES, Open};
 use crate::drawn::{DRAWN, DRAWN_LENGTH, MarkerKey};
 use crate::error::RuleError;
 use crate::fields::{Fields, Opener, Place};
@@ -26,7 +26,7 @@ mod whole;
 
 use beyond::{Beyond, Gathered};
 use body::Above;
-use decoded::{LONGEST_ESCAPE, MOST_PER_BYTE, quiet};
+use decoded::{MOST_ESCAPE_BYTES, MOST_PER_BYTE, quiet};
 use marked::{Marked, Showing, apart, begins_within, is_told_apart, shown, stands_alone};
 use whole::{holds_whole, trimmed, whole_lines, within};
 
@@ -169,7 +169,7 @@ impl Looked {
 /// How many times a text is read. A reading that removes something may leave
 /// something for the next, and this is what keeps a text from being read once for
 /// everything in it. Few texts need a second.
-pub(crate) const READINGS: usize = 8;
+pub(crate) const MOST_READINGS: usize = 8;
 
 /// The rules: the marker, the known values, the keys and the shapes, and
 /// what is spared them.
@@ -289,7 +289,7 @@ impl Rules {
                         value
                             .len()
                             .saturating_mul(MOST_PER_BYTE)
-                            .saturating_add(LONGEST_ESCAPE)
+                            .saturating_add(MOST_ESCAPE_BYTES)
                     };
                     written.saturating_add(longest)
                 })
@@ -423,7 +423,7 @@ impl Rules {
     /// How much to keep of the end of a line that is too long: what may begin a
     /// known value, or the edge of a private key.
     pub(crate) fn kept(&self) -> usize {
-        self.reach().max(LONGEST_EDGE)
+        self.reach().max(MOST_EDGE_BYTES)
     }
 
     /// Changes what is `carried` for `text`, which is of a line too long to be
@@ -877,7 +877,7 @@ impl Rules {
     /// Read again until nothing is left to remove. Few texts leave something for
     /// a second reading. A shape of the caller's may: one that asks for the end
     /// of a line finds one where a marker stands. What still has something in it
-    /// after [`READINGS`] goes as a whole line, which leaves nothing.
+    /// after [`MOST_READINGS`] goes as a whole line, which leaves nothing.
     pub(crate) fn redacted(
         &self,
         text: &[u8],
@@ -907,7 +907,7 @@ impl Rules {
         mut places: Option<&mut Places>,
     ) -> Option<Vec<u8>> {
         let mut redacted = self.reading(text, before, report, places.as_deref_mut())?;
-        for before in before.saturating_add(1)..=READINGS {
+        for before in before.saturating_add(1)..=MOST_READINGS {
             match self.reading(&redacted, before, report, places.as_deref_mut()) {
                 Some(again) => redacted = again,
                 None => break,
@@ -917,7 +917,7 @@ impl Rules {
     }
 
     /// `text` with each match replaced once, or the line it is in where it was
-    /// read [`READINGS`] times `before`, or nothing where there is none.
+    /// read [`MOST_READINGS`] times `before`, or nothing where there is none.
     fn reading(
         &self,
         text: &[u8],
@@ -964,7 +964,7 @@ impl Rules {
             return None;
         }
         // A whole line holds more than a name could say.
-        let marked = if before == READINGS {
+        let marked = if before == MOST_READINGS {
             spans = whole_lines(text, spans);
             Marked::new(spans, 0, None, |_| Shown::Plain)
         } else {

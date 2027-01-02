@@ -16,7 +16,7 @@ use crate::scan;
 
 /// The most bytes one escape is written in: a character past U+FFFF as JSON
 /// writes it, a pair of `\u` escapes.
-pub(crate) const LONGEST_ESCAPE: usize = 12;
+pub(crate) const MOST_ESCAPE_BYTES: usize = 12;
 
 /// The most bytes a reading takes for one byte of a value: `\u00XX`.
 pub(crate) const MOST_PER_BYTE: usize = 6;
