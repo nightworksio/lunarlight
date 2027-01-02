@@ -146,7 +146,7 @@ function apart(url: string): [origin: string, path: string, query: string] {
 }
 
 /** What the rest of a path does not hold: an empty segment that is not its last. */
-const PARTED = /^\/|\/\//;
+const PARTED = /(?:^\/)|\/\//;
 
 /**
  * Whether `path` is one of `template`'s: as many segments, each text of the template in it as
