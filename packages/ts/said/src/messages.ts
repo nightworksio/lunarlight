@@ -47,25 +47,25 @@ export function joinedAtLine(line: number | bigint, column: number | bigint, wha
 }
 
 /** The file is one a program was handed to read, such as one of settings. */
-export function refusedFileTooLong(limit: number | bigint): said.Sentence {
+export function refusedFileTooLong(most: number | bigint): said.Sentence {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Sentence('said.refused.file_too_long', `the file is longer than ${limit} byte`, given);
+    if (String(most) === '1') {
+        return new said.Sentence('said.refused.file_too_long', `the file is longer than ${most} byte`, given);
     }
-    return new said.Sentence('said.refused.file_too_long', `the file is longer than ${limit} bytes`, given);
+    return new said.Sentence('said.refused.file_too_long', `the file is longer than ${most} bytes`, given);
 }
 
 /** The text is one a program was handed to read, such as a feed or a document. */
-export function refusedTextTooLong(limit: number | bigint): said.Sentence {
+export function refusedTextTooLong(most: number | bigint): said.Sentence {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Sentence('said.refused.text_too_long', `the text is longer than ${limit} byte`, given);
+    if (String(most) === '1') {
+        return new said.Sentence('said.refused.text_too_long', `the text is longer than ${most} byte`, given);
     }
-    return new said.Sentence('said.refused.text_too_long', `the text is longer than ${limit} bytes`, given);
+    return new said.Sentence('said.refused.text_too_long', `the text is longer than ${most} bytes`, given);
 }
 
 /** The file is one a program was handed to read, such as a table or a calendar, and the program holds it to a size. */
@@ -74,9 +74,9 @@ export function refusedFileTooLarge(): said.Sentence {
 }
 
 /** The text is one a program was handed to read, whose parts stand within each other, such as the lists and objects of JSON. */
-export function refusedTooDeep(limit: number | bigint): said.Sentence {
-    return new said.Sentence('said.refused.too_deep', `the text nests deeper than ${limit}`, [
-        said.publicly('limit', said.whole(limit)),
+export function refusedTooDeep(most: number | bigint): said.Sentence {
+    return new said.Sentence('said.refused.too_deep', `the text nests deeper than ${most}`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
