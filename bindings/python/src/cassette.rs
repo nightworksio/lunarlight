@@ -9,12 +9,12 @@ use pyo3::prelude::*;
 use pyo3::types::PyList;
 
 use crate::clock::Clock;
-use crate::failure::{answered, guarded, guarded_over};
+use crate::failure::{Result, answered, guarded, guarded_over};
 use crate::secrets::{Lent, lent, named};
 use crate::task::written;
 
 /// Adds the classes of `cassette` to `module`.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_class::<Cassette>()?;
     module.add_class::<Replay>()?;
     module.add_class::<Recorder>()?;
@@ -30,19 +30,19 @@ impl Cassette {
     /// The cassette the text of a file holds, read within the JSON
     /// `limits`.
     #[staticmethod]
-    fn read(text: &str, limits: &str) -> PyResult<Self> {
+    fn read(text: &str, limits: &str) -> Result<Self> {
         guarded_over(text.len(), || {
             bridge::Cassette::read(text, limits).map(Self)
         })
     }
 
     /// What it holds, as JSON.
-    fn exchanges(&self) -> PyResult<String> {
+    fn exchanges(&self) -> Result<String> {
         answered(|| self.0.exchanges())
     }
 
     /// The text of its file.
-    fn written(&self) -> PyResult<String> {
+    fn written(&self) -> Result<String> {
         guarded(|| self.0.written())
     }
 
@@ -55,7 +55,7 @@ impl Cassette {
         scrub: &str,
         values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
-    ) -> PyResult<Self> {
+    ) -> Result<Self> {
         let secrets = named(values, names)?;
         guarded(|| self.0.scrubbed(scrub, &lent(&secrets)).map(Self))
     }
@@ -69,7 +69,7 @@ pub(crate) struct Replay(bridge::Replay);
 impl Replay {
     /// A replay of `cassette` by the JSON `rules`.
     #[new]
-    fn new(cassette: &Cassette, rules: &str) -> PyResult<Self> {
+    fn new(cassette: &Cassette, rules: &str) -> Result<Self> {
         guarded(|| bridge::Replay::new(&cassette.0, rules).map(Self))
     }
 
@@ -81,14 +81,14 @@ impl Replay {
         request: &str,
         values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
-    ) -> PyResult<String> {
+    ) -> Result<String> {
         let secrets = named(values, names)?;
         guarded_over(request.len(), || self.0.send(request, &lent(&secrets)))
     }
 
     /// Fails where a request was none the cassette holds, or an exchange
     /// that had to be asked for was not.
-    fn finish(&self) -> PyResult<()> {
+    fn finish(&self) -> Result<()> {
         guarded(|| self.0.finish())
     }
 }
@@ -116,7 +116,7 @@ impl Recorder {
         values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
         now: Py<PyAny>,
-    ) -> PyResult<Self> {
+    ) -> Result<Self> {
         let secrets = named(values, names)?;
         let clock = Clock::new(now);
         let told = clock.told().clone();
@@ -135,7 +135,7 @@ impl Recorder {
         request: &str,
         values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
-    ) -> PyResult<Py<PyAny>> {
+    ) -> Result<Py<PyAny>> {
         let secrets = named(values, names)?;
         self.clock.read(py);
         let step = answered(|| py.detach(|| self.held.send(request, &lent(&secrets))))?;
@@ -150,7 +150,7 @@ impl Recorder {
     }
 
     /// What was recorded, scrubbed.
-    fn cassette(&self, py: Python<'_>) -> PyResult<Cassette> {
+    fn cassette(&self, py: Python<'_>) -> Result<Cassette> {
         self.clock.read(py);
         guarded(|| py.detach(|| self.held.cassette().map(Cassette)))
     }

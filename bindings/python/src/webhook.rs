@@ -8,14 +8,14 @@
 use lunarlight_bridge::webhook as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::{answered, guarded_over};
+use crate::failure::{Result, answered, guarded_over};
 #[cfg(feature = "webhook-id-token")]
 use crate::openid::IdToken;
 use crate::secrets::{Lent, held, lent};
 use crate::task::{Asked, stepped};
 
 /// Adds the classes and functions of `webhook` to `module`.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_class::<Verified>()?;
     module.add_function(wrap_pyfunction!(webhook_vendors, module)?)?;
     module.add_function(wrap_pyfunction!(webhook_verify, module)?)?;
@@ -39,14 +39,14 @@ pub(crate) struct Verified(pub(crate) bridge::Verified);
 impl Verified {
     /// What was proven, as JSON: `{ "scheme", "proof", "id", "until", "key",
     /// "digest" }`, as the bridge writes it.
-    fn proven(&self) -> PyResult<String> {
+    fn proven(&self) -> Result<String> {
         answered(|| self.0.proven())
     }
 
     /// The delivery, unless the host's store was told of it before, which
     /// is asked through the question loop: the delivery, or a `Task`. It is
     /// remembered until `until`, an instant in RFC 3339.
-    fn once(&self, py: Python<'_>, until: &str) -> PyResult<Py<PyAny>> {
+    fn once(&self, py: Python<'_>, until: &str) -> Result<Py<PyAny>> {
         let step = answered(|| self.0.once(until))?;
         stepped(py, step, Asked::Accepted, accepted)
     }
@@ -54,20 +54,20 @@ impl Verified {
     /// Forgets the delivery in the host's store, which `once` remembered,
     /// so that its sender's next attempt is accepted, asking it through the
     /// question loop: `None` once it is forgotten, or a `Task`.
-    fn release(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+    fn release(&self, py: Python<'_>) -> Result<Py<PyAny>> {
         let step = answered(|| self.0.release())?;
         stepped(py, step, Asked::Released, |py, ()| Ok(py.None()))
     }
 }
 
 /// The delivery `verified` as Python is handed it.
-pub(crate) fn accepted(py: Python<'_>, verified: bridge::Verified) -> PyResult<Py<PyAny>> {
+pub(crate) fn accepted(py: Python<'_>, verified: bridge::Verified) -> Result<Py<PyAny>> {
     Ok(Bound::new(py, Verified(verified))?.into_any().unbind())
 }
 
 /// The names of the vendors in the catalogue, as JSON.
 #[pyfunction]
-fn webhook_vendors() -> PyResult<String> {
+fn webhook_vendors() -> Result<String> {
     answered(bridge::vendors)
 }
 
@@ -75,7 +75,7 @@ fn webhook_vendors() -> PyResult<String> {
 /// `body`, each key and each secret of a header it names the one at its
 /// place in `secrets`.
 #[pyfunction]
-fn webhook_verify(request: &str, body: &[u8], secrets: Vec<Lent>) -> PyResult<Verified> {
+fn webhook_verify(request: &str, body: &[u8], secrets: Vec<Lent>) -> Result<Verified> {
     let secrets = held(secrets, &[]);
     guarded_over(body.len(), || {
         bridge::verify(request, body, &lent(&secrets)).map(Verified)
@@ -86,7 +86,7 @@ fn webhook_verify(request: &str, body: &[u8], secrets: Vec<Lent>) -> PyResult<Ve
 /// describes, each secret of a header it names the one at its place in
 /// `secrets`.
 #[pyfunction]
-fn webhook_verify_token(request: &str, secrets: Vec<Lent>) -> PyResult<Verified> {
+fn webhook_verify_token(request: &str, secrets: Vec<Lent>) -> Result<Verified> {
     let secrets = held(secrets, &[]);
     guarded_over(request.len(), || {
         bridge::verify_token(request, &lent(&secrets)).map(Verified)
@@ -95,7 +95,7 @@ fn webhook_verify_token(request: &str, secrets: Vec<Lent>) -> PyResult<Verified>
 
 /// Checks the issuer's keys `jwks`, as they are published.
 #[pyfunction]
-fn webhook_check_jwks(jwks: &[u8]) -> PyResult<()> {
+fn webhook_check_jwks(jwks: &[u8]) -> Result<()> {
     guarded_over(jwks.len(), || bridge::check_jwks(jwks))
 }
 
@@ -105,7 +105,7 @@ fn webhook_check_jwks(jwks: &[u8]) -> PyResult<()> {
 /// the keys of its set endorsed for its channel: openid's `IdToken`.
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
-fn webhook_check_bot_framework(request: &str, secrets: Vec<Lent>) -> PyResult<IdToken> {
+fn webhook_check_bot_framework(request: &str, secrets: Vec<Lent>) -> Result<IdToken> {
     let secrets = held(secrets, &[]);
     guarded_over(request.len(), || {
         bridge::check_bot_framework(request, &lent(&secrets)).map(IdToken)
@@ -117,7 +117,7 @@ fn webhook_check_bot_framework(request: &str, secrets: Vec<Lent>) -> PyResult<Id
 /// JSON: `{ "endorsed", "passed_over" }`.
 #[cfg(feature = "webhook-id-token")]
 #[pyfunction]
-fn webhook_bot_framework_endorsement(jwks: &[u8], channel: &str) -> PyResult<String> {
+fn webhook_bot_framework_endorsement(jwks: &[u8], channel: &str) -> Result<String> {
     guarded_over(jwks.len(), || {
         bridge::bot_framework_endorsement(jwks, channel)
     })
@@ -128,7 +128,7 @@ fn webhook_bot_framework_endorsement(jwks: &[u8], channel: &str) -> PyResult<Str
 /// `secrets`, as a JSON list of `[name, value]`.
 #[cfg(feature = "webhook-sign")]
 #[pyfunction]
-fn webhook_sign(request: &str, body: &[u8], secrets: Vec<Lent>) -> PyResult<String> {
+fn webhook_sign(request: &str, body: &[u8], secrets: Vec<Lent>) -> Result<String> {
     let secrets = held(secrets, &[]);
     guarded_over(body.len(), || bridge::sign(request, body, &lent(&secrets)))
 }

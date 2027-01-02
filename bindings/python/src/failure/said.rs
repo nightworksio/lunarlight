@@ -8,11 +8,13 @@
 use pyo3::prelude::*;
 use pyo3::types::{PyString, PyType};
 
+use super::Result;
+
 /// What the engine's error said in no language, for a caller that says it
 /// in a language of its own: its message's `id` and its `arguments`, each
 /// private one None, or None where it is said in words alone.
 #[pyfunction]
-fn said<'py>(failure: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyAny>>> {
+fn said<'py>(failure: &Bound<'py, PyAny>) -> Result<Option<Bound<'py, PyAny>>> {
     // A failure made with one argument, as a test makes one, said nothing
     // besides its words.
     let Ok(written) = failure.getattr("args")?.get_item(1) else {
@@ -26,7 +28,7 @@ fn said<'py>(failure: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyAny>>>
 }
 
 /// Gives `Failure` its property `said`.
-pub(crate) fn told(failure: &Bound<'_, PyType>) -> PyResult<()> {
+pub(crate) fn told(failure: &Bound<'_, PyType>) -> Result<()> {
     let py = failure.py();
     let read = wrap_pyfunction!(said, py)?;
     let property = py.import("builtins")?.getattr("property")?.call1((read,))?;

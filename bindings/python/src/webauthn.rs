@@ -8,10 +8,10 @@
 use lunarlight_bridge::webauthn as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::guarded;
+use crate::failure::{Result, guarded};
 
 /// Adds the functions of `webauthn` to `module`.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_function(wrap_pyfunction!(webauthn_configuration, module)?)?;
     module.add_function(wrap_pyfunction!(webauthn_begin_registration, module)?)?;
     module.add_function(wrap_pyfunction!(webauthn_begin_authentication, module)?)?;
@@ -25,47 +25,47 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 /// Raises the kind of the first setting of the configuration's JSON text
 /// that cannot hold, and answers nothing where every one holds.
 #[pyfunction]
-fn webauthn_configuration(configuration: &str) -> PyResult<()> {
+fn webauthn_configuration(configuration: &str) -> Result<()> {
     guarded(|| bridge::configuration(configuration))
 }
 
 /// The registration the JSON `request` describes begun, its challenge drawn
 /// from `random`, as `{ "options", "ceremony" }`.
 #[pyfunction]
-fn webauthn_begin_registration(request: &str, random: &[u8]) -> PyResult<String> {
+fn webauthn_begin_registration(request: &str, random: &[u8]) -> Result<String> {
     guarded(|| bridge::begin_registration(request, random))
 }
 
 /// The authentication the JSON `request` describes begun, its challenge
 /// drawn from `random`, as `{ "options", "ceremony" }`.
 #[pyfunction]
-fn webauthn_begin_authentication(request: &str, random: &[u8]) -> PyResult<String> {
+fn webauthn_begin_authentication(request: &str, random: &[u8]) -> Result<String> {
     guarded(|| bridge::begin_authentication(request, random))
 }
 
 /// The browser's response to the registration the JSON `request` names,
 /// checked against its ceremony, as JSON.
 #[pyfunction]
-fn webauthn_finish_registration(request: &str) -> PyResult<String> {
+fn webauthn_finish_registration(request: &str) -> Result<String> {
     guarded(|| bridge::finish_registration(request))
 }
 
 /// The browser's response to the authentication the JSON `request` names,
 /// checked against its ceremony with the passkey of its record, as JSON.
 #[pyfunction]
-fn webauthn_finish_authentication(request: &str) -> PyResult<String> {
+fn webauthn_finish_authentication(request: &str) -> Result<String> {
     guarded(|| bridge::finish_authentication(request))
 }
 
 /// The credential record `json` writes, written again as the crate writes
 /// it.
 #[pyfunction]
-fn webauthn_record(json: &str) -> PyResult<String> {
+fn webauthn_record(json: &str) -> Result<String> {
     guarded(|| bridge::record(json))
 }
 
 /// The ceremony `json` writes, written again as the crate writes it.
 #[pyfunction]
-fn webauthn_ceremony(json: &str) -> PyResult<String> {
+fn webauthn_ceremony(json: &str) -> Result<String> {
     guarded(|| bridge::ceremony(json))
 }

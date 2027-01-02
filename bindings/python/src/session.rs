@@ -8,11 +8,11 @@
 use lunarlight_bridge::session as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::guarded;
+use crate::failure::{Result, guarded};
 use crate::secrets::{Lent, held, lent, texts};
 
 /// Adds the functions of `session` to `module`.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_function(wrap_pyfunction!(session_draw, module)?)?;
     module.add_function(wrap_pyfunction!(session_key, module)?)?;
     module.add_function(wrap_pyfunction!(session_standing, module)?)?;
@@ -23,28 +23,28 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 /// A new session's id drawn from `random`, and its key: the JSON, which
 /// names the id by its place, and the id, in a list beside it.
 #[pyfunction]
-fn session_draw(random: &[u8]) -> PyResult<(String, Vec<String>)> {
+fn session_draw(random: &[u8]) -> Result<(String, Vec<String>)> {
     guarded(|| bridge::draw(random)).map(|drawn| (drawn.json().to_owned(), texts(drawn.secrets())))
 }
 
 /// The key of the id the JSON `request` names, or of the key it writes,
 /// each secret the one at its place in `secrets`, as JSON.
 #[pyfunction]
-fn session_key(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
+fn session_key(request: &str, secrets: Vec<Lent>) -> Result<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::key(request, &lent(&secrets)))
 }
 
 /// Where the session the JSON `request` describes stands, as JSON.
 #[pyfunction]
-fn session_standing(request: &str) -> PyResult<String> {
+fn session_standing(request: &str) -> Result<String> {
     guarded(|| bridge::standing(request))
 }
 
 /// Whether the request the JSON `request` describes may change something,
 /// its form tokens the secrets at their places in `secrets`, as JSON.
 #[pyfunction]
-fn session_check(request: &str, secrets: Vec<Lent>) -> PyResult<String> {
+fn session_check(request: &str, secrets: Vec<Lent>) -> Result<String> {
     let secrets = held(secrets, &[]);
     guarded(|| bridge::check(request, &lent(&secrets)))
 }

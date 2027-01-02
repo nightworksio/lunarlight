@@ -57,6 +57,8 @@ mod read {
     use pyo3::types::PyBytes;
     use zeroize::Zeroizing;
 
+    use crate::failure::Result;
+
     /// A secret's value as Python hands it, `bytes` and nothing else, copied
     /// once into memory that is wiped wherever it is dropped.
     pub(crate) struct Lent(Zeroizing<Vec<u8>>);
@@ -64,7 +66,7 @@ mod read {
     impl<'a, 'py> FromPyObject<'a, 'py> for Lent {
         type Error = PyErr;
 
-        fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        fn extract(value: Borrowed<'a, 'py, PyAny>) -> Result<Self> {
             Ok(Self(Zeroizing::new(
                 value.cast::<PyBytes>()?.as_bytes().to_vec(),
             )))
@@ -103,6 +105,7 @@ mod names {
     use pyo3::types::PyList;
 
     use super::Lent;
+    use crate::failure::Result;
 
     /// The secrets `values`, each named as the list `names` names it at its
     /// place, a text or `None`, where a package hands names. A name is no
@@ -111,12 +114,12 @@ mod names {
     pub(crate) fn named(
         values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
-    ) -> PyResult<Vec<Secret>> {
+    ) -> Result<Vec<Secret>> {
         let names = match names {
             Some(names) => names
                 .iter()
                 .map(|name| name.extract::<Option<String>>())
-                .collect::<PyResult<Vec<_>>>()?,
+                .collect::<Result<Vec<_>>>()?,
             None => Vec::new(),
         };
         Ok(held(values, &names))
