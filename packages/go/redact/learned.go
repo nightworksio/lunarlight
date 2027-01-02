@@ -67,16 +67,6 @@ func NewLearned(ctx context.Context, shortest uint32, options ...Option) (*Learn
 // longer reached.
 func (l *Learned) Close() { l.handle.Close() }
 
-// millis is moment as milliseconds since the Unix epoch, as the engine
-// reads an instant. One past the year 9999 is past every instant the engine
-// reads, and its microseconds may be past what a whole number holds.
-func millis(moment time.Time) float64 {
-	if moment.Year() > 9999 {
-		return math.Inf(1)
-	}
-	return float64(moment.UnixMicro()) / 1000
-}
-
 // run runs work with the values' clock told the time first: the clock is
 // read before the engine is taken, so a clock that calls the engine itself
 // is read as any other. Values held for good are told no time, which the
@@ -84,7 +74,7 @@ func millis(moment time.Time) float64 {
 func (l *Learned) run(ctx context.Context, work func(f *native.Frame) error) error {
 	now := math.NaN()
 	if l.clock.read != nil {
-		now = millis(l.clock.read())
+		now = lend.Millis(l.clock.read())
 	}
 	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		f.Do("lunarlight_told_set", f.Handle(l.told), f.F64(now))
@@ -170,7 +160,7 @@ func (l *Learned) Keep(ctx context.Context, held secret.Secret) error {
 // be valid.
 func (l *Learned) KeepUntil(ctx context.Context, held secret.Secret, expires time.Time) error {
 	return l.run(ctx, func(f *native.Frame) error {
-		_, err := f.Call("lunarlight_learned_keep_until", f.Handle(l.handle), lend.Secret(f, held), f.F64(millis(expires)))
+		_, err := f.Call("lunarlight_learned_keep_until", f.Handle(l.handle), lend.Secret(f, held), f.F64(lend.Millis(expires)))
 		return err
 	})
 }
