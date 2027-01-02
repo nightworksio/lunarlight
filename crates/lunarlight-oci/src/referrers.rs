@@ -42,7 +42,7 @@ use crate::session::Session;
 
 /// The longest a digest's encoded part is written in the tag the
 /// referrers tag schema keeps an index under.
-const TAG_ENCODED: usize = 64;
+const MOST_TAG_ENCODED: usize = 64;
 
 /// The most manifests read for the type of a referrer that was listed
 /// without one: each is a request.
@@ -138,10 +138,10 @@ pub(crate) fn cosign_tag(subject: &Digest, kind: &str) -> Option<Tag> {
 
 /// The tag the referrers tag schema keeps the index of `subject`'s
 /// referrers under: its algorithm, a `-`, and its encoded part, cut to
-/// [`TAG_ENCODED`] characters.
+/// [`MOST_TAG_ENCODED`] characters.
 fn schema_tag(subject: &Digest) -> String {
     let encoded = subject.encoded();
-    let cut = encoded.get(..TAG_ENCODED).unwrap_or(encoded);
+    let cut = encoded.get(..MOST_TAG_ENCODED).unwrap_or(encoded);
     format!("{}-{cut}", subject.algorithm().as_str())
 }
 

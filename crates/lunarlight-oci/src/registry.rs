@@ -85,11 +85,11 @@ pub const MOST_TOKEN: usize = 64 << 10;
 /// The most bytes of one page of a listing read, where the caller sets no
 /// other. A busy repository's page of a thousand tags runs to tens of
 /// kilobytes.
-pub const MOST_PAGE_BYTES: usize = 4 << 20;
+pub const PAGE_BYTES: usize = 4 << 20;
 
 /// The most tags a repository's listing reads, where the caller sets no
 /// other.
-pub const MOST_TAGS: usize = 10_000;
+pub const TAGS: usize = 10_000;
 
 /// How many tags or repositories one page of a listing asks for, where the
 /// caller sets no other.
@@ -97,16 +97,16 @@ pub const PAGE_TAGS: usize = 1_000;
 
 /// The most repositories a registry's catalog reads, where the caller sets
 /// no other.
-pub const MOST_REPOSITORIES: usize = 10_000;
+pub const REPOSITORIES: usize = 10_000;
 
 /// The most bytes of a blob read, where the caller sets no other and its
 /// descriptor names no length.
-pub const MOST_BLOB: usize = 32 << 20;
+pub const BLOB: usize = 32 << 20;
 
 /// The most referrers of one manifest read, where the caller sets no
 /// other: an image's signatures, attestations and bills of materials, for
 /// every build it had.
-pub const MOST_REFERRERS: usize = 1_000;
+pub const REFERRERS: usize = 1_000;
 
 /// How much of what a registry answers is read.
 ///
@@ -125,8 +125,8 @@ pub struct Limits {
     lifted: bool,
 }
 
-/// [`MOST_MANIFEST`], [`MOST_TAGS`], [`MOST_REPOSITORIES`], [`PAGE_TAGS`],
-/// [`MOST_PAGE_BYTES`], [`MOST_BLOB`] and [`MOST_REFERRERS`].
+/// [`MOST_MANIFEST`], [`TAGS`], [`REPOSITORIES`], [`PAGE_TAGS`],
+/// [`PAGE_BYTES`], [`BLOB`] and [`REFERRERS`].
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -135,20 +135,20 @@ impl Default for Limits {
 
 impl Limits {
     /// The reader's own limits: [`MOST_MANIFEST`] of a manifest,
-    /// [`MOST_TAGS`] of a repository's listing and [`MOST_REPOSITORIES`] of
+    /// [`TAGS`] of a repository's listing and [`REPOSITORIES`] of
     /// the catalog, each asked for [`PAGE_TAGS`] at a time and read
-    /// [`MOST_PAGE_BYTES`] a page, [`MOST_BLOB`] of a blob and
-    /// [`MOST_REFERRERS`] of a manifest's referrers.
+    /// [`PAGE_BYTES`] a page, [`BLOB`] of a blob and
+    /// [`REFERRERS`] of a manifest's referrers.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             manifest: MOST_MANIFEST,
-            tags: MOST_TAGS,
-            repositories: MOST_REPOSITORIES,
+            tags: TAGS,
+            repositories: REPOSITORIES,
             page: PAGE_TAGS,
-            page_bytes: MOST_PAGE_BYTES,
-            blob: MOST_BLOB,
-            referrers: MOST_REFERRERS,
+            page_bytes: PAGE_BYTES,
+            blob: BLOB,
+            referrers: REFERRERS,
             lifted: false,
         }
     }

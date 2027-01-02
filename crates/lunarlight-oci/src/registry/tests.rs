@@ -239,13 +239,13 @@ fn what_it_is_asked_with_is_its_callers() {
     assert_eq!(read.most_blob(), 9);
     assert_eq!(Limits::default().manifest(10).most_manifest(), 10);
     assert_eq!(Limits::default().page(7).most_page(), 7);
-    assert_eq!(Limits::default().most_blob(), MOST_BLOB);
-    assert_eq!(Limits::default().most_tags(), MOST_TAGS);
+    assert_eq!(Limits::default().most_blob(), BLOB);
+    assert_eq!(Limits::default().most_tags(), TAGS);
     assert_eq!(Limits::default().most_page(), PAGE_TAGS);
-    assert_eq!(Limits::default().most_referrers(), MOST_REFERRERS);
+    assert_eq!(Limits::default().most_referrers(), REFERRERS);
     assert_eq!(Limits::default().referrers(3).most_referrers(), 3);
     assert_eq!(Limits::new(), Limits::default());
-    assert_eq!(Limits::default().most_page_bytes(), MOST_PAGE_BYTES);
+    assert_eq!(Limits::default().most_page_bytes(), PAGE_BYTES);
     assert_eq!(Limits::default().page_bytes(5).most_page_bytes(), 5);
     // A manifest's bound is raised past the specification's only where
     // the caller lifts it, and to the number it names.

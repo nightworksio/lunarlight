@@ -377,7 +377,7 @@ fn a_page_of_a_listing_is_read_within_its_bound() {
             .tags()
             .start()
             .most,
-        Some(crate::MOST_PAGE_BYTES)
+        Some(crate::PAGE_BYTES)
     );
 }
 
