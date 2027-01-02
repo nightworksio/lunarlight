@@ -214,6 +214,7 @@ impl From<Sentence<'_>> for Words {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::Whole;
     use serde_json::json;
 
     use super::*;
@@ -248,7 +249,7 @@ mod tests {
     #[test]
     fn a_message_is_said_in_english_and_written_with_its_id_and_public_arguments() {
         let message = Message::new("acme.read", "7 of a.toml".to_owned())
-            .public("keys", 7_u64)
+            .public("keys", Whole::from(7_u64))
             .private("path", "a.toml");
         let words = Words::from(message);
         assert_eq!(
