@@ -28,6 +28,9 @@
 # it, its writers one at a time (tests/viceroy.mjs, which says why); each
 # needs node, and the last curl.
 #
+# The suite, its coverage and its mutants are of every feature, and the tests
+# viceroy runs of those on by default.
+#
 # The suite runs under nextest's default profile, and mutants under the
 # workspace's `mutants` one (its .config/nextest.toml), which ends a run at
 # its first failing test, so a mutant that one test catches and that makes
@@ -71,12 +74,12 @@ step() {
     # path, which the main workspace's own gate holds.
     fmt) cargo fmt --check ;;
     clippy)
-      cargo clippy --all-targets --locked -- -D warnings
-      cargo clippy --all-targets --locked --target wasm32-wasip1 -- -D warnings
+      cargo clippy --all-targets --all-features --locked -- -D warnings
+      cargo clippy --all-targets --all-features --locked --target wasm32-wasip1 -- -D warnings
       ;;
     deny) cargo deny --locked check bans licenses sources ;;
-    test) cargo nextest run --locked ;;
-    coverage) cargo llvm-cov nextest --locked --fail-under-lines 100 --show-missing-lines ;;
+    test) cargo nextest run --all-features --locked ;;
+    coverage) cargo llvm-cov nextest --all-features --locked --fail-under-lines 100 --show-missing-lines ;;
     viceroy)
       found="$(viceroy --version 2>/dev/null | awk '{ print $2 }' || true)"
       if [[ "$found" != "$viceroy_wanted" ]]; then
