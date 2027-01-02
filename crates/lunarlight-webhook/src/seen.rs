@@ -53,7 +53,7 @@ impl SeenError {
 
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one, the
-    /// same as the [`Refused`](crate::Refused) that carries it.
+    /// same as the [`VerifyError`](crate::VerifyError) that carries it.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         "unkept"

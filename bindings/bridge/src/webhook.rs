@@ -103,7 +103,7 @@ use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_webhook::{
-    Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Sent, Timing, openid,
+    Encoding, Hash, Key, Keys, Scheme, Seen, SeenError, Sent, Timing, VerifyError, openid,
     vendors as catalogue, verify_sent,
 };
 use serde::Deserialize;
@@ -339,7 +339,7 @@ pub fn verify_token(request: &str, secrets: &[&Secret]) -> Result<Verified, Fail
     let pushed: Pushed = read(request)?;
     let headers = arrived(pushed.headers, secrets)?;
     let keys = JwkSet::read(pushed.jwks.to_string().as_bytes())
-        .map_err(|error| refusal(&Refused::from(error)))?;
+        .map_err(|error| refusal(&VerifyError::from(error)))?;
     let mut expected = openid::Expected::google(&pushed.audience, &pushed.email);
     let issuers: Vec<&str> = pushed
         .issuers
@@ -368,7 +368,7 @@ pub fn verify_token(request: &str, secrets: &[&Secret]) -> Result<Verified, Fail
 pub fn check_jwks(jwks: &[u8]) -> Result<(), Failure> {
     JwkSet::read(jwks)
         .map(drop)
-        .map_err(|error| refusal(&Refused::from(error)))
+        .map_err(|error| refusal(&VerifyError::from(error)))
 }
 
 /// A delivery that is its vendor's.
@@ -448,7 +448,7 @@ impl Verified {
             verified
                 .release(&store)
                 .await
-                .map_err(|reason| refusal(&Refused::Unkept { reason }))
+                .map_err(|reason| refusal(&VerifyError::Unkept { reason }))
         })
     }
 }
@@ -497,15 +497,15 @@ impl Seen for Asked {
 /// where it names that. Its message names a header at most, and never a
 /// value that was presented.
 #[must_use]
-fn refusal(refused: &Refused) -> Failure {
+fn refusal(refused: &VerifyError) -> Failure {
     let failure = Failure::new(refused.kind(), refused).said_by(refused);
     match refused {
-        Refused::Missing { what }
-        | Refused::Repeated { what }
-        | Refused::Malformed { what }
-        | Refused::WrongClaim { what } => failure.with("what", what.as_str()),
-        Refused::Unkept { reason } => failure.with("what", reason.to_string()),
-        Refused::OutsideTolerance { timing } => failure.with("timing", timing.name()),
+        VerifyError::Missing { what }
+        | VerifyError::Repeated { what }
+        | VerifyError::Malformed { what }
+        | VerifyError::WrongClaim { what } => failure.with("what", what.as_str()),
+        VerifyError::Unkept { reason } => failure.with("what", reason.to_string()),
+        VerifyError::OutsideTolerance { timing } => failure.with("timing", timing.name()),
         _ => failure,
     }
 }
@@ -537,31 +537,31 @@ struct About {
 pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
     let About { what, timing } = read(about)?;
     let refused = match kind {
-        "missing" => Refused::Missing { what },
-        "repeated" => Refused::Repeated { what },
-        "malformed" => Refused::Malformed { what },
-        "wrong_signature" => Refused::WrongSignature,
-        "outside_tolerance" => Refused::OutsideTolerance {
+        "missing" => VerifyError::Missing { what },
+        "repeated" => VerifyError::Repeated { what },
+        "malformed" => VerifyError::Malformed { what },
+        "wrong_signature" => VerifyError::WrongSignature,
+        "outside_tolerance" => VerifyError::OutsideTolerance {
             timing: timing.as_deref().map_or(Ok(Timing::Expired), timed)?,
         },
-        "replayed" => Refused::Replayed,
-        "unidentified" => Refused::Unidentified,
-        "unkept" => Refused::Unkept {
+        "replayed" => VerifyError::Replayed,
+        "unidentified" => VerifyError::Unidentified,
+        "unkept" => VerifyError::Unkept {
             reason: SeenError::new(what),
         },
-        "no_key" => Refused::NoKey,
-        "unusable_key" => Refused::UnusableKey,
-        "unknown_key" => Refused::UnknownKey,
-        "unaddressed" => Refused::Unaddressed,
-        "algorithm" => Refused::Algorithm,
-        "critical" => Refused::Critical,
-        "unfit_key" => Refused::UnfitKey,
-        "wrong_issuer" => Refused::WrongIssuer,
-        "wrong_audience" => Refused::WrongAudience,
-        "wrong_account" => Refused::WrongAccount,
-        "wrong_nonce" => Refused::WrongNonce,
-        "stale_sign_in" => Refused::StaleSignIn,
-        "wrong_claim" => Refused::WrongClaim { what },
+        "no_key" => VerifyError::NoKey,
+        "unusable_key" => VerifyError::UnusableKey,
+        "unknown_key" => VerifyError::UnknownKey,
+        "unaddressed" => VerifyError::Unaddressed,
+        "algorithm" => VerifyError::Algorithm,
+        "critical" => VerifyError::Critical,
+        "unfit_key" => VerifyError::UnfitKey,
+        "wrong_issuer" => VerifyError::WrongIssuer,
+        "wrong_audience" => VerifyError::WrongAudience,
+        "wrong_account" => VerifyError::WrongAccount,
+        "wrong_nonce" => VerifyError::WrongNonce,
+        "stale_sign_in" => VerifyError::StaleSignIn,
+        "wrong_claim" => VerifyError::WrongClaim { what },
         _ => {
             return Err(Failure::new(
                 Failure::REQUEST,

@@ -5,13 +5,13 @@ use super::*;
 #[test]
 fn a_delivery_not_verified_is_answered_by_why_and_says_it_in_its_log_alone() {
     for (refused, status) in [
-        (Refused::WrongSignature, 403),
-        (Refused::Replayed, 403),
-        (Refused::NoKey, 500),
-        (Refused::UnusableKey, 500),
-        (Refused::Unaddressed, 500),
+        (VerifyError::WrongSignature, 403),
+        (VerifyError::Replayed, 403),
+        (VerifyError::NoKey, 500),
+        (VerifyError::UnusableKey, 500),
+        (VerifyError::Unaddressed, 500),
         (
-            Refused::Unkept {
+            VerifyError::Unkept {
                 reason: SeenError::new("down"),
             },
             503,

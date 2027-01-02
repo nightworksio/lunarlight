@@ -24,8 +24,8 @@ mod runner {
     use lunarlight_testkit::vectors::{Vector, described, without_seams};
     use lunarlight_testkit::{FakeSeen, StoppedClock, answered};
     use lunarlight_webhook::{
-        Encoding, Hash, Key, Keys, MOST_SIGNATURES, Refused, Scheme, Seen, Sent, Verified, openid,
-        vendors, verify, verify_sent,
+        Encoding, Hash, Key, Keys, MOST_SIGNATURES, Scheme, Seen, Sent, Verified, VerifyError,
+        openid, vendors, verify, verify_sent,
     };
     use serde_json::{Value, json};
 
@@ -117,7 +117,7 @@ mod runner {
         use lunarlight_http::Headers;
         use lunarlight_openid::Rules;
         use lunarlight_testkit::{StoppedClock, answered};
-        use lunarlight_webhook::{Refused, Verified, openid};
+        use lunarlight_webhook::{Verified, VerifyError, openid};
         use serde_json::{Value, json};
 
         use super::{list, verifier};
@@ -149,7 +149,7 @@ mod runner {
         /// `lunarlight-openid`, as the delivery it is taken once as: where
         /// it says `screen`, screened first with no key, and refused by the
         /// screen where it would be.
-        pub(super) fn id_token(given: &Value, now: Timestamp) -> Result<Verified, Refused> {
+        pub(super) fn id_token(given: &Value, now: Timestamp) -> Result<Verified, VerifyError> {
             let written = given["token"].as_str().unwrap();
             let (rules, verifier, clock) = (rules(given), verifier(), StoppedClock::at(now));
             if given["screen"].as_bool() == Some(true) {
@@ -167,7 +167,7 @@ mod runner {
             given: &Value,
             headers: &Headers,
             now: Timestamp,
-        ) -> Result<Verified, Refused> {
+        ) -> Result<Verified, VerifyError> {
             let text = |name: &str| given[name].as_str().unwrap();
             let cloud = given["cloud"]
                 .as_str()
@@ -198,7 +198,7 @@ mod runner {
         }
     }
 
-    fn answer(input: &Value) -> Result<Verified, Refused> {
+    fn answer(input: &Value) -> Result<Verified, VerifyError> {
         let text = |name: &str| input[name].as_str();
         let now: Timestamp = text("now").unwrap().parse().unwrap();
         let headers = Headers::received(
@@ -253,7 +253,7 @@ mod runner {
     }
 
     /// The delivery, asked to be new where the input lists what was seen.
-    fn once(input: &Value, verified: Verified, now: Timestamp) -> Result<Verified, Refused> {
+    fn once(input: &Value, verified: Verified, now: Timestamp) -> Result<Verified, VerifyError> {
         match input.get("seen") {
             Some(listed) => {
                 let seen = FakeSeen::default();
@@ -300,7 +300,7 @@ mod runner {
                         "key": verified.key(),
                         "digest": verified.digest(),
                     } }),
-                    Err(Refused::OutsideTolerance { timing }) => {
+                    Err(VerifyError::OutsideTolerance { timing }) => {
                         json!({ "error": "outside_tolerance", "timing": timing.name() })
                     }
                     Err(refused) => json!({ "error": refused.kind() }),
@@ -332,7 +332,7 @@ mod runner {
         use lunarlight_crypto::PrivateKey;
         use lunarlight_testkit::FakeRandom;
         use lunarlight_testkit::vectors::unhex;
-        use lunarlight_webhook::{Outgoing, SendingKey, SignedHeaders, Unsigned};
+        use lunarlight_webhook::{Outgoing, SendingKey, SignError, SignedHeaders};
 
         use super::*;
 
@@ -350,7 +350,7 @@ mod runner {
             scheme: &Scheme<'_>,
             key: SendingKey<'_>,
             outgoing: &Outgoing<'_>,
-        ) -> Result<SignedHeaders, Unsigned> {
+        ) -> Result<SignedHeaders, SignError> {
             let signer = RustCrypto::new(FakeRandom::seeded(7));
             answered(lunarlight_webhook::sign(&signer, scheme, key, outgoing)).unwrap()
         }
@@ -408,7 +408,7 @@ mod runner {
         }
 
         /// The headers that sign the delivery a vector of `sign/` describes.
-        pub(super) fn signing(given: &Value) -> Result<SignedHeaders, Unsigned> {
+        pub(super) fn signing(given: &Value) -> Result<SignedHeaders, SignError> {
             let body = described::bytes(given, "body").unwrap();
             let at: Timestamp = given["at"].as_str().unwrap().parse().unwrap();
             let mut outgoing = Outgoing::new(&body, at);
@@ -464,7 +464,7 @@ mod runner {
                 .filter_map(
                     |key| match sign(&scheme, SendingKey::Shared(key), &outgoing) {
                         Ok(written) => Some((written, input["keys"].clone())),
-                        Err(Unsigned::UnusableKey) => None,
+                        Err(SignError::UnusableKey) => None,
                         Err(unsigned) => panic!("{case}: {unsigned}"),
                     },
                 )
@@ -515,7 +515,7 @@ mod runner {
             for vendor in vendors::ALL {
                 let key = Key::new(Secret::new("x"));
                 let outgoing = Outgoing::new(b"", Timestamp::UNIX_EPOCH);
-                if sign(vendor, SendingKey::Shared(&key), &outgoing) == Err(Unsigned::Presented) {
+                if sign(vendor, SendingKey::Shared(&key), &outgoing) == Err(SignError::Presented) {
                     continue;
                 }
                 let name = vendor.name();

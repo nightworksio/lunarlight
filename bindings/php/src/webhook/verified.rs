@@ -7,7 +7,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use jiff::Timestamp;
-use lunarlight_webhook::{Refused as Engine, SeenError};
+use lunarlight_webhook::{SeenError, VerifyError as Engine};
 
 use super::refused::unkept;
 use super::{Proof, Seen, refusal};

@@ -13,7 +13,7 @@ use lunarlight_secret::Secret;
 use serde_json::Value;
 
 use crate::key::Key;
-use crate::refused::Refused;
+use crate::refused::VerifyError;
 use crate::scheme::{
     Carried, Encoding, KeyForm, MOST_SIGNATURES, Part, Scheme, Unit, names_a_signature,
 };
@@ -80,23 +80,23 @@ pub(crate) struct Claim {
 }
 
 /// The one value of the header `name`.
-pub(crate) fn one(headers: &Headers, name: &str) -> Result<String, Refused> {
+pub(crate) fn one(headers: &Headers, name: &str) -> Result<String, VerifyError> {
     let what = || name.to_owned();
     let mut values = headers.all(name);
     let value = values
         .next()
-        .ok_or_else(|| Refused::Missing { what: what() })?;
+        .ok_or_else(|| VerifyError::Missing { what: what() })?;
     match values.next() {
         None => Ok(value.expose().to_string()),
-        Some(_) => Err(Refused::Repeated { what: what() }),
+        Some(_) => Err(VerifyError::Repeated { what: what() }),
     }
 }
 
 impl Delivery<'_> {
     /// What the delivery claims under `scheme`.
-    pub(crate) fn claim(&self, scheme: &Scheme<'_>) -> Result<Claim, Refused> {
+    pub(crate) fn claim(&self, scheme: &Scheme<'_>) -> Result<Claim, VerifyError> {
         let (header, text) = self.carried(&scheme.carried)?;
-        let malformed = |what: &str| Refused::Malformed {
+        let malformed = |what: &str| VerifyError::Malformed {
             what: what.to_owned(),
         };
         let (stamp, signatures) = split(&scheme.carried, &text).ok_or_else(|| malformed(header))?;
@@ -148,7 +148,7 @@ impl Delivery<'_> {
     }
 
     /// The text the proof is in, and the name of where that is.
-    fn carried<'c>(&self, carried: &Carried<'c>) -> Result<(&'c str, String), Refused> {
+    fn carried<'c>(&self, carried: &Carried<'c>) -> Result<(&'c str, String), VerifyError> {
         match *carried {
             Carried::Whole { header, .. }
             | Carried::Labelled { header, .. }
@@ -158,7 +158,7 @@ impl Delivery<'_> {
                 let carried = [header, or]
                     .into_iter()
                     .find(|name| self.headers.all(name).next().is_some())
-                    .ok_or_else(|| Refused::Missing {
+                    .ok_or_else(|| VerifyError::Missing {
                         what: format!("{header} or {or}"),
                     })?;
                 Ok((carried, one(self.headers, carried)?))
@@ -170,7 +170,7 @@ impl Delivery<'_> {
                     .map(|value| value.expose().to_string())
                     .collect();
                 if copies.is_empty() {
-                    return Err(Refused::Missing {
+                    return Err(VerifyError::Missing {
                         what: header.to_owned(),
                     });
                 }
@@ -183,7 +183,7 @@ impl Delivery<'_> {
                     .and_then(|credentials| {
                         credentials.token68().map(|token| token.expose().clone())
                     })
-                    .ok_or_else(|| Refused::Malformed {
+                    .ok_or_else(|| VerifyError::Malformed {
                         what: AUTHORIZATION.to_owned(),
                     })?;
                 Ok((AUTHORIZATION, token))
@@ -191,7 +191,7 @@ impl Delivery<'_> {
             // A body that names a key twice says two things to two readers.
             Carried::Field(field) => match unique_bounded::<Value>(self.body, Mark::Refused) {
                 Err(ReadError::Json(error)) if error.reason() == Kind::Repeated => {
-                    Err(Refused::Malformed {
+                    Err(VerifyError::Malformed {
                         what: field.to_owned(),
                     })
                 }
@@ -200,7 +200,7 @@ impl Delivery<'_> {
                     .as_ref()
                     .and_then(|body| body.get(field)?.as_str())
                     .map(|value| (field, value.to_owned()))
-                    .ok_or_else(|| Refused::Missing {
+                    .ok_or_else(|| VerifyError::Missing {
                         what: field.to_owned(),
                     }),
             },

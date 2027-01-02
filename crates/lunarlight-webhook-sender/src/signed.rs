@@ -7,7 +7,7 @@ use lunarlight_queue::MessageId;
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::Secret;
 use lunarlight_webhook::vendors::STANDARD_WEBHOOKS;
-use lunarlight_webhook::{Key, Outgoing, SendingKey, SharedOnly, Unsigned, sign};
+use lunarlight_webhook::{Key, Outgoing, SendingKey, SharedOnly, SignError, sign};
 
 /// The header Standard Webhooks writes each signature in, one after the
 /// other.
@@ -34,7 +34,7 @@ pub(crate) async fn signed<'k>(
     id: &MessageId,
     body: &str,
     clock: &impl Clock,
-) -> Result<Vec<(String, String)>, Unsigned> {
+) -> Result<Vec<(String, String)>, SignError> {
     let outgoing = Outgoing::new(body.as_bytes(), clock.now()).id(id.as_str());
     let mut headers: Vec<(String, String)> = Vec::new();
     for key in keys {
@@ -66,7 +66,7 @@ mod tests {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
-    use lunarlight_webhook::{Keys, Refused, verify};
+    use lunarlight_webhook::{Keys, VerifyError, verify};
 
     use super::*;
 
@@ -76,13 +76,13 @@ mod tests {
         signing_key(&FakeRandom::seeded(seed)).unwrap()
     }
 
-    fn headers(keys: &[Secret<String>], id: &str) -> Result<Vec<(String, String)>, Unsigned> {
+    fn headers(keys: &[Secret<String>], id: &str) -> Result<Vec<(String, String)>, SignError> {
         let id = MessageId::new(id).unwrap();
         answered(signed(keys.iter(), &id, BODY, &StoppedClock::default())).unwrap()
     }
 
     /// What a receiver that holds `key` alone makes of `headers`.
-    fn taken(headers: &[(String, String)], key: &Secret<String>) -> Result<(), Refused> {
+    fn taken(headers: &[(String, String)], key: &Secret<String>) -> Result<(), VerifyError> {
         let received = Headers::received(headers.iter().cloned());
         let (verifier, clock) = (RustCrypto::verifying(), StoppedClock::default());
         let keys = Keys::from(key.clone());
@@ -111,9 +111,9 @@ mod tests {
         );
         assert_eq!(taken(&both, &new), Ok(()));
         assert_eq!(taken(&both, &old), Ok(()));
-        assert_eq!(taken(&both, &other), Err(Refused::WrongSignature));
+        assert_eq!(taken(&both, &other), Err(VerifyError::WrongSignature));
         let one = headers(std::slice::from_ref(&new), "e-1").unwrap();
-        assert_eq!(taken(&one, &old), Err(Refused::WrongSignature));
+        assert_eq!(taken(&one, &old), Err(VerifyError::WrongSignature));
         // The first signature is that of the key that stays.
         let signature = |headers: &[(String, String)]| {
             let found = headers.iter().find(|(name, _)| name == SIGNATURE);
@@ -127,8 +127,8 @@ mod tests {
     #[test]
     fn what_cannot_be_signed_says_why() {
         let bad = Secret::new("no key!");
-        assert_eq!(headers(&[key(1), bad], "e-1"), Err(Unsigned::UnusableKey));
-        assert_eq!(headers(&[key(1)], "e.1"), Err(Unsigned::NoId));
+        assert_eq!(headers(&[key(1), bad], "e-1"), Err(SignError::UnusableKey));
+        assert_eq!(headers(&[key(1)], "e.1"), Err(SignError::NoId));
     }
 
     #[test]

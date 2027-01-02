@@ -17,7 +17,7 @@
 //! use lunarlight_secret::Secret;
 //! use lunarlight_testkit::vectors::hex;
 //! use lunarlight_testkit::{StoppedClock, answered};
-//! use lunarlight_webhook::{Key, Keys, ProofKind, Refused, vendors, verify};
+//! use lunarlight_webhook::{Key, Keys, ProofKind, VerifyError, vendors, verify};
 //! use sha2::Sha256;
 //!
 //! const SIGNING: &str = "an invented signing secret";
@@ -39,7 +39,7 @@
 //! assert_eq!(verified.proof(), ProofKind::Signed);
 //!
 //! let other = answered(verify(&verifier, &vendors::STRIPE, &headers, b"{}", &keys, &clock))?;
-//! assert_eq!(other.unwrap_err(), Refused::WrongSignature);
+//! assert_eq!(other.unwrap_err(), VerifyError::WrongSignature);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
@@ -130,11 +130,11 @@ mod verified;
 pub use check::{verify, verify_sent};
 pub use delivery::Sent;
 pub use key::{Key, Keys};
-pub use refused::{Refused, Timing};
+pub use refused::{Timing, VerifyError};
 pub use scheme::{Encoding, Hash, MOST_SIGNATURES, MOST_TOLERANCE, STAMP_LABEL, Scheme};
 pub use seen::{DynSeen, Seen, SeenError};
 #[cfg(feature = "sign")]
-pub use sign::{Outgoing, SendingKey, SharedOnly, SignedHeaders, Unsigned, sign};
+pub use sign::{Outgoing, SendingKey, SharedOnly, SignError, SignedHeaders, sign};
 pub use verified::{ProofKind, Verified};
 
 /// The files of this crate's catalog, each its name and its text, for

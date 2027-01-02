@@ -18,7 +18,7 @@
 use lunarlight_crypto::PrivateKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_rand::Undrawn;
-use lunarlight_webhook::{Key, Outgoing, SendingKey, Sent, Unsigned, sign as signed};
+use lunarlight_webhook::{Key, Outgoing, SendingKey, Sent, SignError, sign as signed};
 use serde::Deserialize;
 
 use super::{Own, at_once, chosen};
@@ -124,7 +124,7 @@ pub fn check_private_key(pem: &Secret) -> Result<(), Failure> {
 /// as the packages' own code says of it, and the refusal names no part of
 /// it.
 fn readable(pem: &lunarlight_secret::Secret<String>) -> Result<PrivateKey, Failure> {
-    PrivateKey::from_pem(pem).map_err(|_| unsigned(Unsigned::UnusableKey))
+    PrivateKey::from_pem(pem).map_err(|_| unsigned(SignError::UnusableKey))
 }
 
 /// The refusal to sign of `kind`, as the engine tells it, for a host that
@@ -136,16 +136,16 @@ fn readable(pem: &lunarlight_secret::Secret<String>) -> Result<PrivateKey, Failu
 /// of `kind`.
 pub fn refused_to_sign(kind: &str) -> Result<Failure, Failure> {
     let refused = match kind {
-        "presented" => Unsigned::Presented,
-        "wrong_key" => Unsigned::WrongKey,
-        "unusable_key" => Unsigned::UnusableKey,
-        "unaddressed" => Unsigned::Unaddressed,
-        "no_id" => Unsigned::NoId,
-        "no_key_id" => Unsigned::NoKeyId,
-        "time" => Unsigned::Time,
-        "encoding" => Unsigned::Encoding,
-        "label" => Unsigned::Label,
-        "unwritable" => Unsigned::Unwritable,
+        "presented" => SignError::Presented,
+        "wrong_key" => SignError::WrongKey,
+        "unusable_key" => SignError::UnusableKey,
+        "unaddressed" => SignError::Unaddressed,
+        "no_id" => SignError::NoId,
+        "no_key_id" => SignError::NoKeyId,
+        "time" => SignError::Time,
+        "encoding" => SignError::Encoding,
+        "label" => SignError::Label,
+        "unwritable" => SignError::Unwritable,
         _ => {
             return Err(Failure::new(
                 Failure::REQUEST,
@@ -156,14 +156,14 @@ pub fn refused_to_sign(kind: &str) -> Result<Failure, Failure> {
     Ok(unsigned(refused))
 }
 
-impl Kinded for Unsigned {
+impl Kinded for SignError {
     fn kind(&self) -> &'static str {
-        Unsigned::kind(*self)
+        SignError::kind(*self)
     }
 }
 
 /// A refusal to sign, as the host is told it. Its message names no key.
-fn unsigned(unsigned: Unsigned) -> Failure {
+fn unsigned(unsigned: SignError) -> Failure {
     Failure::of(&unsigned).said_by(&unsigned)
 }
 

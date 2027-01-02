@@ -7,7 +7,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::Verifier;
 use lunarlight_http::{Headers, Method, Response, media, status};
 use lunarlight_secret::SecretText;
-use lunarlight_webhook::{Refused, Seen};
+use lunarlight_webhook::{Seen, VerifyError};
 
 use super::signed::{self, MOST_ID_BYTES};
 use super::{Terms, wire};
@@ -144,7 +144,7 @@ where
         };
         match verified.once(&self.seen, self.clock.now()).await {
             Ok(_) => {}
-            Err(Refused::Unkept { .. }) => {
+            Err(VerifyError::Unkept { .. }) => {
                 let why = "the host could not tell whether it took the request before";
                 let error = StoreError::unavailable(why);
                 return self

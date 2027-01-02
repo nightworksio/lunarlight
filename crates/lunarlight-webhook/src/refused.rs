@@ -17,7 +17,7 @@ use crate::seen::SeenError;
 /// as with a 401, and keeps the reason for its own log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Refused {
+pub enum VerifyError {
     /// The delivery does not carry what the scheme signs with.
     Missing {
         /// The header, or the field of the body.
@@ -97,7 +97,7 @@ pub enum Refused {
 }
 
 /// Which of a delivery's times is not accepted, beside
-/// [`Refused::OutsideTolerance`].
+/// [`VerifyError::OutsideTolerance`].
 ///
 /// A scheme that signs a time is [`Timing::Expired`] or
 /// [`Timing::IssuedAhead`]; a token's times may each be refused for one of
@@ -177,7 +177,7 @@ lunarlight_said::says!(Timing);
 /// A set of keys that cannot be read, such as one that is not a JSON object
 /// with a list of `keys`, is a key that cannot be used: a setting to
 /// correct.
-impl From<KeyError> for Refused {
+impl From<KeyError> for VerifyError {
     fn from(_: KeyError) -> Self {
         Self::UnusableKey
     }
@@ -187,7 +187,7 @@ impl From<KeyError> for Refused {
 /// rules, and refused as a delivery is: each of its refusals is the one of
 /// the same kind here, and each timing the one of the same name.
 #[cfg(feature = "id-token")]
-impl From<lunarlight_openid::TokenError> for Refused {
+impl From<lunarlight_openid::TokenError> for VerifyError {
     fn from(refused: lunarlight_openid::TokenError) -> Self {
         use lunarlight_openid::TokenError as Token;
         match refused {
@@ -231,7 +231,7 @@ impl From<lunarlight_openid::Timing> for Timing {
     }
 }
 
-impl Refused {
+impl VerifyError {
     /// The kind of the refusal, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as.
     #[must_use]
@@ -262,7 +262,7 @@ impl Refused {
     }
 }
 
-impl Refused {
+impl VerifyError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Missing { what } => messages::refused_missing(what),
@@ -290,9 +290,9 @@ impl Refused {
     }
 }
 
-lunarlight_said::says!(Refused);
+lunarlight_said::says!(VerifyError);
 
-impl std::error::Error for Refused {}
+impl std::error::Error for VerifyError {}
 
 #[cfg(test)]
 mod tests;

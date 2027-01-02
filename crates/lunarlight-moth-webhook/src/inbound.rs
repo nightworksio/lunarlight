@@ -9,7 +9,7 @@ use std::time::Duration;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{DynVerifier, Verifier};
 use lunarlight_moth::{Answer, Answering, Extract, Handler, Incoming, Need, Refusal, Wiring};
-use lunarlight_webhook::{DynSeen, Keys, Refused, Scheme, Seen, Sent, Verified};
+use lunarlight_webhook::{DynSeen, Keys, Scheme, Seen, Sent, Verified, VerifyError};
 
 use crate::refused::Unverified;
 
@@ -90,7 +90,7 @@ impl Webhook {
     }
 
     /// The same, refusing a delivery that `seen` was told of before as
-    /// [`Refused::Replayed`]: each delivery verified is remembered through
+    /// [`VerifyError::Replayed`]: each delivery verified is remembered through
     /// it, for `kept` at least and never for less long than its signed time
     /// is accepted, before its handler runs.
     ///
@@ -106,7 +106,7 @@ impl Webhook {
     }
 
     /// What was proven of `incoming`, or why it was refused.
-    pub(crate) async fn check(&self, incoming: &Incoming) -> Result<Verified, Refused> {
+    pub(crate) async fn check(&self, incoming: &Incoming) -> Result<Verified, VerifyError> {
         let headers = incoming.received();
         let body = incoming.body();
         let verified = if let Some(origin) = &self.origin {

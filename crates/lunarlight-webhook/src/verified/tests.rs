@@ -107,7 +107,7 @@ fn a_token_taken_once_is_refused_the_second_time() {
     let again = Verified::from(&checked(&claims()));
     assert_eq!(
         answered(again.clone().once(&seen, now)).unwrap().err(),
-        Some(Refused::Replayed)
+        Some(VerifyError::Replayed)
     );
     // Released, as a token whose handling failed is, it is taken again.
     answered(kept.release(&seen)).unwrap().unwrap();

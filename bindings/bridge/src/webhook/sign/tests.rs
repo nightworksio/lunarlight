@@ -142,16 +142,16 @@ fn a_refusal_to_sign_has_the_kind_of_the_engine() {
 #[test]
 fn a_refusal_to_sign_a_host_makes_is_the_one_the_engine_tells() {
     let every = [
-        ("presented", Unsigned::Presented),
-        ("wrong_key", Unsigned::WrongKey),
-        ("unusable_key", Unsigned::UnusableKey),
-        ("unaddressed", Unsigned::Unaddressed),
-        ("no_id", Unsigned::NoId),
-        ("no_key_id", Unsigned::NoKeyId),
-        ("time", Unsigned::Time),
-        ("encoding", Unsigned::Encoding),
-        ("label", Unsigned::Label),
-        ("unwritable", Unsigned::Unwritable),
+        ("presented", SignError::Presented),
+        ("wrong_key", SignError::WrongKey),
+        ("unusable_key", SignError::UnusableKey),
+        ("unaddressed", SignError::Unaddressed),
+        ("no_id", SignError::NoId),
+        ("no_key_id", SignError::NoKeyId),
+        ("time", SignError::Time),
+        ("encoding", SignError::Encoding),
+        ("label", SignError::Label),
+        ("unwritable", SignError::Unwritable),
     ];
     for (kind, engine) in every {
         let made = refused_to_sign(kind).unwrap();

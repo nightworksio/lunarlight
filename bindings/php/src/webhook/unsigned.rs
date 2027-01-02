@@ -34,7 +34,7 @@ pub struct Unsigned {
     /// The crate's refusal, which explains it. None where PHP made the
     /// object with no constructor, which it never does of a final class of
     /// an extension.
-    refusal: Option<lunarlight_webhook::Unsigned>,
+    refusal: Option<lunarlight_webhook::SignError>,
 }
 
 #[php_impl]
@@ -55,7 +55,7 @@ impl Unsigned {
 impl Unsigned {
     /// The refusal to sign for `reason`, in the words of `refusal`, the
     /// crate's.
-    fn made(reason: UnsignedReason, refusal: lunarlight_webhook::Unsigned) -> Made<Self> {
+    fn made(reason: UnsignedReason, refusal: lunarlight_webhook::SignError) -> Made<Self> {
         let fields = Self {
             reason,
             refusal: Some(refusal),
@@ -66,7 +66,7 @@ impl Unsigned {
     /// The same, to be thrown.
     pub(crate) fn thrown(
         reason: UnsignedReason,
-        refusal: lunarlight_webhook::Unsigned,
+        refusal: lunarlight_webhook::SignError,
     ) -> PhpException {
         Self::made(reason, refusal).thrown()
     }

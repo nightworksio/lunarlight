@@ -17,7 +17,7 @@ fn at() -> StoppedClock {
     StoppedClock::at(Timestamp::from_second(1_800_000_000).unwrap())
 }
 
-fn refused(scheme: &Scheme<'_>, headers: &[(&str, &str)], keys: &Keys) -> Option<Refused> {
+fn refused(scheme: &Scheme<'_>, headers: &[(&str, &str)], keys: &Keys) -> Option<VerifyError> {
     let headers = Headers::received(headers.iter().copied());
     answered(verify(
         &FakeCrypto::refusing(),
@@ -40,7 +40,7 @@ fn a_key_the_verifier_refuses_cannot_be_used() {
         &[("x-hub-signature-256", &signature)],
         &keys,
     );
-    assert_eq!(hmac, Some(Refused::UnusableKey));
+    assert_eq!(hmac, Some(VerifyError::UnusableKey));
     // The public key of RFC 8032's first example.
     let public = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
     let keys = Keys::from(Secret::new(public));
@@ -49,7 +49,7 @@ fn a_key_the_verifier_refuses_cannot_be_used() {
         ("x-signature-timestamp", "1800000000"),
     ];
     let ed25519 = refused(&vendors::DISCORD, &headers, &keys);
-    assert_eq!(ed25519, Some(Refused::UnusableKey));
+    assert_eq!(ed25519, Some(VerifyError::UnusableKey));
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn a_key_that_is_no_ed25519_key_signed_nothing_and_the_verifier_is_not_asked() {
     ];
     assert_eq!(
         refused(&vendors::DISCORD, &headers, &keys),
-        Some(Refused::WrongSignature)
+        Some(VerifyError::WrongSignature)
     );
 }
 
@@ -84,7 +84,7 @@ fn a_token_whose_key_the_verifier_refuses_cannot_be_used() {
     let verified = openid::verify(&refusing, &headers, &keys, &expected, &clock);
     assert_eq!(
         answered(verified).unwrap().err(),
-        Some(Refused::UnusableKey)
+        Some(VerifyError::UnusableKey)
     );
     // The time is read once the signature holds, and it did not.
     assert_eq!(clock.0.load(Ordering::Relaxed), 0);

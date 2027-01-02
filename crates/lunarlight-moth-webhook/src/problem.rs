@@ -16,7 +16,7 @@ impl Explain for Unverified {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_webhook::Refused;
+    use lunarlight_webhook::VerifyError;
 
     use super::*;
 
@@ -27,7 +27,7 @@ mod tests {
 
     #[test]
     fn a_refused_delivery_says_why_in_its_detail_alone() {
-        let refused = Refused::WrongSignature;
+        let refused = VerifyError::WrongSignature;
         let problem = Unverified::from(refused.clone()).explain(REFUSED);
         assert_eq!(problem.code(), REFUSED);
         let said = [problem.what(), problem.means(), problem.todo()];
