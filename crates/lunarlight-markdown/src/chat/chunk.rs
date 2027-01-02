@@ -346,7 +346,7 @@ fn pieces(
                 None => pieces.push(piece),
             }
         } else {
-            let kind = Kind::TooNarrow { limit };
+            let kind = Kind::TooNarrow { most: limit };
             return Err(Error::new(kind, markdown, piece.at));
         }
     }

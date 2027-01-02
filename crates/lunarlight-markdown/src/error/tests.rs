@@ -40,7 +40,7 @@ fn each_kind_has_a_name_and_a_message() {
             "the document begins a character reference or a CDATA section and does not finish it",
         ),
         (
-            Kind::TooManyLines { limit: 9 },
+            Kind::TooManyLines { most: 9 },
             "too_many_lines",
             "the text has more lines than 9",
         ),
@@ -71,22 +71,22 @@ fn each_kind_has_a_name_and_a_message() {
             "the value cannot be written so that it reads back as itself",
         ),
         (
-            Kind::TooLarge { limit: 3 },
+            Kind::TooLarge { most: 3 },
             "too_large",
             "the text is longer than 3 bytes",
         ),
         (
-            Kind::TooDeep { limit: 2 },
+            Kind::TooDeep { most: 2 },
             "too_deep",
             "the text nests deeper than 2",
         ),
         (
-            Kind::TooNarrow { limit: Some(7) },
+            Kind::TooNarrow { most: Some(7) },
             "too_narrow",
             "a piece that cannot be cut is longer than 7",
         ),
         (
-            Kind::TooNarrow { limit: None },
+            Kind::TooNarrow { most: None },
             "too_narrow",
             "a piece that cannot be cut does not fit in one part",
         ),

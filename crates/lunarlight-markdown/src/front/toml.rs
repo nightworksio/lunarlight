@@ -22,7 +22,7 @@ pub(super) fn fields(written: &str, depth: usize) -> Result<Vec<Found>, (Kind, u
     let file = Toml::read(written, limits).map_err(refused)?;
     file.spelling().map_err(refused)?;
     if depth == 0 {
-        return Err((Kind::TooDeep { limit: depth }, 0));
+        return Err((Kind::TooDeep { most: depth }, 0));
     }
     let mut fields = Vec::new();
     strings(&file, &mut Vec::new(), depth, &mut fields)?;
@@ -57,7 +57,7 @@ fn strings(
 /// that is deeper than `depth`.
 fn within(level: usize, depth: usize, at: usize) -> Result<(), (Kind, usize)> {
     if level >= depth {
-        return Err((Kind::TooDeep { limit: depth }, at));
+        return Err((Kind::TooDeep { most: depth }, at));
     }
     Ok(())
 }

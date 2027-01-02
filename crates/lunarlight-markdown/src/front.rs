@@ -251,7 +251,7 @@ impl FrontMatter {
             let at = self.inner.start.saturating_add(limits.most_bytes());
             return Err(Error::new(
                 Kind::TooLarge {
-                    limit: limits.most_bytes(),
+                    most: limits.most_bytes(),
                 },
                 text,
                 at,

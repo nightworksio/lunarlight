@@ -54,7 +54,7 @@ state = "reviewed"
 source = "74d89274c02acb67"
 
 [kind.too_many_lines]
-message = "de tekst heeft meer regels dan {$limit :integer useGrouping=never}"
+message = "de tekst heeft meer regels dan {$most :integer useGrouping=never}"
 state = "reviewed"
 source = "05700bb2406f175f"
 
@@ -64,7 +64,7 @@ state = "reviewed"
 source = "55be04d91f4c1273"
 
 [kind.too_narrow]
-message = "een stuk dat niet kan worden geknipt is langer dan {$limit :integer useGrouping=never}"
+message = "een stuk dat niet kan worden geknipt is langer dan {$most :integer useGrouping=never}"
 state = "reviewed"
 source = "588c7cca16a80448"
 

@@ -108,13 +108,13 @@ fn a_long_word_is_cut_between_graphemes_and_never_inside_one() {
 fn a_grapheme_longer_than_a_part_is_refused_rather_than_split() {
     let cluster = format!("ok\n\ne{}", "\u{301}".repeat(9));
     let error = room(plain(), 4, 4).chunk(&cluster).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(4) });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: Some(4) });
     assert_eq!((error.at(), error.line()), (4, 3));
     let error = room(plain(), 9, 1).chunk("a\u{301}").unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(1) });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: Some(1) });
     assert_eq!(
         room(plain(), 0, 0).chunk("a").unwrap_err().reason(),
-        Kind::TooNarrow { limit: Some(0) }
+        Kind::TooNarrow { most: Some(0) }
     );
 }
 
@@ -126,7 +126,7 @@ fn a_link_is_never_cut() {
         ["see", "the notes (https://example.org/n)", "now"]
     );
     let error = room(plain(), 20, 20).chunk(markdown).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(20) });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: Some(20) });
 }
 
 #[test]
@@ -546,7 +546,7 @@ fn hostile_texts_are_cut_into_inert_parts_that_fit_and_keep_every_grapheme_whole
                         assert!(!body.ends_with('\u{200D}'), "{markdown:?} {body:?}");
                     }
                 }
-                Err(error) => assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(limit) }),
+                Err(error) => assert_eq!(error.reason(), Kind::TooNarrow { most: Some(limit) }),
             }
         }
     }
@@ -609,7 +609,7 @@ fn a_piece_no_part_holds_is_refused_with_no_limit() {
     let error = plain()
         .chunk_fitting("see [it](https://example.org/n)", requested(20, 20))
         .unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: None });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: None });
     assert_eq!(error.kind(), "too_narrow");
 }
 
@@ -711,7 +711,7 @@ fn a_grapheme_no_part_holds_is_cut_between_its_characters() {
     let error = room(plain(), 3, 3)
         .chunk("👨\u{200d}👩\u{200d}👧")
         .unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(3) });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: Some(3) });
 }
 
 #[test]

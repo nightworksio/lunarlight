@@ -50,8 +50,8 @@ message = "the value cannot be written so that it reads back as itself"
 
 [kind.too_many_lines]
 note = "Markdown is a way to write a formatted text in plain characters."
-message = "the text has more lines than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the text has more lines than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_many_marks]
 note = "A mark is a character that formats the text around it, such as a bracket, an asterisk or a backtick."
@@ -59,8 +59,8 @@ message = "a paragraph or a table has too many marks for its length"
 
 [kind.too_narrow]
 note = "A long message is cut into parts, and a link is a piece that is never cut."
-message = "a piece that cannot be cut is longer than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "a piece that cannot be cut is longer than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_narrow_unfit]
 note = "A long message is cut into parts, and a link is a piece that is never cut."

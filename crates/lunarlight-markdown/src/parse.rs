@@ -108,7 +108,7 @@ pub(crate) fn parse_as(
     let limits = options.limits;
     if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.most_bytes(),
+            most: limits.most_bytes(),
         };
         return Err(Error::new(kind, text, limits.most_bytes()));
     }

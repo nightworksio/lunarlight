@@ -63,11 +63,11 @@ pub(crate) const fn kind_unwritable() -> Message<'static> {
 }
 
 /// Markdown is a way to write a formatted text in plain characters.
-pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text has more lines than {limit}");
+pub(crate) fn kind_too_many_lines(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the text has more lines than {most}");
     Message::new("markdown.kind.too_many_lines", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A mark is a character that formats the text around it, such as a bracket, an asterisk or a backtick.
@@ -76,11 +76,11 @@ pub(crate) const fn kind_too_many_marks() -> Message<'static> {
 }
 
 /// A long message is cut into parts, and a link is a piece that is never cut.
-pub(crate) fn kind_too_narrow(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("a piece that cannot be cut is longer than {limit}");
+pub(crate) fn kind_too_narrow(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("a piece that cannot be cut is longer than {most}");
     Message::new("markdown.kind.too_narrow", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A long message is cut into parts, and a link is a piece that is never cut.

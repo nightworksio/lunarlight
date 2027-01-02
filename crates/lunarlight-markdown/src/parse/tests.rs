@@ -202,7 +202,7 @@ fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
         .limits(Limits::default().bytes(4).depth(128));
     assert!(parse("<X>", &options).is_err_and(|error| error.reason() == Kind::Syntax));
     let error = parse("a\nbcd", &options).expect_err("it is refused");
-    assert_eq!(error.reason(), Kind::TooLarge { limit: 4 });
+    assert_eq!(error.reason(), Kind::TooLarge { most: 4 });
     assert_eq!(error.at(), 4);
     assert_eq!(error.line(), 2);
 }
@@ -213,7 +213,7 @@ fn a_tree_deeper_than_the_limit_is_refused() {
     let options = |depth| Options::new().limits(Limits::default().bytes(1024).depth(depth));
     assert!(parse(text, &options(5)).is_ok());
     let error = parse(text, &options(4)).expect_err("it is refused");
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 4 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 4 });
     assert_eq!(error.at(), 5);
     // A line that opens more containers than the depth is refused before
     // the parse.
@@ -235,7 +235,7 @@ fn a_tree_as_deep_as_the_text_is_long_is_refused_without_overflowing_the_stack()
         .expect("it does not panic");
     assert_eq!(
         refused.expect_err("it is refused").reason(),
-        Kind::TooDeep { limit: 128 }
+        Kind::TooDeep { most: 128 }
     );
 }
 

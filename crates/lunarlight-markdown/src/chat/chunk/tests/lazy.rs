@@ -47,7 +47,7 @@ fn eager(profile: &Profile, markdown: &str, test: Fits<'_>) -> Result<Vec<Messag
             }
         } else {
             return Err(Error::new(
-                Kind::TooNarrow { limit: None },
+                Kind::TooNarrow { most: None },
                 markdown,
                 piece.at,
             ));

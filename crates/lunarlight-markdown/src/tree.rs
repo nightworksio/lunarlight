@@ -73,7 +73,7 @@ pub(crate) fn bounded(root: Node, text: &str, depth: usize) -> Result<Node, Erro
         None => Ok(root),
         Some(at) => {
             release(root);
-            Err(Error::new(Kind::TooDeep { limit: depth }, text, at))
+            Err(Error::new(Kind::TooDeep { most: depth }, text, at))
         }
     }
 }

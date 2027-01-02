@@ -291,7 +291,7 @@ fn what_parse_refuses_is_refused() {
     let small = Options::new().limits(Limits::default().bytes(3));
     assert!(matches!(
         render("abcd", small).unwrap_err().reason(),
-        Kind::TooLarge { limit: 3 }
+        Kind::TooLarge { most: 3 }
     ));
 }
 

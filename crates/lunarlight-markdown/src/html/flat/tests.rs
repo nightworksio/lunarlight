@@ -43,7 +43,7 @@ fn past_the_depth_the_text_is_kept_beside_the_deepest_element() {
     // item ends the second, as an item does, beside it.
     assert_eq!(text_flattened(nested, 4), "- a\n  - b\n\n  - c");
     let error = text(nested, Limits::default().depth(5)).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 5 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 5 });
     // At no depth at all, every element is beside the others: each item
     // holds nothing, and each text is a block of its own after one.
     assert_eq!(text_flattened(nested, 0), "-\n\na\n\n-\n\nb\n\n-\n\nc");

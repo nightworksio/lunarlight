@@ -158,7 +158,7 @@ const MOST_NUMBER: u64 = 999_999_999;
 fn read(html: &str, limits: Limits, writer: Writer) -> Result<String, Error> {
     if html.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.most_bytes(),
+            most: limits.most_bytes(),
         };
         return Err(Error::new(kind, html, limits.most_bytes()));
     }
@@ -178,7 +178,7 @@ fn walk(html: &str, options: lunarlight_xml::Options, mut writer: Writer) -> Res
             Ok(_) => {}
             Err(error) => match error.reason() {
                 lunarlight_xml::Kind::TooDeep { limit } => {
-                    return Err(Error::new(Kind::TooDeep { limit }, html, error.at()));
+                    return Err(Error::new(Kind::TooDeep { most: limit }, html, error.at()));
                 }
                 // A tag the text ends in, which a browser drops: nothing
                 // else in HTML is refused.
