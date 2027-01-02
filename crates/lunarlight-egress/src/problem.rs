@@ -641,8 +641,8 @@ mod tests {
         );
         assert!(!format!("{problem:?}").contains("PRIVATE"));
         for (fault, todo) in [
-            (PinListFault::TooLarge { limit: 1 }, "List the pins in use"),
-            (PinListFault::TooMany { limit: 1 }, "List the pins in use"),
+            (PinListFault::TooLarge { most: 1 }, "List the pins in use"),
+            (PinListFault::TooMany { most: 1 }, "List the pins in use"),
             (PinListFault::NotAPin, "Write each pin"),
             (PinListFault::Duplicate, "Take out the pin listed twice"),
             (PinListFault::Empty, "List the pin of the certificate"),

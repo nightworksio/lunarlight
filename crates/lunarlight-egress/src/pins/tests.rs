@@ -50,7 +50,7 @@ fn each_fault_is_refused_at_its_line() {
     let too_many = refused(&many(17));
     assert_eq!(
         (too_many.reason(), too_many.line(), too_many.at()),
-        (PinListFault::TooMany { limit: 16 }, 17, 16 * 65)
+        (PinListFault::TooMany { most: 16 }, 17, 16 * 65)
     );
     for empty in ["", "\n", "# none yet\n \t\n"] {
         let none = refused(empty);
@@ -68,7 +68,7 @@ fn each_fault_is_refused_at_its_line() {
         (long.reason(), long.at()),
         (
             PinListFault::TooLarge {
-                limit: Pin::MOST_LIST_BYTES
+                most: Pin::MOST_LIST_BYTES
             },
             Pin::MOST_LIST_BYTES
         )
@@ -90,7 +90,7 @@ fn a_refusal_holds_nothing_of_the_list() {
 fn each_fault_has_its_name_and_sentence() {
     let faults = [
         (
-            PinListFault::TooLarge { limit: 9 },
+            PinListFault::TooLarge { most: 9 },
             "too_large",
             "the list of pins is longer than 9 bytes",
         ),
@@ -105,7 +105,7 @@ fn each_fault_has_its_name_and_sentence() {
             "the pin is listed on an earlier line already",
         ),
         (
-            PinListFault::TooMany { limit: 2 },
+            PinListFault::TooMany { most: 2 },
             "too_many",
             "the list holds more than 2 pins",
         ),

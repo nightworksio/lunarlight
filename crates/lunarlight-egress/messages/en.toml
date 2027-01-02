@@ -167,8 +167,8 @@ message = "its user or its password holds a control character"
 
 [pins.too_large]
 note = "A pin is the hash of a certificate a service may show."
-message = "the list of pins is longer than {$limit :integer useGrouping=never} bytes"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the list of pins is longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
 
 [pins.not_a_pin]
 note = "A pin is the hash of a certificate a service may show."
@@ -180,8 +180,8 @@ message = "the pin is listed on an earlier line already"
 
 [pins.too_many]
 note = "A pin is the hash of a certificate a service may show."
-message = "the list holds more than {$limit :integer useGrouping=never} pins"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the list holds more than {$most :integer useGrouping=never} pins"
+arguments.most = { kind = "whole", shown = "public" }
 
 [pins.empty]
 note = "A pin is the hash of a certificate a service may show."
