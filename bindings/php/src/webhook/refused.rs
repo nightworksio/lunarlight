@@ -133,7 +133,7 @@ pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException>
     let message = message.ok_or_else(failure::thrown)?;
     let message = message.str().unwrap_or_default();
     let said = withheld_text(&format!("{class}: {message}"));
-    let previous = failure::new("RuntimeException", &[&said])?;
+    let previous = failure::new("RuntimeException", &[&said.as_str()])?;
     let refusal = told(Reason::Unkept, &said, None);
     Ok(refusing::made(
         Reason::Unkept,
