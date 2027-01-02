@@ -45,15 +45,15 @@ export const says: (kind: Kind) => string = saysOf(SAID);
 export class SitemapError extends Refusal<Kind> implements Says {
     override readonly name = 'SitemapError';
     /** The limit passed, for `too_large`, `too_deep` and `too_many`. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
     /** What it says, in no language. */
     readonly said: Said;
 
     /** @internal */
-    constructor(kind: Kind, bytes: Uint8Array, at: number, limit?: number) {
+    constructor(kind: Kind, bytes: Uint8Array, at: number, most?: number) {
         const fault = SAID[kind]();
         super(kind, fault.english, bytes, at, 'newline');
-        this.limit = limit;
+        this.most = most;
         this.said = onLine(this.line, fault).said;
     }
 }
@@ -86,12 +86,12 @@ export class WriteError extends KindedError<WriteKind> {
     /** Where the entry is in the list, counted from 0, for `unwritable`. */
     readonly entry: number | undefined;
     /** The most entries or bytes of a sitemap, for `too_many` and `too_large`. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
 
     /** @internal */
     constructor(kind: WriteKind, count: number) {
         super(kind, WRITE_SAID[kind](count));
         this.entry = kind === 'unwritable' ? count : undefined;
-        this.limit = kind === 'unwritable' ? undefined : count;
+        this.most = kind === 'unwritable' ? undefined : count;
     }
 }

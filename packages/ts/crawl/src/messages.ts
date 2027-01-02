@@ -43,15 +43,15 @@ export function writeUnwritable(entry: number | bigint): said.Message {
 }
 
 /** A sitemap is a file in which a site lists the addresses of its pages, each an entry. */
-export function writeTooMany(limit: number | bigint): said.Message {
-    return new said.Message('crawl.write.too_many', `a sitemap holds at most ${limit} entries`, [
-        said.publicly('limit', said.whole(limit)),
+export function writeTooMany(most: number | bigint): said.Message {
+    return new said.Message('crawl.write.too_many', `a sitemap holds at most ${most} entries`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
 /** A sitemap is a file in which a site lists the addresses of its pages, each an entry. */
-export function writeTooLarge(limit: number | bigint): said.Message {
-    return new said.Message('crawl.write.too_large', `a sitemap is at most ${limit} bytes`, [
-        said.publicly('limit', said.whole(limit)),
+export function writeTooLarge(most: number | bigint): said.Message {
+    return new said.Message('crawl.write.too_large', `a sitemap is at most ${most} bytes`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
