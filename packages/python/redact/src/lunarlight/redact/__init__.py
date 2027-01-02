@@ -851,7 +851,7 @@ def spellings_in_either_case(secret: Secret) -> list[Secret]:
     return _spelled_from(secret, either_case=True)
 
 
-def _spelled_from(secret: Secret, *, either_case: bool) -> list[Secret]:
+def _spelled_from(secret: Secret, either_case: bool) -> list[Secret]:
     """Each spelling of ``secret`` the engine writes, which hands each back as
     a text of its own, made from ``secret`` so it goes where ``secret`` may,
     for as long as it may."""
