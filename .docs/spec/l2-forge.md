@@ -121,8 +121,8 @@ The other engines that speak to a service are in
   more than its pages listed: by GitHub's `total_count`, GitLab's `X-Total`,
   and Forgejo's `X-Total-Count` or `total_count`. A page with no `Link` is
   full by the size its own URL asks for, which the listing reads back from
-  it. GitHub lists at most `GITHUB_MOST_FILES` of a pull request's files, so
-  as many are never whole, nor as many as `GITHUB_MOST_PULL_COMMITS` of its
+  it. GitHub lists at most `MOST_GITHUB_FILES` of a pull request's files, so
+  as many are never whole, nor as many as `MOST_GITHUB_PULL_COMMITS` of its
   commits. A poll that ends short of the count is `cut`.
 - A listing of issues, pull requests, commits, releases, an owner's
   activity or a repository's alerts is read back by a poll with
@@ -246,7 +246,7 @@ The other engines that speak to a service are in
   where nobody is asked and nothing where the forge did not say: GitLab's
   hook leaves `reviewers` out where `reviewer_ids` is empty.
 - A commit status's event names the branches its commit is on. GitHub names
-  at most `GITHUB_MOST_STATUS_BRANCHES`, and as many may not be all.
+  at most `MOST_GITHUB_STATUS_BRANCHES`, and as many may not be all.
 - A GitLab deployment names its tier, and its hook the commit's title and
   the start of its sha, which is all there is where no page is named.
 - A GitHub App's installation token: `App` signs the app's JWT through
@@ -473,7 +473,7 @@ The other engines that speak to a service are in
   a text of no more bytes has no more characters: a summary and a text
   to 65535, an annotation's message and raw details to 64000 (GitHub's
   64 KB), its title to 255, and on GitLab a description and a page's
-  address to `GITLAB_MOST_STATUS_TEXT` (255). A text no forge documents
+  address to `MOST_GITLAB_STATUS_TEXT` (255). A text no forge documents
   a limit of is held to `MOST_NAME`. One past its limit is `too_long`.
 - A blank name, title, summary or message is `empty`, a page that is no
   `https` or `http` URL is `bad_url`, and a `404` is `missing`, with
@@ -499,7 +499,7 @@ The other engines that speak to a service are in
   limit, a connection paged by its cursor, and `Api::batch` asks several
   repositories' newest releases and tags in one GraphQL query (GitHub by
   path under aliases, GitLab by project id, releases only), within
-  `GRAPHQL_MOST_FIRST`, `GRAPHQL_MOST_NODES` and 100 GitLab members. A
+  `MOST_GRAPHQL_FIRST`, `MOST_GRAPHQL_NODES` and 100 GitLab members. A
   tag's target is read through one tag object.
 - A batch finds each member by itself: the repository, `None` where the
   forge does not show it, or the first error GitHub lists at its alias or
