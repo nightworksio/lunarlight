@@ -275,6 +275,20 @@ fn uses() { assert_eq!(Conversation::sent(), 1); drive(Client); }
     );
 }
 
+/// A helper may hand a fake back beside what it counted, and its callers
+/// are held all the same.
+#[test]
+fn a_fake_in_a_tuple_is_handed_back_too() {
+    let text = "\
+fn counted() -> (Replay, Counter) { (Replay::new(cassette()), Counter::new()) }
+#[test]
+fn unended() { let (replay, _) = counted(); send(&replay); }
+#[test]
+fn ended() { let (replay, _) = counted(); send(&replay); replay.finish().unwrap(); }
+";
+    assert_eq!(held(&[test_file("tests/a.rs", text)]), ["unended"]);
+}
+
 #[test]
 fn what_is_built_together_is_read_together() {
     let directory = Path::new("/w/crates/a");
