@@ -15,6 +15,8 @@
 //! - An error of several kinds is named `Error` or `<What>Error`, one that
 //!   is a single refusal has a name no other component gives, and a port
 //!   answers an error named so, as the `called` module says.
+//! - A type of an adapter or a backend that carries out one port is named
+//!   `<Host><Port>`, as the `adapters` module says.
 //! - A bound that is fixed is a constant named `MOST_<WHAT>`, a default of
 //!   a `Limits` has its bound's name alone, and a refusal says its bound as
 //!   `most`, as the `bounds` module says, so a user learns one word for it
@@ -48,6 +50,8 @@
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that
 //! holds it.
+
+use std::collections::BTreeSet;
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
@@ -135,6 +139,19 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
         found.extend(held(component, table.prefix));
     }
     found.extend(called::findings(&components, table.prefix));
+    let ports: BTreeSet<String> = components
+        .iter()
+        .flat_map(|component| &component.ports)
+        .map(|port| port.name.clone())
+        .collect();
+    for component in &components {
+        let short = component
+            .package
+            .name
+            .strip_prefix(table.prefix)
+            .unwrap_or_default();
+        found.extend(adapters::findings(component, short, &ports));
+    }
     found.extend(explained::findings(workspace, &crates, table.prefix)?);
     Ok(found)
 }
@@ -784,6 +801,7 @@ fn quotes(all: &[Item]) -> Vec<Finding> {
     found
 }
 
+mod adapters;
 mod answered;
 mod bounds;
 mod called;
