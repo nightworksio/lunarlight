@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress::Egress;
 use lunarlight_egress_reqwest::ReqwestHttp;
-use lunarlight_egress_tokio::{Native, SystemResolver};
+use lunarlight_egress_tokio::{SystemResolver, TokioDialer};
 use lunarlight_files_std::Directory;
 use lunarlight_ledger::Ledger;
 use lunarlight_log::Line;
@@ -42,7 +42,7 @@ pub type HttpEgress = Egress<ReqwestHttp, SystemResolver>;
 /// The connections an application makes, a stream or a WebSocket, through
 /// `lunarlight-egress-tokio`, each held to the configuration's egress
 /// policy.
-pub type SocketEgress = Egress<Native, SystemResolver>;
+pub type SocketEgress = Egress<TokioDialer, SystemResolver>;
 
 /// The queues of a native process: a table of its database.
 pub type TableQueue = SqlQueue<Store, SystemClock>;

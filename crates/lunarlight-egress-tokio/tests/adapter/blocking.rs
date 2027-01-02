@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use lunarlight_egress::{Egress, Outward, Policy, Proxy, Resolver, ResolverError, Timeout, Timer};
-use lunarlight_egress_tokio::{Blocking, Native, client};
+use lunarlight_egress_tokio::{Blocking, TokioDialer, client};
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{DynWebSocket, Handshake, Received, SocketError, WebSockets};
@@ -108,8 +108,8 @@ fn unanswered(connect: u64) -> (Policy, std::net::TcpListener) {
 }
 
 /// Sockets held to `policy` whose names `slow` looks up.
-fn looked_up_by(slow: Slow, policy: &Policy) -> Egress<Native, Slow> {
-    Egress::new(Native::new(policy).unwrap(), slow, policy.clone())
+fn looked_up_by(slow: Slow, policy: &Policy) -> Egress<TokioDialer, Slow> {
+    Egress::new(TokioDialer::new(policy).unwrap(), slow, policy.clone())
 }
 
 #[test]

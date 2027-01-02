@@ -12,7 +12,7 @@ to nothing else, so it is where a runtime is allowed.
 `client` is all most applications take: one value that is a
 `lunarlight_socket` `Dialer` and `WebSockets`, every connection it
 makes held to a `Policy`. The halves it is made of are here as well,
-for an application that looks names up its own way: `Native`, which
+for an application that looks names up its own way: `TokioDialer`, which
 connects, and `SystemResolver`. `Blocking` is a WebSocket for a
 caller with no runtime of its own, each call blocking until it is done.
 
