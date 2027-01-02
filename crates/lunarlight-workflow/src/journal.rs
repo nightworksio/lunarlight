@@ -7,7 +7,7 @@ use std::time::Duration;
 use lunarlight_backoff::Backoff;
 use lunarlight_port::Boxed;
 
-use crate::stop::Stop;
+use crate::stop::StopError;
 
 /// The work of one try of a step, which has not begun: what a [`Journal`]
 /// runs where the try has no record yet, and whose answer it records.
@@ -64,19 +64,19 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`Stop`] where the run cannot go on: the runner lost the
+        /// [`StopError`] where the run cannot go on: the runner lost the
         /// instance, or the record could not be read or written.
-        fn record(&self, step: &str, work: Work) -> impl Future<Output = Result<Vec<u8>, Stop>> + Send => record_boxed;
+        fn record(&self, step: &str, work: Work) -> impl Future<Output = Result<Vec<u8>, StopError>> + Send => record_boxed;
 
         /// Answers once `wait` has passed since the run that first asked
         /// for the sleep `step` asked for it.
         ///
         /// # Errors
         ///
-        /// [`Stop::asleep`] where the wait is not over and the runner does
+        /// [`StopError::asleep`] where the wait is not over and the runner does
         /// not wait for it itself, so that the instance goes on later; and
         /// as [`record`](Self::record).
-        fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send => sleep_boxed;
+        fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), StopError>> + Send => sleep_boxed;
 
         /// Tells whoever runs the application `said`, about the instance,
         /// once for the step `step`: that its body ended it in a run in which a
@@ -91,7 +91,7 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// As [`record`](Self::record).
-        fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send => note_boxed {
+        fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), StopError>> + Send => note_boxed {
             let _ = (step, said);
             std::future::ready(Ok(()))
         }
@@ -111,7 +111,7 @@ lunarlight_port::port! {
         /// A host that says nothing of its own keeps this, which tells each pass
         /// through [`note`](Self::note), sleeps through
         /// [`sleep`](Self::sleep), and comes back for as long as both answer.
-        fn unread(&self, step: &str, said: &str, waits: Backoff) -> impl Future<Output = Stop> + Send => unread_boxed {
+        fn unread(&self, step: &str, said: &str, waits: Backoff) -> impl Future<Output = StopError> + Send => unread_boxed {
             async move {
                 let mut before = 0_u32;
                 loop {

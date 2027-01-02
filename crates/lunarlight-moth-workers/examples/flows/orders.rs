@@ -7,7 +7,8 @@ use lunarlight_moth_workers::d1::D1;
 use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_store::{Sql as _, Statement, Value};
 use lunarlight_workflow::{
-    Attempt, DoubledWorkflow, Flow, STANDARD_TRIES, Steps, Stop, WorkError, Workflow, Workflows,
+    Attempt, DoubledWorkflow, Flow, STANDARD_TRIES, Steps, StopError, WorkError, Workflow,
+    Workflows,
 };
 
 /// The bytes of the value of the charge of a `huge` order: past the
@@ -42,14 +43,14 @@ pub(crate) fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, Doubl
             let ship =
                 move |attempt: Attempt| written(&db, format!("{word}:{took}:{}", attempt.key()));
             let _shipped: String = steps.run("ship", STANDARD_TRIES, ship).await?;
-            Ok::<(), Stop>(())
+            Ok::<(), StopError>(())
         }
     };
     Workflows::new().with(Workflow::new(flow, body))
 }
 
 /// The try the charge of an order of `word` took.
-async fn charged(steps: &Steps, word: &str) -> Result<String, Stop> {
+async fn charged(steps: &Steps, word: &str) -> Result<String, StopError> {
     let beside = word == "beside";
     let (refused, huge) = (
         beside || word == "never",

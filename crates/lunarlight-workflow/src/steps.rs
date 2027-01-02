@@ -15,7 +15,7 @@ use lunarlight_store::Record;
 use crate::Tries;
 use crate::journal::{DynJournal, Work};
 use crate::name::{InstanceId, WorkflowName, step};
-use crate::stop::{Stop, StopKind};
+use crate::stop::{StopError, StopKind};
 use crate::tries::Outcome;
 use crate::under_way::UnderWay;
 use crate::workflow::Running;
@@ -51,7 +51,7 @@ use crate::workflow::Running;
 ///   meanwhile. Then the body is handed it, and may take a step for it, a refund
 ///   say.
 ///
-/// A step that answers a [`Stop`] with which the instance is not over, as
+/// A step that answers a [`StopError`] with which the instance is not over, as
 /// [`StopKind::ends`](crate::StopKind::ends) says, has stopped the run, and a
 /// body hands it on, as `?` does. Every step asked for after answers the same
 /// stop and does nothing.
@@ -96,9 +96,9 @@ struct Stops {
     until: Option<SystemTime>,
     /// The step that first handed the body a stop the instance goes on after,
     /// and the stop.
-    handed: Option<(String, Stop)>,
+    handed: Option<(String, StopError)>,
     /// What each step answered that failed, or was refused.
-    failed: Vec<Stop>,
+    failed: Vec<StopError>,
 }
 
 /// The instance by its workflow and its id; its journal and its source of
@@ -186,9 +186,9 @@ impl Steps {
     ///
     /// One asked for by a step's work is refused at once, and names both: that
     /// work would wait for the step, and the step for all work.
-    async fn asked(&self, name: &str) -> Result<String, Stop> {
+    async fn asked(&self, name: &str) -> Result<String, StopError> {
         if let Some(asking) = self.inner.under_way.asking() {
-            let stop = Stop::failed(format!(
+            let stop = StopError::failed(format!(
                 "the step `{name}` was asked for by the work of the step `{asking}`, and a step's work asks for none"
             ));
             self.stops().failed.push(stop.clone());
@@ -200,8 +200,8 @@ impl Steps {
 
     /// The key of the next step named `name`: its name and its turn among
     /// the steps of that name, the first being 1.
-    fn next(&self, name: &str) -> Result<String, Stop> {
-        step(name).map_err(Stop::misnamed)?;
+    fn next(&self, name: &str) -> Result<String, StopError> {
+        step(name).map_err(StopError::misnamed)?;
         let mut turns = self
             .inner
             .turns
@@ -218,7 +218,7 @@ impl Steps {
     ///
     /// No step that was recorded does its work again: what was recorded stays,
     /// and a try's key is the same on every pass.
-    pub(crate) async fn unread(&self, at: &str, lacks: &str) -> Stop {
+    pub(crate) async fn unread(&self, at: &str, lacks: &str) -> StopError {
         let (workflow, instance) = (self.workflow(), self.instance());
         let said =
             format!("the instance `{instance}` of `{workflow}` waits for a version that {lacks}");
@@ -238,8 +238,8 @@ impl Steps {
         &self,
         name: &str,
         waits: bool,
-        work: Boxed<'static, Result<Vec<u8>, Stop>>,
-    ) -> Result<Vec<u8>, Stop> {
+        work: Boxed<'static, Result<Vec<u8>, StopError>>,
+    ) -> Result<Vec<u8>, StopError> {
         self.inner.under_way.settled().await;
         let handed = self.stops().handed.clone();
         if let Some((_, stop)) = handed {
@@ -249,7 +249,7 @@ impl Steps {
     }
 
     /// The sleep of `wait` the step `name` asks for, recorded at `key`.
-    async fn slept(&self, name: &str, key: &str, wait: Duration) -> Result<(), Stop> {
+    async fn slept(&self, name: &str, key: &str, wait: Duration) -> Result<(), StopError> {
         let (journal, key) = (Arc::clone(&self.inner.journal), key.to_owned());
         let sleeping = async move {
             let slept = journal.sleep_boxed(&key, wait).await;
@@ -268,7 +268,12 @@ impl Steps {
     /// earliest instant any of its steps sleeps until. One that failed, or whose
     /// record is out of reach, waits for the work beside it, and for no sleep. A
     /// run that lost the instance can record nothing, and waits for nothing.
-    async fn left<T>(&self, name: &str, base: &str, came: Result<T, Stop>) -> Result<T, Stop> {
+    async fn left<T>(
+        &self,
+        name: &str,
+        base: &str,
+        came: Result<T, StopError>,
+    ) -> Result<T, StopError> {
         let mut stop = match came {
             Ok(value) => return Ok(value),
             Err(stop) => stop,
@@ -284,7 +289,7 @@ impl Steps {
             let earliest = self.stops().until.map_or(until, |other| other.min(until));
             self.stops().until = Some(earliest);
             self.inner.under_way.still().await;
-            stop = Stop::asleep(self.stops().until.unwrap_or(until));
+            stop = StopError::asleep(self.stops().until.unwrap_or(until));
         } else if stop.reason() != StopKind::Lost {
             self.inner.under_way.worked().await;
         }
@@ -304,7 +309,7 @@ impl Steps {
     /// value or a failure. A step's failure is recorded, and is answered the same
     /// in the run that ends it. A body that answered of its own accord is told
     /// of.
-    pub(crate) async fn ended(&self, running: Running) -> Result<(), Stop> {
+    pub(crate) async fn ended(&self, running: Running) -> Result<(), StopError> {
         let came = self.inner.under_way.driven(running).await;
         let (handed, theirs) = {
             let stops = self.stops();
@@ -336,13 +341,13 @@ impl Steps {
     ///
     /// # Errors
     ///
-    /// [`Stop`] where the run cannot go on past the step: its work failed
+    /// [`StopError`] where the run cannot go on past the step: its work failed
     /// for good, or its value cannot be written, as
     /// [`StopKind::Failed`](crate::StopKind::Failed) says; its value cannot be
     /// read back as `T`, asleep until a later pass; its name is no step's; or
     /// as the journal stops, the instance asleep, lost or its record out of
     /// reach.
-    pub async fn run<T, F, Fut>(&self, name: &str, tries: Tries, work: F) -> Result<T, Stop>
+    pub async fn run<T, F, Fut>(&self, name: &str, tries: Tries, work: F) -> Result<T, StopError>
     where
         T: Record + Send + 'static,
         F: Fn(Attempt) -> Fut + Send + Sync + 'static,
@@ -361,7 +366,7 @@ impl Steps {
         base: &str,
         tries: Tries,
         work: F,
-    ) -> Result<T, Stop>
+    ) -> Result<T, StopError>
     where
         T: Record + Send + 'static,
         F: Fn(Attempt) -> Fut + Send + Sync + 'static,
@@ -398,7 +403,7 @@ impl Steps {
             match Outcome::read(&recorded) {
                 Some(Outcome::Done(value)) => {
                     return T::from_bytes(&value).map_err(|unfit| {
-                        Stop::unreadable(format!("the value of the step `{name}`: {unfit}"))
+                        StopError::unreadable(format!("the value of the step `{name}`: {unfit}"))
                     });
                 }
                 Some(Outcome::Again(wait)) => {
@@ -406,17 +411,19 @@ impl Steps {
                     self.slept(name, &slept, wait).await?;
                 }
                 Some(Outcome::Spent(reason)) => {
-                    return Err(Stop::failed(format!("the step `{name}` failed: {reason}")));
+                    return Err(StopError::failed(format!(
+                        "the step `{name}` failed: {reason}"
+                    )));
                 }
                 None => {
                     let said =
                         format!("the record of the step `{name}` is not one this version writes");
-                    return Err(Stop::unreadable(said));
+                    return Err(StopError::unreadable(said));
                 }
             }
-            number = number
-                .checked_add(1)
-                .ok_or_else(|| Stop::failed(format!("the step `{name}` was tried too often")))?;
+            number = number.checked_add(1).ok_or_else(|| {
+                StopError::failed(format!("the step `{name}` was tried too often"))
+            })?;
         }
     }
 
@@ -425,10 +432,10 @@ impl Steps {
     ///
     /// # Errors
     ///
-    /// [`Stop`] where its name is no step's, and as the journal stops: the
+    /// [`StopError`] where its name is no step's, and as the journal stops: the
     /// instance asleep where its runner does not wait so long itself, which
     /// a later run goes on from once the wait is over.
-    pub async fn sleep(&self, name: &str, wait: Duration) -> Result<(), Stop> {
+    pub async fn sleep(&self, name: &str, wait: Duration) -> Result<(), StopError> {
         let key = self.asked(name).await?;
         let came = self.slept(name, &key, wait).await;
         self.left(name, &key, came).await

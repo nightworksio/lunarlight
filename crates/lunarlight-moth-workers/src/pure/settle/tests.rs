@@ -323,12 +323,12 @@ fn a_run_throws_what_the_platform_threw_only_where_it_could_not_be_reached() {
         first
     };
     let own = || "the run's own stop";
-    let unreached = Stop::unreached("no answer");
+    let unreached = StopError::unreached("no answer");
     assert_eq!(thrown_by(&unreached, threw(), own), "the platform threw");
     assert_eq!(
         thrown_by(&unreached, First::new(), own),
         "the run's own stop"
     );
-    let failed = Stop::failed("the order was refused");
+    let failed = StopError::failed("the order was refused");
     assert_eq!(thrown_by(&failed, threw(), own), "the run's own stop");
 }

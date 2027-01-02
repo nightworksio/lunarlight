@@ -61,7 +61,7 @@ use lunarlight_withheld::Quoted;
 
 use crate::instances::{InstanceError, Instances, Started, Status};
 use crate::name::{InstanceId, WorkflowName};
-use crate::stop::{Stop, StopKind};
+use crate::stop::{StopError, StopKind};
 use crate::workflow::Workflows;
 
 mod closing;
@@ -475,10 +475,10 @@ where
     /// engine at once or of a runner that stopped and started again, would
     /// have both run the instance, and never count the lapse of the one
     /// that stopped.
-    fn runner(&self) -> Result<String, Stop> {
-        let drawn = self
-            .drawn()
-            .map_err(|refused| Stop::unreached(format!("a run could not be named: {refused}")))?;
+    fn runner(&self) -> Result<String, StopError> {
+        let drawn = self.drawn().map_err(|refused| {
+            StopError::unreached(format!("a run could not be named: {refused}"))
+        })?;
         Ok(format!("{}/{drawn}", self.holder))
     }
 
@@ -498,7 +498,7 @@ where
     /// # Errors
     ///
     /// As [`run_due_saying`](Self::run_due_saying).
-    pub async fn run_due(&self, workflows: &Workflows) -> Result<Ran, Stop> {
+    pub async fn run_due(&self, workflows: &Workflows) -> Result<Ran, StopError> {
         self.run_due_saying(workflows, &|_| {}).await
     }
 
@@ -516,7 +516,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`Stop`] where the store did not answer: those that are due could not
+    /// [`StopError`] where the store did not answer: those that are due could not
     /// be read, or one could not be run, which a later pass runs again; or
     /// where an instance's record is not one this version writes, which
     /// each pass that comes by it says until it is gone. The others are run
@@ -525,7 +525,7 @@ where
         &self,
         workflows: &Workflows,
         say: &(dyn Fn(&str) + Sync),
-    ) -> Result<Ran, Stop> {
+    ) -> Result<Ran, StopError> {
         let mut ran = Ran::default();
         let mut first = None;
         for workflow in workflows.names() {
@@ -533,7 +533,7 @@ where
             first = first.or(stop);
         }
         if let Err(error) = self.unknown(workflows, say).await {
-            first = first.or(Some(Stop::unreached(error)));
+            first = first.or(Some(StopError::unreached(error)));
         }
         first.map_or(Ok(ran), Err)
     }
@@ -545,7 +545,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`Stop`] of [`StopKind::Unreached`] where the store did not answer,
+    /// [`StopError`] of [`StopKind::Unreached`] where the store did not answer,
     /// the instance's lease is no lease, or `random` drew nothing to name
     /// the run by; a later run goes on from the last step recorded. Of
     /// [`StopKind::Unreadable`] where the instance's record is not one
@@ -555,9 +555,9 @@ where
         workflows: &Workflows,
         workflow: &WorkflowName,
         id: &InstanceId,
-    ) -> Result<Came, Stop> {
+    ) -> Result<Came, StopError> {
         let at = key(workflow.as_str(), "instances", id.as_str());
-        match self.kv.get(&at).await.map_err(Stop::unreached)? {
+        match self.kv.get(&at).await.map_err(StopError::unreached)? {
             Some(found) => {
                 let say = &|_: &str| {};
                 self.passed(workflows, workflow, id, found, say, &mut 0)
@@ -579,20 +579,20 @@ where
         found: Stamped,
         say: &(dyn Fn(&str) + Sync),
         runs: &mut u32,
-    ) -> Result<Came, Stop> {
+    ) -> Result<Came, StopError> {
         let at = key(workflow.as_str(), "instances", id.as_str());
-        let kept = Kept::read(&found.value).ok_or_else(|| Stop::unreadable(UNREAD))?;
+        let kept = Kept::read(&found.value).ok_or_else(|| StopError::unreadable(UNREAD))?;
         if !kept.due(self.now()) {
             return Ok(Came::Idle);
         }
         let work = format!("{workflow}/{id}");
         let lease = self.leases.lease(&work);
         let holder = self.runner()?;
-        let held = match lease.take(&holder).await.map_err(Stop::unreached)? {
+        let held = match lease.take(&holder).await.map_err(StopError::unreached)? {
             Taken::Held(held) => held,
             Taken::Busy { .. } | Taken::Lost => return Ok(Came::Elsewhere),
             Taken::Foreign => {
-                return Err(Stop::unreached(
+                return Err(StopError::unreached(
                     "the instance's lease is kept where something other than a lease is",
                 ));
             }
@@ -601,7 +601,7 @@ where
         // its steps and its lease, between the read and the take: a run of
         // what was read then would do every step again. So the record is
         // read once more under the lease, and must be the same.
-        let again = self.kv.get(&at).await.map_err(Stop::unreached);
+        let again = self.kv.get(&at).await.map_err(StopError::unreached);
         if !matches!(&again, Ok(Some(now)) if now.versionstamp == found.versionstamp) {
             drop(lease.release(held).await);
             return again.map(|_| Came::Elsewhere);
@@ -620,11 +620,11 @@ where
                 Err(error) => Err(error),
             };
             drop(lease.release(held).await);
-            return settled.map(|()| Came::Idle).map_err(Stop::unreached);
+            return settled.map(|()| Came::Idle).map_err(StopError::unreached);
         }
         let lapses = held.lapses();
         let (came, held) = if lapses >= self.most_lapses {
-            let stopped = Stop::failed(format!(
+            let stopped = StopError::failed(format!(
                 "its runners stopped {lapses} times in a row while they ran it"
             ));
             (
@@ -666,12 +666,12 @@ where
         versionstamp: Versionstamp,
         asked: &HashSet<String>,
         say: &(dyn Fn(&str) + Sync),
-    ) -> Result<Came, Stop> {
+    ) -> Result<Came, StopError> {
         let (name, instance) = (workflow.as_str(), id);
         let id = instance.as_str();
         let steps = steps(name, id, &kept.start);
         let recorded = self.kv.keys(&steps).await;
-        let unasked = unasked(&recorded.map_err(Stop::unreached)?, asked);
+        let unasked = unasked(&recorded.map_err(StopError::unreached)?, asked);
         let done = key(name, "done", id);
         // The steps' names are told here and now as well, and the end alone is
         // what the mark is to keep.
@@ -679,7 +679,7 @@ where
         // Before the record goes, so that a runner that stops before the steps
         // went leaves a note of them to the next pass.
         let noted = self.leaving(name, id, &kept.start).await;
-        noted.map_err(Stop::unreached)?;
+        noted.map_err(StopError::unreached)?;
         let closed = self.closed(name, id, kept, versionstamp, &done, &marks);
         if !closed.await? {
             return Ok(Came::Elsewhere);
@@ -688,7 +688,7 @@ where
             say(&told(workflow, instance, &unasked));
         }
         let swept = self.swept(name, id, &kept.start).await;
-        swept.map_err(Stop::unreached)?;
+        swept.map_err(StopError::unreached)?;
         Ok(Came::Done)
     }
 
@@ -702,8 +702,8 @@ where
         id: &InstanceId,
         versionstamp: Versionstamp,
         kept: Kept,
-        stopped: &Stop,
-    ) -> Result<Came, Stop> {
+        stopped: &StopError,
+    ) -> Result<Came, StopError> {
         let (name, id) = (workflow.as_str(), id.as_str());
         match stopped.reason() {
             StopKind::Asleep => {
@@ -718,7 +718,7 @@ where
                         Some(versionstamp),
                     )
                     .await
-                    .map_err(Stop::unreached)?;
+                    .map_err(StopError::unreached)?;
                 if written.is_none() {
                     return Ok(Came::Elsewhere);
                 }

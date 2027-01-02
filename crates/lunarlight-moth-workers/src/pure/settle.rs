@@ -8,7 +8,7 @@ use lunarlight_queue::{
 use lunarlight_store::{Current, Kv};
 
 use lunarlight_queue::SenderError;
-use lunarlight_workflow::{Stop, StopKind};
+use lunarlight_workflow::{StopError, StopKind};
 
 use crate::pure::plan::{MOST_DELAY_SECONDS, Planned, grouped, seconds, too_large};
 
@@ -229,7 +229,7 @@ impl<E> First<E> {
 /// with any error of its own; and otherwise `own`, the run's own stop, as
 /// what the workflow finally did is what the instance ends with, though a
 /// step of the platform's threw on the way.
-pub(crate) fn thrown_by<E>(stopped: &Stop, platform: First<E>, own: impl FnOnce() -> E) -> E {
+pub(crate) fn thrown_by<E>(stopped: &StopError, platform: First<E>, own: impl FnOnce() -> E) -> E {
     match platform.into_result() {
         Err(threw) if stopped.reason() == StopKind::Unreached => threw,
         _ => own(),

@@ -196,7 +196,7 @@ fn what_has_been_due_longest_runs_first() {
     let ran = Arc::clone(&log);
     let body = move |_: Steps, of: String| {
         ran.lock().unwrap().push(of);
-        std::future::ready(Ok::<(), Stop>(()))
+        std::future::ready(Ok::<(), StopError>(()))
     };
     let workflows = Workflows::new()
         .with(Workflow::new(Flow::new(name()), body))
@@ -349,7 +349,7 @@ fn an_instance_that_ran_is_counted_whatever_became_of_the_store() {
     let body = move |_: Steps, _: String| {
         ran.lock().unwrap().push("ran".to_owned());
         kv.fail_next(away());
-        std::future::ready(Ok::<(), Stop>(()))
+        std::future::ready(Ok::<(), StopError>(()))
     };
     let workflows = Workflows::new()
         .with(Workflow::new(Flow::new(name()), body))

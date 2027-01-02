@@ -29,7 +29,7 @@
 //! - [`Steps`], through which a body does its work: a step that is
 //!   [`run`](Steps::run), tried as [`Tries`] says, each try handed its
 //!   [`Attempt`] and failing as [`WorkError`], `pace`'s, says, and a
-//!   [`sleep`](Steps::sleep). Where a run cannot go on it [`Stop`]s, as
+//!   [`sleep`](Steps::sleep). Where a run cannot go on it [`StopError`]s, as
 //!   [`StopKind`] says.
 //! - [`Journal`], the port a host records the steps of a run in, with
 //!   [`DynJournal`] and the [`Work`] of a try.
@@ -42,7 +42,7 @@
 //! use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 //! use lunarlight_workflow::{
 //!     Attempt, Engine, WorkError, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
-//!     Stop, Workflow, WorkflowName, Workflows,
+//!     StopError, Workflow, WorkflowName, Workflows,
 //! };
 //!
 //! let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
@@ -52,7 +52,7 @@
 //!         async move { Ok::<String, WorkError>(format!("charged {order}")) }
 //!     };
 //!     steps.run("charge", STANDARD_TRIES, charge).await?;
-//!     Ok::<(), Stop>(())
+//!     Ok::<(), StopError>(())
 //! };
 //! let workflows = Workflows::new().with(Workflow::new(orders.clone(), body))?;
 //! let (kv, clock, random) = (FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1));
@@ -87,7 +87,7 @@
 //! take a step for the failure, a refund say. No sleep is waited for: a body that
 //! returns lets go of the branches it was handed no stop of.
 //!
-//! A step that sleeps or cannot be read answers a [`Stop`], and no step begins
+//! A step that sleeps or cannot be read answers a [`StopError`], and no step begins
 //! after. An instance ends, by a value or a failure, only in a run in which the
 //! body was handed none. So a charge that waits is not refunded, and a refund
 //! that is to be tried again is made before the instance fails.
@@ -134,7 +134,7 @@
 //!
 //! A sentence says at each pass which instance waits, for what, and on which
 //! pass. An instance no version is ever to go on with is ended by one that
-//! reads it, or has its workflow, and whose body answers [`Stop::failed`].
+//! reads it, or has its workflow, and whose body answers [`StopError::failed`].
 //!
 //! The passes are counted from the first again once a version read the
 //! instance: [`Engine`] keeps them in the instance's record, and another host
@@ -199,7 +199,7 @@
 //! [`Engine`] keeps an instance's input and why it failed in one value of its
 //! store. It refuses an input that leaves less than 512 bytes of the store's
 //! largest value, as [`InstanceErrorKind::Unfit`], and cuts the reason to what is
-//! left, of the 2048 characters a [`Stop`] keeps.
+//! left, of the 2048 characters a [`StopError`] keeps.
 //!
 //! An instance started before with less room keeps why it failed, and its input
 //! is let go of where the two do not fit: no run reads the input of one that
@@ -267,7 +267,7 @@ pub use name::{
     InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, WorkflowName, WorkflowNameError,
 };
 pub use steps::{Attempt, Steps};
-pub use stop::{MOST_REASON_CHARS, Stop, StopKind};
+pub use stop::{MOST_REASON_CHARS, StopError, StopKind};
 pub use tries::STANDARD_TRIES;
 pub use workflow::{Body, DoubledWorkflow, Flow, Running, Workflow, Workflows};
 

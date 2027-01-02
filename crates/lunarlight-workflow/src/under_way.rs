@@ -16,10 +16,10 @@ use std::thread::{self, ThreadId};
 
 use lunarlight_port::Boxed;
 
-use crate::stop::Stop;
+use crate::stop::StopError;
 
 /// What a journal answers of a try or a sleep: its record, or why the run stops.
-type Recorded = Result<Vec<u8>, Stop>;
+type Recorded = Result<Vec<u8>, StopError>;
 
 /// Those who wait for one record. Its work wakes them all, as any of them may
 /// have been let go of.

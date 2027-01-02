@@ -119,7 +119,7 @@ fn a_reason_is_cut_to_what_the_store_has_left_beside_the_input() {
     let input = vec![b'x'; MOST - ROOM];
     let created = answered(engine.create(&name(), &id("o-1"), input.clone())).unwrap();
     assert_eq!(created, Ok(Started::Created));
-    let workflows = at_once(|| Err(Stop::failed("busy ".repeat(1_000))));
+    let workflows = at_once(|| Err(StopError::failed("busy ".repeat(1_000))));
     let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
     assert_eq!(ran.failed, 1);
     let (length, record) = failed(&shared, "o-1");
@@ -143,7 +143,7 @@ fn an_instance_started_with_no_room_fails_once_and_keeps_why() {
     };
     write(key("orders", "instances", "o-1"), full.written());
     write(entry("orders", "o-1", &full), b"1".to_vec());
-    let workflows = at_once(|| Err(Stop::failed("refused")));
+    let workflows = at_once(|| Err(StopError::failed("refused")));
     let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
     assert_eq!(ran.failed, 1);
     let (_, record) = failed(&shared, "o-1");
@@ -287,7 +287,7 @@ fn a_failure_that_is_refused_is_kept_without_its_input_and_then_without_its_reas
         let shared = small();
         let engine = over(&shared, refusing(&shared, "failed", times));
         started(&shared.engine("b"), "o-1");
-        let workflows = at_once(|| Err(Stop::failed("the card expired")));
+        let workflows = at_once(|| Err(StopError::failed("the card expired")));
         let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
         assert_eq!(ran.failed, 1, "{times}");
         let (_, record) = failed(&shared, "o-1");

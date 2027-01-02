@@ -17,7 +17,7 @@ use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_http::{isomorphic, isomorphic_bytes};
 use lunarlight_store_js::{member, message};
 use lunarlight_workflow::{
-    Backoff, InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work,
+    Backoff, InstanceError, InstanceId, Instances, Journal, Started, Status, StopError, Work,
     WorkflowName,
 };
 use send_wrapper::SendWrapper;
@@ -182,10 +182,10 @@ async fn slept(target: &JsValue, name: &str, wait: Duration) -> Result<(), JsVal
 
 /// `thrown`, kept in `first` where it is the first, as the stop of a run
 /// that cannot go on.
-fn stopped(first: &RefCell<First<JsValue>>, thrown: JsValue) -> Stop {
+fn stopped(first: &RefCell<First<JsValue>>, thrown: JsValue) -> StopError {
     let said = message(&thrown);
     first.borrow_mut().keep(Err(thrown));
-    Stop::unreached(said)
+    StopError::unreached(said)
 }
 
 impl Journal for Platform {
@@ -193,7 +193,11 @@ impl Journal for Platform {
         &self.start
     }
 
-    fn record(&self, step: &str, work: Work) -> impl Future<Output = Result<Vec<u8>, Stop>> + Send {
+    fn record(
+        &self,
+        step: &str,
+        work: Work,
+    ) -> impl Future<Output = Result<Vec<u8>, StopError>> + Send {
         let (target, thrown) = (self.step.clone(), self.thrown.clone());
         let name = JsValue::from_str(step);
         SendWrapper::new(async move {
@@ -208,11 +212,15 @@ impl Journal for Platform {
             recorded
                 .as_string()
                 .and_then(|recorded| isomorphic_bytes(&recorded).ok())
-                .ok_or_else(|| Stop::unreadable("a step's record is no text this host wrote"))
+                .ok_or_else(|| StopError::unreadable("a step's record is no text this host wrote"))
         })
     }
 
-    fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
+    fn sleep(
+        &self,
+        step: &str,
+        wait: Duration,
+    ) -> impl Future<Output = Result<(), StopError>> + Send {
         let (target, thrown) = (self.step.clone(), self.thrown.clone());
         let name = step.to_owned();
         SendWrapper::new(async move {
@@ -224,7 +232,7 @@ impl Journal for Platform {
 
     /// A `step.do` that writes the line, so that a run after a restart, which
     /// goes through the waits that are over again, writes none of theirs.
-    fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send {
+    fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), StopError>> + Send {
         let (target, thrown, say) = (self.step.clone(), self.thrown.clone(), self.say.clone());
         let (name, said) = (JsValue::from_str(step), said.to_owned());
         SendWrapper::new(async move {
@@ -243,7 +251,12 @@ impl Journal for Platform {
     /// that every run finds each wait as long as it was, and then a
     /// `step.sleep`. A run the platform keeps in memory over the sleep goes on
     /// to the next pass, without an end.
-    fn unread(&self, step: &str, said: &str, waits: Backoff) -> impl Future<Output = Stop> + Send {
+    fn unread(
+        &self,
+        step: &str,
+        said: &str,
+        waits: Backoff,
+    ) -> impl Future<Output = StopError> + Send {
         let (target, thrown, say) = (self.step.clone(), self.thrown.clone(), self.say.clone());
         let (step, said) = (step.to_owned(), said.to_owned());
         SendWrapper::new(async move {

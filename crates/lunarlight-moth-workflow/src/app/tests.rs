@@ -8,8 +8,8 @@ use lunarlight_log::{Level, Line};
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 use lunarlight_workflow::{
-    Attempt, Flow, InstanceId, Instances, LIFETIME, STANDARD_TRIES, Status, Steps, Stop, WorkError,
-    Workflow, WorkflowName,
+    Attempt, Flow, InstanceId, Instances, LIFETIME, STANDARD_TRIES, Status, Steps, StopError,
+    WorkError, Workflow, WorkflowName,
 };
 
 use super::*;
@@ -21,7 +21,7 @@ fn orders() -> Workflows {
             async move { Ok::<String, WorkError>(input) }
         };
         steps.run("echo", STANDARD_TRIES.once(), echo).await?;
-        Ok::<(), Stop>(())
+        Ok::<(), StopError>(())
     };
     let flow = Flow::new(WorkflowName::new("orders").unwrap());
     Workflows::new().with(Workflow::new(flow, body)).unwrap()

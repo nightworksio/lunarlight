@@ -15,7 +15,7 @@ use lunarlight_withheld::Quoted;
 use super::unasked::step_of;
 use super::{Unread, instant};
 use crate::journal::{Journal, Work};
-use crate::stop::Stop;
+use crate::stop::StopError;
 use crate::tries::Outcome;
 
 /// How many characters of a store's words for a record it refused are kept in
@@ -110,13 +110,13 @@ impl<K: Kv + Current + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
     /// the run left it: by the store, and not the clock, so that a lease
     /// past its time that nobody took over is still the run's. A lease
     /// taken over, or lost before, is lost, and kept so.
-    pub(super) async fn renewed(&self) -> Result<Held, Stop> {
+    pub(super) async fn renewed(&self) -> Result<Held, StopError> {
         let _turn = self.turn.enter().await;
-        let held = self.held().ok_or_else(Stop::lost)?;
+        let held = self.held().ok_or_else(StopError::lost)?;
         let lease = self.leases.lease(&self.work);
-        let renewed = lease.renew(&held).await.map_err(Stop::unreached)?;
+        let renewed = lease.renew(&held).await.map_err(StopError::unreached)?;
         self.keep(renewed.clone());
-        renewed.ok_or_else(Stop::lost)
+        renewed.ok_or_else(StopError::lost)
     }
 
     /// Writes `record` at `key`, once, and only once the lease was renewed
@@ -128,19 +128,19 @@ impl<K: Kv + Current + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
         &self,
         key: &[String],
         record: Vec<u8>,
-    ) -> Result<Result<Vec<u8>, StoreError>, Stop> {
+    ) -> Result<Result<Vec<u8>, StoreError>, StopError> {
         self.renewed().await?;
         let written = match self.kv.set_if(key, record.clone(), None).await {
             Err(error) if error.failed() == FailedKind::Refused => return Ok(Err(error)),
-            written => written.map_err(Stop::unreached)?,
+            written => written.map_err(StopError::unreached)?,
         };
         if written.is_some() {
             return Ok(Ok(record));
         }
-        let kept = self.kv.get(key).await.map_err(Stop::unreached)?;
+        let kept = self.kv.get(key).await.map_err(StopError::unreached)?;
         // A record is deleted only once its instance came to its end, by a
         // runner that held the lease: then the instance is that one's.
-        kept.map(|kept| Ok(kept.value)).ok_or_else(Stop::lost)
+        kept.map(|kept| Ok(kept.value)).ok_or_else(StopError::lost)
     }
 }
 
@@ -158,9 +158,9 @@ impl<K: Kv + Current + Send + 'static, C: Clock + Send + 'static> Journal for Le
     /// done but this run, which answers the step as failed: a body that fails
     /// with it, or ends, has its instance closed, and the work is not done
     /// again. One that goes on and sleeps has it done again by its next run.
-    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, Stop> {
+    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, StopError> {
         let key = self.key(step);
-        if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {
+        if let Some(found) = self.kv.get(&key).await.map_err(StopError::unreached)? {
             return Ok(found.value);
         }
         self.renewed().await?;
@@ -180,34 +180,36 @@ impl<K: Kv + Current + Send + 'static, C: Clock + Send + 'static> Journal for Le
         let spent = Outcome::Spent(format!("what it came to is {length} bytes, {why}"));
         let kept = self.written(&key, spent.written()).await?;
         kept.map_err(|refused| {
-            Stop::failed(format!(
+            StopError::failed(format!(
                 "what the step `{step}` came to could not be recorded: {refused}"
             ))
         })
     }
 
-    async fn sleep(&self, step: &str, wait: Duration) -> Result<(), Stop> {
+    async fn sleep(&self, step: &str, wait: Duration) -> Result<(), StopError> {
         let key = self.key(step);
         let now = self.clock.now().as_millisecond();
-        let record = if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {
+        let record = if let Some(found) = self.kv.get(&key).await.map_err(StopError::unreached)? {
             found.value
         } else {
             let written = self.written(&key, millis_text(self.after(wait))).await?;
-            written.map_err(Stop::unreached)?
+            written.map_err(StopError::unreached)?
         };
         let until = std::str::from_utf8(&record)
             .ok()
             .and_then(|text| text.parse::<i64>().ok())
-            .ok_or_else(|| Stop::unreadable("a sleep's record is not one this version writes"))?;
+            .ok_or_else(|| {
+                StopError::unreadable("a sleep's record is not one this version writes")
+            })?;
         if now >= until {
             Ok(())
         } else {
-            Err(Stop::asleep(instant(until)))
+            Err(StopError::asleep(instant(until)))
         }
     }
 
     /// Kept until the run is over, and told where the instance goes on later.
-    fn note(&self, _: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send {
+    fn note(&self, _: &str, said: &str) -> impl Future<Output = Result<(), StopError>> + Send {
         let mut noted = self.noted.lock().unwrap_or_else(PoisonError::into_inner);
         noted.push(said.to_owned());
         ready(Ok(()))
@@ -216,7 +218,12 @@ impl<K: Kv + Current + Send + 'static, C: Clock + Send + 'static> Journal for Le
     /// The passes are kept in the instance's own record, so that a run that
     /// reads it lets them go, whichever version it is of. A run that is due
     /// before the next pass, for another step, counts and tells nothing.
-    fn unread(&self, _: &str, said: &str, waits: Backoff) -> impl Future<Output = Stop> + Send {
+    fn unread(
+        &self,
+        _: &str,
+        said: &str,
+        waits: Backoff,
+    ) -> impl Future<Output = StopError> + Send {
         let now = self.clock.now().as_millisecond();
         let unread = match self.before {
             Some(last) if now < last.until => last,
@@ -230,6 +237,6 @@ impl<K: Kv + Current + Send + 'static, C: Clock + Send + 'static> Journal for Le
             }
         };
         *self.unread.lock().unwrap_or_else(PoisonError::into_inner) = Some(unread);
-        ready(Stop::asleep(instant(unread.until)))
+        ready(StopError::asleep(instant(unread.until)))
     }
 }

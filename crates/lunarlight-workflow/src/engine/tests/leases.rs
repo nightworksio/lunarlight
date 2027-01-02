@@ -395,7 +395,7 @@ fn a_body_that_says_its_lease_was_lost_leaves_the_instance_to_another() {
     let shared = Shared::new();
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let lost = at_once(|| Err(Stop::lost()));
+    let lost = at_once(|| Err(StopError::lost()));
     let came = answered(engine.run(&lost, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Elsewhere));
     assert_eq!(status(&engine, "o-1"), Some(Status::Running));
