@@ -2,34 +2,34 @@
 
 /// The most bytes of a root read, where the caller sets no other: a root
 /// signed by a score of ML-DSA keys fits.
-pub const MOST_ROOT: usize = 512 << 10;
+pub const ROOT: usize = 512 << 10;
 
 /// The most bytes of a timestamp read, where the caller sets no other. It
 /// says one thing, and is mostly its signatures.
-pub const MOST_TIMESTAMP: usize = 64 << 10;
+pub const TIMESTAMP: usize = 64 << 10;
 
 /// The most bytes of a snapshot read, where the caller sets no other.
-pub const MOST_SNAPSHOT: usize = 2 << 20;
+pub const SNAPSHOT: usize = 2 << 20;
 
 /// The most bytes of a targets file read, where the caller sets no other.
-pub const MOST_TARGETS: usize = 4 << 20;
+pub const TARGETS: usize = 4 << 20;
 
 /// The most bytes of a target read, where the caller sets no other.
-pub const MOST_TARGET: usize = 32 << 20;
+pub const TARGET: usize = 32 << 20;
 
 /// The most roots followed in one renewal, where the caller sets no other:
 /// a repository that signs one every month is caught up with after twenty
 /// years.
-pub const MOST_ROOTS: usize = 256;
+pub const ROOTS: usize = 256;
 
 /// The most roles asked about one target beside the first, where the
 /// caller sets no other.
-pub const MOST_ROLES: usize = 32;
+pub const ROLES: usize = 32;
 
 /// The most bytes of a target kept in the store, where the caller sets no
 /// other. Most key-value stores hold a value this long; Sigstore's trusted
 /// root is some seven thousand bytes.
-pub const MOST_KEPT: usize = 256 << 10;
+pub const KEPT: usize = 256 << 10;
 
 /// How much of a repository is read.
 ///
@@ -56,20 +56,20 @@ impl Default for Limits {
 }
 
 impl Limits {
-    /// The reader's own limits: [`MOST_ROOT`], [`MOST_TIMESTAMP`],
-    /// [`MOST_SNAPSHOT`], [`MOST_TARGETS`], [`MOST_TARGET`],
-    /// [`MOST_ROOTS`], [`MOST_ROLES`] and [`MOST_KEPT`].
+    /// The reader's own limits: [`ROOT`], [`TIMESTAMP`],
+    /// [`SNAPSHOT`], [`TARGETS`], [`TARGET`],
+    /// [`ROOTS`], [`ROLES`] and [`KEPT`].
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            root: MOST_ROOT,
-            timestamp: MOST_TIMESTAMP,
-            snapshot: MOST_SNAPSHOT,
-            targets: MOST_TARGETS,
-            target: MOST_TARGET,
-            roots: MOST_ROOTS,
-            roles: MOST_ROLES,
-            kept: MOST_KEPT,
+            root: ROOT,
+            timestamp: TIMESTAMP,
+            snapshot: SNAPSHOT,
+            targets: TARGETS,
+            target: TARGET,
+            roots: ROOTS,
+            roles: ROLES,
+            kept: KEPT,
         }
     }
 

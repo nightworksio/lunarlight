@@ -10,7 +10,7 @@ use lunarlight_secret::SecretText;
 use lunarlight_store::{Current, Kv};
 
 use crate::error::{Error, File, Kind};
-use crate::kept::{Era, KeptFile, TURNS, Verdict, crowded};
+use crate::kept::{Era, KeptFile, MOST_TURNS, Verdict, crowded};
 use crate::key::{Keys, Signers};
 use crate::renewed::Renewed;
 use crate::repository::Repository;
@@ -271,7 +271,7 @@ impl<H: Http, K: Kv + Current, V: Verifier> Client<H, K, V> {
         now: Timestamp,
     ) -> Result<Signed<Snapshot>, Error> {
         let mut refused = None;
-        for _ in 0..TURNS {
+        for _ in 0..MOST_TURNS {
             let wanted = Wanted {
                 file: File::Snapshot,
                 name: File::Snapshot.name(),

@@ -165,10 +165,7 @@ mod signed;
 
 pub use client::Client;
 pub use error::{Error, File, Kind};
-pub use limits::{
-    Limits, MOST_KEPT, MOST_ROLES, MOST_ROOT, MOST_ROOTS, MOST_SNAPSHOT, MOST_TARGET, MOST_TARGETS,
-    MOST_TIMESTAMP,
-};
+pub use limits::{KEPT, Limits, ROLES, ROOT, ROOTS, SNAPSHOT, TARGET, TARGETS, TIMESTAMP};
 pub use renewed::Renewed;
 pub use repository::Repository;
 pub use roles::Target;
