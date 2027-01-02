@@ -186,29 +186,33 @@ impl Gate {
     /// stand at nearly every place. What keeps the secret from standing at one is then
     /// in the text, or in the secret, and does so at the next place too: so the gap that
     /// was wrong is asked first, by where it is in either, and the whole secret only
-    /// where both are right.
+    /// where both are right. It is kept for each secret, as the places of several are
+    /// found in turn.
     fn holds(&self, text: &[u8], may: May) -> bool {
         looked(text.len());
         let signs = signs(text);
         let between = LazyCell::new(|| gaps(text).collect::<Vec<_>>());
-        let mut in_text = 0_usize;
-        let mut in_secret = 0_usize;
+        // For each secret, the gap that was wrong: where it is in the text, and in the
+        // secret.
+        let mut wrong = vec![(0_usize, 0_usize); self.sought.len()];
         self.secrets
             .try_find_overlapping_iter(&signs)
             .into_iter()
             .flatten()
             .any(|found| {
                 let at = found.start();
-                let secret = self.sought.get(found.pattern().as_usize());
-                secret.is_some_and(|secret| {
+                let pattern = found.pattern().as_usize();
+                let secret = self.sought.get(pattern).zip(wrong.get_mut(pattern));
+                secret.is_some_and(|(secret, wrong)| {
                     let right = |place: usize| secret.fits(&between, at, place);
+                    let (in_text, in_secret) = *wrong;
                     if !right(in_secret) || !in_text.checked_sub(at).is_none_or(right) {
                         return false;
                     }
-                    let wrong = (0..secret.gaps.len()).find(|place| !right(*place));
-                    in_secret = wrong.unwrap_or_default();
-                    in_text = at.saturating_add(in_secret);
-                    wrong.is_none() && may(secret, &between, at)
+                    let first = (0..secret.gaps.len()).find(|place| !right(*place));
+                    let place = first.unwrap_or_default();
+                    *wrong = (at.saturating_add(place), place);
+                    first.is_none() && may(secret, &between, at)
                 })
             })
     }

@@ -402,31 +402,53 @@ fn a_text_of_every_encoding_is_read_no_more_than_so_many_times_its_length() {
     }
 }
 
-/// The signs of such a secret are at nearly every place of a text that repeats them, and
+/// A secret of `n` blanks and one sign more than that, but for the blank at `hole`.
+fn with_a_hole(n: usize, hole: usize) -> String {
+    format!("{}a{}a", "a ".repeat(hole), "a ".repeat(n - hole))
+}
+
+/// The signs of such secrets are at nearly every place of a text that repeats them, and
 /// a stranger may write both. What is looked at is as much more as the text is longer,
-/// and no more for a longer secret, wherever it is that the two are not the same.
+/// and no more for longer secrets, wherever it is that they and the text are not the
+/// same, and where several of them are found in turn, at one end or not.
 #[test]
-fn a_secret_that_repeats_itself_is_looked_for_once_at_each_sign() {
-    /// What a secret and the text that repeats it are, by how long the secret is.
-    type Written = fn(usize) -> (String, String);
-    let cases: [Written; 5] = [
-        |n| ("a".repeat(n + 1), "a".repeat(n) + " "),
-        |n| ("a ".repeat(n).trim().to_owned(), "a ".repeat(n - 1) + " "),
+fn secrets_that_repeat_themselves_are_each_looked_for_once_at_each_sign() {
+    /// What the secrets and the text that repeats them are, by how long a secret is.
+    type Written = fn(usize) -> (Vec<String>, String);
+    let cases: [Written; 8] = [
+        |n| (vec!["a".repeat(n + 1)], "a".repeat(n) + " "),
         |n| {
-            let half = "a ".repeat(n / 2);
-            (format!("{half}a{half}a"), "a ".to_owned())
+            let secret = "a ".repeat(n).trim().to_owned();
+            (vec![secret], "a ".repeat(n - 1) + " ")
         },
-        |n| (" ".to_owned() + &"a".repeat(n), "a".to_owned()),
-        |n| ("a".repeat(n) + " ", "a".to_owned()),
+        |n| (vec![with_a_hole(n, n / 2)], "a ".to_owned()),
+        |n| (vec![" ".to_owned() + &"a".repeat(n)], "a".to_owned()),
+        |n| (vec!["a".repeat(n) + " "], "a".to_owned()),
+        // Two that end at each place together.
+        |n| {
+            let secrets = vec![with_a_hole(n, n / 4), with_a_hole(n, n / 2)];
+            (secrets, "a ".to_owned())
+        },
+        // And two that do not.
+        |n| {
+            let secrets = vec![with_a_hole(n, n / 4), with_a_hole(n + 5, n / 2)];
+            (secrets, "a ".to_owned())
+        },
+        |n| {
+            let secrets = (1..=5).map(|one| with_a_hole(n + one % 2, n * one / 6));
+            (secrets.collect(), "a ".to_owned())
+        },
     ];
     for (case, written) in cases.iter().enumerate() {
         let work = |long: usize, signs: usize| {
-            let (secret, part) = written(long);
+            let (secrets, part) = written(long);
             let text = &part.repeat(signs)[..signs];
-            let gate = Gate::new(&[Secret::new(secret)]).unwrap();
+            let secrets: Vec<_> = secrets.into_iter().map(Secret::new).collect();
+            let gate = Gate::new(&secrets).unwrap();
             looks(|| assert!(!gate.holds(text.as_bytes(), |_, _, _| true)))
         };
         let once = work(200, 4000);
+        // The text, and a gap at most of its signs: less would say that nothing is counted.
         assert!(once > 4000 + 1500, "{case} {once}");
         assert!(work(200, 8000) < once * 5 / 2, "{case}");
         assert!(work(400, 4000) < once * 5 / 4, "{case}");
