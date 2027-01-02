@@ -82,6 +82,16 @@ test('a key before an operator is not read up to the blank for each in the line'
     }
 });
 
+test('a word with a marker after each of its keys is told once, by both readings of its line', () => {
+    const keys = new Redactor({ shapes: [] });
+    const work = (text: string) => looks(() => keys.text(text));
+    const many = (length: number) => work(repeated('token=[REDACTED]x;', length));
+    expect(many(600)).toBeLessThan((many(300) * 5) / 2);
+    // Six looks at each byte, of which one tells the word: the second reading has that of the first.
+    const one = (length: number) => work(`token=[REDACTED]${'a'.repeat(length)}`);
+    expect(one(200) - one(100)).toBe(600);
+});
+
 test('a line with no escape is looked along once for each reading, and not read', () => {
     const plain = 'a plain line '.repeat(8);
     const work = (...values: string[]) => {

@@ -25,7 +25,7 @@
 
 import { append } from '@nightworksio/lunarlight-shared';
 
-import { anyOf, has, members, noneOf } from './bytes.ts';
+import { type Like, anyOf, has, members, noneOf } from './bytes.ts';
 import { isBreak, lines } from './breaks.ts';
 import { type Opener, isHeader, siteOf } from './fields.ts';
 import {
@@ -45,7 +45,6 @@ import {
     type Range,
     back,
     closing,
-    firstOf,
     isApart,
     opening,
     plainWord,
@@ -73,7 +72,6 @@ const isBacktick = anyOf('`');
 /** What a run of backticks is of, each with backslashes before it or not. */
 const isOfTicks = anyOf('`\\');
 const isKeySign = anyOf(':=');
-const isNoKeySign = noneOf(':=');
 const isOfName = members((byte) => /[A-Za-z0-9_-]/.test(String.fromCodePoint(byte)));
 const isQuote = anyOf('"\'');
 /** What a sentence ends with, the string that all of it is in, or an empty tag. */
@@ -82,13 +80,20 @@ const isLast = anyOf('"\'`.:!?/\\');
 const isEscape = anyOf('"\'nrt\\');
 /** What stands in a line for each byte that is gone from it. */
 const GONE = 0;
+/** What stands for each byte of a marker that is left as it is, where those alone are told. */
+const WALL = 1;
 const isPad = anyOf('=');
 const isOfBase64 = members((byte) => /[A-Za-z0-9+/]/.test(String.fromCodePoint(byte)));
 /** What joins the words of a name, as in `api_key`, and what begins the word of a here-document. */
 const isJoint = anyOf('_-<');
 const isGoneByte = members((byte) => byte === GONE);
+const isWall = members((byte) => byte === WALL);
+const isNoWall: Like = (byte) => !isWall(byte);
 const isLeft = members((byte) => byte !== GONE && isGiven(byte));
 const isOfItem = members((byte) => isLeft(byte) && byte !== 0x2c);
+
+/** Where what follows a value starts, where the rest of its line is of it. */
+const NOWHERE = Infinity;
 
 /** What a value goes on to. */
 type Until =
@@ -208,7 +213,8 @@ interface Line {
 interface Verdict {
     from: number;
     stop: number;
-    is: boolean;
+    /** Nothing, where nothing is told yet. */
+    is?: boolean;
 }
 
 /** What was told last of a line. */
@@ -221,7 +227,7 @@ interface Told {
     readonly plain: Verdict;
 }
 
-const untold = (): Verdict => ({ from: 0, stop: 0, is: false });
+const untold = (): Verdict => ({ from: 0, stop: 0 });
 
 /** What `verdict` says of `from`, and where it says nothing, what `tell` does of it up to a place. */
 function asked(
@@ -232,7 +238,7 @@ function asked(
     if (from < verdict.from || from >= verdict.stop) {
         Object.assign(verdict, tell(), { from });
     }
-    return verdict.is;
+    return verdict.is === true;
 }
 
 /**
@@ -282,40 +288,34 @@ export function beyond(
     openers: readonly Opener[],
     carried: Carried,
 ): Part[] {
-    if (text.length === 0) {
-        return [];
+    const walled = new Uint8Array(text.length);
+    const unwalled = text.slice();
+    for (const [start, end] of walls) {
+        walled.fill(WALL, start, end);
+        unwalled.fill(GONE, start, end);
     }
-    const between = (text: Uint8Array, [start, end]: Range, key: number): Part[] => {
+    const left = unwalled.slice();
+    for (const [start, end] of [[0, carried.covered ?? 0] as const, ...taken]) {
+        left.fill(GONE, start, end);
+    }
+    const between = ([start, end]: Range, key: number): Part[] => {
         const found: Part[] = [];
-        let from = start;
-        const first = firstOf(walls, ([, last]) => last > start);
-        // Each in turn, and not the rest of them at once: a text may have one in every line.
-        for (let at = first, next = walls[at]; next && next[1] <= end; next = walls[++at]) {
-            append(found, unblank(text, [from, next[0]], key));
-            from = next[1];
+        for (let from = start; from < end;) {
+            const to = run(walled, isNoWall, from, end);
+            append(found, unblank(text, [from, to], key));
+            from = run(walled, isWall, to, end);
         }
-        append(found, unblank(text, [from, end], key));
         return found;
     };
-    const gone = merged([[0, carried.covered ?? 0], ...taken, ...walls]);
     const parts: Part[] = [];
     let opener = 0;
-    let region = 0;
     let isNextJoined = carried.joined === true;
     let joined = isNextJoined;
     for (const [start, end] of lines(text, 0, text.length)) {
         joined = isNextJoined;
-        const taken: Range[] = [];
-        for (let next = gone[region]; next && next[0] <= end; next = gone[region]) {
-            taken.push(next);
-            // It goes on in the next line, which looks at it again.
-            if (next[1] > end) {
-                break;
-            }
-            region++;
-        }
-        const isEndGone = end < text.length && (taken.at(-1)?.[1] ?? 0) > end;
-        const ends = end < text.length && !isEndGone;
+        // Nothing but a break ends a line, so one that is gone is none.
+        const isEndGone = isGoneByte(left[end]);
+        const ends = isBreak(left[end]);
         isNextJoined = isEndGone;
         const inLine: Opener[] = [];
         for (let next = openers[opener]; next && next.at <= end; next = openers[++opener]) {
@@ -327,15 +327,9 @@ export function beyond(
             carried.shorter = undefined;
             continue;
         }
-        const view = text.slice(start, isEndGone ? end + 1 : end);
-        const raw = view.slice();
-        for (const [from, to] of taken) {
-            view.fill(GONE, Math.max(from - start, 0), to - start);
-        }
-        const wall = firstOf(walls, ([, last]) => last > start);
-        for (let at = wall, next = walls[at]; next && next[0] <= end; next = walls[++at]) {
-            raw.fill(GONE, Math.max(next[0] - start, 0), next[1] - start);
-        }
+        const to = end + Number(isEndGone);
+        const view = left.subarray(start, to);
+        const raw = unwalled.subarray(start, to);
         // Where its last word and its last backslashes start are looked for once, and not for each
         // key of the line.
         const word = back(view, isGiven, view.length);
@@ -354,12 +348,17 @@ export function beyond(
         carried.beyond = longer.beyond;
         carried.shorter = shorter.beyond;
         for (const { key, value } of [...longer.parts, ...shorter.parts]) {
-            append(parts, between(text, [start + value[0], Math.min(start + value[1], end)], key));
+            append(parts, between([start + value[0], Math.min(start + value[1], end)], key));
         }
     }
     carried.within = !isBreak(text.at(-1));
     carried.joined = joined || carried.within;
     return parts;
+}
+
+/** Whether what `until` says goes on with the line, and no further than that does. */
+function isOfLine(until: Until | undefined): boolean {
+    return until?.is === 'glued' || until?.is === 'rest' || until?.is === 'command';
 }
 
 /** What goes on past `line`, which is not read, of the values that were open `before` it. */
@@ -368,9 +367,8 @@ function unread(line: Line, before: Beyond = {}): Beyond {
     // line that is not read goes whole.
     const lines = settled(before.lines, { ...line, word: 0 });
     const { until, tail } = before;
-    const isOfLine = ['glued', 'rest', 'command'].includes(until?.is ?? '');
     return line.ends
-        ? { ...before, lines, tail: undefined, until: isOfLine ? undefined : until }
+        ? { ...before, lines, tail: undefined, until: isOfLine(until) ? undefined : until }
         : { ...before, lines, tail };
 }
 
@@ -393,14 +391,14 @@ function settled(below: Below | undefined, { word, joined, ends }: Line): Below 
 function reads(
     line: Line,
     openers: readonly Opener[],
-    open: Beyond | undefined,
-): { readonly parts: readonly Part[]; readonly beyond: Beyond | undefined } {
+    open: Beyond = {},
+): { readonly parts: readonly Part[]; readonly beyond: Beyond } {
     const { start, view, joined, ends, isShort } = line;
     const before = joined ? open : { ...open, tail: undefined };
-    const { until, tail } = before ?? {};
-    const lines = settled(before?.lines, line);
+    const { until, tail } = before;
+    const lines = settled(before.lines, line);
     const parts: Part[] = [];
-    let hidden = before?.hidden;
+    let hidden = before.hidden;
     let hiddenFrom = 0;
     const hide = (from: number | undefined, key: number) => {
         if (from !== undefined && hidden === undefined) {
@@ -408,11 +406,13 @@ function reads(
             hiddenFrom = from;
         }
     };
-    let apostrophe = joined && before?.apostrophe === true;
+    let glued = 0;
+    const isRead = (at: number) => view.subarray(at, glued).length > 0;
+    let apostrophe = joined && before.apostrophe === true;
     let beyond: Beyond = { lines, until, tail };
     let from = 0;
     if (tail === 'shut') {
-        from = view.length + 1;
+        from = NOWHERE;
         if (until?.is === 'opened') {
             // The rest of the word goes, and what is after it on its line is left.
             const { key, quote } = until;
@@ -441,7 +441,8 @@ function reads(
             rest.values.map((value) => ({ key, value })),
         );
     } else if (until?.is === 'command') {
-        const given = givenTo(line, 0, until.key, true);
+        const site = siteOf('joined', ends, line.last);
+        const given = givenTo(line, 0, until.key, true, site, isRead);
         beyond = { ...beyond, until: undefined, ...given?.beyond };
         from = given?.from ?? 0;
         const { key } = until;
@@ -453,11 +454,7 @@ function reads(
         const isGlued = until.is === 'quote' && until.isGlued === true;
         // What is in a string that is glued to a value is read for keys, as it is where the line closes
         // it.
-        if (after === undefined) {
-            from = view.length + 1;
-        } else {
-            from = isGlued ? 0 : after;
-        }
+        from = isGlued && after !== undefined ? 0 : (after ?? NOWHERE);
         const rest =
             after !== undefined && until.is === 'quote' ? glue(line, after, key) : undefined;
         hide(isGlued && rest?.hidden !== undefined ? 0 : rest?.hidden, key);
@@ -486,13 +483,12 @@ function reads(
             beyond = { lines: { ...lines, begun, listed: lines.listed ?? (isItem || undefined) } };
             // The dash is left, for whoever reads the text again to know the list by.
             parts.push({ key: lines.key, value: [isItem ? dash : 0, view.length] });
-            from = view.length + 1;
+            from = NOWHERE;
         } else {
             beyond = {};
         }
     }
     let counted = 0;
-    let glued = 0;
     let since = 0;
     const count = (to: number) => {
         for (const byte of view.subarray(counted, to)) {
@@ -502,12 +498,12 @@ function reads(
     };
     for (const opener of openers) {
         const at = opener.at - start;
-        // What is written within a string is none of its line.
-        if (at >= since && at < from) {
+        // What is written within a string is none of its line, and a key in the tag before one is.
+        if (at < from && view.subarray(at, since).length === 0) {
             continue;
         }
         count(at);
-        const opened = opens(line, at, opener, apostrophe, glued);
+        const opened = opens(line, at, opener, apostrophe, isRead);
         glued = opened.glued ?? glued;
         hide(opened.hidden, opener.key);
         beyond = { ...beyond, ...opened.beyond };
@@ -520,18 +516,16 @@ function reads(
     }
     count(view.length);
     // What a shell has open is told from the start of the line, or of those that are hidden.
-    const quote = quoting(line.raw, before?.quoting, isShort);
+    const quote = quoting(line.raw, before.quoting, isShort);
     if (hidden !== undefined) {
         parts.push({ key: hidden, value: [hiddenFrom, view.length] });
     }
-    const slashes = view.length - back(line.raw, isBackslash, view.length);
-    const isOn = hidden !== undefined && (!ends || slashes % 2 === 1 || quote !== undefined);
+    const isOn = hidden !== undefined && (!ends || isEscaping(line.raw) || quote !== undefined);
     const shell = { hidden: isOn ? hidden : undefined, quoting: isOn || !ends ? quote : undefined };
     const left = ends
         ? { ...beyond, ...shell, tail: undefined }
         : { ...beyond, ...shell, apostrophe: apostrophe || undefined };
-    const isLeft = Object.values(left).some((one) => one !== undefined);
-    return { parts, beyond: isLeft ? left : undefined };
+    return { parts, beyond: left };
 }
 
 /**
@@ -583,7 +577,12 @@ function gluedOn(
 
 /** Whether a line ends in a backslash that none escapes. */
 function goesOn({ view, slashes }: Line): boolean {
-    return (view.length - slashes) % 2 === 1;
+    return view.subarray(slashes).length % 2 === 1;
+}
+
+/** As `goesOn`, of the bytes of a line, where its last backslashes are still to be found. */
+function isEscaping(line: Uint8Array): boolean {
+    return line.subarray(back(line, isBackslash, line.length)).length % 2 === 1;
 }
 
 /** What goes on past a line of the value that an opener starts. */
@@ -613,11 +612,10 @@ function givenTo(
     from: number,
     key: number,
     isWithin: boolean,
-    site: Site = siteOf('joined', line.ends, line.last),
-    glued = 0,
+    site: Site,
+    isRead: (at: number) => boolean,
 ): Opened | undefined {
     const { view } = line;
-    const end = view.length;
     const isCommand = isWithin || commandAt(line.raw, from) !== undefined;
     if (isCommand && line.last < from && !line.ends) {
         return { beyond: { until: { is: 'command', key } }, from, values: [] };
@@ -628,24 +626,25 @@ function givenTo(
     }
     const { word, after, ends, isUsual, inQuotes, open } = here;
     const isCut = view.subarray(...word).includes(GONE);
-    const isString = ends === undefined || ends === 'php';
+    // A shell is given a word where PHP is given lines, and the line is read as the shell does too.
+    const isString = ends === undefined;
     // What withholds the word of lines that ends in a key takes that from the value after it.
     const isMore =
         (isString && !isPlainAt(line, here.from)) ||
         ((isString || !isUsual) && namesNext(line, here));
     const hidden = isMore ? here.from : undefined;
-    if (ends === undefined && open !== undefined) {
+    if (isString && open !== undefined) {
         const until: Until = { is: 'quote', key, quote: open };
-        return { beyond: { until }, from: end + 1, hidden, values: [word] };
+        return { beyond: { until }, from: NOWHERE, hidden, values: [word] };
     }
     // What is left of one between quotes that something is gone from goes too, as of a string.
     const values = inQuotes && isCut ? [word] : [];
-    if (ends === undefined) {
+    if (isString) {
         const start = inQuotes ? after : word[0];
-        const rest = isCut && start >= glued ? glue(line, start, key) : undefined;
+        const rest = isCut && !isRead(start) ? glue(line, start, key) : undefined;
         return {
             beyond: goingOn(either(rest, gluedOn(line, key, word[0], {}))),
-            from: past(rest, after, end),
+            from: past(rest, after),
             glued: rest?.end,
             hidden: hidden ?? rest?.hidden,
             values: [...values, ...(rest?.values ?? [])],
@@ -656,12 +655,12 @@ function givenTo(
     const until: Until = isUsual ? { is: 'word', key, word: view.slice(...word), ends } : unusual;
     // What is glued to the word may be a value that looks like one, or a key with the next for its own.
     const last = isCommand ? after : run(view, isLeft, after);
-    const isKey = last > after && isKeySign(line.raw[last - 1]);
+    const isKey = isKeySign(line.raw.subarray(after, last).at(-1));
     return {
         beyond: { until, tail: 'shut' },
-        from: end + 1,
+        from: NOWHERE,
         hidden: hidden ?? (isKey ? after : undefined),
-        values: last > after ? [...values, [after, last]] : values,
+        values: [...values, [after, last]],
     };
 }
 
@@ -691,40 +690,31 @@ function either(rest: Rest | undefined, glued: Until | undefined): Until | undef
 }
 
 /**
- * Where what follows a value starts that ends at `from`: nowhere before the `end` of the line where a
- * string that is glued to it goes on past that, as what is in the string is none of its line.
+ * Where what follows a value starts that ends at `from`: nowhere where a string that is glued to it goes
+ * on past the line, as what is in the string is none of that.
  */
-function past(rest: Rest | undefined, from: number, end: number): number {
-    return rest?.until?.is === 'quote' ? end + 1 : from;
+function past(rest: Rest | undefined, from: number): number {
+    return rest?.until?.is === 'quote' ? NOWHERE : from;
 }
 
 /** Whether what ends at `end` is what Base64 writes and fills up with `=`, and no name of a key. */
 function isPadded(text: Uint8Array, from: number, end: number): boolean {
     const last = back(text, isPad, end, from);
     const first = back(text, isOfBase64, last, from);
-    const isPart = first > from && isJoint(text[first - 1]);
+    const isPart = isJoint(text.subarray(from, first).at(-1));
     return end - last <= 2 && first < last && (end - first) % 4 === 0 && !isPart;
 }
 
 /** Whether what ends at `end` does as a key or a flag does before its value, which is the next word. */
 function endsInKey(text: Uint8Array, from: number, end: number): boolean {
-    const isKey = isKeySign(text[end - 1]) && !isPadded(text, from, end);
-    return (
-        end > from && (isKey || has(text.subarray(0, end), '--', back(text, isOfName, end, from)))
-    );
+    const word = text.subarray(from, end);
+    const isKey = isKeySign(word.at(-1)) && !isPadded(text, from, end);
+    return isKey || has(word, '--', back(word, isOfName, word.length));
 }
 
-/** Whether the sign of a key, or a flag after a blank, is in `text` between `from` and `end`. */
-function namesMore(text: Uint8Array, from: number, end: number): boolean {
-    if (run(text, isNoKeySign, from, end) < end) {
-        return true;
-    }
-    for (let at = run(text, isGiven, from, end); at < end; at = run(text, isGiven, at + 1, end)) {
-        if (at + 1 < end && isDash(text[at + 1])) {
-            return true;
-        }
-    }
-    return false;
+/** Whether the sign of a key, or a flag after a blank, is in `value`. */
+function namesMore(value: Uint8Array): boolean {
+    return value.some((byte, at) => isKeySign(byte) || (isSpace(byte) && isDash(value[at + 1])));
 }
 
 /**
@@ -735,7 +725,7 @@ function holdsKey(line: Line, from: number, isTagged: boolean): boolean {
     const { view, raw } = line;
     const end = run(view, isGoneByte, from);
     const isLong = isTagged || plainWord(raw.subarray(0, end), from) !== end;
-    const isMore = isLong && namesMore(raw, from, end);
+    const isMore = isLong && namesMore(raw.subarray(from, end));
     return isMore || isKeyAt(line, from) || endsInKey(raw, from, end);
 }
 
@@ -785,15 +775,15 @@ function glue({ view, ends, slashes }: Line, from: number, key: number): Rest {
 }
 
 /**
- * What goes on past `line` of the value that `opener` starts at `at`. What is glued to one before it
- * is known up to `glued`, and not looked for again.
+ * What goes on past `line` of the value that `opener` starts at `at`. Where what is glued to one before
+ * it `isRead`, it is not looked for again.
  */
 function valueAt(
     line: Line,
     at: number,
     { key, form, indent, header, tagged, stop }: Opener,
     apostrophe: boolean,
-    glued: number,
+    isRead: (at: number) => boolean,
 ): Opened {
     const { view, slashes, isShort } = line;
     const end = view.length;
@@ -806,7 +796,7 @@ function valueAt(
                 lines: { key, indent, begun: true, isBlock },
                 tail: 'shut',
             },
-            from: end + 1,
+            from: NOWHERE,
             values: [],
         };
     }
@@ -818,13 +808,13 @@ function valueAt(
         key,
         false,
         siteOf(form, line.ends, line.last, tagged),
-        glued,
+        isRead,
     );
     if (given) {
         return { ...given, since: from };
     }
     // What is after an `=` is told as of a setting.
-    if (form === 'flag' && from >= glued && !isKeySign(line.raw[from])) {
+    if (form === 'flag' && !isRead(from) && !isKeySign(line.raw[from])) {
         const stop = plainWord(line.raw, from);
         if (stop === undefined) {
             const string = opening(view, from, { isShort });
@@ -849,17 +839,16 @@ function valueAt(
         if (!closed) {
             return {
                 beyond: { until: { is: 'quote', key, quote } },
-                from: end + 1,
+                from: NOWHERE,
                 since: from,
                 values: [[first, end]],
             };
         }
-        const rest = isCut && closed[1] >= glued ? glue(line, closed[1], key) : undefined;
+        const rest = isCut && !isRead(closed[1]) ? glue(line, closed[1], key) : undefined;
         // What does not read backticks as a string has the value go on to the blank, or in JSON to
         // the comma.
-        const isWhole = isBacktick(quote.byte) && rest !== undefined && rest.hidden === undefined;
         const isOfValue = isYaml ? isOfItem : isLeft;
-        const stop = isWhole ? run(view, isOfValue, closed[1]) : 0;
+        const stop = isBacktick(quote.byte) && rest ? run(view, isOfValue, closed[1]) : 0;
         const word: Range = [closed[1], back(view, isLast, stop, closed[1])];
         // A backslash in a string that is handed over may say more than one thing.
         const isEscaped = form === 'joined' && quote.level === 0 && isCut;
@@ -867,26 +856,27 @@ function valueAt(
         // within it.
         const isHidden =
             (isEscaped && line.raw.subarray(first, closed[0]).some(isBackslash)) ||
-            (isCut && isBacktick(quote.byte) && namesMore(line.raw, first, closed[0]));
+            (isCut && isBacktick(quote.byte) && namesMore(line.raw.subarray(first, closed[0])));
         return {
             beyond: goingOn(rest?.until),
-            from: past(rest, closed[1], end),
+            from: past(rest, closed[1]),
             since: from,
             hidden: isHidden ? from : rest?.hidden,
             glued: rest?.end,
             values: [
                 ...(isCut ? [[first, closed[0]] as const] : []),
-                ...(stop > (rest?.end ?? stop) ? [word] : (rest?.values ?? [])),
+                ...(rest?.values ?? []),
+                word,
             ],
         };
     }
     const isGone = view[from + Number(tagged === true && isProperty(view[from]))] === GONE;
     // A value that ends as a key does has the next word for that, but where a colon may end a sentence.
-    const isRead = isGone && from >= glued;
+    const isNew = isGone && !isRead(from);
     const mayHoldKey = !isYaml || from > start;
-    const isNamed = form === 'flag' && isRead && isNameAt(line, from);
-    const isKey = isNamed || (isRead && mayHoldKey && holdsKey(line, from, from > start));
-    const rest = isRead ? glue(line, from, key) : undefined;
+    const isNamed = form === 'flag' && isNew && isNameAt(line, from);
+    const isKey = isNamed || (isNew && mayHoldKey && holdsKey(line, from, from > start));
+    const rest = isNew ? glue(line, from, key) : undefined;
     const isNothing = from === end || has(view, '#', from);
     // What a flag is given is all of its word.
     const word = form === 'flag' && rest ? run(view, isWord, from) : from;
@@ -905,11 +895,11 @@ function valueAt(
             ...(indent !== undefined &&
                 isBelow && { lines: { key, indent, begun: isGone, alone }, tail: 'open' }),
         },
-        from: past(rest, from, end),
+        from: past(rest, from),
         since: from,
         hidden: isKey ? from : rest?.hidden,
         glued: rest && Math.max(rest.end, word),
-        values: [...(rest?.values ?? []), ...(word > from ? [[from, word] as const] : [])],
+        values: [...(rest?.values ?? []), [from, word]],
     };
 }
 
@@ -917,8 +907,14 @@ function valueAt(
  * As `valueAt`, and hidden to the end of the line where a command gives the value, which is not read, or
  * where something is glued to an empty string.
  */
-function opens(line: Line, at: number, opener: Opener, apostrophe: boolean, glued: number): Opened {
-    const opened = valueAt(line, at, opener, apostrophe, glued);
+function opens(
+    line: Line,
+    at: number,
+    opener: Opener,
+    apostrophe: boolean,
+    isRead: (at: number) => boolean,
+): Opened {
+    const opened = valueAt(line, at, opener, apostrophe, isRead);
     const from = opened.since ?? at;
     const { raw } = line;
     // No string begins with three backticks, so any more than one hold nothing, with a backslash before
@@ -933,7 +929,7 @@ function opens(line: Line, at: number, opener: Opener, apostrophe: boolean, glue
         return { ...opened, hidden: from };
     }
     const next = opener.stop === undefined ? undefined : afterStop(line, at, opener.stop);
-    return next === undefined ? opened : { ...opened, hidden: opened.hidden ?? next };
+    return { ...opened, hidden: opened.hidden ?? next };
 }
 
 /**
@@ -945,23 +941,9 @@ function afterStop(line: Line, at: number, stop: number): number | undefined {
     const { view, raw } = line;
     const next = run(raw, isSpace, run(view, isSpace, at) + stop);
     const end = run(raw, isGiven, next);
-    const isSigned = end > next && isKeySign(raw[end - 1]);
+    const isSigned = isKeySign(raw.subarray(next, end).at(-1));
     const isNoted = has(raw, '#', run(raw, isSpace, end));
     return isSigned || isNoted || isNameAt(line, next) ? next : undefined;
-}
-
-/** `ranges` in order, with those that meet as one. */
-function merged(ranges: readonly Range[]): Range[] {
-    const all: Range[] = [];
-    for (const [start, end] of ranges.toSorted(([one], [other]) => one - other)) {
-        const last = all.at(-1);
-        if (last && start <= last[1]) {
-            all[all.length - 1] = [last[0], Math.max(last[1], end)];
-        } else {
-            all.push([start, end]);
-        }
-    }
-    return all;
 }
 
 /** The `part` of `text` without the blanks around it, or nothing where it holds no more than those. */
