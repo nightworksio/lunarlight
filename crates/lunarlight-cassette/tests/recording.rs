@@ -102,6 +102,7 @@ mod tests {
             let failed = answered(replay.send(asking())).unwrap().unwrap_err();
             assert_eq!(failed.unconnected(), Some(why));
             assert_eq!(failed.reason(), "it was recorded as unanswered");
+            assert_eq!(replay.finish(), Ok(()));
         }
     }
 

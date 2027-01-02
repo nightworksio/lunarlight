@@ -48,23 +48,23 @@ fn a_stray_fails_a_replay_that_does_not_answer_strays() {
     assert_eq!(strayed.unmatched(), ["DELETE https://api.example/notes"]);
 }
 
-/// A replay of three exchanges of one request, and how many bodies it
-/// compared.
-fn counted() -> (Replay, Arc<AtomicUsize>) {
+/// A replay of three exchanges of one request, which counts into `compared`
+/// the bodies it compares.
+fn counted(compared: &Arc<AtomicUsize>) -> Replay {
     let one = |body: &str| testing::exchange(testing::asked(NOTES), testing::answered(200, body));
-    let compared = Arc::new(AtomicUsize::new(0));
-    let count = Arc::clone(&compared);
+    let count = Arc::clone(compared);
     let counting = Matching::default().body(move |_, _| {
         count.fetch_add(1, Ordering::Relaxed);
         true
     });
     let cassette = testing::cassette(vec![one("1"), one("2"), one("3")]);
-    (Replay::new(cassette).matching(counting), compared)
+    Replay::new(cassette).matching(counting)
 }
 
 #[test]
 fn an_exchange_that_answered_is_not_compared_again() {
-    let (replay, compared) = counted();
+    let compared = Arc::default();
+    let replay = counted(&compared);
     for body in ["1", "2", "3"] {
         let answer = asked(&replay, Method::Get).unwrap();
         assert_eq!(answer.body.as_deref(), Some(body.as_bytes()));
@@ -72,15 +72,19 @@ fn an_exchange_that_answered_is_not_compared_again() {
     assert_eq!(compared.load(Ordering::Relaxed), 3);
     asked(&replay, Method::Get).unwrap_err();
     assert_eq!(compared.load(Ordering::Relaxed), 3);
+    let strayed = replay.finish().unwrap_err();
+    assert_eq!(strayed.unmatched(), ["GET https://api.example/notes"]);
+    assert!(strayed.unused().is_empty());
 }
 
 #[test]
 fn the_last_exchange_that_matches_is_the_first_looked_at_once_all_answered() {
-    let (replay, compared) = counted();
-    let replay = replay.repeating();
+    let compared = Arc::default();
+    let replay = counted(&compared).repeating();
     for body in ["1", "2", "3", "3", "3"] {
         let answer = asked(&replay, Method::Get).unwrap();
         assert_eq!(answer.body.as_deref(), Some(body.as_bytes()));
     }
     assert_eq!(compared.load(Ordering::Relaxed), 5);
+    assert_eq!(replay.finish(), Ok(()));
 }
