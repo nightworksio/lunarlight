@@ -248,10 +248,10 @@ authenticator app, of the number of `TOTP_STEP`-second steps since
 The low four bits of the tag's last byte say where four of its bytes are
 read, the top bit of those is dropped, and the code is the number's
 remainder by ten to the power of the digits, with its leading zeros. A
-code is `TOTP_DIGITS` digits, or up to `TOTP_MOST_DIGITS` where the
+code is `TOTP_DIGITS` digits, or up to `MOST_TOTP_DIGITS` where the
 caller asks.
 
-The secret is `TOTP_FEWEST_SECRET_BYTES` to `TOTP_MOST_SECRET_BYTES`
+The secret is `TOTP_FEWEST_SECRET_BYTES` to `MOST_TOTP_SECRET_BYTES`
 bytes, read and written in base32 (RFC 4648): written in capitals with
 no padding, read in either case, with spaces anywhere and `=` only at
 the end, and with no bits set past its last byte, so a secret has one
@@ -269,7 +269,7 @@ either side, and answers the latest step it holds at. The caller keeps
 that step and hands it back as `after`: a code at or before it holds
 nothing, so each code is taken once.
 
-A step, worked out at or taken, is at most `TOTP_MOST_STEP`, 2^53 − 1,
+A step, worked out at or taken, is at most `MOST_TOTP_STEP`, 2^53 − 1,
 so every language holds it exactly; one past it is refused, never read
 as another. Like a one-time code, it carries no count: the caller counts
 the wrong tries and stops taking codes after a few.
