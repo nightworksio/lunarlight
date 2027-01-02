@@ -264,7 +264,7 @@ namespace Lunarlight\Gateway\Slack {
          * How long a session holds a connection at most unless its settings say otherwise, in
          * milliseconds: where Slack did not say how long it lasts, or said longer.
          */
-        public const int LONGEST_LIFETIME = 3600000;
+        public const int MOST_LIFETIME = 3600000;
 
         /**
          * A session of the app whose app-level token is `token`, under `settings`, its waits spread by
