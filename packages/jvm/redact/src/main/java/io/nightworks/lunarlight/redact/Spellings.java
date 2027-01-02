@@ -24,7 +24,6 @@ public final class Spellings {
      *     the one it most likely meant
      */
     public static String spelled(String value, String spelling) {
-        Given.here(value, "value");
         Given.here(spelling, "spelling");
         Secret held = Secret.of(value);
         return PackageEngine.ENGINE.run(
@@ -47,13 +46,11 @@ public final class Spellings {
      * and expiring when it does. A blank one has none.
      */
     public static List<Secret> of(Secret secret) {
-        Given.here(secret, "secret");
         return all(secret, false);
     }
 
     /** The same, each also in lower case and in upper case. */
     public static List<Secret> inEitherCase(Secret secret) {
-        Given.here(secret, "secret");
         return all(secret, true);
     }
 
