@@ -24,7 +24,7 @@ fn catalogs() -> Catalogs {
     ];
     let own = Catalog::read(files, Limits::new()).unwrap();
     let core = lunarlight_moth::CATALOGS.map(|files| Catalog::read(files, Limits::new()).unwrap());
-    let own = Catalogs::new().drafts().with(&own).unwrap();
+    let own = Catalogs::new().with(&own).unwrap();
     core.iter()
         .fold(own, |catalogs, core| catalogs.with(core).unwrap())
 }
