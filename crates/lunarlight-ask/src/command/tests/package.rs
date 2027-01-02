@@ -75,7 +75,7 @@ fn pages(size: usize, count: usize) -> ScriptedHttp {
             0 => format!("{base}?per_page={size}&sort=date"),
             _ => format!("{base}?seek={at}"),
         };
-        let next = format!("?seek={}", at + 1);
+        let next = format!("?seek={}", at.saturating_add(1));
         http.answering(
             Method::Get,
             url.as_str(),
