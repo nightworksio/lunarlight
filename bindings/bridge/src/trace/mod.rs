@@ -44,9 +44,9 @@
 //! [`Redactor`](crate::redact::Redactor) each is made with.
 //!
 //! A host that cannot be called back tells each the time, `now`, an
-//! [`Instant`](crate::Instant), wherever it reads its clock, and how long a
-//! span lasted as it ends it, which is finer than an instant; and hands the
-//! random bytes a span's ids are drawn from with each span it begins,
+//! [`Instant`], wherever it reads its clock, and how long a span lasted
+//! as it ends it, which is finer than an instant; and hands the random
+//! bytes a span's ids are drawn from with each span it begins,
 //! twenty-four of them, of which a span with a parent draws eight. A span
 //! begun with too few is not begun, and counted as `undrawn`.
 //!
@@ -98,6 +98,7 @@ use serde_json::{Value as Json, json};
 
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::object::Object;
 
 pub use export::{Endpoint, Export};
@@ -472,11 +473,18 @@ impl Settles for lunarlight_trace::Logger {
 /// a time.
 trait Queued {
     fn taken(&self) -> Option<lunarlight_trace::Export>;
+
+    /// Whether what is held is due to be sent, by the clock it reads.
+    fn is_due(&self) -> bool;
 }
 
 impl Queued for lunarlight_trace::Tracer {
     fn taken(&self) -> Option<lunarlight_trace::Export> {
         self.take()
+    }
+
+    fn is_due(&self) -> bool {
+        self.due()
     }
 }
 
@@ -484,12 +492,22 @@ impl Queued for lunarlight_trace::Logger {
     fn taken(&self) -> Option<lunarlight_trace::Export> {
         self.take()
     }
+
+    fn is_due(&self) -> bool {
+        self.due()
+    }
 }
 
 /// The oldest records `queue` holds, a batch of them, written as the
 /// request that sends them to the host `sent_to`; none where none is held.
 fn take(queue: &impl Queued, sent_to: &str) -> Option<Export> {
     queue.taken().map(|export| Export::of(export, sent_to))
+}
+
+/// Whether what `queue` holds is due to be sent at `now`, which `host` tells
+/// the clock it reads.
+fn due(queue: &impl Queued, host: &Host, now: Instant) -> bool {
+    host.at(now.timestamp(), || queue.is_due())
 }
 
 /// Counts what the collector answered of the `records` records an export

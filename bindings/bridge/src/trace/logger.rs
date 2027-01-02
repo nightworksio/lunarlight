@@ -112,7 +112,7 @@ impl Logger {
     /// Whether what is held is due to be sent at `now`.
     #[must_use]
     pub fn due(&self, now: Instant) -> bool {
-        self.host.at(now.timestamp(), || self.engine.due())
+        super::due(&self.engine, &self.host, now)
     }
 
     /// The oldest records held, a batch of them, written as the request

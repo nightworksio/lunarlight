@@ -127,7 +127,7 @@ impl Tracer {
     /// Whether what is held is due to be sent at `now`.
     #[must_use]
     pub fn due(&self, now: Instant) -> bool {
-        self.host.at(now.timestamp(), || self.engine.due())
+        super::due(&self.engine, &self.host, now)
     }
 
     /// The oldest spans held, a batch of them, written as the request that

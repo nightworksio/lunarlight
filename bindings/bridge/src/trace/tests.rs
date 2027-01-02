@@ -2,7 +2,6 @@ use std::fmt;
 use std::time::Duration;
 
 use super::*;
-use crate::instant::Instant;
 use crate::redact::Redactor;
 use crate::secret::Secret;
 
