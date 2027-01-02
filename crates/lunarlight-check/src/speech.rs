@@ -155,7 +155,7 @@ mod tests {
         }
         // What a report says around its findings is in the catalogs too.
         let what = Said::new("doctor.field.what");
-        assert!(dutch.say(&what).is_some());
+        assert_eq!(dutch.say(&what).as_deref(), Some("wat"));
         assert_eq!(dutch.say(&Said::new("acme.unknown")), None);
     }
 
