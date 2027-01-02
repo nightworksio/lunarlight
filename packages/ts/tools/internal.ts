@@ -22,6 +22,8 @@ import { join, relative, sep } from 'node:path';
 
 import ts from 'typescript';
 
+import { byUnits } from '../shared/src/index.ts';
+
 /** The packages' directory, which every path is read from. */
 export const here: string = join(import.meta.dirname, '..');
 
@@ -177,7 +179,7 @@ export function reached(files: readonly ts.SourceFile[], checker: ts.TypeChecker
                     .flatMap((clause) => clause.types);
                 for (const base of bases) {
                     const made = resolved(base.expression)
-                        .filter(ts.isClassDeclaration)
+                        .filter((declaration) => ts.isClassDeclaration(declaration))
                         .flatMap((declaration) =>
                             declaration.members.filter(ts.isConstructorDeclaration),
                         );
@@ -216,5 +218,5 @@ export function reached(files: readonly ts.SourceFile[], checker: ts.TypeChecker
         };
         visit(file);
     }
-    return found.sort();
+    return found.sort(byUnits);
 }

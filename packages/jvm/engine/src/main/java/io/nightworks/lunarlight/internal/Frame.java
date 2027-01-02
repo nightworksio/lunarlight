@@ -4,7 +4,6 @@ import io.nightworks.lunarlight.LunarlightException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -395,14 +394,11 @@ public final class Frame {
             byte[] detail = copied(at + FAILURE_DETAIL);
             byte[] written = copied(at + FAILURE_SAID);
             engine.release("lunarlight_failure_free", unsigned(at));
-            Map<String, Object> told =
-                    detail == null || detail.length == 0
-                            ? Collections.emptyMap()
-                            : present(Json.object(Json.read(utf8(detail))));
+            // The detail is an object in every failure, and what was said is none in one that is
+            // said in words alone.
+            Map<String, Object> told = present(Json.object(Json.read(utf8(detail))));
             @Nullable Map<String, @Nullable Object> said =
-                    written == null || written.length == 0
-                            ? null
-                            : Json.object(Json.read(utf8(written)));
+                    written == null ? null : Json.object(Json.read(utf8(written)));
             return new LunarlightException(utf8(kind), utf8(message), told, said);
         }
 
