@@ -101,28 +101,33 @@ class Shards(unittest.TestCase):
 
     def test_a_change_of_more_ranges_than_an_argument_holds_is_planned_and_taken(self):
         # Linux hands a program no argument of 131,072 bytes, whatever the
-        # machine this runs on takes, so none is seen that is as long.
+        # machine this runs on takes, so each program here refuses one as
+        # long. The change is on a file of each shard, as a large one is.
         root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-        source = "packages/ts/http/src/link.ts"
-        diff = f"+++ b/{source}\n" + "".join(f"@@ -{at} +{at} @@\n+a\n" for at in range(1, 20_001, 2))
-        wanted = ranges(diff)
-        self.assertGreater(len(wanted), 131_072)
-        (root / "diff").write_text(diff)
-        for name, text in {"git": 'cat "$TOP/diff"',
-                           "python3": 'for each in "$@"; do [ "${#each}" -lt 131072 ] || exit 126; done\n'
-                                      f'exec {sys.executable} "$@"',
-                           "pnpm": 'printf "%s" "$*" > "$TOP/stryker"'}.items():
+        shards = [str(shard) for shard in range(4)]
+        own = [subprocess.run([sys.executable, str(SCRIPT.with_name("ts-shards.py")), "files", shard, "4"],
+                              capture_output=True, text=True, check=True).stdout.split(",")[0] for shard in shards]
+        diffs = [f"+++ b/packages/ts/{name}\n" + "".join(f"@@ -{at} +{at} @@\n+a\n" for at in range(1, 6_001, 2))
+                 for name in own]
+        wanted = [ranges(diff).strip() for diff in diffs]
+        self.assertGreater(len(",".join(wanted)), 131_072)
+        (root / "diff").write_text("".join(diffs))
+        refuses = 'for each in "$@"; do [ "${#each}" -lt 131072 ] || exit 126; done\n'
+        for name, text in {"git": 'cat "$TOP/diff"', "python3": f'{refuses}exec {sys.executable} "$@"',
+                           "pnpm": f'{refuses}printf "%s" "$*" > "$TOP/stryker"'}.items():
             (root / name).write_text(f"#!/usr/bin/env bash\n{text}\n")
             (root / name).chmod(0o755)
-        env = {"TOP": str(root), "PATH": f"{root}:{os.environ['PATH']}", "SHARDS": "1",
+        env = {"TOP": str(root), "PATH": f"{root}:{os.environ['PATH']}", "SHARDS": "4",
                "REPORT": str(root / "report.json")}
         run = sharded("--plan", "base", **env)
-        self.assertEqual((run.returncode, run.stdout), (0, "[0]\n"), run.stderr)
+        self.assertEqual((run.returncode, run.stdout), (0, "[0,1,2,3]\n"), run.stderr)
         run = sharded("--plan", "base", **{**env, "SHARDS": "0"})
         self.assertEqual(run.returncode, 2)
-        run = sharded("base", **env)
-        self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual((root / "stryker").read_text(), f"exec stryker run --mutate {wanted}")
+        for shard in shards:
+            with self.subTest(shard=shard):
+                run = sharded("base", **env, SHARD=shard)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual((root / "stryker").read_text(), f"exec stryker run --mutate {wanted[int(shard)]}")
 
     def test_a_shard_that_is_none_of_the_count_fails(self):
         for env in [{"SHARD": "3", "SHARDS": "3"}, {"SHARD": "0", "SHARDS": "0"}, {"SHARD": "x", "SHARDS": "3"}]:
