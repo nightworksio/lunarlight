@@ -46,11 +46,6 @@ func (p place) among(handed []string) (string, error) {
 	return native.At(handed, p.Secret)
 }
 
-// at is the instant of seconds since the Unix epoch, in UTC.
-func at(seconds int64) time.Time {
-	return time.Unix(seconds, 0).UTC()
-}
-
 // made is the JSON the engine's function name answers request with, read
 // into v, and the secret it names at where among those it hands over: the
 // call is handed random bytes, and lent secrets, which request names.
@@ -135,20 +130,20 @@ func optional(request map[string]any, named map[string]*string) {
 func MintToken(ctx context.Context, signing Key, asked Mint, now time.Time, random []byte) (Minted, error) {
 	var secrets []secret.Secret
 	request := map[string]any{
-		"signing": signing.lent(&secrets), "purpose": asked.Purpose, "lasts": asked.Lasts, "now": now.UnixMilli(),
+		"signing": signing.lent(&secrets), "purpose": asked.Purpose, "lasts": asked.Lasts, "now": native.InstantAt(now),
 	}
 	optional(request, map[string]*string{"subject": asked.Subject, "issuer": asked.Issuer, "audience": asked.Audience})
 	var read struct {
-		Token   place  `json:"token"`
-		Hash    string `json:"hash"`
-		Issued  int64  `json:"issued"`
-		Expires int64  `json:"expires"`
+		Token   place          `json:"token"`
+		Hash    string         `json:"hash"`
+		Issued  native.Instant `json:"issued"`
+		Expires native.Instant `json:"expires"`
 	}
 	token, err := made(ctx, "lunarlight_token_mint", request, random, secrets, &read, func() place { return read.Token })
 	if err != nil {
 		return Minted{}, err
 	}
-	return Minted{Token: token, Hash: read.Hash, Issued: at(read.Issued), Expires: at(read.Expires)}, nil
+	return Minted{Token: token, Hash: read.Hash, Issued: read.Issued.Time(), Expires: read.Expires.Time()}, nil
 }
 
 // Expect is what a token read is held to: its purpose, the seconds of
@@ -179,17 +174,16 @@ type Claims struct {
 	Until   time.Time
 }
 
-// claimsRead is the claims as the engine writes them, each instant in
-// seconds since the Unix epoch.
+// claimsRead is the claims as the engine writes them.
 type claimsRead struct {
-	KeyID   string  `json:"key_id"`
-	Purpose string  `json:"purpose"`
-	Issued  int64   `json:"issued"`
-	Expires int64   `json:"expires"`
-	Subject *string `json:"subject"`
-	Issuer  *string `json:"issuer"`
-	Hash    string  `json:"hash"`
-	Until   int64   `json:"until"`
+	KeyID   string         `json:"key_id"`
+	Purpose string         `json:"purpose"`
+	Issued  native.Instant `json:"issued"`
+	Expires native.Instant `json:"expires"`
+	Subject *string        `json:"subject"`
+	Issuer  *string        `json:"issuer"`
+	Hash    string         `json:"hash"`
+	Until   native.Instant `json:"until"`
 }
 
 // Read is the claims of token, held to keys and expect at now.
@@ -199,7 +193,7 @@ func Read(ctx context.Context, token secret.Secret, keys []Key, expect Expect, n
 	for _, key := range keys {
 		ring = append(ring, key.lent(&secrets))
 	}
-	request := map[string]any{"keys": ring, "purpose": expect.Purpose, "now": now.UnixMilli()}
+	request := map[string]any{"keys": ring, "purpose": expect.Purpose, "now": native.InstantAt(now)}
 	request["token"] = place{Secret: lend.Place(token, &secrets)}
 	if expect.Leeway != nil {
 		request["leeway"] = *expect.Leeway
@@ -213,8 +207,8 @@ func Read(ctx context.Context, token secret.Secret, keys []Key, expect Expect, n
 		return Claims{}, err
 	}
 	return Claims{
-		KeyID: read.KeyID, Purpose: read.Purpose, Issued: at(read.Issued), Expires: at(read.Expires),
-		Subject: read.Subject, Issuer: read.Issuer, Hash: read.Hash, Until: at(read.Until),
+		KeyID: read.KeyID, Purpose: read.Purpose, Issued: read.Issued.Time(), Expires: read.Expires.Time(),
+		Subject: read.Subject, Issuer: read.Issuer, Hash: read.Hash, Until: read.Until.Time(),
 	}, nil
 }
 

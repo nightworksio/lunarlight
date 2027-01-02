@@ -4,7 +4,7 @@
 //
 // [MintToken] signs a token for one purpose under a [Key], and [Read] holds one
 // to the keys of a ring, its purpose, its issuer and its audience at the
-// instant it is handed. [Random] draws a token of random bytes alone, kept
+// instant it is handed, read to the millisecond, cut down. [Random] draws a token of random bytes alone, kept
 // by its [HashOf]. [Codes] mints a one-time code for a purpose and a
 // subject and keeps it by an HMAC, and [Totp] works out and checks the
 // codes an authenticator app shows.

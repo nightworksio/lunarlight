@@ -155,7 +155,7 @@ func (t Totp) Code(ctx context.Context, step int64) (secret.Secret, error) {
 func (t Totp) Check(ctx context.Context, now time.Time, presented string, after *int64) (int64, bool, error) {
 	var secrets []secret.Secret
 	request := t.request(&secrets)
-	request["now"] = now.UnixMilli()
+	request["now"] = native.InstantAt(now)
 	request["presented"] = place{Secret: lend.Place(secret.New(presented), &secrets)}
 	if after != nil {
 		request["after"] = *after
