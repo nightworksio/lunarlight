@@ -20,7 +20,7 @@ use crate::asked::{Asked, Limits, Reach, unusable};
 use crate::error::{unanswered, unconnected, unmade};
 
 /// The most of a body that is read at once.
-const PART: usize = 1 << 16;
+const MOST_PART: usize = 1 << 16;
 
 /// [`Http`] and [`StreamedHttp`] over the dynamic backends of the Compute
 /// service this runs in.
@@ -235,7 +235,7 @@ struct Arriving {
 impl Arriving {
     /// The next part of the body.
     fn part(&mut self) -> Result<Option<Vec<u8>>, Failed> {
-        let mut part = vec![0; PART];
+        let mut part = vec![0; MOST_PART];
         let since = Instant::now();
         match self.body.read(&mut part) {
             Ok(0) => Ok(None),
