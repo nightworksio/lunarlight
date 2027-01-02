@@ -4,7 +4,7 @@
 use std::error::Error;
 
 use lunarlight_egress::Policy;
-use lunarlight_moth_lambda::{Ended, Lambda, serve};
+use lunarlight_moth_lambda::{Lambda, ServeError, serve};
 
 use crate::app;
 
@@ -18,7 +18,7 @@ const TABLE: &str = "{{name}}";
 ///
 /// It answers why it ended, which is always a failure.
 #[must_use]
-pub fn served(vars: impl Fn(&str) -> Option<String>) -> Ended {
+pub fn served(vars: impl Fn(&str) -> Option<String>) -> ServeError {
     serve(vars, Policy::STANDARD, |host| async move {
         let notes = host.one_region_or_mrsc(TABLE)?;
         Ok::<_, Box<dyn Error>>(Lambda::new(app(notes)?)?)
