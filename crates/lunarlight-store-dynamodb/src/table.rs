@@ -32,7 +32,7 @@ const SERVICE: &str = "dynamodb";
 const SERVICE_ID: &str = "DynamoDB";
 
 /// The most actions DynamoDB takes in one `TransactWriteItems`.
-const TRANSACTED: usize = 100;
+const MOST_ACTIONS: usize = 100;
 
 /// The most bytes an item holds, its attributes' names and values together:
 /// DynamoDB's 400 KB.
@@ -42,7 +42,7 @@ const MOST_ITEM: usize = 400 * 1024;
 /// attributes, its key, which is written in up to two bytes for each of
 /// its own and one more, and its versionstamp, a nonce's included, with
 /// room to spare.
-const KEY_AND_STAMP: usize = 2048;
+const MOST_KEY_AND_STAMP: usize = 2048;
 
 /// The longest nonce a store is given, so its versionstamps fit beside the
 /// longest key in the 2 KB of an item that hold both.
@@ -431,7 +431,7 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
 
     /// What an item holds less its key, its versionstamp and their names.
     fn most_value(&self) -> usize {
-        MOST_ITEM - KEY_AND_STAMP
+        MOST_ITEM - MOST_KEY_AND_STAMP
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
@@ -447,7 +447,7 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
     /// [`in_one_region`](DynamoDb::in_one_region), and none for one that may
     /// be over a table of several regions.
     fn together(&self) -> usize {
-        if self.transacts { TRANSACTED } else { 0 }
+        if self.transacts { MOST_ACTIONS } else { 0 }
     }
 
     /// One `TransactWriteItems`, of a put or a delete for each write, each
