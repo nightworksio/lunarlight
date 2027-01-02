@@ -92,10 +92,15 @@ def jwks(given: Any) -> Any:
     return given if isinstance(given, dict) else json.dumps(given)
 
 
-def now(given: dict[str, Any]) -> datetime:
-    """The vector's ``now``, which RFC 3339 writes in either case of its
+def moment(written: str) -> datetime:
+    """The instant ``written`` is, which RFC 3339 writes in either case of its
     letters."""
-    return datetime.fromisoformat(given["now"].upper())
+    return datetime.fromisoformat(written.upper())
+
+
+def now(given: dict[str, Any]) -> datetime:
+    """The vector's ``now``."""
+    return moment(given["now"])
 
 
 def once(given: dict[str, Any], verified: Verified) -> Verified:
@@ -180,7 +185,7 @@ def signing(given: dict[str, Any]) -> list[tuple[str, str]]:
     return sign(
         body=data,
         key=key(given["key"]),
-        at=given["at"],
+        at=moment(given["at"]),
         vendor=given.get("vendor"),
         scheme=scheme(given["scheme"]) if "scheme" in given else None,
         id=given.get("id"),
