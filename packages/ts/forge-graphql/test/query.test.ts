@@ -6,7 +6,7 @@ import { JsonObject } from '@nightworksio/lunarlight-json';
 import { kindOf, refused } from '../../forge/test/thrown.ts';
 import {
     type Answered,
-    GRAPHQL_MOST_FIRST,
+    MOST_GRAPHQL_FIRST,
     connection,
     graphql,
     graphqlFirst,
@@ -123,7 +123,7 @@ describe("a caller's GraphQL query", () => {
         ]) {
             expect(kindOf(() => asked(`{"data": {"rateLimit": ${node}}}`))).toBe('malformed');
         }
-        expect([0, 1, 50, 100, 101].map(graphqlFirst)).toEqual([1, 1, 50, 100, GRAPHQL_MOST_FIRST]);
+        expect([0, 1, 50, 100, 101].map(graphqlFirst)).toEqual([1, 1, 50, 100, MOST_GRAPHQL_FIRST]);
         expect(() => graphqlFirst(-1)).toThrow(
             new RangeError('a number of items is a whole number of none or more'),
         );
