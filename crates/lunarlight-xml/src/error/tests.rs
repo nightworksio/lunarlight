@@ -46,27 +46,27 @@ fn each_kind_has_a_name_and_a_message() {
             "there is text outside the root element",
         ),
         (
-            Kind::TooDeep { limit: 128 },
+            Kind::TooDeep { most: 128 },
             "too_deep",
             "elements are nested deeper than 128",
         ),
         (
-            Kind::TooLong { limit: 4 },
+            Kind::TooLong { most: 4 },
             "too_long",
             "an element holds more than 4 bytes of text",
         ),
         (
-            Kind::TooLong { limit: 1 },
+            Kind::TooLong { most: 1 },
             "too_long",
             "an element holds more than 1 byte of text",
         ),
         (
-            Kind::TooMany { limit: 4 },
+            Kind::TooMany { most: 4 },
             "too_many",
             "a document holds more than 4 nodes",
         ),
         (
-            Kind::TooMany { limit: 1 },
+            Kind::TooMany { most: 1 },
             "too_many",
             "a document holds more than 1 node",
         ),

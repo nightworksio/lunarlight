@@ -73,7 +73,7 @@ const fn kind(kind: lunarlight_xml::Kind) -> Kind {
     match kind {
         lunarlight_xml::Kind::Doctype => Kind::Xml(Reason::Doctype),
         lunarlight_xml::Kind::Entity => Kind::Xml(Reason::Entity),
-        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { most: limit },
+        lunarlight_xml::Kind::TooDeep { most: limit } => Kind::TooDeep { most: limit },
         lunarlight_xml::Kind::NoRoot => Kind::Xml(Reason::NoRoot),
         _ => Kind::Xml(Reason::Malformed),
     }

@@ -198,7 +198,7 @@ impl<'t> Html<'t> {
         if let Some(open) = self.open.last_mut() {
             open.held = open.held.saturating_add(bytes);
             if open.held > limit {
-                return Err(Error::new(Kind::TooLong { limit }, self.text, at));
+                return Err(Error::new(Kind::TooLong { most: limit }, self.text, at));
             }
         }
         Ok(())
@@ -220,7 +220,7 @@ impl<'t> Html<'t> {
         let beside = self.open.len() >= self.options.depth;
         if beside && !self.options.flat {
             let limit = self.options.depth;
-            return Err(Error::new(Kind::TooDeep { limit }, self.text, at));
+            return Err(Error::new(Kind::TooDeep { most: limit }, self.text, at));
         }
         let end = tag.outer.end;
         let point = space == Space::Math

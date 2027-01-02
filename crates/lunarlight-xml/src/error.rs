@@ -44,17 +44,17 @@ pub enum Kind {
     /// Elements are nested deeper than the caller allows.
     TooDeep {
         /// The deepest the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// An element holds more text directly than the caller allows.
     TooLong {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// A document holds more nodes than the caller allows.
     TooMany {
         /// The most nodes the caller allows.
-        limit: usize,
+        most: usize,
     },
 }
 
@@ -97,9 +97,9 @@ impl Kind {
             Self::NoRoot => messages::kind_no_root(),
             Self::SecondRoot => messages::kind_second_root(),
             Self::OutsideRoot => messages::kind_outside_root(),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
-            Self::TooLong { limit } => messages::kind_too_long(limit),
-            Self::TooMany { limit } => messages::kind_too_many(limit),
+            Self::TooDeep { most } => messages::kind_too_deep(most),
+            Self::TooLong { most } => messages::kind_too_long(most),
+            Self::TooMany { most } => messages::kind_too_many(most),
         }
     }
 }

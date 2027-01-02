@@ -159,7 +159,7 @@ impl<'t> Xml<'t> {
         }
         if !self.unbounded && self.held.len() >= self.options.depth {
             let limit = self.options.depth;
-            let refused = self.wrong(Kind::TooDeep { limit }, outer.start);
+            let refused = self.wrong(Kind::TooDeep { most: limit }, outer.start);
             self.deep = Some((outer, self_closing));
             return Err(refused);
         }
@@ -180,7 +180,7 @@ impl<'t> Xml<'t> {
         if let Some(held) = self.held.last_mut() {
             *held = held.saturating_add(bytes);
             if *held > limit {
-                return Err(self.wrong(Kind::TooLong { limit }, at));
+                return Err(self.wrong(Kind::TooLong { most: limit }, at));
             }
         }
         Ok(())

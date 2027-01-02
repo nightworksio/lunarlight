@@ -34,7 +34,7 @@ pub(crate) fn refused(error: lunarlight_xml::Error) -> Error {
     match error.reason() {
         Kind::Doctype => Error::Dtd { line },
         Kind::Entity => Error::Entity { line },
-        Kind::TooDeep { limit } => Error::TooDeep { most: limit },
+        Kind::TooDeep { most: limit } => Error::TooDeep { most: limit },
         Kind::NoRoot => Error::NotThisFormat,
         // Every other way XML is broken, whatever the reader names it, is a
         // document that is not well-formed.

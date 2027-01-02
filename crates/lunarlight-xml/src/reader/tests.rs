@@ -466,23 +466,20 @@ fn elements_nest_no_deeper_than_the_options_allow() {
         Ok(2)
     );
     let error = tree_within("<a><b><c/></b></a>", options).unwrap_err();
-    assert_eq!(
-        (error.reason(), error.at()),
-        (Kind::TooDeep { limit: 2 }, 6)
-    );
+    assert_eq!((error.reason(), error.at()), (Kind::TooDeep { most: 2 }, 6));
     let nested = |depth: usize| format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth));
     assert!(tree_within(&nested(128), Options::new(128)).is_ok());
     assert_eq!(
         refused(&nested(129), Options::new(128)).0,
-        Kind::TooDeep { limit: 128 }
+        Kind::TooDeep { most: 128 }
     );
     assert_eq!(
         refused(&nested(1_000_000), Options::new(128)).0,
-        Kind::TooDeep { limit: 128 }
+        Kind::TooDeep { most: 128 }
     );
     assert_eq!(
         refused("<a/>", Options::new(0)).0,
-        Kind::TooDeep { limit: 0 }
+        Kind::TooDeep { most: 0 }
     );
 }
 
@@ -506,7 +503,7 @@ fn the_text_of_one_element_is_no_longer_than_the_options_allow() {
     let error = tree_within("<a>\nabc&amp;c</a>", options).unwrap_err();
     assert_eq!(
         (error.reason(), error.line(), error.at()),
-        (Kind::TooLong { limit: 4 }, 1, 3)
+        (Kind::TooLong { most: 4 }, 1, 3)
     );
     // What it holds is counted, not what the elements in it hold.
     assert_eq!(
@@ -516,7 +513,7 @@ fn the_text_of_one_element_is_no_longer_than_the_options_allow() {
     let error = tree_within("<a>ab<b>cd</b>e<![CDATA[fg]]></a>", options).unwrap_err();
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooLong { limit: 4 }, 15)
+        (Kind::TooLong { most: 4 }, 15)
     );
     // Space outside the root belongs to no element.
     assert!(tree_within("\n\n\n\n\n<a/>", options).is_ok());
@@ -530,18 +527,18 @@ fn a_document_holds_no_more_nodes_than_the_options_allow() {
     assert!(events_within(text, Options::new(8).nodes(7)).is_ok());
     assert_eq!(
         refused(text, Options::new(8).nodes(6)),
-        (Kind::TooMany { limit: 6 }, 50, 1)
+        (Kind::TooMany { most: 6 }, 50, 1)
     );
     assert_eq!(
         refused(text, Options::new(8).nodes(0)),
-        (Kind::TooMany { limit: 0 }, 0, 1)
+        (Kind::TooMany { most: 0 }, 0, 1)
     );
     // A document type is one too.
     let named = Options::new(8).doctype(Doctype::Named);
     assert!(events_within("<!DOCTYPE a><a/>", named.nodes(2)).is_ok());
     assert_eq!(
         refused("<!DOCTYPE a><a/>", named.nodes(1)),
-        (Kind::TooMany { limit: 1 }, 12, 1)
+        (Kind::TooMany { most: 1 }, 12, 1)
     );
     // Reading on after it gives the same error.
     let mut reader = Reader::new("<a/>", Options::new(8).nodes(0));
@@ -551,7 +548,7 @@ fn a_document_holds_no_more_nodes_than_the_options_allow() {
     let error = tree_within("<a><b/>\n<c/></a>", Options::new(8).nodes(3)).unwrap_err();
     assert_eq!(
         (error.reason(), error.at(), error.line()),
-        (Kind::TooMany { limit: 3 }, 8, 2)
+        (Kind::TooMany { most: 3 }, 8, 2)
     );
 }
 
@@ -563,7 +560,7 @@ fn an_html_document_holds_no_more_nodes_than_the_options_allow() {
     assert!(events_within("<p>a<p>b", options.nodes(4)).is_ok());
     assert_eq!(
         refused("<p>a<p>b", options.nodes(3)),
-        (Kind::TooMany { limit: 3 }, 7, 1)
+        (Kind::TooMany { most: 3 }, 7, 1)
     );
 }
 
@@ -728,7 +725,7 @@ fn stopped(text: &str) -> Reader<'_> {
             break error;
         }
     };
-    assert_eq!(refused.reason(), Kind::TooDeep { limit: 2 });
+    assert_eq!(refused.reason(), Kind::TooDeep { most: 2 });
     reader
 }
 
@@ -763,7 +760,7 @@ fn what_nests_too_deep_is_passed_over_and_the_rest_is_read() {
     assert!(matches!(again.read(), Ok(Event::Start(_))));
     assert_eq!(
         again.read().unwrap_err().reason(),
-        Kind::TooDeep { limit: 2 }
+        Kind::TooDeep { most: 2 }
     );
 }
 
@@ -798,7 +795,7 @@ fn what_is_passed_over_is_held_to_everything_but_its_depth() {
     while counted.read().is_ok() {}
     assert_eq!(
         counted.pass_over(1).unwrap_err().reason(),
-        Kind::TooMany { limit: 3 }
+        Kind::TooMany { most: 3 }
     );
 }
 
@@ -809,7 +806,7 @@ fn html_refused_for_its_depth_is_not_read_on() {
     while reader.read().is_ok() {}
     assert_eq!(
         reader.pass_over(1).unwrap_err().reason(),
-        Kind::TooDeep { limit: 2 }
+        Kind::TooDeep { most: 2 }
     );
     let mut open = Reader::new("<div><p>x</p>y</div>", Options::new(8).html());
     open.read().unwrap();
