@@ -108,7 +108,7 @@ class TablesTest {
     @Test
     void theBoundsOfTheOthersAreTheirCrates() throws IOException {
         assertEquals(tables("secret").get("REDACTED"), Secret.REDACTED);
-        assertEquals(tables("redact").get("LONGEST"), (long) Redactor.LONGEST_LINE);
+        assertEquals(tables("redact").get("LONGEST_LINE"), (long) Redactor.LONGEST_LINE);
         assertEquals(tables("schedule").get("MOST_MINUTES"), (long) Interval.MOST_MINUTES);
         assertEquals(tables("webhook").get("MOST_SIGNATURES"), (long) Delivery.MOST_SIGNATURES);
         assertEquals(tables("doctor").get("STEP_SUMMARY"), (long) Report.STEP_SUMMARY);
