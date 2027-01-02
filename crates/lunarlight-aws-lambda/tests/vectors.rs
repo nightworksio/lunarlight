@@ -52,7 +52,7 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_aws_lambda::{
-        Context, Failure, Function, Given, Invocation, Next, RequestId, Runtime, Served, Stopped,
+        Context, Failure, Function, Given, Invocation, Next, RequestId, RunError, Runtime, Served,
     };
     use lunarlight_encoding::decode_base64;
     use lunarlight_http::{Headers, HttpError, Request, Response, UnansweredKind};
@@ -158,9 +158,9 @@ mod runner {
         })
     }
 
-    fn stopped(stopped: &Stopped) -> Json {
+    fn stopped(stopped: &RunError) -> Json {
         match stopped {
-            Stopped::Refused(status) => json!({ "error": stopped.kind(), "status": status }),
+            RunError::Refused(status) => json!({ "error": stopped.kind(), "status": status }),
             _ => json!({ "error": stopped.kind() }),
         }
     }

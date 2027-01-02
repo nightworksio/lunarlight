@@ -82,7 +82,7 @@ impl std::error::Error for RuntimeError {}
 /// one for the next invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Stopped {
+pub enum RunError {
     /// The runtime API could not be reached, as the client says.
     Unreachable(HttpError),
     /// The runtime API answered with this status where it hands out an
@@ -95,7 +95,7 @@ pub enum Stopped {
     Unidentified,
 }
 
-impl Stopped {
+impl RunError {
     /// The kind of the reason, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as.
     #[must_use]
@@ -108,7 +108,7 @@ impl Stopped {
     }
 }
 
-impl Stopped {
+impl RunError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Unreachable(error) => messages::stopped_unreachable(error),
@@ -118,9 +118,9 @@ impl Stopped {
     }
 }
 
-lunarlight_said::says!(Stopped);
+lunarlight_said::says!(RunError);
 
-impl std::error::Error for Stopped {}
+impl std::error::Error for RunError {}
 
 #[cfg(test)]
 mod tests;

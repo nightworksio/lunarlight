@@ -79,7 +79,7 @@ impl Explain for Unset {
 mod tests {
     use std::io;
 
-    use lunarlight_aws_lambda::{Failure, RuntimeError, Stopped};
+    use lunarlight_aws_lambda::{Failure, RunError, RuntimeError};
     use lunarlight_clock::SystemClock;
     use lunarlight_egress_reqwest::BuildError;
     use lunarlight_testkit::ScriptedHttp;
@@ -157,8 +157,8 @@ mod tests {
             BuildError::Unchecked.explain(HOST)
         );
         assert_eq!(
-            Ended::Stopped(Stopped::Unidentified).explain(HOST),
-            Stopped::Unidentified.explain(HOST)
+            Ended::Stopped(RunError::Unidentified).explain(HOST),
+            RunError::Unidentified.explain(HOST)
         );
     }
 }
