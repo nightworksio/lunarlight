@@ -3600,6 +3600,7 @@ version = "0.0.0"
 dependencies = [
  "http",
  "js-sys",
+ "lunarlight-apart",
  "lunarlight-clock",
  "lunarlight-egress",
  "lunarlight-egress-fetch",
