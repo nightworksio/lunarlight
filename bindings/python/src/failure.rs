@@ -13,7 +13,7 @@ pyo3::create_exception!(
 );
 
 /// What a call of the extension comes to: its answer, or what Python is
-/// raised. It is named `Result`, as PyO3's own alias is not, since
+/// raised. It is named `Result`, as `PyO3`'s own alias is not, since
 /// cargo-mutants knows a result by that name alone: behind another it makes
 /// replacements that never compile, and none that answer something else.
 pub(crate) type Result<T, E = pyo3::PyErr> = std::result::Result<T, E>;
