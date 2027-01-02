@@ -121,34 +121,6 @@ pub(crate) fn screened(presented: &serde_json::Value) -> Result<String, Failure>
     crate::openid::screen(&request, &secrets.iter().collect::<Vec<_>>())
 }
 
-#[cfg(all(
-    test,
-    any(
-        feature = "cassette",
-        feature = "egress",
-        feature = "messageformat",
-        feature = "webhook"
-    )
-))]
-mod tests {
-    use super::*;
-
-    #[test]
-    #[should_panic(expected = "it asked nothing")]
-    fn a_step_that_is_done_has_asked_nothing() {
-        asked(Step::<()>::Done(Ok(())));
-    }
-
-    #[cfg(feature = "messageformat")]
-    #[test]
-    #[should_panic(expected = "it asked q")]
-    fn a_step_that_asks_is_not_done() {
-        use crate::task::{Answers, Ran, replayed};
-
-        let _ = done(replayed(|_: &Answers| Ran::<()>::Asks("q".to_owned())));
-    }
-}
-
 /// Holds an operation handed an instant by `handed` to taking one alone, from
 /// the first there is to the last: a bare count in either unit, a text, a
 /// count with a fraction, a second member and a count past either end are each
@@ -194,4 +166,32 @@ pub(crate) fn instants_alone<T>(handed: impl Fn(&serde_json::Value) -> Result<T,
 pub(crate) fn instant(text: &str) -> serde_json::Value {
     let at: jiff::Timestamp = text.parse().unwrap();
     serde_json::json!({ "milliseconds": at.as_millisecond() })
+}
+
+#[cfg(all(
+    test,
+    any(
+        feature = "cassette",
+        feature = "egress",
+        feature = "messageformat",
+        feature = "webhook"
+    )
+))]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "it asked nothing")]
+    fn a_step_that_is_done_has_asked_nothing() {
+        asked(Step::<()>::Done(Ok(())));
+    }
+
+    #[cfg(feature = "messageformat")]
+    #[test]
+    #[should_panic(expected = "it asked q")]
+    fn a_step_that_asks_is_not_done() {
+        use crate::task::{Answers, Ran, replayed};
+
+        let _ = done(replayed(|_: &Answers| Ran::<()>::Asks("q".to_owned())));
+    }
 }
