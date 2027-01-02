@@ -11,7 +11,7 @@ mod conformance {
     use std::time::Duration;
 
     use lunarlight_egress::{Egress, Policy};
-    use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, SystemResolver, client};
+    use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, System, client};
     use lunarlight_testkit::conformance::{HeaderBytes, HttpPeer, http_conformance};
     use tokio::io::{
         AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, BufReader, copy, sink,
@@ -185,7 +185,7 @@ mod conformance {
     struct Native(String);
 
     impl HttpPeer for Native {
-        type Client = Egress<ReqwestHttp, SystemResolver>;
+        type Client = Egress<ReqwestHttp, System>;
         type Unmade = BuildError;
 
         fn client(&self, policy: Policy) -> Result<Option<Self::Client>, BuildError> {

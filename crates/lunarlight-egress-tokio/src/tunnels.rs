@@ -18,7 +18,7 @@ use std::time::Duration;
 use lunarlight_egress::outward::{InwardError, ends_at};
 use lunarlight_egress::{Egress, OPENED, Policy, Resolver, Timeout, Tunnel, TunnelError, Tunnels};
 use lunarlight_native::clients::{Clients, PerClient, given_up};
-use lunarlight_native::{BuildError, Carrying, SystemResolver};
+use lunarlight_native::{BuildError, Carrying, System};
 use lunarlight_port::{Raced, first};
 use lunarlight_socket::Dial;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
@@ -175,7 +175,7 @@ impl Default for TunnelBounds {
 /// # Ok(())
 /// # }
 /// ```
-pub struct TunnelProxy<R = SystemResolver> {
+pub struct TunnelProxy<R = System> {
     egress: Egress<(), Arc<R>>,
     resolver: Arc<R>,
     native: TokioDialer,
@@ -196,7 +196,7 @@ impl TunnelProxy {
     /// When the policy leaves names unchecked, or its roots, its identity
     /// or its proxy cannot be read, as [`BuildError`] says.
     pub fn new(policy: Policy, tunnels: Tunnels) -> Result<Self, BuildError> {
-        let resolver = SystemResolver::within(policy.connect.get());
+        let resolver = System::within(policy.connect.get());
         Self::resolving(resolver, policy, tunnels)
     }
 }

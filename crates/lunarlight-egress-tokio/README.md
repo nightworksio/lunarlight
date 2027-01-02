@@ -13,7 +13,7 @@ to nothing else, so it is where a runtime is allowed.
 `lunarlight_socket` `Dialer` and `WebSockets`, every connection it
 makes held to a `Policy`. The halves it is made of are here as well,
 for an application that looks names up its own way: `TokioDialer`, which
-connects, and `SystemResolver`. `Blocking` is a WebSocket for a
+connects, and `System`. `Blocking` is a WebSocket for a
 caller with no runtime of its own, each call blocking until it is done.
 
 `TunnelProxy` is the other side: a proxy whose clients ask for tunnels
@@ -83,7 +83,7 @@ What a connection made here keeps:
   credentials in the clear: then it is told who asks in the clear.
 - **One wait.** The dial, the proxy, TLS and a WebSocket's handshake
   are within the policy's `connect`, together, and `client`'s holds
-  the lookup of the name within it as well, on `SystemResolver`'s
+  the lookup of the name within it as well, on `System`'s
   timer. A read waits as long as its caller does: every read is
   cancel-safe, and a protocol races it against its own clock.
 

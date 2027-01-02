@@ -11,7 +11,7 @@
 //! `lunarlight_socket` `Dialer` and `WebSockets`, every connection it
 //! makes held to a [`Policy`]. The halves it is made of are here as well,
 //! for an application that looks names up its own way: [`TokioDialer`], which
-//! connects, and [`SystemResolver`]. [`Blocking`] is a WebSocket for a
+//! connects, and [`System`]. [`Blocking`] is a WebSocket for a
 //! caller with no runtime of its own, each call blocking until it is done.
 //!
 //! [`TunnelProxy`] is the other side: a proxy whose clients ask for tunnels
@@ -81,7 +81,7 @@
 //!   credentials in the clear: then it is told who asks in the clear.
 //! - **One wait.** The dial, the proxy, TLS and a WebSocket's handshake
 //!   are within the policy's `connect`, together, and `client`'s holds
-//!   the lookup of the name within it as well, on [`SystemResolver`]'s
+//!   the lookup of the name within it as well, on [`System`]'s
 //!   timer. A read waits as long as its caller does: every read is
 //!   cancel-safe, and a protocol races it against its own clock.
 
@@ -107,7 +107,7 @@ pub use tunnels::{TunnelBounds, TunnelEnd, TunnelHow, TunnelNote, TunnelProxy};
 // What this crate's own signatures name of the crates below it, handed on
 // so that a caller names it without a dependency of its own.
 pub use lunarlight_native::clients::PerClient;
-pub use lunarlight_native::{BuildError, SystemResolver};
+pub use lunarlight_native::{BuildError, System};
 
 /// Connections that are made where `policy` allows and nowhere else,
 /// looking names up as this machine does.
@@ -116,8 +116,8 @@ pub use lunarlight_native::{BuildError, SystemResolver};
 ///
 /// When the policy contradicts itself, or its roots, its identity or its
 /// proxy cannot be read, as [`BuildError`] says.
-pub fn client(policy: Policy) -> Result<Egress<TokioDialer, SystemResolver>, BuildError> {
+pub fn client(policy: Policy) -> Result<Egress<TokioDialer, System>, BuildError> {
     let native = TokioDialer::new(&policy)?;
-    let resolver = SystemResolver::within(policy.connect.get());
+    let resolver = System::within(policy.connect.get());
     Ok(Egress::new(native, resolver, policy))
 }

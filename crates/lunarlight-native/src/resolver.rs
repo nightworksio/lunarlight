@@ -17,11 +17,11 @@ use lunarlight_egress::{Resolver, ResolverError, Timer};
 /// request's connection is left what the lookup did not take: this
 /// machine's.
 #[derive(Debug, Clone, Copy)]
-pub struct SystemResolver {
+pub struct System {
     within: Duration,
 }
 
-impl SystemResolver {
+impl System {
     /// The resolver, given `within` to answer. A system's own patience with a
     /// nameserver that is gone is far longer than a request's.
     #[must_use]
@@ -30,7 +30,7 @@ impl SystemResolver {
     }
 }
 
-impl Resolver for SystemResolver {
+impl Resolver for System {
     async fn addresses(&self, host: &str) -> Result<Vec<IpAddr>, ResolverError> {
         let found = in_time(self.within, tokio::net::lookup_host((host, 0))).await;
         found
@@ -39,13 +39,13 @@ impl Resolver for SystemResolver {
     }
 }
 
-impl Timer for SystemResolver {
+impl Timer for System {
     async fn sleep(&self, duration: Duration) {
         tokio::time::sleep(duration).await;
     }
 }
 
-impl Clock for SystemResolver {
+impl Clock for System {
     fn now(&self) -> Timestamp {
         SystemClock.now()
     }
@@ -65,7 +65,7 @@ mod tests {
 
     use super::*;
 
-    const RESOLVER: SystemResolver = SystemResolver::within(Duration::from_secs(10));
+    const RESOLVER: System = System::within(Duration::from_secs(10));
 
     #[tokio::test]
     async fn an_address_written_as_one_stands_for_itself() {
