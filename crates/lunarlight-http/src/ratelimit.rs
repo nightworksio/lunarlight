@@ -21,7 +21,7 @@ use crate::date::http_date;
 
 /// The longest value read. A count, a number of seconds or a timestamp is
 /// a few dozen bytes: anything longer is none of them.
-const MOST: usize = 64;
+const MOST_VALUE_BYTES: usize = 64;
 
 /// The fewest seconds that are read as a moment, the seconds since 1970,
 /// rather than as a wait: 10⁹, in September 2001.
@@ -50,7 +50,7 @@ pub(crate) fn seconds(text: &str) -> Option<Duration> {
 /// moment written as an RFC 3339 timestamp or an HTTP date.
 pub(crate) fn reset(text: &str) -> Option<Reset> {
     let text = text.trim_matches([' ', '\t']);
-    if text.len() > MOST {
+    if text.len() > MOST_VALUE_BYTES {
         return None;
     }
     let Some(number) = decimal(text) else {
@@ -82,7 +82,7 @@ pub(crate) fn count(text: &str) -> Option<u64> {
 /// without the spaces and tabs around it.
 pub(crate) fn decimal(text: &str) -> Option<&str> {
     let text = text.trim_matches([' ', '\t']);
-    if text.len() > MOST {
+    if text.len() > MOST_VALUE_BYTES {
         return None;
     }
     let (whole, fraction) = text.split_once('.').unwrap_or((text, "0"));

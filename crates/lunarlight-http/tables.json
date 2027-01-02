@@ -286,13 +286,15 @@
       "unclosed",
       "repeated"
     ],
+    "LIMITS": {
+      "bytes": 33554432,
+      "header_bytes": 8192,
+      "name_bytes": 256,
+      "part_bytes": 33554432,
+      "parts": 1000
+    },
     "MEDIA": "multipart/form-data",
-    "MOST_BOUNDARY_BYTES": 70,
-    "MOST_BYTES": 33554432,
-    "MOST_HEADER_BYTES": 8192,
-    "MOST_NAME_BYTES": 256,
-    "MOST_PARTS": 1000,
-    "MOST_PART_BYTES": 33554432
+    "MOST_BOUNDARY_BYTES": 70
   },
   "NEXT_PAGE": {
     "KINDS": [
