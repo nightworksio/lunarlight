@@ -11,7 +11,7 @@ use crate::decode::Said;
 use crate::html::entities::{LEGACY, NAMED};
 
 /// The longest name in the list, without its `;`.
-const LONGEST: usize = 31;
+const MOST_NAME_BYTES: usize = 31;
 
 /// The reference `rest` starts with, after its `&`, or `None` where the `&`
 /// is only itself. In an attribute's value, a name written without its `;`
@@ -28,7 +28,7 @@ pub(crate) fn reference(rest: &str, attribute: bool) -> Option<Said> {
     // long a run of letters follows it.
     let run = bytes
         .iter()
-        .take(LONGEST)
+        .take(MOST_NAME_BYTES)
         .take_while(|byte| byte.is_ascii_alphanumeric())
         .count();
     let whole = body.get(..run)?;
