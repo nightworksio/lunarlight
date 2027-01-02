@@ -45,18 +45,21 @@ fn a_digest_of_another_body_or_of_no_algorithm_checked_names_nothing() {
     for (field, refused) in [
         (
             Hash::Sha256.field(b"other"),
-            Unnamed::Mismatch { hash: Hash::Sha256 },
+            DigestError::Mismatch { hash: Hash::Sha256 },
         ),
         (
             format!("{SHA_256}, sha-512=:AAAA:"),
-            Unnamed::Mismatch { hash: Hash::Sha512 },
+            DigestError::Mismatch { hash: Hash::Sha512 },
         ),
-        ("unixsum=:AAAA:, sha=:AAAA:".to_owned(), Unnamed::Unknown),
-        (String::new(), Unnamed::Unknown),
-        ("sha-256=(:AAAA:)".to_owned(), Unnamed::Malformed),
-        ("sha-256=\"text\"".to_owned(), Unnamed::Malformed),
-        ("sha-256".to_owned(), Unnamed::Malformed),
-        ("not a dictionary".to_owned(), Unnamed::Malformed),
+        (
+            "unixsum=:AAAA:, sha=:AAAA:".to_owned(),
+            DigestError::Unknown,
+        ),
+        (String::new(), DigestError::Unknown),
+        ("sha-256=(:AAAA:)".to_owned(), DigestError::Malformed),
+        ("sha-256=\"text\"".to_owned(), DigestError::Malformed),
+        ("sha-256".to_owned(), DigestError::Malformed),
+        ("not a dictionary".to_owned(), DigestError::Malformed),
     ] {
         assert_eq!(check(&field, BODY, 1024), Err(refused), "{field}");
     }
@@ -67,7 +70,7 @@ fn a_digest_longer_than_its_bound_is_not_read() {
     assert_eq!(check(SHA_256, BODY, SHA_256.len()), Ok(Hash::Sha256));
     assert_eq!(
         check(SHA_256, BODY, SHA_256.len() - 1),
-        Err(Unnamed::TooLong {
+        Err(DigestError::TooLong {
             most: SHA_256.len() - 1
         })
     );
@@ -77,27 +80,27 @@ fn a_digest_longer_than_its_bound_is_not_read() {
 fn every_reason_has_a_name_and_a_sentence() {
     for (refused, name, sentence) in [
         (
-            Unnamed::TooLong { most: 9 },
+            DigestError::TooLong { most: 9 },
             "too_long",
             "the digest field is longer than 9 bytes",
         ),
         (
-            Unnamed::TooLong { most: 1 },
+            DigestError::TooLong { most: 1 },
             "too_long",
             "the digest field is longer than 1 byte",
         ),
         (
-            Unnamed::Malformed,
+            DigestError::Malformed,
             "malformed",
             "the digest field is not a dictionary of digests",
         ),
         (
-            Unnamed::Unknown,
+            DigestError::Unknown,
             "unknown",
             "the digest field names no algorithm that is checked",
         ),
         (
-            Unnamed::Mismatch { hash: Hash::Sha512 },
+            DigestError::Mismatch { hash: Hash::Sha512 },
             "mismatch",
             "the sha-512 digest is not the body's",
         ),

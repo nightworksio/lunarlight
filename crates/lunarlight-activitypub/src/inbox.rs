@@ -63,8 +63,8 @@ use lunarlight_crypto::{
 use lunarlight_http::structured::{Member, parse_dictionary};
 use lunarlight_http::{Headers, Request};
 use lunarlight_secret::Secret;
-use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, Demands, Refused};
-use lunarlight_signature::digest::{self, CONTENT_DIGEST, Hash, Unnamed};
+use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, CheckError, Demands};
+use lunarlight_signature::digest::{self, CONTENT_DIGEST, DigestError, Hash};
 use lunarlight_signature::message::{self, Component, Pick, SIGNATURE_INPUT};
 use lunarlight_withheld::{path_without_credentials, without_credentials};
 
@@ -101,7 +101,7 @@ const SIGNED_WITH: [Algorithm; 4] = [
 
 /// What checks a digest field: its lines joined, the body, and the most
 /// bytes read.
-type Reader = fn(&str, &[u8], usize) -> Result<Hash, Unnamed>;
+type Reader = fn(&str, &[u8], usize) -> Result<Hash, DigestError>;
 
 /// The fields a body's digest travels in, each with its reader: the
 /// `Digest` of RFC 3230, and the `Content-Digest` of RFC 9530.
@@ -234,7 +234,7 @@ impl Inbox {
         } else {
             Met::Draft(self.draft(&request, bodied, clock)?)
         };
-        let host = delivery.headers.get("host").ok_or(Refused::Missing {
+        let host = delivery.headers.get("host").ok_or(CheckError::Missing {
             name: "host".to_owned(),
         })?;
         if !host.expose().trim().eq_ignore_ascii_case(&self.host) {
@@ -258,7 +258,7 @@ impl Inbox {
                 check(&lines.join(", "), delivery.body, MOST_DIGEST).map_err(Kind::Digest)?;
             }
             if !carried {
-                return Err(Refused::Missing {
+                return Err(CheckError::Missing {
                     name: DIGEST.to_owned(),
                 }
                 .into());
@@ -364,7 +364,7 @@ impl Inbox {
             .created()
             .is_some_and(|created| now.duration_since(created) > self.window)
         {
-            return Err(message::Refused::Lasting.into());
+            return Err(message::CheckError::Lasting.into());
         }
         Ok(met.into_owned())
     }

@@ -4,7 +4,7 @@ use std::fmt;
 
 use lunarlight_http::ServiceAnswer;
 use lunarlight_said::{Message, Said, Says};
-use lunarlight_signature::digest::Unnamed;
+use lunarlight_signature::digest::DigestError;
 use lunarlight_signature::{cavage, message};
 
 use crate::messages;
@@ -64,7 +64,7 @@ pub enum Kind {
     Algorithm,
     /// A delivery's `Digest` or `Content-Digest` does not name its body, as
     /// the reason says.
-    Digest(Unnamed),
+    Digest(DigestError),
     /// A delivery's signature is not the key's.
     Forged,
     /// A delivery's signature names no key, so no key can be fetched to
@@ -110,9 +110,9 @@ impl Kind {
             Self::Status => "status",
             Self::Misdirected => "misdirected",
             Self::Algorithm => "algorithm",
-            Self::Digest(Unnamed::Mismatch { .. }) => "digest_mismatch",
-            Self::Digest(Unnamed::Unknown) => "digest_unknown",
-            Self::Digest(Unnamed::TooLong { .. }) => "digest_too_long",
+            Self::Digest(DigestError::Mismatch { .. }) => "digest_mismatch",
+            Self::Digest(DigestError::Unknown) => "digest_unknown",
+            Self::Digest(DigestError::TooLong { .. }) => "digest_too_long",
             Self::Digest(_) => "digest_malformed",
             Self::Forged => "forged",
             Self::Keyless => "keyless",
@@ -170,7 +170,7 @@ pub enum DeliveryError {
     /// By the draft RFC 9421 came of, a `Signature` header alone.
     Draft(cavage::SignatureError),
     /// By RFC 9421, before the signature's bytes are checked.
-    Shown(message::Refused),
+    Shown(message::CheckError),
     /// By RFC 9421, as the signature was made or checked.
     Message(message::SignatureError),
 }
@@ -306,8 +306,8 @@ impl From<cavage::SignatureError> for Error {
     }
 }
 
-impl From<cavage::Refused> for Error {
-    fn from(refused: cavage::Refused) -> Self {
+impl From<cavage::CheckError> for Error {
+    fn from(refused: cavage::CheckError) -> Self {
         cavage::SignatureError::Refused(refused).into()
     }
 }
@@ -322,8 +322,8 @@ impl From<message::SignatureError> for Error {
     }
 }
 
-impl From<message::Refused> for Error {
-    fn from(refused: message::Refused) -> Self {
+impl From<message::CheckError> for Error {
+    fn from(refused: message::CheckError) -> Self {
         DeliveryError::Shown(refused).into()
     }
 }
@@ -359,7 +359,7 @@ mod tests {
 
     use lunarlight_crypto::Algorithm;
     use lunarlight_http::TooLong;
-    use lunarlight_signature::cavage::{Refused, SignatureError};
+    use lunarlight_signature::cavage::{CheckError, SignatureError};
     use lunarlight_signature::digest::Hash;
     use lunarlight_signature::message::BaseError;
 
@@ -388,15 +388,15 @@ mod tests {
             (Kind::Misdirected, "misdirected"),
             (Kind::Algorithm, "algorithm"),
             (
-                Kind::Digest(Unnamed::Mismatch { hash: Hash::Sha256 }),
+                Kind::Digest(DigestError::Mismatch { hash: Hash::Sha256 }),
                 "digest_mismatch",
             ),
-            (Kind::Digest(Unnamed::Unknown), "digest_unknown"),
+            (Kind::Digest(DigestError::Unknown), "digest_unknown"),
             (
-                Kind::Digest(Unnamed::TooLong { most: 1 }),
+                Kind::Digest(DigestError::TooLong { most: 1 }),
                 "digest_too_long",
             ),
-            (Kind::Digest(Unnamed::Malformed), "digest_malformed"),
+            (Kind::Digest(DigestError::Malformed), "digest_malformed"),
             (Kind::Forged, "forged"),
             (Kind::Keyless, "keyless"),
             (Kind::Impersonated, "impersonated"),
@@ -439,14 +439,14 @@ mod tests {
             answered.said().json(),
             r#"{"id":"http.answer.status","arguments":{"fault":{"id":"activitypub.kind.status","arguments":{}},"status":410}}"#
         );
-        let refused = Error::from(Refused::Stale);
+        let refused = Error::from(CheckError::Stale);
         assert_eq!(refused.reason(), Kind::Signature);
         assert_eq!(refused.kind(), "stale");
         assert!(refused.source().is_some());
         assert_eq!(
             refused.signature(),
             Some(&DeliveryError::Draft(SignatureError::Refused(
-                Refused::Stale
+                CheckError::Stale
             )))
         );
         assert!(refused.to_string().starts_with(
@@ -476,12 +476,12 @@ mod tests {
     fn each_scheme_s_refusal_names_its_kind_and_says_itself() {
         let refusals = [
             (
-                Error::from(Refused::Stale),
+                Error::from(CheckError::Stale),
                 "stale",
                 "signature.draft.stale",
             ),
             (
-                Error::from(message::Refused::Lasting),
+                Error::from(message::CheckError::Lasting),
                 "lasting",
                 "signature.shown.lasting",
             ),

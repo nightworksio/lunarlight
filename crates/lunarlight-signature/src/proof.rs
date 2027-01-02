@@ -138,7 +138,7 @@ lunarlight_said::says!(Shape);
 /// None holds a value of the document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unproven {
+pub enum ProofError {
     /// The text is not JSON within the caller's limits, or the proof would
     /// take it past them.
     Unreadable(Kind),
@@ -168,7 +168,7 @@ pub enum Unproven {
     Expired,
 }
 
-impl Unproven {
+impl ProofError {
     /// The reason's kind, in `snake_case`, as a vector expects it: a
     /// shape's own kind, or the reason's.
     #[must_use]
@@ -189,7 +189,7 @@ impl Unproven {
     }
 }
 
-impl Unproven {
+impl ProofError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Unreadable(kind) => messages::proof_unreadable(kind),
@@ -207,9 +207,9 @@ impl Unproven {
     }
 }
 
-lunarlight_said::says!(Unproven);
+lunarlight_said::says!(ProofError);
 
-impl std::error::Error for Unproven {}
+impl std::error::Error for ProofError {}
 
 /// What a proof is made with, beside the key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -381,7 +381,7 @@ pub fn unproved(
     document: &str,
     options: &Options<'_>,
     limits: Limits,
-) -> Result<Unproved, Unproven> {
+) -> Result<Unproved, ProofError> {
     let read = read(document, limits)?;
     let (members, _) = carried(&read)?;
     let time = |at: Timestamp| at.strftime(TIME_FORMAT).to_string();
@@ -395,7 +395,7 @@ pub fn unproved(
     written.push((PURPOSE, options.purpose.to_owned()));
     for (name, value) in options.others {
         if RESERVED.contains(name) {
-            return Err(Unproven::Reserved {
+            return Err(ProofError::Reserved {
                 name: (*name).to_owned(),
             });
         }
@@ -405,7 +405,7 @@ pub fn unproved(
     let context = held
         .map(|context| context.canonical(Integers::Exact))
         .transpose()
-        .map_err(|error| Unproven::Uncanonical(error.reason()))?;
+        .map_err(|error| ProofError::Uncanonical(error.reason()))?;
     let mut options: Vec<(&str, New<'_>)> = written
         .iter()
         .map(|(name, value)| (*name, New::String(value)))
@@ -423,7 +423,7 @@ pub fn unproved(
     let placed = read
         .put(&[Step::Key(PROOF)], &New::Null)
         .and_then(|edits| edits.apply(document))
-        .map_err(|error| Unproven::Unreadable(error.reason()))?;
+        .map_err(|error| ProofError::Unreadable(error.reason()))?;
     let again = self::read(&placed, limits)?;
     let place = again
         .root()
@@ -436,7 +436,7 @@ pub fn unproved(
     let held = held
         .map(|context| context.to_serde())
         .transpose()
-        .map_err(|error| Unproven::Uncanonical(error.reason()))?;
+        .map_err(|error| ProofError::Uncanonical(error.reason()))?;
     Ok(Unproved {
         before: placed.get(..place.start).unwrap_or_default().to_owned(),
         proof: Proof {
@@ -523,28 +523,32 @@ impl Shown {
     /// # Errors
     ///
     /// The first demand it fails.
-    pub fn meets(&self, demands: &Demands<'_>, clock: &impl Clock) -> Result<Met<'_>, Unproven> {
+    pub fn meets(&self, demands: &Demands<'_>, clock: &impl Clock) -> Result<Met<'_>, ProofError> {
         if self.purpose() != demands.purpose {
-            return Err(Unproven::Purpose);
+            return Err(ProofError::Purpose);
         }
         let time = |written: Option<&str>| {
             written
-                .map(|written| written.parse::<Timestamp>().map_err(|_| Unproven::Undated))
+                .map(|written| {
+                    written
+                        .parse::<Timestamp>()
+                        .map_err(|_| ProofError::Undated)
+                })
                 .transpose()
         };
         let created = time(self.created())?;
         let expires = time(self.expires())?;
         if demands.created && created.is_none() {
-            return Err(Unproven::Undated);
+            return Err(ProofError::Undated);
         }
         let now = clock.now();
         if created.is_some_and(|created| created > now.saturating_add(demands.skew).unwrap_or(now))
         {
-            return Err(Unproven::Early);
+            return Err(ProofError::Early);
         }
         if expires.is_some_and(|expires| expires < now.saturating_sub(demands.skew).unwrap_or(now))
         {
-            return Err(Unproven::Expired);
+            return Err(ProofError::Expired);
         }
         Ok(Met {
             shown: Cow::Borrowed(self),
@@ -617,11 +621,11 @@ impl<'a> Demands<'a> {
 /// The text is not a JSON object within `limits`, it carries no proof, its
 /// proof is not one object of the cryptosuite, the contexts disagree, or
 /// the document has no canonical form.
-pub fn shown(document: &str, limits: Limits) -> Result<Shown, Unproven> {
+pub fn shown(document: &str, limits: Limits) -> Result<Shown, ProofError> {
     let read = read(document, limits)?;
     let (members, proof) = carried(&read)?;
-    let Value::Object(proof) = proof.ok_or(Unproven::Unproved)?.value() else {
-        return Err(Unproven::Shape(Shape::NotOneObject));
+    let Value::Object(proof) = proof.ok_or(ProofError::Unproved)?.value() else {
+        return Err(ProofError::Shape(Shape::NotOneObject));
     };
     let proof: Vec<Node<'_>> = proof.members().collect();
     let text = |name: &str| member(&proof, name).map(|value| value.as_str());
@@ -630,31 +634,31 @@ pub fn shown(document: &str, limits: Limits) -> Result<Shown, Unproven> {
         (SUITE, CRYPTOSUITE, Shape::Cryptosuite),
     ] {
         if text(name).flatten() != Some(expected) {
-            return Err(Unproven::Shape(wrong));
+            return Err(ProofError::Shape(wrong));
         }
     }
     let signature = text(PROOF_VALUE)
         .flatten()
         .and_then(|written| multibase::decode(written, SIGNATURE_LENGTH))
         .filter(|signature| signature.len() == SIGNATURE_LENGTH)
-        .ok_or(Unproven::Shape(Shape::Value))?;
+        .ok_or(ProofError::Shape(Shape::Value))?;
     for (name, wrong) in [(METHOD, Shape::Method), (PURPOSE, Shape::Purpose)] {
         if text(name).flatten().is_none() {
-            return Err(Unproven::Shape(wrong));
+            return Err(ProofError::Shape(wrong));
         }
     }
     if [CREATED, EXPIRES]
         .into_iter()
         .any(|name| text(name) == Some(None))
     {
-        return Err(Unproven::Shape(Shape::Time));
+        return Err(ProofError::Shape(Shape::Time));
     }
     let context = member(&proof, CONTEXT);
     let held = member(&members, CONTEXT);
     if let Some(context) = context
         && !starts(held, context)?
     {
-        return Err(Unproven::Context);
+        return Err(ProofError::Context);
     }
     // The document is hashed with the proof's context in place of its own.
     let bare = New::Object(
@@ -680,22 +684,24 @@ pub fn shown(document: &str, limits: Limits) -> Result<Shown, Unproven> {
 }
 
 /// `text` read as JSON within `limits`.
-fn read(text: &str, limits: Limits) -> Result<Document<'_>, Unproven> {
+fn read(text: &str, limits: Limits) -> Result<Document<'_>, ProofError> {
     parse(text, &lunarlight_json::Options::new().limits(limits))
-        .map_err(|error| Unproven::Unreadable(error.reason()))
+        .map_err(|error| ProofError::Unreadable(error.reason()))
 }
 
 /// The members of the object `document` is, and the proof it carries.
 ///
 /// A document with two members named `proof` is refused as one that has
 /// no canonical form: taking both out would hide that it repeats a key.
-fn carried<'a>(document: &'a Document<'_>) -> Result<(Vec<Node<'a>>, Option<Node<'a>>), Unproven> {
+fn carried<'a>(
+    document: &'a Document<'_>,
+) -> Result<(Vec<Node<'a>>, Option<Node<'a>>), ProofError> {
     let Value::Object(object) = document.root().value() else {
-        return Err(Unproven::NotAnObject);
+        return Err(ProofError::NotAnObject);
     };
     let members: Vec<Node<'a>> = object.members().collect();
     if named(&members).filter(|(name, _)| *name == PROOF).count() > 1 {
-        return Err(Unproven::Uncanonical(Kind::Repeated));
+        return Err(ProofError::Uncanonical(Kind::Repeated));
     }
     let proof = member(&members, PROOF);
     Ok((members, proof))
@@ -736,18 +742,18 @@ fn without<'a, 'n>(
 }
 
 /// The SHA-256 of `text`'s canonical form.
-fn hash(text: &str, limits: Limits) -> Result<Vec<u8>, Unproven> {
+fn hash(text: &str, limits: Limits) -> Result<Vec<u8>, ProofError> {
     let canonical = read(text, limits)?
         .canonical(Integers::Exact)
-        .map_err(|error| Unproven::Uncanonical(error.reason()))?;
+        .map_err(|error| ProofError::Uncanonical(error.reason()))?;
     Ok(Hash::Sha256.digest(canonical.as_bytes()))
 }
 
 /// Whether the document's context `held` starts with every value of the
 /// proof's context `context`, in order. A context that is no list is a
 /// list of itself.
-fn starts(held: Option<Node<'_>>, context: Node<'_>) -> Result<bool, Unproven> {
-    let listed = |node: Node<'_>| -> Result<Vec<String>, Unproven> {
+fn starts(held: Option<Node<'_>>, context: Node<'_>) -> Result<bool, ProofError> {
+    let listed = |node: Node<'_>| -> Result<Vec<String>, ProofError> {
         let items = match node.value() {
             Value::Array(items) => items.items().collect(),
             _ => vec![node],
@@ -756,7 +762,7 @@ fn starts(held: Option<Node<'_>>, context: Node<'_>) -> Result<bool, Unproven> {
             .iter()
             .map(|item| item.canonical(Integers::Exact))
             .collect::<Result<_, _>>()
-            .map_err(|error| Unproven::Uncanonical(error.reason()))
+            .map_err(|error| ProofError::Uncanonical(error.reason()))
     };
     let Some(held) = held else {
         return Ok(false);

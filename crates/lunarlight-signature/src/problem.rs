@@ -9,10 +9,10 @@ use lunarlight_problem::{Code, Explain, Problem};
 use lunarlight_said::{Says, Sentence};
 
 use crate::cavage;
-use crate::digest::Unnamed;
+use crate::digest::DigestError;
 use crate::message::{self, BaseError};
 use crate::messages;
-use crate::proof::{self, Unproven};
+use crate::proof::{self, ProofError};
 
 /// The parts of a message a signature covers are named by the signer, so
 /// each fault is the signer's to correct.
@@ -28,7 +28,7 @@ impl Explain for BaseError {
     }
 }
 
-impl Explain for message::Refused {
+impl Explain for message::CheckError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Uncovered { .. }
@@ -60,7 +60,7 @@ impl Explain for message::SignatureError {
 /// The draft's refusals are read and signed alike: a request that cannot
 /// be signed is the signer's to correct, and one whose signature is
 /// refused the sender's.
-impl Explain for cavage::Refused {
+impl Explain for cavage::CheckError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Uncovered { .. } | Self::Undated => messages::explained_demanded(),
@@ -108,7 +108,7 @@ fn algorithm(code: Code, error: &impl Says) -> Problem {
 
 /// A digest that differs is a body changed on the way, or a forgery; one
 /// that is not read is the sender's to write as RFC 9530 does.
-impl Explain for Unnamed {
+impl Explain for DigestError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Mismatch { .. } => messages::explained_digest_mismatch_todo(),
@@ -123,7 +123,7 @@ impl Explain for Unnamed {
 /// that says no time where the receiver demands one is the sender's to
 /// prove as it demands, as a signature that leaves one out is; and an
 /// option that names a member a proof writes is the prover's own.
-impl Explain for Unproven {
+impl Explain for ProofError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Reserved { .. } => {

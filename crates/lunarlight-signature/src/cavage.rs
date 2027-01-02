@@ -164,12 +164,12 @@ enum Covered<'n> {
 impl<'n> Covered<'n> {
     /// What `name` names: one of the three in parentheses, or a header by
     /// its name in lower case.
-    fn read(name: &'n str) -> Result<Self, Refused> {
+    fn read(name: &'n str) -> Result<Self, CheckError> {
         match name {
             REQUEST_TARGET => Ok(Self::Target),
             CREATED => Ok(Self::Created),
             EXPIRES => Ok(Self::Expires),
-            other if other.starts_with('(') => Err(Refused::Component),
+            other if other.starts_with('(') => Err(CheckError::Component),
             header => {
                 let token = !header.is_empty()
                     && header.bytes().all(|byte| {
@@ -179,7 +179,7 @@ impl<'n> Covered<'n> {
                     });
                 token
                     .then_some(Self::Header(header))
-                    .ok_or(Refused::Malformed { field: SIGNATURE })
+                    .ok_or(CheckError::Malformed { field: SIGNATURE })
             }
         }
     }
@@ -284,9 +284,9 @@ impl Input {
     /// header's, the request lacks what a name covers, its target cannot
     /// be read, a value holds a line break, or `(created)` or `(expires)`
     /// is covered under an algorithm name the draft forbids them with.
-    pub fn signing_string(&self, request: &Request<'_>) -> Result<Secret<Vec<u8>>, Refused> {
+    pub fn signing_string(&self, request: &Request<'_>) -> Result<Secret<Vec<u8>>, CheckError> {
         if self.covered.is_empty() {
-            return Err(Refused::Nothing);
+            return Err(CheckError::Nothing);
         }
         // The draft has the names that say the algorithm themselves
         // refuse a signature's own times: they are older than those.
@@ -295,9 +295,9 @@ impl Input {
             .is_some_and(|named| named.algorithm().is_some());
         let mut lines = Vec::with_capacity(self.covered.len());
         for name in &self.covered {
-            let missing = || Refused::Missing { name: name.clone() };
+            let missing = || CheckError::Missing { name: name.clone() };
             let stamp = |stamp: &Option<Stamp>| match stamp {
-                _ if legacy => Err(Refused::Legacy),
+                _ if legacy => Err(CheckError::Legacy),
                 Some(stamp) => Ok(stamp.written.clone()),
                 None => Err(missing()),
             };
@@ -312,7 +312,7 @@ impl Input {
                     .to_owned(),
             };
             if value.contains(['\r', '\n']) {
-                return Err(Refused::Broken { name: name.clone() });
+                return Err(CheckError::Broken { name: name.clone() });
             }
             lines.push(format!("{name}: {value}"));
         }
@@ -322,8 +322,8 @@ impl Input {
 
 /// The value `(request-target)` covers: the method in lower case, a space,
 /// and the path and the query as they were sent.
-fn target(request: &Request<'_>) -> Result<String, Refused> {
-    let target = Target::read(request.target).ok_or(Refused::Target)?;
+fn target(request: &Request<'_>) -> Result<String, CheckError> {
+    let target = Target::read(request.target).ok_or(CheckError::Target)?;
     let method = request.method.to_ascii_lowercase();
     Ok(match target.query {
         Some(query) => format!("{method} {}?{query}", target.path),
@@ -377,11 +377,11 @@ impl Presented {
     /// than is read or not in the draft's form, it names an algorithm or a
     /// component the draft does not, or it covers nothing or more names
     /// than are read.
-    pub fn find(headers: &Headers, bounds: Bounds) -> Result<Self, Refused> {
+    pub fn find(headers: &Headers, bounds: Bounds) -> Result<Self, CheckError> {
         let mut lines = headers.all(SIGNATURE);
-        let line = lines.next().ok_or(Refused::Unsigned)?;
+        let line = lines.next().ok_or(CheckError::Unsigned)?;
         if lines.next().is_some() {
-            return Err(Refused::Malformed { field: SIGNATURE });
+            return Err(CheckError::Malformed { field: SIGNATURE });
         }
         Self::read(&line.expose(), bounds)
     }
@@ -393,7 +393,7 @@ impl Presented {
     /// # Errors
     ///
     /// As [`find`](Self::find), but for the header's absence.
-    pub fn read(value: &str, bounds: Bounds) -> Result<Self, Refused> {
+    pub fn read(value: &str, bounds: Bounds) -> Result<Self, CheckError> {
         header::read(value, bounds)
     }
 
@@ -419,7 +419,7 @@ impl Presented {
     /// # Errors
     ///
     /// As [`Input::signing_string`].
-    pub fn signing_string(&self, request: &Request<'_>) -> Result<Secret<Vec<u8>>, Refused> {
+    pub fn signing_string(&self, request: &Request<'_>) -> Result<Secret<Vec<u8>>, CheckError> {
         self.input.signing_string(request)
     }
 
@@ -445,10 +445,10 @@ impl Presented {
         demands: &Demands<'_>,
         request: &Request<'_>,
         clock: &impl Clock,
-    ) -> Result<Met<'_>, Refused> {
+    ) -> Result<Met<'_>, CheckError> {
         let input = &self.input;
         if let Some(left_out) = demands.covered.iter().find(|name| !input.covers(name)) {
-            return Err(Refused::Uncovered {
+            return Err(CheckError::Uncovered {
                 name: (*left_out).to_owned(),
             });
         }
@@ -456,10 +456,10 @@ impl Presented {
         let ahead = now.saturating_add(demands.skew).unwrap_or(now);
         let behind = now.saturating_sub(demands.skew).unwrap_or(now);
         if input.created().is_some_and(|created| created > ahead) {
-            return Err(Refused::Early);
+            return Err(CheckError::Early);
         }
         if input.expires().is_some_and(|expires| expires < behind) {
-            return Err(Refused::Expired);
+            return Err(CheckError::Expired);
         }
         let signed = if input.covers(CREATED) {
             input.created()
@@ -468,14 +468,14 @@ impl Presented {
         } else {
             None
         };
-        let signed = signed.ok_or(Refused::Undated)?;
+        let signed = signed.ok_or(CheckError::Undated)?;
         if signed > ahead {
-            return Err(Refused::Early);
+            return Err(CheckError::Early);
         }
         // An age is measured against the receiver's clock, so the skew is
         // allowed for.
         if now.duration_since(signed).saturating_sub(demands.skew) > demands.longest {
-            return Err(Refused::Stale);
+            return Err(CheckError::Stale);
         }
         Ok(Met {
             presented: Cow::Borrowed(self),
@@ -512,13 +512,13 @@ impl Met<'_> {
 }
 
 /// When the `Date` header of `headers` says the request was made.
-fn date(headers: &Headers) -> Result<Timestamp, Refused> {
-    let written = headers.get(DATE).ok_or_else(|| Refused::Missing {
+fn date(headers: &Headers) -> Result<Timestamp, CheckError> {
+    let written = headers.get(DATE).ok_or_else(|| CheckError::Missing {
         name: DATE.to_owned(),
     })?;
     jiff::fmt::rfc2822::parse(written.expose().trim())
         .map(|at| at.timestamp())
-        .map_err(|_| Refused::Malformed { field: DATE })
+        .map_err(|_| CheckError::Malformed { field: DATE })
 }
 
 /// What a receiver demands of a signature.
@@ -557,7 +557,7 @@ impl<'a> Demands<'a> {
 /// None holds a value of the request: a header may carry a credential.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Refused {
+pub enum CheckError {
     /// The request carries no `Signature` header.
     Unsigned,
     /// The header is longer than the receiver reads.
@@ -620,7 +620,7 @@ pub enum Refused {
     Stale,
 }
 
-impl Refused {
+impl CheckError {
     /// The reason's kind, in `snake_case`, as a vector expects it.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -646,7 +646,7 @@ impl Refused {
     }
 }
 
-impl Refused {
+impl CheckError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Unsigned => messages::draft_unsigned(),
@@ -670,9 +670,9 @@ impl Refused {
     }
 }
 
-lunarlight_said::says!(Refused);
+lunarlight_said::says!(CheckError);
 
-impl std::error::Error for Refused {}
+impl std::error::Error for CheckError {}
 
 #[cfg(test)]
 mod tests;

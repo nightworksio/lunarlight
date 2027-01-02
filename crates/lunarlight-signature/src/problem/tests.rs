@@ -57,20 +57,20 @@ fn a_base_that_cannot_be_made_is_the_signer_s_to_correct() {
 fn a_refused_message_signature_says_whose_it_is_to_correct() {
     let component = || "content-digest".to_owned();
     for (refused, todo) in [
-        (message::Refused::Unsigned, SENDER),
-        (message::Refused::Algorithm, SENDER),
+        (message::CheckError::Unsigned, SENDER),
+        (message::CheckError::Algorithm, SENDER),
         (
-            message::Refused::Uncovered {
+            message::CheckError::Uncovered {
                 component: component(),
             },
             DEMANDED,
         ),
-        (message::Refused::Unnonced, DEMANDED),
-        (message::Refused::Undated, DEMANDED),
-        (message::Refused::Unexpiring, DEMANDED),
-        (message::Refused::Lasting, DEMANDED),
-        (message::Refused::Early, CLOCKS),
-        (message::Refused::Expired, CLOCKS),
+        (message::CheckError::Unnonced, DEMANDED),
+        (message::CheckError::Undated, DEMANDED),
+        (message::CheckError::Unexpiring, DEMANDED),
+        (message::CheckError::Lasting, DEMANDED),
+        (message::CheckError::Early, CLOCKS),
+        (message::CheckError::Expired, CLOCKS),
     ] {
         assert_eq!(
             said(&refused.explain(SIGNATURE), &refused),
@@ -107,15 +107,15 @@ fn a_message_signature_not_made_is_explained_as_what_stopped_it() {
 fn a_refused_draft_signature_says_whose_it_is_to_correct() {
     let name = || "date".to_owned();
     for (refused, todo) in [
-        (cavage::Refused::Unsigned, SENDER),
-        (cavage::Refused::Missing { name: name() }, SENDER),
-        (cavage::Refused::Uncovered { name: name() }, DEMANDED),
-        (cavage::Refused::Undated, DEMANDED),
-        (cavage::Refused::Early, CLOCKS),
-        (cavage::Refused::Expired, CLOCKS),
-        (cavage::Refused::Stale, CLOCKS),
+        (cavage::CheckError::Unsigned, SENDER),
+        (cavage::CheckError::Missing { name: name() }, SENDER),
+        (cavage::CheckError::Uncovered { name: name() }, DEMANDED),
+        (cavage::CheckError::Undated, DEMANDED),
+        (cavage::CheckError::Early, CLOCKS),
+        (cavage::CheckError::Expired, CLOCKS),
+        (cavage::CheckError::Stale, CLOCKS),
         (
-            cavage::Refused::KeyId,
+            cavage::CheckError::KeyId,
             "Give the key an id of printable ASCII without a quote.",
         ),
     ] {
@@ -129,7 +129,7 @@ fn a_refused_draft_signature_says_whose_it_is_to_correct() {
 
 #[test]
 fn a_draft_signature_not_made_is_explained_as_what_stopped_it() {
-    let refused = cavage::Refused::Nothing;
+    let refused = cavage::CheckError::Nothing;
     let error = cavage::SignatureError::Refused(refused.clone());
     assert_eq!(error.explain(SIGNATURE), refused.explain(SIGNATURE));
     let crypto = CryptoError::Refused { name: None };
@@ -154,12 +154,12 @@ fn a_digest_refused_says_whether_the_body_changed() {
         "Ask the sender for a digest of SHA-256 or SHA-512, written as RFC 9530 writes one.";
     for (unnamed, todo) in [
         (
-            Unnamed::Mismatch { hash: Hash::Sha256 },
+            DigestError::Mismatch { hash: Hash::Sha256 },
             "If the sender did send it, check that nothing changed the body on the way.",
         ),
-        (Unnamed::TooLong { most: 8 }, unread),
-        (Unnamed::Malformed, unread),
-        (Unnamed::Unknown, unread),
+        (DigestError::TooLong { most: 8 }, unread),
+        (DigestError::Malformed, unread),
+        (DigestError::Unknown, unread),
     ] {
         assert_eq!(
             said(&unnamed.explain(SIGNATURE), &unnamed),
@@ -177,22 +177,27 @@ fn a_proof_refused_or_not_made_says_what_to_correct() {
                 purpose this receiver demands.";
     for (unproven, what, means, todo) in [
         (
-            Unproven::Reserved {
+            ProofError::Reserved {
                 name: "proofValue".to_owned(),
             },
             "A document could not be proved.",
             UNSIGNED,
             "Leave out of the options the members a proof writes itself.",
         ),
-        (Unproven::Unreadable(Kind::End), refused, UNACTED, sent),
-        (Unproven::NotAnObject, refused, UNACTED, sent),
-        (Unproven::Uncanonical(Kind::Number), refused, UNACTED, sent),
-        (Unproven::Early, refused, UNACTED, CLOCKS),
-        (Unproven::Expired, refused, UNACTED, CLOCKS),
-        (Unproven::Undated, refused, UNACTED, DEMANDED),
-        (Unproven::Unproved, refused, UNACTED, kind),
-        (Unproven::Shape(Shape::Type), refused, UNACTED, kind),
-        (Unproven::Purpose, refused, UNACTED, kind),
+        (ProofError::Unreadable(Kind::End), refused, UNACTED, sent),
+        (ProofError::NotAnObject, refused, UNACTED, sent),
+        (
+            ProofError::Uncanonical(Kind::Number),
+            refused,
+            UNACTED,
+            sent,
+        ),
+        (ProofError::Early, refused, UNACTED, CLOCKS),
+        (ProofError::Expired, refused, UNACTED, CLOCKS),
+        (ProofError::Undated, refused, UNACTED, DEMANDED),
+        (ProofError::Unproved, refused, UNACTED, kind),
+        (ProofError::Shape(Shape::Type), refused, UNACTED, kind),
+        (ProofError::Purpose, refused, UNACTED, kind),
     ] {
         assert_eq!(
             said(&unproven.explain(SIGNATURE), &unproven),

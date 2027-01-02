@@ -57,7 +57,7 @@ const fn unsigned() -> (Sentence<'static>, Sentence<'static>, Sentence<'static>)
 #[cfg(test)]
 mod tests {
     use lunarlight_said::Says as _;
-    use lunarlight_signature::cavage::Refused;
+    use lunarlight_signature::cavage::CheckError;
 
     use super::*;
 
@@ -69,7 +69,7 @@ mod tests {
     #[test]
     fn each_refusal_explains_itself_under_the_caller_s_code() {
         for (error, starts) in [
-            (Error::from(Refused::Stale), "The delivery"),
+            (Error::from(CheckError::Stale), "The delivery"),
             (Error::from(Kind::BadId), "An address"),
             (Error::answered(404), "The server"),
             (Error::from(Kind::Repeated), "The document"),
@@ -87,7 +87,7 @@ mod tests {
 
     #[test]
     fn a_signature_s_refusal_explains_itself_as_the_delivery_it_refuses() {
-        let error = Error::from(Refused::Stale);
+        let error = Error::from(CheckError::Stale);
         let refusal = error.signature().unwrap();
         let problem = refusal.explain(FEDERATION);
         let delivery = error.explain(FEDERATION);

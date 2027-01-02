@@ -191,7 +191,7 @@ fn an_ecdsa_signature_travels_as_der() {
     );
     assert_eq!(
         verified(&incomplete, Algorithm::EcdsaP256Sha256, key.verifying()),
-        Err(SignatureError::Refused(Refused::Broken {
+        Err(SignatureError::Refused(CheckError::Broken {
             name: "digest".to_owned()
         }))
     );
@@ -257,7 +257,7 @@ fn an_ecdsa_signature_of_another_length_is_no_signature_to_send() {
 fn a_request_without_a_signing_string_is_neither_signed_nor_checked() {
     let key = rsa();
     let input = Input::new("k", ["x-gone"]);
-    let missing = SignatureError::Refused(Refused::Missing {
+    let missing = SignatureError::Refused(CheckError::Missing {
         name: "x-gone".to_owned(),
     });
     assert_eq!(
@@ -282,7 +282,7 @@ fn a_request_without_a_signing_string_is_neither_signed_nor_checked() {
             key.signing().unwrap()
         )
         .map(|_| ()),
-        Err(SignatureError::Refused(Refused::KeyId))
+        Err(SignatureError::Refused(CheckError::KeyId))
     );
 }
 
@@ -304,7 +304,7 @@ fn a_key_the_library_refuses_is_a_crypto_error() {
 
 #[test]
 fn every_signature_error_has_a_kind_a_sentence_and_its_cause() {
-    let refused = SignatureError::from(Refused::Target);
+    let refused = SignatureError::from(CheckError::Target);
     let algorithm = SignatureError::Algorithm {
         used: Algorithm::Ed25519,
     };
@@ -324,7 +324,7 @@ fn every_signature_error_has_a_kind_a_sentence_and_its_cause() {
         "the signature is not the key's signature of the message"
     );
     assert!(forged.source().is_none());
-    assert_eq!(refused.to_string(), Refused::Target.to_string());
+    assert_eq!(refused.to_string(), CheckError::Target.to_string());
     assert_eq!(
         algorithm.to_string(),
         "the signature's algorithm does not name EdDSA, the algorithm its key is used with"

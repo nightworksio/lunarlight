@@ -537,7 +537,7 @@ mod runner {
                 most(),
             )
             .map(|hash| json!(hash.key()))
-            .map_err(digest::Unnamed::kind)
+            .map_err(digest::DigestError::kind)
         } else if case.starts_with("digest/write/") {
             Ok(json!(
                 hash(text(&input["hash"])).field(text(&input["body"]).as_bytes())
@@ -561,7 +561,7 @@ mod runner {
                 most(),
             )
             .map(|hash| json!(hash.key()))
-            .map_err(digest::Unnamed::kind)
+            .map_err(digest::DigestError::kind)
         } else if case.starts_with("cavage/digest/write/") {
             Ok(json!(cavage::digest::field(
                 hash(text(&input["hash"])),
