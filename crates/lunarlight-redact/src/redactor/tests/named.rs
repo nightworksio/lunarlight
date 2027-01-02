@@ -1,7 +1,7 @@
 //! A known value written by its name, or as a text of its own.
 
 use super::*;
-use crate::rules::READINGS;
+use crate::rules::MOST_READINGS;
 use crate::rules::marked::Showing;
 
 fn named(known: Vec<Secret<String>>) -> Redactor {
@@ -181,7 +181,7 @@ fn a_line_left_after_the_last_reading_is_written_as_the_marker() {
     )
     .unwrap();
     let mut report = Report::default();
-    let written = marks.redacted(b"hunter2 and more", READINGS, &mut report);
+    let written = marks.redacted(b"hunter2 and more", MOST_READINGS, &mut report);
     assert_eq!(written.as_deref(), Some(b"[X]".as_slice()));
 }
 

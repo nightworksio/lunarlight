@@ -10,9 +10,9 @@ fn with_steps(pattern: &str, steps: usize, total: usize) -> String {
 
 /// Asserts that `pattern` makes `steps`, by the most a pattern may make.
 fn costs(pattern: &str, steps: usize) {
-    let most = with_steps(pattern, steps, MOST);
+    let most = with_steps(pattern, steps, MOST_STEPS);
     assert!(written(&most).is_ok(), "{pattern} in {most}");
-    let more = with_steps(pattern, steps, MOST + 1);
+    let more = with_steps(pattern, steps, MOST_STEPS + 1);
     assert!(written(&more).is_err(), "{pattern} in {more}");
 }
 
@@ -159,13 +159,13 @@ fn a_refusal_says_where() {
 #[test]
 fn groups_go_a_hundred_deep_and_no_deeper() {
     let deep = |depth: usize| format!("{}a{}", "(?:".repeat(depth), ")".repeat(depth));
-    assert!(written(&deep(DEEPEST)).is_ok());
+    assert!(written(&deep(MOST_GROUP_DEPTH)).is_ok());
     assert_eq!(
-        written(&deep(DEEPEST + 1)).unwrap_err(),
+        written(&deep(MOST_GROUP_DEPTH + 1)).unwrap_err(),
         "it is too deep at 303"
     );
     // Side by side they are no deeper than one.
-    assert!(written(&"(?:a)".repeat(DEEPEST + 1)).is_ok());
+    assert!(written(&"(?:a)".repeat(MOST_GROUP_DEPTH + 1)).is_ok());
 }
 
 #[test]

@@ -9,16 +9,16 @@ fn the_lines_of_a_body_are_held_until_one_that_is_not() {
     let full = format!("{}\n", "QUJD".repeat(16));
     let mut stream = redactor.stream();
     assert_eq!(stream.push(b"a b\n"), b"a b\n");
-    for _ in 0..RUN {
+    for _ in 0..MOST_RUN {
         assert_eq!(stream.push(full.as_bytes()), b"");
     }
     assert_eq!(stream.push(full.as_bytes()), full.as_bytes());
-    assert_eq!(stream.held.len(), RUN * full.len());
+    assert_eq!(stream.held.len(), MOST_RUN * full.len());
     // Any line that ends in a word may be the short last line of a body.
     assert_eq!(stream.push(b"the log goes on\n").len(), full.len());
     assert_eq!(
         stream.push(b"and on.\n").len(),
-        (RUN - 1) * full.len() + 16 + 8
+        (MOST_RUN - 1) * full.len() + 16 + 8
     );
     let mut stream = redactor.stream();
     assert_eq!(stream.push(full.as_bytes()), b"");
@@ -142,7 +142,7 @@ fn a_key_a_later_reading_finds_in_lines_let_go_of_takes_the_lines_after_it() {
 #[test]
 fn a_held_body_is_not_read_back_for_each_piece_after_it() {
     let redactor = Redactor::builder().build().unwrap();
-    let body = format!("{}\n", "QUJD".repeat(16)).repeat(RUN);
+    let body = format!("{}\n", "QUJD".repeat(16)).repeat(MOST_RUN);
     let line = "a ".repeat(500);
     let mut stream = redactor.stream();
     assert_eq!(stream.push(body.as_bytes()), b"");
@@ -165,7 +165,7 @@ fn a_body_is_held_back_to_the_line_wherever_its_pieces_end() {
     let end = joined("-----END PRIV<>ATE KEY-----\nafter\n");
     let mut stream = redactor.stream();
     assert_eq!(stream.push(b"before\n"), b"before\n");
-    assert_eq!(stream.push(full.repeat(RUN).as_bytes()), b"");
+    assert_eq!(stream.push(full.repeat(MOST_RUN).as_bytes()), b"");
     let (first, second) = full.split_at(30);
     assert_eq!(stream.push(first.as_bytes()), b"");
     assert_eq!(stream.push(second.as_bytes()), full.as_bytes());
@@ -174,12 +174,12 @@ fn a_body_is_held_back_to_the_line_wherever_its_pieces_end() {
     assert_eq!(stream.push(second.as_bytes()), b"[REDACTED]\nafter\n");
     assert_eq!(stream.finish(), b"");
 
-    let text = format!("before\n{}{end}", full.repeat(RUN + 1));
+    let text = format!("before\n{}{end}", full.repeat(MOST_RUN + 1));
     let expected = whole(&redactor, &text);
     assert_eq!(expected.0, format!("before\n{full}[REDACTED]\nafter\n"));
     let bytes = text.as_bytes();
     // Where the lines at either end of what is held begin.
-    let lines = [0, 1, 2, RUN - 1, RUN, RUN + 1].map(|line| 7 + line * full.len());
+    let lines = [0, 1, 2, MOST_RUN - 1, MOST_RUN, MOST_RUN + 1].map(|line| 7 + line * full.len());
     for at in lines.into_iter().flat_map(|at| [at - 1, at, at + 1]) {
         let pieces = [&bytes[..at], &bytes[at..]];
         assert_eq!(streamed(redactor.stream(), pieces), expected, "cut at {at}");

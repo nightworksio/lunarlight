@@ -14,7 +14,7 @@ use crate::taken::{Mark, Shown};
 /// The longest name, in bytes, a known value is shown by in its marker.
 /// A name is a configuration's word for a secret, and a longer one is more
 /// likely a value than a name, and makes a log line hard to read.
-pub(crate) const LONGEST_SHOWN_NAME: usize = 64;
+pub(crate) const MOST_SHOWN_NAME: usize = 64;
 
 /// The signs a name shown in a marker may hold beside the ASCII letters and
 /// digits: none that ends a marker, begins another, or breaks a line.
@@ -26,11 +26,11 @@ pub(crate) const SHOWN_NAME_SIGNS: &str = "-._";
 pub(crate) const SHORTEST_MARKER: usize = 3;
 
 /// Whether a known value of `name` is shown by it in its marker: a name of
-/// one to [`LONGEST_SHOWN_NAME`] ASCII letters, digits and
+/// one to [`MOST_SHOWN_NAME`] ASCII letters, digits and
 /// [`SHOWN_NAME_SIGNS`]. Any other is written as no name, since a name that
 /// could hold anything could hold a secret, or a marker's end.
 fn is_shown(name: &str) -> bool {
-    (1..=LONGEST_SHOWN_NAME).contains(&name.len())
+    (1..=MOST_SHOWN_NAME).contains(&name.len())
         && name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || SHOWN_NAME_SIGNS.as_bytes().contains(&byte))

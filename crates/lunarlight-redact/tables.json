@@ -222,16 +222,18 @@
     "git",
     "svn"
   ],
-  "LONGEST": 65536,
-  "LONGEST_EDGE": 56,
-  "LONGEST_NAME": 64,
-  "LONGEST_SHOWN_NAME": 64,
-  "LOOK": 128,
+  "LONGEST_LINE": 65536,
   "MANY_VALUES": 4096,
   "MARGIN_SECONDS": 600,
   "MOST_BYTES": 64,
+  "MOST_EDGE_BYTES": 56,
   "MOST_HELD_BYTES": 65536,
+  "MOST_KEY_BYTES": 64,
   "MOST_LAYERS": 3,
+  "MOST_LOOK": 128,
+  "MOST_READINGS": 8,
+  "MOST_RUN": 128,
+  "MOST_SHOWN_NAME": 64,
   "MOST_WORD_BYTES": 15,
   "NAME": "private_key",
   "NAMED_MARKER": "\\[REDACTED:([A-Z0-9_]{1,64})\\]",
@@ -356,7 +358,6 @@
     "options"
   ],
   "RANDOM": "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
-  "READINGS": 8,
   "RESULTS": [
     "true",
     "false",
@@ -370,7 +371,6 @@
     "skipped"
   ],
   "RETAINED_SECONDS": 86400,
-  "RUN": 128,
   "SEGMENT": "(?:[A-Za-z0-9._~!$*+=:@-]|%(?:[013-9A-Fa-f][0-9A-Fa-f]|2[0-9A-Ea-e]))+",
   "SHAPES": [
     [

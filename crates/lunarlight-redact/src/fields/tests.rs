@@ -280,11 +280,11 @@ fn a_number_after_a_quoted_key_is_written_between_its_quote() {
 
 #[test]
 fn what_is_longer_than_a_look_is_a_value() {
-    for length in [LOOK, LOOK + 1] {
+    for length in [MOST_LOOK, MOST_LOOK + 1] {
         let dollar = format!("token=${}", "A".repeat(length - 1));
         let word = format!("password: {} more", "a".repeat(length));
         let values = |line: &str| found(line).len();
-        let longer = usize::from(length > LOOK);
+        let longer = usize::from(length > MOST_LOOK);
         assert_eq!(values(&dollar), longer, "{length}");
         assert_eq!(values(&word), longer, "{length}");
     }
@@ -301,7 +301,7 @@ fn the_header_of_a_block_opens_the_value_below_its_key() {
         let header = openers.into_iter().find(|opener| opener.header);
         header.and_then(|opener| opener.indent)
     };
-    let long = "a".repeat(LOOK * 2);
+    let long = "a".repeat(MOST_LOOK * 2);
     for header in [
         "|",
         ">",
@@ -323,7 +323,7 @@ fn the_header_of_a_block_opens_the_value_below_its_key() {
         assert_eq!(opened(&line, true), Some(0), "{header}");
         // One that a marker follows is none, but where a comment does first.
         assert_eq!(opened(&line, false), None, "{header}");
-        let commented = format!("  token: {header}{}# a |", " ".repeat(LOOK * 2));
+        let commented = format!("  token: {header}{}# a |", " ".repeat(MOST_LOOK * 2));
         for ends in [true, false] {
             assert_eq!(opened(&commented, ends), Some(2), "{header}");
         }

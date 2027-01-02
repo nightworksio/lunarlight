@@ -41,7 +41,7 @@ use regex::bytes::Regex;
 
 use crate::error::RuleError;
 use crate::keys::{self, Keys};
-use crate::scan::{self, Around, LOOK, is_apart, is_space};
+use crate::scan::{self, Around, MOST_LOOK, is_apart, is_space};
 use crate::shape::{RANDOM, compiled};
 use crate::spared;
 
@@ -129,7 +129,7 @@ pub(crate) const SHORTEST_KEY: usize = 16;
 pub(crate) const SHORTEST_PASSWORD: usize = 8;
 
 /// The longest key there is. What is before that belongs to something else.
-pub(crate) const LONGEST_NAME: usize = 64;
+pub(crate) const MOST_KEY_BYTES: usize = 64;
 
 /// What an assignment in source code ends with, and what is in one that calls
 /// something.
@@ -671,7 +671,7 @@ impl Fields {
     /// `value`, unless it is a place for one, or a word about one, or nothing.
     pub(crate) fn real(&self, rest: &[u8], value: Range<usize>) -> Option<Range<usize>> {
         let text = rest.get(value.clone()).unwrap_or_default();
-        if text.len() > LOOK {
+        if text.len() > MOST_LOOK {
             return Some(value);
         }
         // `password=None):` is a parameter that has no value by default.
@@ -683,7 +683,7 @@ impl Fields {
     /// Whether `word` reads as a random value. What is longer than any word is
     /// one.
     fn is_random(&self, word: &[u8]) -> bool {
-        word.len() > LOOK || self.random.is_match(word)
+        word.len() > MOST_LOOK || self.random.is_match(word)
     }
 
     /// Whether `name` is a word with a colon after it, and `look` goes on as a
@@ -841,7 +841,7 @@ impl Quotes {
 /// An escape before a name is not part of it: in a literal `\npassword=` the `n`
 /// is none of its letters, and neither is the `26` of `%26token=`.
 fn position<'t>(text: &'t [u8], start: usize, keys: &Keys) -> Option<(usize, &'t [u8])> {
-    let name = text.get(start.max(text.len().saturating_sub(LONGEST_NAME))..)?;
+    let name = text.get(start.max(text.len().saturating_sub(MOST_KEY_BYTES))..)?;
     let escape = match (text.get(..start)?.last(), name) {
         (Some(b'\\'), [b'n' | b'r' | b't', ..]) => 1,
         (Some(b'\\'), [b'u', _, _, _, _, ..]) => 5,
@@ -890,7 +890,7 @@ fn indent(before: &[u8]) -> Option<usize> {
 /// withholder takes it.
 fn is_no_value(keys: &Keys, references: Option<&Keys>, name: &[u8], text: &[u8]) -> bool {
     spared::named(references, name, text)
-        || (text.len() <= LOOK
+        || (text.len() <= MOST_LOOK
             && !str::from_utf8(name).is_ok_and(|name| keys.is_setting(name))
             && keys::means_otherwise(name, &String::from_utf8_lossy(text)))
 }

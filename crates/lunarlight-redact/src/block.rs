@@ -8,7 +8,7 @@
 //! A key begins at the line that says so, or at a body that begins as only a
 //! private key's does: one split over files or put together from strings has
 //! no such line. An end with no beginning before it runs back over the lines
-//! of a body right above it, as far as [`RUN`] of them.
+//! of a body right above it, as far as [`MOST_RUN`] of them.
 
 use std::ops::Range;
 use std::sync::LazyLock;
@@ -31,7 +31,7 @@ pub(crate) const PATTERN: &str = r"-----(BEGIN|END) (?:[A-Z0-9]{1,16} ){0,2}PRIV
 
 /// The most bytes an edge has, so the fewest that must be kept of a line for an
 /// edge that is still arriving.
-pub(crate) const LONGEST_EDGE: usize = "-----BEGIN PRIVATE KEY".len() + 2 * 17;
+pub(crate) const MOST_EDGE_BYTES: usize = "-----BEGIN PRIVATE KEY".len() + 2 * 17;
 
 /// How far a key goes on in a line that it does not end in, as in a JSON string
 /// with its breaks written `\n`: as long as it reads as a key. A header is
@@ -50,7 +50,7 @@ pub(crate) const BODY_START: &str = r"(?:^|[^A-Za-z0-9+/=])((?:MII[A-Za-z0-9+/]{
 
 /// The most lines an end with no beginning runs back over: the body of a key
 /// of 8192 bits is a hundred.
-pub(crate) const RUN: usize = 128;
+pub(crate) const MOST_RUN: usize = 128;
 
 /// The lines of a key that are not its body.
 pub(crate) const HEADER: &str = r"(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): ";

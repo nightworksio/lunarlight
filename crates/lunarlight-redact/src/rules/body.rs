@@ -5,13 +5,13 @@
 use std::ops::Range;
 
 use super::{Carried, Looked, MARKER, Rules, Span, breaks, lines, within};
-use crate::block::{FULL, Line, Open, RUN, body_end, count};
+use crate::block::{FULL, Line, MOST_RUN, Open, body_end, count};
 use crate::scan::{self, is_space};
 use crate::shape::Shape;
 
 /// The most lines a stream holds back for an end still to come: those one end
 /// runs back over, and as many again above an end that stands among them.
-const MOST_HELD: usize = 2 * RUN;
+const MOST_HELD: usize = 2 * MOST_RUN;
 
 /// The most bytes of the lines of a body a stream holds for an end still to
 /// come: [`MOST_HELD`] lines, each four times as long as PEM writes one,
@@ -133,7 +133,7 @@ impl Rules {
         let (mut to, mut next) = (until, until);
         // How many lines more the ends below may run back over, and whether
         // the next is the nearest to one of them, which alone may be short.
-        let (mut left, mut nearest) = (RUN, true);
+        let (mut left, mut nearest) = (MOST_RUN, true);
         // The words of the lines walked over above the last one held, which
         // stand in for themselves once one is too many bytes to hold.
         let (mut above, mut over) = (Vec::new(), false);
@@ -159,7 +159,7 @@ impl Rules {
                 above.clear();
             }
             left = match (word.ends, word.top) {
-                (true, _) => RUN,
+                (true, _) => MOST_RUN,
                 (false, true) => 0,
                 (false, false) => left.saturating_sub(1),
             };
@@ -299,7 +299,7 @@ impl Rules {
 }
 
 /// Where the body of a key begins whose lines end right above the line at
-/// `at`, read back from it as far as `floor` and as [`RUN`] lines: at the
+/// `at`, read back from it as far as `floor` and as [`MOST_RUN`] lines: at the
 /// last word of the first of them. `body` is where that word is in a line
 /// that can be of one. The nearest may be of any length, as a key's last line
 /// is; the others are full. Nothing where none is, as a word on a line of its
@@ -312,7 +312,7 @@ fn run_start(
 ) -> Option<usize> {
     let mut at = at;
     let mut start = None;
-    for taken in 0..RUN {
+    for taken in 0..MOST_RUN {
         let Some(line) = previous(text, floor, at) else {
             break;
         };

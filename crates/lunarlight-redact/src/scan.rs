@@ -6,7 +6,7 @@
 //!
 //! - a look **back** ends at the separator before it, so no two overlap;
 //! - a look **ahead** that may answer "no value" ends where another start
-//!   cannot be, or after [`LOOK`] bytes;
+//!   cannot be, or after [`MOST_LOOK`] bytes;
 //! - what is longer than that **is** a value. It is read to its end and
 //!   removed, and nothing starts within it again.
 //!
@@ -17,7 +17,7 @@ use std::ops::Range;
 
 /// The furthest a look may go and still find no value. No word, placeholder or
 /// note about a value is as long.
-pub(crate) const LOOK: usize = 128;
+pub(crate) const MOST_LOOK: usize = 128;
 
 /// Whether `byte` is space within a line: a space or a tab. A line's end is
 /// not, since every rule here reads one line.
@@ -56,7 +56,7 @@ pub(crate) fn back(text: &[u8], like: impl Fn(u8) -> bool) -> usize {
 
 /// As much of the start of `text` as a pattern may look at.
 pub(crate) fn window(text: &[u8]) -> &[u8] {
-    let window = text.get(..LOOK).unwrap_or(text);
+    let window = text.get(..MOST_LOOK).unwrap_or(text);
     looked(window.len());
     window
 }

@@ -10,7 +10,7 @@
 //! is one thing a count applies to.
 //!
 //! A pattern is also refused for what it would cost: groups more than
-//! [`DEEPEST`] deep, and more than [`MOST`] steps once its counts are written
+//! [`MOST_GROUP_DEPTH`] deep, and more than [`MOST_STEPS`] steps once its counts are written
 //! out, which is how an engine that follows every way at once holds it.
 
 use lunarlight_bytes::{decimal, leading_digits};
@@ -18,10 +18,10 @@ use lunarlight_bytes::{decimal, leading_digits};
 /// The most steps a pattern may make once its counts are written out. It
 /// keeps each engine quick, as `(?:a{1000}){1000}` is a million, and the
 /// compiled pattern within the 64 KiB PCRE holds, where a class of bytes is 33.
-const MOST: usize = 1_800;
+const MOST_STEPS: usize = 1_800;
 
 /// The deepest that groups go.
-const DEEPEST: usize = 100;
+const MOST_GROUP_DEPTH: usize = 100;
 
 /// `source` written so that every engine reads it alike, or why it cannot be
 /// read.
@@ -37,7 +37,7 @@ pub(crate) fn written(source: &str) -> Result<String, String> {
         return reader.refuse("unopened group");
     }
     // The step that is a match, after all the others.
-    if read.steps.saturating_add(1) > MOST {
+    if read.steps.saturating_add(1) > MOST_STEPS {
         return reader.refuse("it is too long");
     }
     Ok(read.text)
@@ -271,7 +271,7 @@ impl Reader<'_> {
         let captures = !self.eat("?:") && !self.grouped;
         self.grouped |= captures;
         self.depth = self.depth.saturating_add(1);
-        if self.depth > DEEPEST {
+        if self.depth > MOST_GROUP_DEPTH {
             return self.refuse("it is too deep");
         }
         let inner = self.alternatives()?;
@@ -353,13 +353,15 @@ impl Reader<'_> {
     }
 
     /// The number written next, or nothing where no digit is next. A number
-    /// above [`MOST`] is read as that, which is too many steps whatever it
+    /// above [`MOST_STEPS`] is read as that, which is too many steps whatever it
     /// counts.
     fn number(&mut self) -> Option<usize> {
         let digits = leading_digits(self.rest());
         let written = self.rest().get(..digits)?;
-        let number = decimal(written, u64::try_from(MOST).unwrap_or(u64::MAX))
-            .map_or(MOST, |number| usize::try_from(number).unwrap_or(MOST));
+        let number = decimal(written, u64::try_from(MOST_STEPS).unwrap_or(u64::MAX))
+            .map_or(MOST_STEPS, |number| {
+                usize::try_from(number).unwrap_or(MOST_STEPS)
+            });
         self.at = self.at.saturating_add(digits);
         (digits > 0).then_some(number)
     }
