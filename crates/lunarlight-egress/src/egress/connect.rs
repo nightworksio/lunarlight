@@ -25,7 +25,7 @@ use lunarlight_http::{Method, Request, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{
-    Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, NotASocket, SocketError, WebSockets,
+    Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, PlaceError, SocketError, WebSockets,
 };
 
 use super::Egress;
@@ -187,9 +187,9 @@ impl<C, R: Resolver> Egress<C, R> {
 /// Why a handshake is refused whose URL no socket is opened to: one that
 /// names a user is refused as a request's URL is, and any other names no
 /// host a socket reaches.
-const fn unplaced(why: NotASocket) -> InwardError {
+const fn unplaced(why: PlaceError) -> InwardError {
     match why {
-        NotASocket::User => InwardError::Addressed,
+        PlaceError::User => InwardError::Addressed,
         _ => InwardError::Nameless,
     }
 }

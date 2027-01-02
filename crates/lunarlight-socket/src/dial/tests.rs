@@ -49,7 +49,7 @@ fn what_is_neither_a_name_nor_an_address_is_refused() {
     ] {
         let refused = Dial::plain(written, 25).unwrap_err();
         assert_eq!(refused.kind(), "host", "{written:?}");
-        let NotADial::Host(why) = &refused else {
+        let DialError::Host(why) = &refused else {
             panic!("{written:?} is refused for its host");
         };
         assert_eq!(
@@ -63,7 +63,7 @@ fn what_is_neither_a_name_nor_an_address_is_refused() {
 #[test]
 fn port_0_is_refused_before_the_host_is_read() {
     let refused = Dial::tls("a_b.example", 0).unwrap_err();
-    assert_eq!(refused, NotADial::Port);
+    assert_eq!(refused, DialError::Port);
     assert_eq!(refused.kind(), "port");
     assert_eq!(
         refused.to_string(),

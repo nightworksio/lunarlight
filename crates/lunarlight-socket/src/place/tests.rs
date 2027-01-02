@@ -4,7 +4,7 @@ use lunarlight_secret::Secret;
 use super::*;
 use crate::Handshake;
 
-fn at(url: &str) -> Result<Place, NotASocket> {
+fn at(url: &str) -> Result<Place, PlaceError> {
     Handshake::new(url).place()
 }
 
@@ -55,30 +55,30 @@ fn a_websocket_url_is_read_into_its_place() {
 #[test]
 fn a_url_that_is_no_websocket_s_is_refused_with_why() {
     for (url, why) in [
-        ("https://gateway.example/", NotASocket::Scheme),
-        ("wss:/gateway.example", NotASocket::Scheme),
-        ("wss:gateway.example", NotASocket::Scheme),
-        ("wsss://gateway.example/", NotASocket::Scheme),
-        ("wss", NotASocket::Scheme),
-        ("", NotASocket::Scheme),
-        ("wss://bot:t-1@gateway.example/", NotASocket::User),
-        ("ws://bot@gateway.example", NotASocket::User),
-        ("wss://gateway.example\\@elsewhere/", NotASocket::User),
-        ("wss://[::1/", NotASocket::Host),
-        ("wss:///gateway.example", NotASocket::Host),
-        ("wss://:443/", NotASocket::Host),
-        ("wss://[::1]x/", NotASocket::Port),
-        ("ws://[]/", NotASocket::Host),
+        ("https://gateway.example/", PlaceError::Scheme),
+        ("wss:/gateway.example", PlaceError::Scheme),
+        ("wss:gateway.example", PlaceError::Scheme),
+        ("wsss://gateway.example/", PlaceError::Scheme),
+        ("wss", PlaceError::Scheme),
+        ("", PlaceError::Scheme),
+        ("wss://bot:t-1@gateway.example/", PlaceError::User),
+        ("ws://bot@gateway.example", PlaceError::User),
+        ("wss://gateway.example\\@elsewhere/", PlaceError::User),
+        ("wss://[::1/", PlaceError::Host),
+        ("wss:///gateway.example", PlaceError::Host),
+        ("wss://:443/", PlaceError::Host),
+        ("wss://[::1]x/", PlaceError::Port),
+        ("ws://[]/", PlaceError::Host),
         // The host ends at its first `:`, as every component reads it.
-        ("ws://a:b:80/", NotASocket::Port),
-        ("wss://[::1]:/", NotASocket::Port),
-        ("wss://gateway.example:/", NotASocket::Port),
-        ("wss://gateway.example:44a/", NotASocket::Port),
-        ("wss://gateway.example:+443/", NotASocket::Port),
-        ("wss://gateway.example:70000/", NotASocket::Port),
-        ("wss://gateway.example/a b", NotASocket::Target),
-        ("wss://gateway.example/\u{fc}", NotASocket::Target),
-        ("wss://gateway.example/?a=\t", NotASocket::Target),
+        ("ws://a:b:80/", PlaceError::Port),
+        ("wss://[::1]:/", PlaceError::Port),
+        ("wss://gateway.example:/", PlaceError::Port),
+        ("wss://gateway.example:44a/", PlaceError::Port),
+        ("wss://gateway.example:+443/", PlaceError::Port),
+        ("wss://gateway.example:70000/", PlaceError::Port),
+        ("wss://gateway.example/a b", PlaceError::Target),
+        ("wss://gateway.example/\u{fc}", PlaceError::Target),
+        ("wss://gateway.example/?a=\t", PlaceError::Target),
     ] {
         assert_eq!(at(url).err(), Some(why), "{url}");
     }
@@ -87,16 +87,16 @@ fn a_url_that_is_no_websocket_s_is_refused_with_why() {
 #[test]
 fn each_refusal_reads_as_a_sentence_and_names_its_kind() {
     for (error, kind, said) in [
-        (NotASocket::Scheme, "scheme", "it is no ws: or wss: URL"),
+        (PlaceError::Scheme, "scheme", "it is no ws: or wss: URL"),
         (
-            NotASocket::User,
+            PlaceError::User,
             "user",
             "it names a user, and a credential goes in a header",
         ),
-        (NotASocket::Host, "host", "its host cannot be read"),
-        (NotASocket::Port, "port", "its port cannot be read"),
+        (PlaceError::Host, "host", "its host cannot be read"),
+        (PlaceError::Port, "port", "its port cannot be read"),
         (
-            NotASocket::Target,
+            PlaceError::Target,
             "target",
             "its path or query cannot be sent as it is written",
         ),
@@ -155,17 +155,17 @@ fn a_socket_s_url_is_the_web_url_it_shares_a_host_with_its_secrets_where_they_we
 #[test]
 fn no_web_url_is_given_for_a_url_no_socket_is_opened_to() {
     for (url, why) in [
-        ("https://gateway.example/", NotASocket::Scheme),
-        ("wss://bot@gateway.example/", NotASocket::User),
-        ("wss://gateway.example/a b", NotASocket::Target),
+        ("https://gateway.example/", PlaceError::Scheme),
+        ("wss://bot@gateway.example/", PlaceError::User),
+        ("wss://gateway.example/a b", PlaceError::Target),
     ] {
         assert_eq!(Handshake::new(url).web().err(), Some(why), "{url}");
     }
     let split = SecretText::plain("w").and("ss://gateway.example/");
-    assert_eq!(Handshake::new(split).web().err(), Some(NotASocket::Scheme));
+    assert_eq!(Handshake::new(split).web().err(), Some(PlaceError::Scheme));
     assert_eq!(
         Handshake::new(SecretText::default()).web().err(),
-        Some(NotASocket::Scheme)
+        Some(PlaceError::Scheme)
     );
 }
 
@@ -187,9 +187,9 @@ fn a_handshake_is_sent_to_the_socket_url_a_web_url_spells() {
         .at_web(&SecretText::plain("HTTP://a.example/"));
     assert_eq!(plain.unwrap().url.expose().as_str(), "ws://a.example/");
     for (web, why) in [
-        ("ftp://api.example/", NotASocket::Scheme),
-        ("api.example", NotASocket::Scheme),
-        ("https://bot@api.example/", NotASocket::User),
+        ("ftp://api.example/", PlaceError::Scheme),
+        ("api.example", PlaceError::Scheme),
+        ("https://bot@api.example/", PlaceError::User),
     ] {
         let refused = handshake.clone().at_web(&SecretText::plain(web));
         assert_eq!(refused.err(), Some(why), "{web}");

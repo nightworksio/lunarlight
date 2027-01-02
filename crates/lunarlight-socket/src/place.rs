@@ -50,7 +50,7 @@ impl Place {
     /// there is one, of decimal digits and no more than 65535. The path and
     /// query are sent as written, so they are visible ASCII alone; a
     /// fragment is never sent.
-    pub(crate) fn read(url: &str) -> Result<Self, NotASocket> {
+    pub(crate) fn read(url: &str) -> Result<Self, PlaceError> {
         let scheme = |name: &str| {
             url.get(..name.len())
                 .is_some_and(|start| start.eq_ignore_ascii_case(name))
@@ -60,16 +60,16 @@ impl Place {
         } else if scheme("ws://") {
             (false, url.get(5..).unwrap_or_default())
         } else {
-            return Err(NotASocket::Scheme);
+            return Err(PlaceError::Scheme);
         };
         let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
         let (authority, after) = rest.split_at(end);
         if authority.contains('@') {
-            return Err(NotASocket::User);
+            return Err(PlaceError::User);
         }
         let (host, port) = host_and_port(authority).map_err(|refused| match refused {
-            AuthorityError::Port => NotASocket::Port,
-            _ => NotASocket::Host,
+            AuthorityError::Port => PlaceError::Port,
+            _ => PlaceError::Host,
         })?;
         // A dial takes an address without its brackets.
         let host = unbracketed(host);
@@ -81,7 +81,7 @@ impl Place {
         }
         target.push_str(asked);
         if !target.bytes().all(|byte| byte.is_ascii_graphic()) {
-            return Err(NotASocket::Target);
+            return Err(PlaceError::Target);
         }
         Ok(Self {
             secured,
@@ -185,7 +185,7 @@ pub(crate) fn socket(url: &SecretText) -> Option<SecretText> {
 /// ticket, or a user and a password.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum NotASocket {
+pub enum PlaceError {
     /// Its scheme is neither `ws` nor `wss`, or `//` does not follow it.
     Scheme,
     /// It names a user. A credential goes in a header.
@@ -199,7 +199,7 @@ pub enum NotASocket {
     Target,
 }
 
-impl NotASocket {
+impl PlaceError {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as.
     #[must_use]
@@ -214,7 +214,7 @@ impl NotASocket {
     }
 }
 
-impl NotASocket {
+impl PlaceError {
     const fn message(self) -> Message<'static> {
         match self {
             Self::Scheme => messages::url_scheme(),
@@ -226,9 +226,9 @@ impl NotASocket {
     }
 }
 
-lunarlight_said::says!(NotASocket);
+lunarlight_said::says!(PlaceError);
 
-impl std::error::Error for NotASocket {}
+impl std::error::Error for PlaceError {}
 
 #[cfg(test)]
 mod tests;

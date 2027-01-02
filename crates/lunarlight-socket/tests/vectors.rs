@@ -88,7 +88,7 @@
 mod runner {
     use lunarlight_rand::{Random, RandomError};
     use lunarlight_secret::{Bound, Secret, SecretText};
-    use lunarlight_socket::frame::{self, Arrived, Fault, Frames, Opcode};
+    use lunarlight_socket::frame::{self, Arrived, FrameError, Frames, Opcode};
     use lunarlight_socket::{Dial, Handshake, Received, Session, SocketError, Step};
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
@@ -180,9 +180,9 @@ mod runner {
         }
     }
 
-    fn fault(fault: Fault) -> Json {
+    fn fault(fault: FrameError) -> Json {
         let why = match fault {
-            Fault::Protocol { why } => Some(why.to_string()),
+            FrameError::Protocol { why } => Some(why.to_string()),
             _ => None,
         };
         json!({ "kind": fault.kind(), "code": fault.code(), "why": why })
