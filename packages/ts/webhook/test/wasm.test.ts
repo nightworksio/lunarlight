@@ -42,7 +42,7 @@ interface Asked {
     readonly request?: unknown;
     readonly secrets?: readonly string[];
     readonly body?: Uint8Array;
-    readonly until?: string;
+    readonly until?: number;
     readonly released?: true;
 }
 
@@ -99,7 +99,7 @@ function fake(
                 said: () => JSON.stringify({ issuer: 'i', subject: null }),
                 claim: (name: string) => (name === 'serviceurl' ? 'https://s.example/' : undefined),
                 id: () => 'openid:cd',
-                until: () => '2026-01-01T00:10:00Z',
+                until: () => 1_767_226_200_000,
             };
         },
         botFrameworkEndorsement: (jwks: string, channel: string) => {
@@ -112,10 +112,14 @@ function fake(
             expect(given).toBe(handle);
             return question({ call: 'release', id: 'acme:1' });
         },
-        once: (given: unknown, until: string) => {
+        once: (given: unknown, until: number) => {
             asked.push({ until });
             expect(given).toBe(handle);
-            return question({ call: 'insert', id: 'acme:1', until });
+            return question({
+                call: 'insert',
+                id: 'acme:1',
+                until: { milliseconds: until },
+            });
         },
         sign: (request: string, body: Uint8Array, secrets: string[]) => {
             asked.push({ request: JSON.parse(request), secrets, body });
@@ -152,7 +156,7 @@ test('a delivery is handed over as the module reads it', async () => {
     const { module, asked } = fake({
         proof: 'signed',
         id: 'acme:1',
-        until: '2026-01-01T00:05:00Z',
+        until: { milliseconds: 1_767_225_900_000 },
         key: 'k',
         digest: 'ab',
     });
@@ -196,7 +200,7 @@ test('a delivery is handed over as the module reads it', async () => {
             vendor: 'stripe',
             headers: [['x-sig', 'z']],
             keys: [{ secret: 0, id: 'k' }],
-            now: '2026-01-01T00:00:00.000Z',
+            now: { milliseconds: 1_767_225_600_000 },
             method: 'POST',
             url: 'https://a.example/',
         },
@@ -204,25 +208,25 @@ test('a delivery is handed over as the module reads it', async () => {
             scheme: { kind: 'body', header: 'h', prefix: 'p', hash: 'sha1', encoding: 'hex' },
             headers: [['x', 'y']],
             keys: [{ secret: 0, id: 'k' }],
-            now: '2026-01-01T00:00:00.000Z',
+            now: { milliseconds: 1_767_225_600_000 },
         },
         {
             scheme: { kind: 'stamped', header: 'h' },
             headers: [['x', 'y']],
             keys: [{ secret: 0, id: 'k' }],
-            now: '-009999-01-02T01:59:59.000Z',
+            now: { milliseconds: -377_705_023_201_000 },
         },
         {
             scheme: { kind: 'token', header: 'h' },
             headers: [['x', 'y']],
             keys: [{ secret: 0, id: 'k' }],
-            now: '-009999-01-02T01:59:59.000Z',
+            now: { milliseconds: -377_705_023_201_000 },
         },
         {
             vendor: 'github',
             headers: [['x', 'y']],
             keys: [{ secret: 0, id: 'k' }],
-            now: '-009999-01-02T01:59:59.000Z',
+            now: { milliseconds: -377_705_023_201_000 },
         },
         ...[
             [600, 2],
@@ -234,7 +238,7 @@ test('a delivery is handed over as the module reads it', async () => {
             vendor: 'stripe',
             headers: [['x', 'y']],
             keys: [{ secret: 0, id: 'k' }],
-            now: '2026-01-01T00:00:00.000Z',
+            now: { milliseconds: 1_767_225_600_000 },
             tolerance,
             most_signatures: most,
         })),
@@ -242,9 +246,9 @@ test('a delivery is handed over as the module reads it', async () => {
     // Each key is handed beside the request, which names it by its place.
     expect(asked.map(({ secrets }) => secrets)).toEqual(Array.from({ length: 10 }, () => ['s']));
     expect(asked[0]?.body).toEqual(body);
-    for (const edge of ['-009999-01-02T01:59:59.000Z', '9999-12-30T22:00:00.999Z']) {
+    for (const edge of [-377_705_023_201_000, 253_402_207_200_999]) {
         await verify('github', { ...delivery, clock: new StoppedClock(new Date(edge)) });
-        expect(asked.at(-1)?.request).toMatchObject({ now: new Date(edge).toISOString() });
+        expect(asked.at(-1)?.request).toMatchObject({ now: { milliseconds: edge } });
     }
 });
 
@@ -299,14 +303,14 @@ test('a token is handed over with its keys and its issuers', async () => {
             audience: 'a',
             email: 'e',
             issuers: ['i'],
-            now: '2026-01-01T00:00:00.000Z',
+            now: { milliseconds: 1_767_225_600_000 },
         },
         {
             headers: [['authorization', [{ secret: 0 }]]],
             jwks: null,
             audience: 'a',
             email: 'e',
-            now: '2026-01-01T00:00:00.000Z',
+            now: { milliseconds: 1_767_225_600_000 },
         },
     ]);
     // The token is a credential, handed beside the request.
@@ -418,10 +422,10 @@ test('once hands the module its own delivery, and accepts any other itself', asy
     await once(verified, seen, new Date(-1e15)).catch(() => undefined);
     await once(verified, seen, new Date(1e15)).catch(() => undefined);
     expect(asked.slice(1).map(({ until }) => until)).toEqual([
-        '2026-01-01T00:00:00.000Z',
-        '2026-01-01T00:00:00.000Z',
-        '-009999-01-02T01:59:59.000Z',
-        '9999-12-30T22:00:00.999Z',
+        NOW.getTime(),
+        NOW.getTime(),
+        -377_705_023_201_000,
+        253_402_207_200_999,
     ]);
     // A delivery the module did not verify, such as one written out by hand, is the package's own.
     const own: Verified = {
@@ -648,7 +652,7 @@ test('a Bot Framework delivery is handed over with its keys, its cloud and its b
             cloud: 'public',
             app_id: 'b07f',
             channel: 'msteams',
-            now: '2026-01-01T00:00:00.000Z',
+            now: { milliseconds: 1_767_225_600_000 },
         },
         {
             headers: [['Authorization', [{ secret: 0 }]]],
@@ -656,7 +660,7 @@ test('a Bot Framework delivery is handed over with its keys, its cloud and its b
             cloud: 'us_government',
             app_id: 'b07f',
             channel: 'msteams',
-            now: '2026-01-01T00:00:00.000Z',
+            now: { milliseconds: 1_767_225_600_000 },
         },
     ]);
     expect(asked.map(({ secrets }) => secrets)).toEqual([['Bearer t'], ['Bearer t']]);
@@ -709,7 +713,7 @@ test('a delivery to sign is handed over as the module reads it, and its headers 
             request: {
                 vendor: 'twilio',
                 key: { secret: 0, id: 'k1' },
-                at: '2026-01-01T00:00:00.000Z',
+                at: { milliseconds: 1_767_225_600_000 },
                 id: 'msg_1',
                 method: 'POST',
                 url: 'https://hooks.example/a?b=1',
@@ -722,7 +726,7 @@ test('a delivery to sign is handed over as the module reads it, and its headers 
             request: {
                 scheme: { kind: 'stamped', header: 'x-sig', label: 'sha256' },
                 key: { pem: 0 },
-                at: '-009999-01-02T01:59:59.000Z',
+                at: { milliseconds: -377_705_023_201_000 },
             },
             secrets: [PRIVATE_PEM],
             body,
@@ -807,7 +811,7 @@ test('a delivery is accepted once and released by the module that verified it', 
     const seen = { insert: () => Promise.resolve(true), release: () => Promise.resolve() };
     expect(await once(verified, seen, NOW)).toBe(verified);
     await release(verified, seen);
-    expect(first.asked.slice(1)).toEqual([{ until: NOW.toISOString() }, { released: true }]);
+    expect(first.asked.slice(1)).toEqual([{ until: NOW.getTime() }, { released: true }]);
     expect(second.asked).toEqual([]);
 });
 
@@ -848,11 +852,12 @@ test('a store that says a delivery is anything but new is no reason to accept it
 
 test('a store is asked each question of the module, until it asks no more', async () => {
     const { module } = fake();
-    const last = question({ call: 'insert', id: 'acme:2', until: NOW.toISOString() });
+    const until = { milliseconds: NOW.getTime() };
+    const last = question({ call: 'insert', id: 'acme:2', until });
     await useWasm({
         ...module,
         once: () => ({
-            ...question({ call: 'insert', id: 'acme:1', until: NOW.toISOString() }),
+            ...question({ call: 'insert', id: 'acme:1', until }),
             answer: () => last,
         }),
         release: () => undefined,
@@ -887,7 +892,10 @@ test('a module that breaks off while the store is waited for is a fault, and nev
     // So is one that breaks off as it is handed the answer.
     await useWasm({
         ...fake().module,
-        once: () => ({ asks: () => '{"call":"insert","id":"acme:1"}', answer: trap }),
+        once: () => ({
+            asks: () => '{"call":"insert","id":"acme:1","until":{"milliseconds":0}}',
+            answer: trap,
+        }),
     });
     const other = await verify('stripe', delivery);
     const fresh = { insert: () => Promise.resolve(true) };

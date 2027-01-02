@@ -6,14 +6,16 @@ import type { Clock } from '@nightworksio/lunarlight-clock';
 import {
     type Detail,
     type Exports,
+    type Instant,
     type RequireWasm,
     type UseWasm,
     type WhyNot,
+    dateOf,
     handoff,
     through as handed,
 } from '@nightworksio/lunarlight-handoff';
 import { type IdToken, checkIdToken } from '@nightworksio/lunarlight-openid';
-import { type Checked, nearest, tokenOf, writtenAt } from '@nightworksio/lunarlight-openid/token';
+import { type Checked, handedAt, nearest, tokenOf } from '@nightworksio/lunarlight-openid/token';
 
 import {
     type BotFrameworkDelivery,
@@ -61,15 +63,15 @@ export const VERSION = '0.0.0';
 interface Module extends Exports {
     readonly verify: (request: string, body: Uint8Array, secrets: string[]) => Handle;
     readonly verifyToken: (request: string, secrets: string[]) => Handle;
-    readonly once: (verified: Handle, until: string) => Question | undefined;
+    readonly once: (verified: Handle, until: number) => Question | undefined;
     readonly release: (verified: Handle) => Question | undefined;
 }
 
 /** What the module asks the store about. */
 interface About {
     readonly id: string;
-    /** The instant an id is kept until, in RFC 3339, of a question that inserts one. */
-    readonly until: string;
+    /** The instant an id is kept until, of a question that inserts one. */
+    readonly until: Instant;
 }
 
 /**
@@ -261,7 +263,7 @@ export async function sign(
             key instanceof PrivateKey
                 ? { pem: lent(exposed({ secret: key.pem }), secrets), id: key.id }
                 : { secret: lent(exposed(key), secrets), id: key.id },
-        at: writtenAt(outgoing.at),
+        at: handedAt(outgoing.at),
         id: outgoing.id,
         method: outgoing.sent?.method,
         url: outgoing.sent?.url,
@@ -409,14 +411,14 @@ export async function once(
         return ownOnce(verified, seen, until);
     }
     // Past what the module names, a delivery is remembered as long as it names.
-    const latest = new Date(nearest(last)).toISOString();
+    const latest = nearest(last);
     const { asked, handle } = held;
     await answered(
         asked,
         () => asked.once(handle, latest),
         async ({ id, until: at }) => {
             // Only a store that says a delivery is new makes it one, whatever else it answers.
-            const fresh: unknown = await seen.insert(id, new Date(at));
+            const fresh: unknown = await seen.insert(id, dateOf(at));
             return fresh === true;
         },
     );
@@ -527,11 +529,11 @@ function described(scheme: Scheme): object {
 }
 
 /**
- * The time `clock` tells, as openid's `writtenAt` writes it for the module. The module is handed
+ * The time `clock` tells, as openid's `handedAt` hands it to the module. The module is handed
  * the time with the request, so the clock is read once, as the request is made.
  */
-function told(clock: Clock): string {
-    return writtenAt(clock.now());
+function told(clock: Clock): Instant {
+    return handedAt(clock.now());
 }
 
 /** What `handle`, which `asked` gave, proves of a delivery checked under `scheme`, kept for `once`. */
@@ -539,7 +541,7 @@ function kept(asked: Module, scheme: string, handle: Handle): Verified {
     const { proof, id, until, key, digest } = JSON.parse(through(asked, () => handle.proven())) as {
         readonly proof: Verified['proof'];
         readonly id: string | null;
-        readonly until: string | null;
+        readonly until: Instant | null;
         readonly key: string | null;
         readonly digest: string | null;
     };
@@ -547,7 +549,7 @@ function kept(asked: Module, scheme: string, handle: Handle): Verified {
         scheme,
         proof,
         id,
-        until: until === null ? null : new Date(until),
+        until: until === null ? null : dateOf(until),
         key,
         digest,
     };
