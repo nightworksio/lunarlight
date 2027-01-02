@@ -1,9 +1,15 @@
 import { spawnSync } from 'node:child_process';
 
-import { type Model, Schema, type Type } from '@nightworksio/lunarlight-schema';
+import {
+    Limits as SchemaLimits,
+    type Model,
+    Schema,
+    type Type,
+} from '@nightworksio/lunarlight-schema';
 import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
+import { quick } from '../../tools/quick.ts';
 import type { Fields } from '../../tools/vectors.ts';
 import { kinds } from '../src/generate/open.ts';
 import {
@@ -892,4 +898,12 @@ test('a field of PHP is named as the parameter that is promoted to it', () => {
     const root = find(files('php', schema), 'Root.php');
     expect(root).toContain('public string $this_,');
     expect(root).toContain('public string $class,');
+});
+
+test('a name of millions of characters is read without running out of stack', () => {
+    const name = '\u4e00'.repeat(quick(5_000_000, 100_000));
+    const text = JSON.stringify({ $defs: { [`${name}a`]: {} } });
+    const limits = new SchemaLimits().bytes(100_000_000);
+    const read = Schema.readAll('', [['', text]], limits).model();
+    expect([...names(read, 'php').values()]).toEqual(['A']);
 });

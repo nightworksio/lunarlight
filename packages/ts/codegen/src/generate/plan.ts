@@ -504,7 +504,7 @@ class Planner {
      * hide it. A text `kept` is the name itself, and its number is written after it.
      */
     free(text: string, kept: boolean): [string, string] {
-        const lettered = /^[^A-Za-z0-9]*[A-Za-z]/u.test(text) ? text : `type ${text}`;
+        const lettered = /^[^A-Za-z0-9]*[A-Za-z]/.test(text) ? text : `type ${text}`;
         const named = (number: number | undefined): [string, string] => {
             const after = number === undefined ? '' : ` ${String(number)}`;
             const said = kept ? text + after.trimStart() : cased(lettered + after, 'pascal');

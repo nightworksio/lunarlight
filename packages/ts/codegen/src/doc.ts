@@ -145,8 +145,11 @@ export function span(text: string): string {
  * @internal
  */
 export function blockless(text: string): string {
-    return text
-        .replaceAll('\t', ' ')
-        .replaceAll(/ {4,}/gu, '   ')
-        .replaceAll(/`{3,}|~{3,}/gu, (run) => run.replaceAll(/[`~]/gu, String.raw`\$&`));
+    return (
+        text
+            .replaceAll('\t', ' ')
+            // Four and then any more, as a counted space without an end takes stack for each.
+            .replaceAll(/ {4} */gu, '   ')
+            .replaceAll(/`{3,}|~{3,}/gu, (run) => run.replaceAll(/[`~]/gu, String.raw`\$&`))
+    );
 }
