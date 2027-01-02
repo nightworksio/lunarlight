@@ -15,7 +15,7 @@ const UNIT_MARKS: [&str; 3] = ["%", "\u{2030}", "\u{b0}"];
 
 /// The most letters of a unit, and of what it is counted per: `km`, `kWh`,
 /// `mmHg`. A longer word after a number is a word, `5 apples`.
-pub(crate) const UNIT_LETTERS: usize = 4;
+pub(crate) const MOST_UNIT_LETTERS: usize = 4;
 
 /// The prefixes of a number written in another base than ten, as code
 /// writes one, each with the digits it is written in: `0x1F`, `0b101`,
@@ -104,7 +104,7 @@ fn is_unit(unit: &str) -> bool {
     is_short(counted) && per.is_none_or(is_short)
 }
 
-/// Whether `letters` is letters alone, [`UNIT_LETTERS`] at most.
+/// Whether `letters` is letters alone, [`MOST_UNIT_LETTERS`] at most.
 fn is_short(letters: &str) -> bool {
-    letters.chars().all(is_alphabetic) && (1..=UNIT_LETTERS).contains(&letters.chars().count())
+    letters.chars().all(is_alphabetic) && (1..=MOST_UNIT_LETTERS).contains(&letters.chars().count())
 }

@@ -9,7 +9,7 @@ use crate::pattern::{pattern, same_letter};
 use crate::regex::{
     bounds, depth, is_anchor, is_escape, is_quantifier, is_range, is_regex, signals,
 };
-use crate::{Kind, PatternKind, READ, Style, Thresholds, kind};
+use crate::{Kind, MOST_READ, PatternKind, Style, Thresholds, kind};
 
 /// What `text` is by the thresholds a reader starts with.
 fn of(text: &str) -> Kind {
@@ -170,8 +170,8 @@ fn prose_is_prose_in_any_script() {
 
 #[test]
 fn only_the_first_bytes_are_read() {
-    assert_eq!(READ, 16_384);
-    let ones = "1".repeat(READ);
+    assert_eq!(MOST_READ, 16_384);
+    let ones = "1".repeat(MOST_READ);
     assert_eq!(of(&format!("{ones}abcde")), Kind::Number);
     assert_eq!(of(&format!("{}abcde", &ones[4..])), Kind::Number);
     assert_eq!(of(&format!("{}abcde", &ones[5..])), Kind::Other);

@@ -6,7 +6,7 @@
 //! character that ends a few bytes short of the bound, so that the bound
 //! falls inside the text however short the fuzzer's input is.
 //!
-//! A text has one answer however often it is asked. Only its first `READ`
+//! A text has one answer however often it is asked. Only its first `MOST_READ`
 //! bytes are read, so that part alone, cut where a character ends, has the
 //! same answer, and so does that part without the white space around it.
 //! It is blank exactly where nothing but white space is read. The
@@ -17,7 +17,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_prose::{Kind, READ, Thresholds, kind};
+use lunarlight_prose::{Kind, MOST_READ, Thresholds, kind};
 
 /// What the run before the text is made of: a digit, white space, a letter,
 /// and a character of two bytes, which the bound can fall inside of.
@@ -47,7 +47,7 @@ fuzz_target!(|data: &[u8]| {
     told(text, &thresholds);
     let piece = FILLS.get(usize::from(fill % 4)).copied().unwrap_or("1");
     let short = usize::from(fill / 4);
-    let before = piece.repeat(READ.saturating_sub(short) / piece.len());
+    let before = piece.repeat(MOST_READ.saturating_sub(short) / piece.len());
     told(&format!("{before}{text}"), &thresholds);
 });
 
@@ -57,7 +57,7 @@ fn told(text: &str, thresholds: &Thresholds) {
     assert_eq!(kind(text, thresholds), answer);
     assert!(!answer.name().is_empty());
 
-    let mut end = text.len().min(READ);
+    let mut end = text.len().min(MOST_READ);
     while !text.is_char_boundary(end) {
         end = end.saturating_sub(1);
     }

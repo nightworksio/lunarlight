@@ -12,7 +12,7 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_prose::{Kind, READ, Thresholds, kind};
+use lunarlight_prose::{Kind, MOST_READ, Thresholds, kind};
 
 use crate::identity::Classes;
 use crate::number::held;
@@ -35,7 +35,7 @@ pub struct Prose;
 #[php_impl]
 impl Prose {
     /// How many bytes of a text are read: 16 KiB.
-    const MOST_READ: usize = READ;
+    const MOST_READ: usize = MOST_READ;
     /// The fewest letters of prose, where a caller sets none.
     const LEAST_LETTERS: u32 = Thresholds::new().least_letters;
     /// The fewest words of prose, where a caller sets none.
@@ -93,14 +93,14 @@ impl Prose {
 ///
 /// Only the bytes the crate can come to read are made a text of, so that a
 /// text of megabytes is not copied to have its first 16 KiB read. The
-/// crate reads [`READ`] bytes of the text. A piece that is no UTF-8 is no
+/// crate reads [`MOST_READ`] bytes of the text. A piece that is no UTF-8 is no
 /// shorter as U+FFFD than it was, so what the crate reads is made of the
-/// first [`READ`] of these bytes or fewer, and a character that starts
+/// first [`MOST_READ`] of these bytes or fewer, and a character that starts
 /// among them ends within [`MOST_SPARE`] more. What is cut at the end of those
 /// starts past where the crate stops.
 fn read(bytes: &[u8], thresholds: &Thresholds) -> Kind {
     let head = bytes
-        .get(..READ.saturating_add(MOST_SPARE))
+        .get(..MOST_READ.saturating_add(MOST_SPARE))
         .unwrap_or(bytes);
     kind(&String::from_utf8_lossy(head), thresholds)
 }

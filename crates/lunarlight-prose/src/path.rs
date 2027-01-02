@@ -12,7 +12,7 @@ pub(crate) const PATH_MARKS: &str = "-_.~@%,=";
 
 /// The most characters of an extension. A relative path is told from
 /// `and/or` by its last segment having one.
-pub(crate) const EXTENSION: usize = 12;
+pub(crate) const MOST_EXTENSION: usize = 12;
 
 /// Whether `text` is a path: `/a/b`, `./x`, `../x`, `~/x`, `C:\x`,
 /// `\\server\share`, or a relative one whose last segment has an
@@ -75,7 +75,7 @@ fn has_segments(rest: &str, windows: bool) -> bool {
 }
 
 /// Whether `text` is a relative path whose last segment has an extension:
-/// a letter, then letters and digits, [`EXTENSION`] at most.
+/// a letter, then letters and digits, [`MOST_EXTENSION`] at most.
 ///
 /// The extension is what follows the last dot of the text. It holds no
 /// slash, so that dot is in the last segment; and a text without a dot is
@@ -90,7 +90,7 @@ fn is_relative(text: &str) -> bool {
         .is_some_and(|first| first.is_ascii_alphabetic());
     text.contains('/')
         && lettered
-        && extension.len() <= EXTENSION
+        && extension.len() <= MOST_EXTENSION
         && extension.bytes().all(|byte| byte.is_ascii_alphanumeric())
         && has_segments(text, false)
 }
