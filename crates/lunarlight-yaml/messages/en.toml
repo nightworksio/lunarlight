@@ -41,28 +41,28 @@ message = "an integer is larger than 64 bits hold"
 
 [kind.too_deep]
 note = "An anchor names a value, and an alias stands for the value so named."
-message = "the text nests deeper than {$limit :integer useGrouping=never} once its aliases are expanded"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the text nests deeper than {$most :integer useGrouping=never} once its aliases are expanded"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_many]
 note = "An anchor names a value, and an alias stands for the value so named."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the text holds more than {$limit :integer useGrouping=never} value once its aliases are expanded}}
-* {{the text holds more than {$limit :integer useGrouping=never} values once its aliases are expanded}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the text holds more than {$most :integer useGrouping=never} value once its aliases are expanded}}
+* {{the text holds more than {$most :integer useGrouping=never} values once its aliases are expanded}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_long]
 note = "An anchor names a value, and an alias stands for the value so named."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the values say more than {$limit :integer useGrouping=never} byte once the aliases are expanded}}
-* {{the values say more than {$limit :integer useGrouping=never} bytes once the aliases are expanded}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the values say more than {$most :integer useGrouping=never} byte once the aliases are expanded}}
+* {{the values say more than {$most :integer useGrouping=never} bytes once the aliases are expanded}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.no_path]
 note = "The path names a setting in the file by the keys that lead to it."

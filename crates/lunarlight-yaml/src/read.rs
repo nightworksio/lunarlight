@@ -59,7 +59,7 @@ fn documents(text: &str, options: &Options, stream: Stream) -> Result<Vec<Docume
     let limits = options.limits;
     if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.most_bytes(),
+            most: limits.most_bytes(),
         };
         return Err(Error::new(kind, text, limits.most_bytes()));
     }
@@ -319,17 +319,17 @@ impl Reader<'_> {
         }
         if self.spent.values > self.options.values {
             return Err(Kind::TooMany {
-                limit: self.options.values,
+                most: self.options.values,
             });
         }
         if self.spent.bytes > limits.most_bytes() {
             return Err(Kind::TooLong {
-                limit: limits.most_bytes(),
+                most: limits.most_bytes(),
             });
         }
         if deepest > limits.most_depth() {
             return Err(Kind::TooDeep {
-                limit: limits.most_depth(),
+                most: limits.most_depth(),
             });
         }
         Ok(())

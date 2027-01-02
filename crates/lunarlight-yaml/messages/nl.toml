@@ -44,26 +44,26 @@ state = "reviewed"
 source = "d0580844a1fd5274"
 
 [kind.too_deep]
-message = "de tekst is dieper genest dan {$limit :integer useGrouping=never} zodra de aliassen zijn uitgeschreven"
+message = "de tekst is dieper genest dan {$most :integer useGrouping=never} zodra de aliassen zijn uitgeschreven"
 state = "reviewed"
 source = "63c392e1fef9b8bd"
 
 [kind.too_many]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de tekst bevat meer dan {$limit :integer useGrouping=never} waarde zodra de aliassen zijn uitgeschreven}}
-* {{de tekst bevat meer dan {$limit :integer useGrouping=never} waarden zodra de aliassen zijn uitgeschreven}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de tekst bevat meer dan {$most :integer useGrouping=never} waarde zodra de aliassen zijn uitgeschreven}}
+* {{de tekst bevat meer dan {$most :integer useGrouping=never} waarden zodra de aliassen zijn uitgeschreven}}
 """
 state = "reviewed"
 source = "d2e5b1d3c9ed2fec"
 
 [kind.too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de waarden beslaan meer dan {$limit :integer useGrouping=never} byte zodra de aliassen zijn uitgeschreven}}
-* {{de waarden beslaan meer dan {$limit :integer useGrouping=never} bytes zodra de aliassen zijn uitgeschreven}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de waarden beslaan meer dan {$most :integer useGrouping=never} byte zodra de aliassen zijn uitgeschreven}}
+* {{de waarden beslaan meer dan {$most :integer useGrouping=never} bytes zodra de aliassen zijn uitgeschreven}}
 """
 state = "reviewed"
 source = "74e6ce6242d7327d"

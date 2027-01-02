@@ -78,7 +78,7 @@ fn a_text_the_reader_refuses_is_refused_by_why() {
     assert_eq!(refused("a: 1\n---\nb: 2\n"), Kind::Documents);
     let small = Options::new().limits(Limits::default().bytes(4).depth(4));
     let refused = Yaml::read("a: 1\n", &small).unwrap_err();
-    assert_eq!(refused.reason(), Kind::TooLarge { limit: 4 });
+    assert_eq!(refused.reason(), Kind::TooLarge { most: 4 });
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn every_edit_is_held_to_the_options_the_file_was_read_within() {
     let options = Options::new().limits(Limits::default().bytes(8).depth(4));
     let mut yaml = Yaml::read("a: 1\n", &options).unwrap();
     let refused = yaml.set(&["a"], Scalar::Text("longer")).unwrap_err();
-    assert_eq!(refused.reason(), Kind::TooLarge { limit: 8 });
+    assert_eq!(refused.reason(), Kind::TooLarge { most: 8 });
     yaml.set(&["a"], Scalar::Text("ab")).unwrap();
     assert_eq!(yaml.text(), "a: ab\n");
 }

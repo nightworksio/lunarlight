@@ -53,7 +53,7 @@ fn a_value_under_a_wide_margin_is_refused_for_its_bytes() {
     let mut yaml = crate::Yaml::read(&text, &Options::new()).unwrap();
     let refused = yaml.push(&["a"], Tree::Sequence(items)).unwrap_err();
     let limit = 1_048_576;
-    assert_eq!(refused.reason(), crate::Kind::TooLarge { limit });
+    assert_eq!(refused.reason(), crate::Kind::TooLarge { most: limit });
     assert_eq!(refused.at(), limit);
 }
 

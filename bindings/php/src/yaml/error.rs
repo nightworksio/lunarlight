@@ -120,12 +120,12 @@ impl YamlError {
     /// The bound the text passed: for `Reason::TooLarge`,
     /// `Reason::TooDeep`, `Reason::TooMany` and `Reason::TooLong` alone.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
+    pub fn get_most(&self) -> Option<i64> {
         match self.refusal.reason() {
-            Kind::TooLarge { limit }
-            | Kind::TooDeep { limit }
-            | Kind::TooMany { limit }
-            | Kind::TooLong { limit } => Some(whole(limit)),
+            Kind::TooLarge { most: limit }
+            | Kind::TooDeep { most: limit }
+            | Kind::TooMany { most: limit }
+            | Kind::TooLong { most: limit } => Some(whole(limit)),
             _ => None,
         }
     }

@@ -47,25 +47,25 @@ pub enum Kind {
     /// The text is longer than the caller allows.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// Sequences and mappings nest deeper than the caller allows, each
     /// alias counted as the value it names.
     TooDeep {
         /// The deepest the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The text holds more values than the caller allows, each alias
     /// counted as the value it names.
     TooMany {
         /// The most values the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The values of the text say more than the caller allows a text to be
     /// long, each alias counted as the value it names.
     TooLong {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// A path to edit names a key or an index the text does not have, or a
     /// value written as nothing that a new one has no place after: a key
@@ -146,10 +146,10 @@ impl Kind {
             Self::DuplicateKey => messages::kind_duplicate_key(),
             Self::Alias => messages::kind_alias(),
             Self::Overflow => messages::kind_overflow(),
-            Self::TooLarge { limit } => lunarlight_said::refused::text_too_long(limit).into(),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
-            Self::TooMany { limit } => messages::kind_too_many(limit),
-            Self::TooLong { limit } => messages::kind_too_long(limit),
+            Self::TooLarge { most } => lunarlight_said::refused::text_too_long(most).into(),
+            Self::TooDeep { most } => messages::kind_too_deep(most),
+            Self::TooMany { most } => messages::kind_too_many(most),
+            Self::TooLong { most } => messages::kind_too_long(most),
             Self::NoPath => messages::kind_no_path(),
             Self::Mismatch => messages::kind_mismatch(),
             Self::NotScalar => messages::kind_not_scalar(),

@@ -187,12 +187,9 @@ fn the_text_that_would_be_written_is_held_to_the_bounds() {
     let options = |bytes| Options::new().limits(Limits::default().bytes(bytes).depth(4));
     let added = |bytes| push("- a\n", &[], Scalar::Text("b"), &options(bytes));
     assert_eq!(added(8).unwrap(), "- a\n- b\n");
-    assert_eq!(added(7).unwrap_err().reason(), Kind::TooLarge { limit: 7 });
+    assert_eq!(added(7).unwrap_err().reason(), Kind::TooLarge { most: 7 });
     // `[]` is longer than an item written as nothing.
     let emptied = |bytes| remove_at("a:\n-", &["a"], 0, &options(bytes));
     assert_eq!(emptied(6).unwrap(), "a: []\n");
-    assert_eq!(
-        emptied(5).unwrap_err().reason(),
-        Kind::TooLarge { limit: 5 }
-    );
+    assert_eq!(emptied(5).unwrap_err().reason(), Kind::TooLarge { most: 5 });
 }

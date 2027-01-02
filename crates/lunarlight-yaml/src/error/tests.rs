@@ -29,37 +29,37 @@ fn each_kind_has_a_name_and_a_message() {
             "an integer is larger than 64 bits hold",
         ),
         (
-            Kind::TooLarge { limit: 3 },
+            Kind::TooLarge { most: 3 },
             "too_large",
             "the text is longer than 3 bytes",
         ),
         (
-            Kind::TooDeep { limit: 2 },
+            Kind::TooDeep { most: 2 },
             "too_deep",
             "the text nests deeper than 2 once its aliases are expanded",
         ),
         (
-            Kind::TooMany { limit: 5 },
+            Kind::TooMany { most: 5 },
             "too_many",
             "the text holds more than 5 values once its aliases are expanded",
         ),
         (
-            Kind::TooLong { limit: 7 },
+            Kind::TooLong { most: 7 },
             "too_long",
             "the values say more than 7 bytes once the aliases are expanded",
         ),
         (
-            Kind::TooLarge { limit: 1 },
+            Kind::TooLarge { most: 1 },
             "too_large",
             "the text is longer than 1 byte",
         ),
         (
-            Kind::TooMany { limit: 1 },
+            Kind::TooMany { most: 1 },
             "too_many",
             "the text holds more than 1 value once its aliases are expanded",
         ),
         (
-            Kind::TooLong { limit: 1 },
+            Kind::TooLong { most: 1 },
             "too_long",
             "the values say more than 1 byte once the aliases are expanded",
         ),
@@ -119,10 +119,10 @@ fn an_error_never_holds_a_part_of_the_text() {
 
 #[test]
 fn an_error_is_an_error_that_compares_and_copies() {
-    let error = Error::new(Kind::TooMany { limit: 1 }, "[a, b]", 4);
+    let error = Error::new(Kind::TooMany { most: 1 }, "[a, b]", 4);
     let same: &dyn std::error::Error = &error;
     assert_eq!(same.to_string(), error.to_string());
     assert_eq!(error.clone(), error);
-    assert_ne!(error, Error::new(Kind::TooMany { limit: 2 }, "[a, b]", 4));
-    assert_ne!(error, Error::new(Kind::TooMany { limit: 1 }, "[a, b]", 1));
+    assert_ne!(error, Error::new(Kind::TooMany { most: 2 }, "[a, b]", 4));
+    assert_ne!(error, Error::new(Kind::TooMany { most: 1 }, "[a, b]", 1));
 }

@@ -53,35 +53,35 @@ pub(crate) const fn kind_overflow() -> Message<'static> {
 }
 
 /// An anchor names a value, and an alias stands for the value so named.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text nests deeper than {limit} once its aliases are expanded");
+pub(crate) fn kind_too_deep(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the text nests deeper than {most} once its aliases are expanded");
     Message::new("yaml.kind.too_deep", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// An anchor names a value, and an alias stands for the value so named.
-pub(crate) fn kind_too_many(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the text holds more than {limit} value once its aliases are expanded")
+pub(crate) fn kind_too_many(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the text holds more than {most} value once its aliases are expanded")
     } else {
-        format!("the text holds more than {limit} values once its aliases are expanded")
+        format!("the text holds more than {most} values once its aliases are expanded")
     };
     Message::new("yaml.kind.too_many", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// An anchor names a value, and an alias stands for the value so named.
-pub(crate) fn kind_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the values say more than {limit} byte once the aliases are expanded")
+pub(crate) fn kind_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the values say more than {most} byte once the aliases are expanded")
     } else {
-        format!("the values say more than {limit} bytes once the aliases are expanded")
+        format!("the values say more than {most} bytes once the aliases are expanded")
     };
     Message::new("yaml.kind.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The path names a setting in the file by the keys that lead to it.

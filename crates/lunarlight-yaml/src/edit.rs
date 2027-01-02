@@ -374,7 +374,7 @@ impl<'a> Asked<'a> {
     const fn within(&self, at: usize) -> Result<(), Fault> {
         let limit = self.options.limits.most_depth();
         if self.path.len() > limit {
-            return Err((Kind::TooDeep { limit }, at));
+            return Err((Kind::TooDeep { most: limit }, at));
         }
         Ok(())
     }
