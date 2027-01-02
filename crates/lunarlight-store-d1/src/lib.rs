@@ -1,6 +1,6 @@
 //! Layer 3, edges, runtime adapter: the SQL port over Cloudflare D1.
 //!
-//! `D1` is a [`Sql`](lunarlight_store::Sql) over the binding a Worker has to its
+//! `D1Sql` is a [`Sql`](lunarlight_store::Sql) over the binding a Worker has to its
 //! database. It exists on `wasm32-unknown-unknown`, beside the JavaScript host that
 //! has the binding: anywhere else this crate is empty.
 //!
@@ -29,7 +29,7 @@ mod batch;
 mod binding;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use binding::D1;
+pub use binding::D1Sql;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 /// The most bytes of a row D1 keeps, and of a text or bytes in one: a
