@@ -67,7 +67,7 @@ fn a_file_is_read_within_its_limits() {
     let longest = cassette.to_owned() + &" ".repeat(most - cassette.len());
     assert!(Cassette::from_json(&longest, Limits::new()).is_ok());
     let error = Cassette::from_json(&(longest + " "), Limits::new()).unwrap_err();
-    assert_eq!(error, ReadError::TooLong { limit: most });
+    assert_eq!(error, ReadError::TooLong { most });
     assert_eq!(error.kind(), "too_long");
     assert_eq!(
         error.to_string(),

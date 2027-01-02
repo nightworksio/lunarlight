@@ -98,15 +98,15 @@ pub(crate) const fn wanted_body() -> Message<'static> {
 }
 
 /// A cassette is a file of requests and their answers, which a test is run against again.
-pub(crate) fn read_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
+pub(crate) fn read_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
         String::from("the cassette is longer than 1 byte")
     } else {
-        format!("the cassette is longer than {limit} bytes")
+        format!("the cassette is longer than {most} bytes")
     };
     Message::new("cassette.read.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// JSON is the format a cassette is written in.

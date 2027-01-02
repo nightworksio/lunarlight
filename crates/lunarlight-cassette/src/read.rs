@@ -22,7 +22,7 @@ pub enum ReadError {
     /// It is longer than its [`Limits`] let a file be.
     TooLong {
         /// The most bytes the limits let a file have.
-        limit: usize,
+        most: usize,
     },
     /// It is not JSON.
     NotJson,
@@ -71,7 +71,7 @@ impl ReadError {
 impl ReadError {
     pub(crate) fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
-            Self::TooLong { limit } => messages::read_too_long(*limit),
+            Self::TooLong { most } => messages::read_too_long(*most),
             Self::NotJson => messages::read_not_json(),
             Self::Version { found: Some(found) } => messages::read_version(*found, VERSION),
             Self::Version { found: None } => messages::read_no_version(VERSION),
@@ -310,7 +310,7 @@ impl Cassette {
     pub fn from_json(json: &str, limits: Limits) -> Result<Self, ReadError> {
         if json.len() > limits.most_bytes() {
             return Err(ReadError::TooLong {
-                limit: limits.most_bytes(),
+                most: limits.most_bytes(),
             });
         }
         let value: Value = serde_json::from_str(json).or(Err(ReadError::NotJson))?;

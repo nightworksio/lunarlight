@@ -90,10 +90,10 @@ source = "fc9192ee67120fdd"
 
 [read.too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{de cassette is langer dan 1 byte}}
-* {{de cassette is langer dan {$limit} bytes}}
+* {{de cassette is langer dan {$most} bytes}}
 """
 state = "reviewed"
 source = "0d842827365a7c59"

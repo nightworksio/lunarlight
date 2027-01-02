@@ -12,7 +12,7 @@ fuzz_target!(|text: &str| {
     if text.len() > 64 {
         assert!(matches!(
             Cassette::from_json(text, short),
-            Err(ReadError::TooLong { limit: 64 })
+            Err(ReadError::TooLong { most: 64 })
         ));
     }
     let Ok(cassette) = Cassette::from_json(text, Limits::new()) else {
