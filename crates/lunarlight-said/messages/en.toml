@@ -41,22 +41,22 @@ arguments.what = { kind = "message", shown = "public" }
 [refused.file_too_long]
 note = "The file is one a program was handed to read, such as one of settings."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file is longer than {$limit :integer useGrouping=never} byte}}
-* {{the file is longer than {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file is longer than {$most :integer useGrouping=never} byte}}
+* {{the file is longer than {$most :integer useGrouping=never} bytes}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [refused.text_too_long]
 note = "The text is one a program was handed to read, such as a feed or a document."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the text is longer than {$limit :integer useGrouping=never} byte}}
-* {{the text is longer than {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the text is longer than {$most :integer useGrouping=never} byte}}
+* {{the text is longer than {$most :integer useGrouping=never} bytes}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [refused.file_too_large]
 note = "The file is one a program was handed to read, such as a table or a calendar, and the program holds it to a size."
@@ -64,8 +64,8 @@ message = "the file is larger than is read"
 
 [refused.too_deep]
 note = "The text is one a program was handed to read, whose parts stand within each other, such as the lists and objects of JSON."
-message = "the text nests deeper than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the text nests deeper than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [refused.not_utf8]
 note = "The text is one a program was handed to read. UTF-8 is the name of an encoding of text and stays as it is."
