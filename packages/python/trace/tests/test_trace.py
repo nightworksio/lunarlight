@@ -275,8 +275,9 @@ def test_a_meter_counts_measures_and_is_read_as_prometheus_does() -> None:
     assert repr(meter).startswith("Meter(cumulative, Counts(")
     delta = Meter("notes", Redactor(), "delta", limits=Limits(series=2))
     assert delta.take(endpoint) is None
+    redactor = Redactor()
     with pytest.raises(ValueError, match="temporality is none of"):
-        Meter("notes", Redactor(), "weekly")  # type: ignore[arg-type]
+        Meter("notes", redactor, "weekly")  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("most", [0, 64, 65, 2**64 - 1])
@@ -290,8 +291,9 @@ def test_a_counter_adds_what_64_bits_hold(most: int) -> None:
 @pytest.mark.parametrize("past", [-1, 2**64])
 def test_a_counter_refuses_what_64_bits_do_not_hold(past: int) -> None:
     said = f"a counter adds a whole number from 0 to 18446744073709551615, not {past}"
+    counter = Meter("notes", Redactor(), "delta").counter("bytes")
     with pytest.raises(ValueError, match=f"^{said}$"):
-        Meter("notes", Redactor(), "delta").counter("bytes").add(past)
+        counter.add(past)
 
 
 def test_a_logger_keeps_each_record_in_the_span_it_was_written_in() -> None:
