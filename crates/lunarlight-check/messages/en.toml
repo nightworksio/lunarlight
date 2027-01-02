@@ -834,4 +834,16 @@ arguments.reason = { kind = "text", shown = "private", holds = "words" }
 
 [usage]
 note = "Translate the first word and the words in angle brackets alone. What is left is typed as it is, and every line stays a line."
-message = "usage: lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [--language <language>] [<option>...]\n  smoke [--no-typos] [--no-workflows] [-- <command>...]\n  test [-- <command>...]\n  coverage [--floor <percent>] [--report <file>] [-- <command>...]\n  mutants [--base <commit>] [-- <command> <argument>...]\n  fuzz [--seconds <seconds>] [--base <commit>]\n  supply-chain\n  secrets [--log-opts <options>]\n  vectors --runner <command> [--directory <directory>] -- <component>...\n  messages [--write] [--strict] [--since <commit>] [-- <directory>...]\n  cassettes [--secret-from <variable>...] -- <directory>...\n  install -- <tool>..."
+message = """
+usage: lunarlight-check {|<tier>|} [--manifest {|<file>|}] [--sarif {|<file>|}] [--code-quality {|<file>|}] [--timeout {|<seconds>|}] [--language {|<language>|}] [{|<option>|}...]
+  smoke [--no-typos] [--no-workflows] [-- {|<command>|}...]
+  test [-- {|<command>|}...]
+  coverage [--floor {|<percent>|}] [--report {|<file>|}] [-- {|<command>|}...]
+  mutants [--base {|<commit>|}] [-- {|<command>|} {|<argument>|}...]
+  fuzz [--seconds {|<seconds>|}] [--base {|<commit>|}]
+  supply-chain
+  secrets [--log-opts {|<options>|}]
+  vectors --runner {|<command>|} [--directory {|<directory>|}] -- {|<component>|}...
+  messages [--write] [--strict] [--since {|<commit>|}] [-- {|<directory>|}...]
+  cassettes [--secret-from {|<variable>|}...] -- {|<directory>|}...
+  install -- {|<tool>|}..."""
