@@ -665,7 +665,7 @@ def _expires(secret: Secret) -> int | None:
 def _held_seconds(seconds: float) -> int:
     """The whole seconds that hold ``seconds``: a part of one is cut up to
     the next, so that what is held for them is not let go early."""
-    if not 0 <= seconds < math.inf:
+    if not math.isfinite(seconds) or seconds < 0:
         raise ValueError("the seconds are no duration")
     return math.ceil(seconds)
 
