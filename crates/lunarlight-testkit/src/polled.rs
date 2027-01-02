@@ -189,11 +189,16 @@ mod tests {
 
     #[test]
     fn a_thread_that_is_woken_parks_no_longer() {
-        let long = std::time::Duration::from_secs(20);
-        let began = std::time::Instant::now();
-        Waker::from(Arc::new(Unparks(thread::current()))).wake();
-        thread::park_timeout(long);
-        assert!(began.elapsed() < long);
+        let (tell, told) = std::sync::mpsc::channel();
+        thread::scope(|scope| {
+            let parked = scope.spawn(move || {
+                thread::park_timeout(std::time::Duration::from_secs(20));
+                tell.send(()).unwrap();
+            });
+            Waker::from(Arc::new(Unparks(parked.thread().clone()))).wake();
+            let soon = std::time::Duration::from_secs(10);
+            assert_eq!(told.recv_timeout(soon), Ok(()));
+        });
     }
 
     #[test]
