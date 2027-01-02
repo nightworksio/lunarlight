@@ -521,6 +521,19 @@ fn what_php_refuses_once_it_is_read_leaves_nothing_open() {
 }
 
 #[test]
+fn a_head_the_parser_says_too_much_of_counts() {
+    // PHP refuses each `08`, and the parser goes on after it.
+    let head = |often: usize, rest: &str| {
+        format!("function f($a = [{}]{rest}) {{}} ", "08, ".repeat(often))
+    };
+    assert_eq!(added(&head(10, "")), 0);
+    assert!(grows("", &head(10, ", $b $c")));
+    // What is wrong after them is not among what the parser kept.
+    assert!(grows("", &head(200, ", $b $c")));
+    assert!(grows("", &head(200, "")));
+}
+
+#[test]
 fn a_head_that_is_wrong_opens_its_body_before_the_brace() {
     for part in [
         "function f g() {} ",

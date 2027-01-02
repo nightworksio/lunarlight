@@ -35,12 +35,17 @@ pub(super) enum Around {
 /// Whether `code` is right. What PHP reads and then refuses, as a second
 /// parameter of one name, is right here: the parser goes on after it as if it
 /// had said nothing, and a piece may be refused for what it is put in.
+///
+/// The parser keeps the first hundred things it has to say. Where it had more,
+/// the one that matters may be lost, so such a piece is not taken for right,
+/// even if none of them mattered. That only weighs more.
 fn right(code: &str) -> bool {
     let arena = Bump::new();
     let options = ParseOptions::default().source_map(false);
     let source = format!("<?php {code}");
-    let errors = parse_arena_with(&arena, &source, &options).errors;
-    !errors.iter().any(ParseError::leaves_ast_incomplete)
+    let read = parse_arena_with(&arena, &source, &options);
+    let mut errors = read.errors.iter();
+    !read.errors_truncated && !errors.any(ParseError::leaves_ast_incomplete)
 }
 
 /// Whether `code` is right in a method.
