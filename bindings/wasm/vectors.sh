@@ -22,7 +22,8 @@ cd "$(dirname "$0")/../.."
 # quote no other system, so they carry none of lunarlight-withheld, which
 # takes a credential out of an error's words: `withholds` below holds them to
 # it, and their budgets are to be what the builds measure without it. Most of
-# redact is the regex compiler its callers' patterns need, and Aho-Corasick.
+# redact is the regex compiler its callers' patterns need, and Aho-Corasick, and
+# the gate finds a secret a document folds in every encoding it reads.
 # openid holds the rules of an ID token and their claim patterns, and the
 # ECDSA on P-256 and P-384, the RSA and the Ed25519 a token may be signed
 # with; webhook-id-token is openid beside webhook; webhook-sign the signer and the reader of a private key. webauthn
@@ -34,7 +35,7 @@ cd "$(dirname "$0")/../.."
 budget() {
   case "$1" in
     openid) echo 245000 ;;
-    redact) echo 352700 ;;
+    redact) echo 366400 ;;
     webhook) echo 239500 ;;
     webhook-id-token) echo 295000 ;;
     webhook-sign) echo 290000 ;;
@@ -45,7 +46,7 @@ budget() {
     auth) echo 500000 ;;
     webhook-id-token,webhook-sign) echo 332500 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
-    redact,webhook) echo 470300 ;;
+    redact,webhook) echo 482000 ;;
     *) return 1 ;;
   esac
 }
