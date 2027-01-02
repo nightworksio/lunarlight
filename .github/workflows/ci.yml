@@ -306,7 +306,8 @@ jobs:
       # vector format (AGENTS.md, rules 1 to 5).
       test-tools: cargo-nextest
       test: |
-        .github/scripts/over.sh cargo nextest run --workspace --all-features --locked --profile ci
+        # Past a crate whose tests do not build, which ends it red all the same (unbuilt.py).
+        .github/scripts/over.sh .github/scripts/unbuilt.py cargo nextest run --workspace --all-features --locked --profile ci
         # nextest runs no doctest, and a `compile_fail` one is a rule only the compiler holds.
         .github/scripts/over.sh cargo test --doc --workspace --all-features --locked --no-fail-fast
         # The architecture tests again by name, so a filter that ever left them out of the suite fails here.
