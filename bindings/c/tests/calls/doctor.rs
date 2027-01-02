@@ -16,7 +16,7 @@ use lunarlight_c::secret::LunarlightSecret;
 use serde_json::json;
 
 use super::surface::doctor::Report;
-use super::surface::secret::{Secret, lent};
+use super::surface::secret::Secret;
 use super::surface::{Failure, Owned, called};
 use super::{NOT_UTF8, NOWHERE, UNREAD, declined, nowhere, said};
 
