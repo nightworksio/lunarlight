@@ -68,7 +68,7 @@ describe("an app's tokens", () => {
             const tokens = api.minting(App.of('1'), KEY, { id: 7 }).through(send, sign, clock);
             const lent = await tokens.token();
             const carrying = api.token(lent.token()).request('GET', `${api.base()}/rate_limit`);
-            expect(sent.length).toBe(1);
+            expect(sent).toHaveLength(1);
             for (const request of [...sent, carrying]) {
                 expect(misdirectedTo(request, SecretText.of(own))).toBeUndefined();
                 expect(misdirectedTo(request, SecretText.of(other))).toBeDefined();

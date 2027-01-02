@@ -335,7 +335,7 @@ describe('a token refused', () => {
         const [sent, send] = answering(401);
         const fixed = new Fixed(Token.access(Secret.of('t0ken')));
         expect(await statusOf(Api.github().renewing(send, fixed, new At()))).toBe(401);
-        expect(sent.length).toBe(1);
+        expect(sent).toHaveLength(1);
         const clock = new At();
         const hourly = new Hourly(clock);
         const once: Tokens = {
