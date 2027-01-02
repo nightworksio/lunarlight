@@ -5,7 +5,7 @@ use super::WINDOW;
 
 /// The fewest bytes a match is of, and the most.
 const LEAST: usize = 3;
-const MOST: usize = 258;
+const MOST_MATCH_BYTES: usize = 258;
 
 /// How many bits a place is looked up by, and how many places before one
 /// are tried. Bytes of one value are found at every place, so a stranger's
@@ -13,7 +13,7 @@ const MOST: usize = 258;
 const HASH_BITS: u32 = 15;
 const HASHES: usize = 1 << HASH_BITS;
 const LOW_BITS: usize = HASHES - 1;
-const TRIES: usize = 32;
+const MOST_TRIES: usize = 32;
 
 /// A byte as it is, or bytes that are the same as some before them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,7 +87,7 @@ impl Places {
         // One shorter than the shortest there is, so that the first is
         // longer.
         let mut best = (LEAST.saturating_sub(1), 0);
-        for _ in 0..TRIES {
+        for _ in 0..MOST_TRIES {
             let place = usize::try_from(seen).ok()?.checked_sub(1);
             let near = place.filter(|place| at.saturating_sub(*place) <= WINDOW);
             let Some(place) = near else {
@@ -95,7 +95,7 @@ impl Places {
             };
             let there = bytes.get(place..).unwrap_or_default();
             // A match may run on into what it makes.
-            let same = there.iter().zip(ahead).take(MOST);
+            let same = there.iter().zip(ahead).take(MOST_MATCH_BYTES);
             let length = same.take_while(|(one, other)| one == other).count();
             if length > best.0 {
                 best = (length, at.saturating_sub(place));
