@@ -61,6 +61,7 @@ impl HostBody for Forgotten {
 
 /// A job of the application, as a host that keeps its own timer reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Job {
     /// Its name, which the host fires it by.
     pub name: String,
