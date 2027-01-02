@@ -78,7 +78,7 @@ pub const MOST_TAG_NUMBER: u32 = (1 << 28) - 1;
 /// The most bytes a long-form length is written in. Four say up to 4 GiB,
 /// far beyond any key or certificate, and a longer one is refused before it
 /// is read.
-const LENGTH_BYTES: usize = 4;
+const MOST_LENGTH_BYTES: usize = 4;
 
 /// The tag of an element: its class, whether it is constructed of other
 /// elements, and its number.
@@ -302,7 +302,7 @@ impl<'a> Reader<'a> {
             (usize::from(first), rest)
         } else {
             let count = usize::from(first & 0x7f);
-            if count == 0 || count > LENGTH_BYTES {
+            if count == 0 || count > MOST_LENGTH_BYTES {
                 return None;
             }
             let (bytes, rest) = rest.split_at_checked(count)?;
