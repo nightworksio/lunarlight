@@ -467,7 +467,7 @@
 //! instant or later, in an object that may have been let go of since, and its
 //! work is `Worker::alarm`'s, done at least once.
 //!
-//! Work that fails is done again as its `Failure` says: by the platform, two
+//! Work that fails is done again as its `WorkError` says: by the platform, two
 //! seconds later and then twice as long each time, six times at most; after
 //! the wait the failure names, by an alarm the host sets; or never. After the
 //! platform's last retry the object has no alarm, and a line on the console
