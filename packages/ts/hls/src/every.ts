@@ -50,7 +50,7 @@ const COMMA = 0x2c;
 const COLON = 0x3a;
 
 /** The attributes an `EXT-X-DEFINE` defines a variable with. */
-const DEFINING = ['NAME', 'VALUE', 'IMPORT', 'QUERYPARAM'];
+const DEFINING: ReadonlySet<string> = new Set(['NAME', 'VALUE', 'IMPORT', 'QUERYPARAM']);
 
 /** What the whole value of a tag opens with where it is the address of a host. */
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:\/\//u;
@@ -217,7 +217,7 @@ class Finder extends Reading {
         const values = valuesIn(
             this.bytes.subarray(0, span[1]),
             list,
-            (name) => isAddress(name) || (defines && DEFINING.includes(name)),
+            (name) => isAddress(name) || (defines && DEFINING.has(name)),
         );
         if (defines) {
             this.#define(values);
@@ -313,6 +313,12 @@ function isAddress(name: string): boolean {
     return name === 'URI' || name.endsWith('-URI') || name === 'X-ASSET-LIST';
 }
 
+/** Where the first comma of `list` from `start` on is, or its end where it has none. */
+function nextComma(list: Uint8Array, start: number): number {
+    const comma = list.indexOf(COMMA, start);
+    return comma === -1 ? list.length : comma;
+}
+
 /**
  * The value of every attribute in `list` from `start` on that is in quotes, or whose name, in
  * capitals, `takes` says is asked for.
@@ -339,8 +345,7 @@ function valuesIn(list: Uint8Array, start: number, takes: (name: string) => bool
             values.push({ name, ...whole([inside, close]) });
             place = close + 1;
         } else if (takes(name) && isParted(list, place, named[0])) {
-            const comma = list.indexOf(COMMA, opens);
-            place = comma === -1 ? list.length : comma;
+            place = nextComma(list, opens);
             const ends = Math.max(blankless(list, place), opens);
             values.push({
                 name,
