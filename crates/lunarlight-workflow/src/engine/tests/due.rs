@@ -188,7 +188,8 @@ fn what_has_been_due_longest_runs_first() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     for of in ["c", "a", "b"] {
-        let created = engine.create(&name(), &id(of), of.as_bytes().to_vec());
+        let (name, id) = (name(), id(of));
+        let created = engine.create(&name, &id, of.as_bytes().to_vec());
         assert_eq!(answered(created).unwrap(), Ok(Started::Created));
         shared.clock.advance(Duration::from_secs(1));
     }
