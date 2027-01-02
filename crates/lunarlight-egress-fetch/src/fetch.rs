@@ -408,7 +408,7 @@ async fn answered(asked: &Asked, through: Option<&Function>) -> Result<Answered,
 /// The most of a part that is copied in at once. A host may hand a whole
 /// body over as one part, and what is past the most that is read is not
 /// copied.
-const PIECE: u32 = 65_536;
+const MOST_PIECE: u32 = 65_536;
 
 /// A body as `fetch` hands it over. Its request is aborted where it is
 /// dropped before its end, so what is left of it is given up. A length
@@ -432,7 +432,7 @@ impl Arriving {
     async fn piece(&mut self) -> Result<Option<Vec<u8>>, JsValue> {
         loop {
             if let Some((part, at)) = self.part.take() {
-                let to = at.saturating_add(PIECE).min(part.length());
+                let to = at.saturating_add(MOST_PIECE).min(part.length());
                 let piece = part.subarray(at, to).to_vec();
                 if to < part.length() {
                     self.part = Some((part, to));
