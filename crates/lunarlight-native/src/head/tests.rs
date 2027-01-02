@@ -38,7 +38,7 @@ async fn a_head_that_is_no_http_or_too_long_is_refused() {
         assert_eq!(refused.to_string(), "its answer is not HTTP/1.1");
     }
     let mut long = b"HTTP/1.1 200 OK\r\n".to_vec();
-    long.extend(vec![b'a'; MOST]);
+    long.extend(vec![b'a'; MOST_HEAD_BYTES]);
     let refused = head(&long).await.err().unwrap();
     assert_eq!(refused.to_string(), "its answer's head is too long");
     let cut = head(b"HTTP/1.1 200 OK\r\n").await.err().unwrap();

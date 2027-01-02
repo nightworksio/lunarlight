@@ -9,7 +9,7 @@ use zeroize::Zeroizing;
 
 /// The most bytes of an answer's head that are read: its status line and
 /// its headers.
-const MOST: usize = 16 << 10;
+const MOST_HEAD_BYTES: usize = 16 << 10;
 
 /// An answer's status and its headers, held as they were read and wiped
 /// when dropped: a header may carry a cookie.
@@ -49,9 +49,9 @@ impl Head {
     /// Where the connection broke off, the head is longer than 16 KiB, or
     /// its status line is no HTTP/1.1 one.
     pub async fn read<R: AsyncRead + Unpin>(from: &mut R) -> io::Result<Self> {
-        let mut bytes = Zeroizing::new(Vec::with_capacity(MOST));
+        let mut bytes = Zeroizing::new(Vec::with_capacity(MOST_HEAD_BYTES));
         while !bytes.ends_with(b"\r\n\r\n") {
-            if bytes.len() >= MOST {
+            if bytes.len() >= MOST_HEAD_BYTES {
                 return Err(io::Error::other("its answer's head is too long"));
             }
             bytes.push(from.read_u8().await?);
