@@ -85,7 +85,7 @@ pub fn sign(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<String, F
         Sending::Shared { secret, id } => {
             let key = Key::new(whole(secrets, secret)?);
             let key = match id {
-                Some(id) => key.with_id(id),
+                Some(id) => key.id(id),
                 None => key,
             };
             at_once(

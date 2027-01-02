@@ -112,7 +112,7 @@ impl Verified {
     }
 
     /// The id of the [`Key`](crate::Key) that held, as the caller gave it
-    /// with [`Key::with_id`](crate::Key::with_id). Nothing where that key
+    /// with [`Key::id`](crate::Key::id). Nothing where that key
     /// has none, and for a token, which is checked with a key set.
     ///
     /// An application that takes one vendor's deliveries for several of

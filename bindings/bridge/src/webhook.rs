@@ -232,7 +232,7 @@ pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verifie
         .map(|Given { secret, id }| {
             let key = Key::new(whole(secrets, secret)?);
             Ok(match id {
-                Some(id) => key.with_id(id),
+                Some(id) => key.id(id),
                 None => key,
             })
         })

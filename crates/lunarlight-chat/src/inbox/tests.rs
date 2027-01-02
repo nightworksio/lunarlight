@@ -265,8 +265,8 @@ fn a_delivery_vouches_for_the_body_it_was_checked_with_alone() {
 
 #[test]
 fn a_keyed_inbox_reads_what_its_own_key_verified_alone() {
-    let ours = Key::new(slack_key()).with_id("app-b");
-    let theirs = Key::new(Secret::new("another app's secret".to_owned())).with_id("app-a");
+    let ours = Key::new(slack_key()).id("app-b");
+    let theirs = Key::new(Secret::new("another app's secret".to_owned())).id("app-a");
     let keyed = |key: Key| {
         let keys: Keys = [key].into_iter().collect();
         slack_signed(SLACK_COMMAND, SLACK_SIGNATURE, &keys)
@@ -275,7 +275,7 @@ fn a_keyed_inbox_reads_what_its_own_key_verified_alone() {
     let read = inbox.read(Vouched::Delivery(&keyed(ours)), SLACK_COMMAND.as_bytes());
     assert_eq!(read.unwrap().len(), 1);
     // Verified with both apps' keys, the one that held is named.
-    let both: Keys = [theirs, Key::new(slack_key()).with_id("app-b")]
+    let both: Keys = [theirs, Key::new(slack_key()).id("app-b")]
         .into_iter()
         .collect();
     let read = inbox.read(
@@ -287,7 +287,7 @@ fn a_keyed_inbox_reads_what_its_own_key_verified_alone() {
     let other = Inbox::slack().keyed("app-a").unwrap();
     let unnamed = slack_verified();
     for (inbox, verified) in [
-        (&other, keyed(Key::new(slack_key()).with_id("app-b"))),
+        (&other, keyed(Key::new(slack_key()).id("app-b"))),
         (&inbox, unnamed),
     ] {
         let error = inbox
@@ -297,7 +297,7 @@ fn a_keyed_inbox_reads_what_its_own_key_verified_alone() {
     }
     // An inbox held to no key reads what any key verified.
     let read = Inbox::slack().read(
-        Vouched::Delivery(&keyed(Key::new(slack_key()).with_id("app-b"))),
+        Vouched::Delivery(&keyed(Key::new(slack_key()).id("app-b"))),
         SLACK_COMMAND.as_bytes(),
     );
     assert_eq!(read.unwrap().len(), 1);

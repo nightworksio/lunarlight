@@ -152,8 +152,8 @@ fn a_delivery_names_the_scheme_it_was_checked_under() {
 #[test]
 fn a_delivery_names_the_body_it_was_checked_with_and_the_key_that_held() {
     let keys: Keys = [
-        Key::new(Secret::new("another app's token")).with_id("app-a"),
-        Key::new(Secret::new("hs-token")).with_id("app-b"),
+        Key::new(Secret::new("another app's token")).id("app-a"),
+        Key::new(Secret::new("hs-token")).id("app-b"),
     ]
     .into_iter()
     .collect();
