@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Fiber;
 use Lunarlight\Backoff\Backoff;
 use Lunarlight\Gateway\Discord;
 use Lunarlight\Gateway\GatewayError;
@@ -25,6 +26,7 @@ use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Random\Engine;
 use Random\Randomizer;
 use ReflectionClass;
 use RuntimeException;
@@ -383,6 +385,39 @@ final class GatewayClassesTest extends TestCase
         $own->start(Millis::at(0));
         $own->received(Millis::at(100), self::HELLO);
         self::assertLessThanOrEqual(41350, Millis::of($own->deadline()));
+    }
+
+    /** The end of a connection, told in a fiber that is let go of as the wait is drawn, is told again. */
+    public function testASessionIsWholeWhereAFiberEndsInADraw(): void
+    {
+        $engine = new class implements Engine {
+            public function generate(): string
+            {
+                if (Fiber::getCurrent() !== null) {
+                    Fiber::suspend();
+                }
+
+                return str_repeat("\xff", 8);
+            }
+        };
+        $slack = new Slack\Session(Secret::of('slack-app-token'), new Slack\Settings(), new Randomizer($engine));
+        $slack->start();
+        $slack->answered(Millis::at(100), self::addressed());
+        $discord = self::discord(random: new Randomizer($engine));
+        $discord->start(Millis::at(0));
+        foreach ([
+            static fn(): array => $slack->closed(Millis::at(200), 1),
+            static fn(): array => $discord->closed(Millis::at(200)),
+        ] as $closed) {
+            $fiber = new Fiber($closed);
+            $fiber->start();
+            self::assertTrue($fiber->isSuspended());
+            unset($fiber);
+
+            self::assertCount(1, $closed());
+        }
+        self::assertNotNull($slack->deadline());
+        self::assertNotNull($discord->deadline());
     }
 
     /** @return array<string, array{Closure(): mixed, Reason, string}> */
