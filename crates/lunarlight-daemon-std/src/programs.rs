@@ -52,11 +52,11 @@ const MOST_OUTPUT_BYTES: u64 = 1 << 20;
 /// the manager works. A future dropped after that leaves its program to end,
 /// or be ended at its bound, on that thread.
 #[derive(Debug, Clone, Copy)]
-pub struct Programs {
+pub struct StdCommands {
     waits: Duration,
 }
 
-impl Programs {
+impl StdCommands {
     /// Programs waited for for two minutes.
     #[must_use]
     pub const fn new() -> Self {
@@ -70,13 +70,13 @@ impl Programs {
     }
 }
 
-impl Default for Programs {
+impl Default for StdCommands {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Commands for Programs {
+impl Commands for StdCommands {
     fn run(
         &self,
         program: Program,
@@ -96,7 +96,7 @@ impl Commands for Programs {
     }
 }
 
-/// What [`Programs::run`] answers: the program's run, told as the port's.
+/// What [`StdCommands::run`] answers: the program's run, told as the port's.
 struct Answering<W> {
     program: Program,
     running: Running<W>,
@@ -363,7 +363,7 @@ mod tests {
         assert!(poll_with(Pin::new(&mut polled), &waker).is_pending());
         assert!(woken(&counted, 1), "the work did not end");
         assert!(ran.load(Ordering::SeqCst));
-        drop(Programs::new().run(Program::Launchctl, Vec::new(), Vec::new()));
+        drop(StdCommands::new().run(Program::Launchctl, Vec::new(), Vec::new()));
     }
 
     #[test]
@@ -461,7 +461,7 @@ mod tests {
             "-Command",
             script,
         ];
-        let programs = Programs::new();
+        let programs = StdCommands::new();
         let ran = programs.run(
             Program::Powershell,
             arguments.map(str::to_owned).to_vec(),
@@ -485,7 +485,7 @@ mod tests {
         assert!(matches!(none, Err(Unrun::System(_))), "{none:?}");
         // One of the three is missing on every machine.
         let missing = [Program::Schtasks, Program::Launchctl][usize::from(cfg!(windows))];
-        let refused = waited(Programs::default().run(missing, Vec::new(), Vec::new()));
+        let refused = waited(StdCommands::default().run(missing, Vec::new(), Vec::new()));
         assert_eq!(refused.unwrap_err().program(), missing.name());
     }
 
@@ -544,7 +544,7 @@ mod tests {
             let late = shell("exec sleep 60", Duration::from_millis(50));
             assert!(matches!(late, Err(Unrun::Late)), "{late:?}");
             assert_eq!(
-                Programs::new().waiting(LOOKS).waits,
+                StdCommands::new().waiting(LOOKS).waits,
                 LOOKS,
                 "the caller's own bound"
             );

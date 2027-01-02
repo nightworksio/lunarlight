@@ -10,7 +10,7 @@ use lunarlight_said::Message;
 use lunarlight_withheld::Quoted;
 
 use crate::messages;
-use crate::programs::Programs;
+use crate::programs::StdCommands;
 
 /// What is there on a Linux that systemd started, and on no other: what
 /// `sd_booted(3)` looks at.
@@ -55,7 +55,7 @@ pub fn installer<T: Timer>(
     owner: Name,
     scope: Scope,
     timer: T,
-) -> Result<Installer<Directory, Programs, T>, ManagerError> {
+) -> Result<Installer<Directory, StdCommands, T>, ManagerError> {
     #[cfg(unix)]
     let person = rustix::process::getuid().as_raw();
     // Windows has no number for whoever runs this, and nothing asks for one
@@ -73,7 +73,7 @@ fn over<T: Timer>(
     directory: &Path,
     owner: Name,
     timer: T,
-) -> Result<Installer<Directory, Programs, T>, ManagerError> {
+) -> Result<Installer<Directory, StdCommands, T>, ManagerError> {
     // The directory of the machine's own definitions comes with its manager,
     // and so does Task Scheduler's.
     if matches!(
@@ -87,7 +87,7 @@ fn over<T: Timer>(
         .to_str()
         .ok_or(ManagerError::Unwritable)?
         .to_owned();
-    let (files, programs) = (Directory::new(directory), Programs::new());
+    let (files, programs) = (Directory::new(directory), StdCommands::new());
     Ok(Installer::new(
         manager, owner, files, shown, programs, timer,
     ))

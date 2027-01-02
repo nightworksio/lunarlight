@@ -5,7 +5,7 @@
 //! - [`installer`] is what installs, asks after and removes a program here,
 //!   for one owner and one [`Scope`](lunarlight_daemon::Scope): it finds the
 //!   manager and the directory it reads.
-//! - [`Programs`] is the `Commands` port: it runs the manager's program with
+//! - [`StdCommands`] is the `Commands` port: it runs the manager's program with
 //!   each argument as it is and through no shell, with what it is to read, on
 //!   a thread of its own, and ends one that takes too long.
 //! - [`ManagerError`] is why there is none. With the `problem` feature, which is off
@@ -71,7 +71,7 @@ mod problem;
 mod programs;
 
 pub use host::{ManagerError, installer};
-pub use programs::Programs;
+pub use programs::StdCommands;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why a
