@@ -132,7 +132,7 @@ test('a month or a day the year does not have is no date, and the last day of a 
         [2024, 4, 30],
     ] as const) {
         expect(civil(count(year, month, last))).toEqual([year, month, last]);
-        expect(days(year, month, last + 1)).toBe(undefined);
+        expect(days(year, month, last + 1)).toBeUndefined();
     }
     expect(days(2024, 1, 1)).toBe(19_723);
     expect(() => count(2024, 2, 30)).toThrow('2024-2-30 is no date');
