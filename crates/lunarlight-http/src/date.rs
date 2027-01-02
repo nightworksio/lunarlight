@@ -6,7 +6,7 @@ use jiff::fmt::rfc2822::{DateTimeParser, DateTimePrinter};
 
 /// The longest HTTP date read. The form a sender writes is 29 bytes, and what
 /// is read beside it adds a few: anything longer is not a date.
-const MOST: usize = 64;
+const MOST_DATE_BYTES: usize = 64;
 
 /// The names a date may open with, as HTTP spells them.
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -59,7 +59,7 @@ pub fn mail_date(text: &str) -> Option<Timestamp> {
 #[must_use]
 pub fn http_date(text: &str) -> Option<Timestamp> {
     let text = text.trim_matches([' ', '\t']);
-    if text.len() > MOST {
+    if text.len() > MOST_DATE_BYTES {
         return None;
     }
     let date = match text.split_once(',') {

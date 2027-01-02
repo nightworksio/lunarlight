@@ -506,13 +506,7 @@ fn the_limits_are_the_reader_s_own_unless_set() {
     assert_eq!(read(limits), [32 << 20, 1000, 8192, 32 << 20, 256]);
     assert_eq!(
         read(limits),
-        [
-            MOST_BYTES,
-            MOST_PARTS,
-            MOST_HEADER_BYTES,
-            MOST_PART_BYTES,
-            MOST_NAME_BYTES
-        ]
+        [BYTES, PARTS, HEADER_BYTES, PART_BYTES, NAME_BYTES]
     );
     assert_eq!(Limits::default(), limits);
     let set = limits

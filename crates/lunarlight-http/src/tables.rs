@@ -297,11 +297,13 @@ fn multipart() -> Value {
         "KINDS": kinds,
         "MEDIA": multipart::MEDIA,
         "MOST_BOUNDARY_BYTES": multipart::MOST_BOUNDARY_BYTES,
-        "MOST_BYTES": multipart::MOST_BYTES,
-        "MOST_HEADER_BYTES": multipart::MOST_HEADER_BYTES,
-        "MOST_NAME_BYTES": multipart::MOST_NAME_BYTES,
-        "MOST_PARTS": multipart::MOST_PARTS,
-        "MOST_PART_BYTES": multipart::MOST_PART_BYTES,
+        "LIMITS": {
+            "bytes": multipart::BYTES,
+            "header_bytes": multipart::HEADER_BYTES,
+            "name_bytes": multipart::NAME_BYTES,
+            "parts": multipart::PARTS,
+            "part_bytes": multipart::PART_BYTES,
+        },
     })
 }
 
