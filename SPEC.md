@@ -219,29 +219,44 @@ HTTP fixtures, and `doctor` reports.
    them, always, and the errors of `glob`, `rand`, `ip`, `idna`, `cbor`,
    `units`, `bytes`, `clock`, `lock` and `textmark` behind its features of
    those names.
-   Errors are shaped one way, and the architecture test holds it: a port's
-   is `<Port>Error` and a reader's is `Error`; every public error answers
-   `kind() -> &'static str`, the word a vector expects; a kind is an enum
-   named `…Kind` that answers `name()`, each taking `self` or `&self`; and
-   every public error and kind enum is `#[non_exhaustive]` but
+   Errors are named and shaped one way, and the architecture test holds it.
+   A crate's one error is `Error`, and any other of several kinds is
+   `<What>Error`. A struct that is one refusal may have a name of its own,
+   `NotAHost`, which no other component gives.
+
+   A port's error is `<Port>Error`, or the `<Family>Error` the ports of its
+   crate share, as `StoreError` is, and never a bare `Error`.
+
+   Every public error answers `kind() -> &'static str`, the word a vector
+   expects. A kind is an enum named `…Kind` that answers `name()`, each
+   taking `self` or `&self`. An error whose reasons form an enum answers it
+   as `reason()`.
+
+   Every public error and kind enum is `#[non_exhaustive]` but
    `SecretError`, whose four ways are every way a secret is not read, so
-   that a match on it answers each. An error whose
-   reasons form an enum answers it as `reason()`. An error that quotes
-   another system holds its words in `withheld::Quoted`, which
-   withholds them as it is made, and no error's code outside `withheld`
-   calls `withheld_text` itself, so a credential the other side repeated is not
-   shown. Those words are cut by `Withholder::excerpt`, which
-   `Quoted::excerpt` uses with the standard marker: it withholds before it
-   cuts and withholds the cut again, so no cut leaves part of a credential
-   the withholder would have known whole.
-   What a service answered is read by one name in every client of one:
-   the wait it asked for is `retry_after()`, an `Option<Duration>`
+   that a match on it answers each.
+
+   An error that quotes another system holds its words in
+   `withheld::Quoted`, which withholds them as it is made, and no error's
+   code outside `withheld` calls `withheld_text` itself, so a credential
+   the other side repeated is not shown.
+
+   Those words are cut by `Withholder::excerpt`, which `Quoted::excerpt`
+   uses with the standard marker: it withholds before it cuts and withholds
+   the cut again, so no cut leaves part of a credential the withholder
+   would have known whole.
+
+   What a service answered is read by one name in every client of one: the
+   wait it asked for is `retry_after()`, an `Option<Duration>`
    (`retryAfter` in TypeScript and PHP), and what it said is `said()`, an
-   `Option<&Quoted>`. A client's error holds both, with the status, the
-   service's code and why nothing answered, in one `http::ServiceAnswer`,
-   and the architecture test refuses a public error or answer that names
-   the wait `wait`, `after`, `delay`, `again`, `backoff` or `pause`, or
-   answers what was said as a text.
+   `Option<&Quoted>`.
+
+   A client's error holds both, with the status, the service's code and why
+   nothing answered, in one `http::ServiceAnswer`.
+
+   The architecture test refuses a public error or answer that names the
+   wait `wait`, `after`, `delay`, `again`, `backoff` or `pause`, or answers
+   what was said as a text.
 6. **Code quality.** `unsafe` is forbidden, with three
    exceptions: `bindings/php` (ext-php-rs FFI), `bindings/c` (the C ABI)
    and `bindings/wit/component` (the export of the WIT world, which
