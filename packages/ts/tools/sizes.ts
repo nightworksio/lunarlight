@@ -545,7 +545,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // credential's names, the words before a commit, and what each vendor's keys open with.
     // Raised for a strict reading, which withholds what only may be a credential.
     // Raised for the fragment and the query of an address, each read as a path, a key or prose.
-    secret: 9_200,
+    // Raised for the query of a path alone, which is withheld in prose where it asks a key.
+    secret: 9_300,
     // A session's id drawn and the key it is kept under, the limits of its standing, and the check
     // of where a request was sent from; base64url is `crypto`'s, SHA-256 and UTF-8 `shared`', and an
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,
