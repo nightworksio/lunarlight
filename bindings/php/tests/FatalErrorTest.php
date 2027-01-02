@@ -175,9 +175,14 @@ final class FatalErrorTest extends TestCase
         self::assertStringEndsWith('|dropped 1|' . self::FAULT, $answered);
     }
 
-    public function testAnErrorInWhatIsWalkedEndsTheRequest(): void
+    /** What it was asked with is dropped too, which the sanitizer tells of (sanitized.sh). */
+    #[DataProvider('asked')]
+    public function testAnErrorInWhatIsAskedEndsTheRequest(string $code): void
     {
-        self::assertStringContainsString(self::SAID, self::ended(self::walked(self::FATAL)));
+        self::assertStringContainsString(
+            self::SAID,
+            self::ended(str_replace('exit(3)', rtrim(self::FATAL, ';'), $code)),
+        );
     }
 
     public function testAnExitInAnAutoloaderEndsTheRequest(): void
