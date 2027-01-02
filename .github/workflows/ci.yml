@@ -30,6 +30,12 @@ on:
         description: Whether a job's checks run on past one that failed, as on a preflight branch
         type: boolean
         default: false
+      # What main's runs answer for is read of them whole (red.py).
+      jobs:
+        description: What is run; `compile` is whether every workspace compiles and nothing else, on a branch but main
+        type: choice
+        options: [everything, compile]
+        default: everything
 
 permissions:
   contents: read
@@ -62,6 +68,7 @@ jobs:
   # which the kit's tiers take as a pull request's base. An empty one takes
   # everything. The kit's tiers find their own (kit-base.sh).
   bases:
+    if: ${{ inputs.jobs != 'compile' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -140,7 +147,8 @@ jobs:
       # What a pull request reaches, or nothing for the whole workspace.
       PACKAGES: ${{ needs.reach.outputs.packages }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -162,6 +170,23 @@ jobs:
         run: cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked --keep-going
       - &save
         uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+
+  # Whether every workspace compiles, every target and feature (compile.sh):
+  # the whole of a run started by hand with `jobs` set to compile, to ask
+  # before a whole one. Every other run's jobs compile what they test.
+  compile:
+    if: ${{ inputs.jobs == 'compile' && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: clippy
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          extension: "true"
+      - run: .github/scripts/compile.sh
 
   # What the change reaches (affected.py): the suites a pull request runs,
   # which every job below names in its `if`, and the crates, the TypeScript
@@ -413,10 +438,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           node: "26"
@@ -431,10 +453,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: python3 .github/scripts/codegen_layout.py --check
 
@@ -458,10 +477,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -550,10 +566,7 @@ jobs:
       PACKAGES: ${{ needs.reach.outputs.packages }}
       RUSTDOCFLAGS: -D warnings
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       # rustdoc reads of each dependency what clippy builds of it, so the
       # job restores clippy's cache and saves none of its own.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
@@ -565,14 +578,11 @@ jobs:
   # measured on a shared runner is no gate of a change. lunarlight-facts'
   # `full_pass` fails past its bound, and `stack` past a wasm module's stack.
   bench:
-    if: ${{ github.event.schedule == '17 2 * * *' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event.schedule == '17 2 * * *' || github.event_name == 'workflow_dispatch' && (inputs.jobs != 'compile' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       # The registry alone: one crate's optimised build once a night is not
       # worth the room a cache of it would take of every other job's.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
@@ -596,10 +606,7 @@ jobs:
       PACKAGES: ${{ needs.reach.outputs.packages }}
       RUSTUP_TOOLCHAIN: "1.98"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - run: |
           set -euo pipefail
           declared=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
@@ -628,10 +635,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       # The D1 and the Durable Object's storage that their glue's tests in
       # Node run over are made of Node's own SQLite, which Node 24 has.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -660,10 +664,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
@@ -698,10 +699,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/moth-hosts.sh
       - *save
@@ -717,10 +715,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: c
@@ -740,10 +735,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - run: .github/scripts/c.sh miri
 
   # The crates whose code on Windows is another than on Unix, on Windows:
@@ -757,10 +749,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       # The toolchain rust-toolchain.toml pins, which rustup reads here.
       - shell: bash
         run: rustup toolchain install
@@ -783,10 +772,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: c
@@ -822,10 +808,7 @@ jobs:
       # What a pull request reaches, or nothing for the whole workspace.
       PACKAGES: ${{ needs.reach.outputs.packages }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: alone-${{ matrix.on }}
@@ -840,13 +823,11 @@ jobs:
   # No crate of any workspace names a dependency it does not use, but one its
   # manifest's ignored list names with why (cargo machete). `just unused` too.
   unused:
+    if: ${{ inputs.jobs != 'compile' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       - run: .github/scripts/install-tool.sh cargo-machete
       - run: cargo machete --with-metadata .
 
@@ -876,6 +857,7 @@ jobs:
   # markdownlint-cli2 matches dot-directories, so `**` reaches `.docs`. The
   # rules are in .markdownlint.jsonc.
   markdown:
+    if: ${{ inputs.jobs != 'compile' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -895,6 +877,7 @@ jobs:
   # vector, no paragraph of the Markdown than six (paragraphs.py), and no
   # runner keeps a list of the vectors it passes over (vector_lists.py).
   lines:
+    if: ${{ inputs.jobs != 'compile' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -910,6 +893,7 @@ jobs:
   # commit the script names onwards. A pull request is read at its head: the
   # merge commit GitHub makes of it has no author to sign it off.
   signed-off:
+    if: ${{ inputs.jobs != 'compile' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -945,13 +929,11 @@ jobs:
   # to cargo-mutants and cargo-hack (flags.py) and the functions of the glue that
   # have no mutant. `just scripts`, `site`, `flags` and `unmutated` are the same.
   scripts:
+    if: ${{ inputs.jobs != 'compile' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+      - *checkout
       # git-cliff, which the release train's tests work out versions and
       # write CHANGELOGs with (test_kit_train.py).
       - run: .github/scripts/install-tool.sh git-cliff
@@ -981,7 +963,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, codegen-layout, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, windows, go, alone, unused, links, markdown, lines, signed-off, package-age, scripts, auth]
+    needs: [bases, clippy, compile, reach, commits, rust, adapters, ts, temporal, codegen-layout, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, windows, go, alone, unused, links, markdown, lines, signed-off, package-age, scripts, auth]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
