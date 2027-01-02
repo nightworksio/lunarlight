@@ -943,6 +943,28 @@ mod tests {
         assert_eq!(pinned.through(), &named);
     }
 
+    /// An answer received under the policy shows what it was told to, and
+    /// nothing else, and the rest of the policy holds as it did.
+    #[test]
+    fn an_answer_shows_the_headers_the_policy_names_and_no_other() {
+        let received = [("X-Served-By", "edge-3"), ("Content-Type", "text/plain")];
+        let shown = |policy: &Policy| {
+            lunarlight_http::Headers::received_showing(received, &policy.shown).to_string()
+        };
+        let strict = Policy::STANDARD.outward(Outward::InternalAllowed);
+        assert_eq!(
+            shown(&strict),
+            "X-Served-By: [REDACTED]\nContent-Type: text/plain"
+        );
+        let named = ShownHeaders::NONE.with("X-Served-By").unwrap();
+        let naming = strict.clone().showing(named);
+        assert_eq!(
+            shown(&naming),
+            "X-Served-By: edge-3\nContent-Type: [REDACTED]"
+        );
+        assert_eq!(naming.showing(ShownHeaders::STANDARD), strict);
+    }
+
     #[test]
     fn a_proxy_is_shown_without_a_login_given_as_plain_text() {
         let shown = |proxy| {
