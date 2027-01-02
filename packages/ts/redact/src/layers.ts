@@ -6,7 +6,7 @@
 // only find more, and where two readings disagree the one that finds a secret is believed.
 
 import { smallest, utf8, XML_ENTITIES } from '@nightworksio/lunarlight-shared';
-import { fromLenientBase64, percentDecode } from '@nightworksio/lunarlight-encoding';
+import { fromLenientBase64 } from '@nightworksio/lunarlight-encoding';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 /**
@@ -23,38 +23,44 @@ export interface Finds {
 
 /** The secrets, looked for as a text holds them and in each reading of it. */
 export class Layers implements Finds {
-    /** Each secret's UTF-8, one character for each byte, as the texts it reads are held. */
-    readonly #secrets: readonly string[];
+    readonly #secrets: readonly Folded[];
     /** The length of the shortest, in bytes. */
     readonly #shortest: number;
 
     /** The secrets `values`, none of them blank. */
     constructor(values: readonly string[]) {
-        this.#secrets = values.map((value) => binary(utf8(value)));
-        this.#shortest = smallest(this.#secrets.map((secret) => secret.length));
+        const secrets = values.map((value) => binary(utf8(value)));
+        this.#secrets = secrets.map((secret) => new Folded(secret));
+        this.#shortest = smallest(secrets.map((secret) => secret.length));
     }
 
     finds(text: Uint8Array): boolean {
         return (
             this.#secrets.length > 0 &&
-            this.#within(binary(text), MOST_LAYERS, new Read(text.length))
+            PASSES.some((pass) =>
+                this.#within(binary(text), MOST_LAYERS, pass, new Read(text.length)),
+            )
         );
     }
 
     /**
-     * Whether `text`, or a reading of it `depth` deep, holds a secret. Each reading is made when the
-     * ones before it found nothing, so no more than one a layer is held beside what was `read`.
+     * Whether `text`, or a reading of it `depth` deep, holds a secret, each read as `pass` does. Each
+     * reading is made when the ones before it found nothing, so no more than one a layer is held
+     * beside what was `read`.
      */
-    #within(text: string, depth: number, read: Read): boolean {
-        if (this.#holds(text) || unbroken(text).some((whole) => this.#holds(whole))) {
+    #within(text: string, depth: number, pass: Pass, read: Read): boolean {
+        // Before its escapes are joined: a break is free in what stands between two signs, and what is
+        // decoded may look like an escape that is broken.
+        if (this.#holds(text)) {
             return true;
         }
         if (depth === 0) {
             return false;
         }
-        for (const reading of readings(text, this.#shortest)) {
+        const joined = mended(text, pass.joins);
+        for (const reading of readings(joined, this.#shortest, pass)) {
             if (!read.holds(reading, depth - 1)) {
-                if (this.#within(reading, depth - 1, read)) {
+                if (this.#within(reading, depth - 1, pass, read)) {
                     return true;
                 }
                 read.keep(reading, depth - 1);
@@ -64,7 +70,8 @@ export class Layers implements Finds {
     }
 
     #holds(text: string): boolean {
-        return this.#secrets.some((secret) => text.includes(secret));
+        const folded = new Folded(text);
+        return this.#secrets.some((secret) => folded.holds(secret));
     }
 
     /** How many secrets it holds, and none of them: its JSON, and what Node's inspector prints. */
@@ -80,8 +87,69 @@ function binary(bytes: Uint8Array): string {
     return Array.from(bytes, (byte) => String.fromCodePoint(byte)).join('');
 }
 
+/**
+ * A text by its signs alone, without its blanks and breaks: what a document folds is the same in them,
+ * wherever a line of it is broken and however far the next is indented.
+ */
+export class Folded {
+    readonly #whole: string;
+    readonly #signs: string;
+
+    constructor(whole: string) {
+        this.#whole = whole;
+        this.#signs = whole.replaceAll(/[ \t\r\n]/g, '');
+    }
+
+    /** Whether the text holds `secret`, as it is or folded. */
+    holds(secret: Folded): boolean {
+        let at = this.#signs.indexOf(secret.#signs);
+        if (at < 0) {
+            return false;
+        }
+        const [gaps, own] = [this.#gaps(), secret.#gaps()];
+        while (at >= 0 && !stands(own, gaps.slice(at, at + own.length))) {
+            at = this.#signs.indexOf(secret.#signs, at + 1);
+        }
+        return at >= 0;
+    }
+
+    /** What is before each of the signs, and after the last. */
+    #gaps(): string[] {
+        return this.#whole.split(/[^ \t\r\n]/);
+    }
+}
+
+/**
+ * Whether the signs of a secret are the secret where they have `gaps` between them, and it has its
+ * `own`: a gap with a break in it may be a fold, at a blank of the secret or within a word, and any
+ * other is as the secret has it.
+ */
+function stands(own: readonly string[], gaps: readonly string[]): boolean {
+    return gaps.every((gap, place) => {
+        const as = String(own[place]);
+        return (
+            /[\r\n]/.test(gap) ||
+            (place === 0 && gap.endsWith(as)) ||
+            (place === own.length - 1 && gap.startsWith(as)) ||
+            gap === as
+        );
+    });
+}
+
+/** The blanks within a line. */
+const BLANKS = ' \t';
+
+/** What may be of a fold: a blank or a break. */
+const GAP = `${BLANKS}\r\n`;
+
 /** An escape's bytes, and how many it took. */
 type Escaped = readonly [said: string, length: number] | undefined;
+
+/** What reads the escape `text` has at `at`. */
+type Reads = (text: string, at: number) => Escaped;
+
+/** What reads each escape, by the sign it starts with. */
+type Escapes = readonly (readonly [sign: string, reads: Reads])[];
 
 /**
  * The readings no secret was found in, each with how many layers below it were read, so that what
@@ -122,86 +190,161 @@ export class Read {
 }
 
 /**
- * Each escape, by the sign it starts with. A text without the sign has none of them and reads as it
- * is, so it is not read for it.
+ * Each escape but those of quoted-printable, by the sign it starts with. A text without the sign has
+ * none of them and reads as it is, so it is not read for it.
  */
-const ESCAPES: readonly (readonly [sign: string, reads: (text: string) => string])[] = [
-    ['\\', (text) => decodedBy(text, '\\', escape)],
-    ['%', (text) => binary(percentDecode(Uint8Array.from(text, (one) => one.charCodeAt(0))))],
-    ['&', (text) => decodedBy(text, '&', entity)],
-    ['+', (text) => text.replaceAll('+', ' ')],
-    ['=', (text) => decodedBy(text, '=', printable)],
+const ESCAPES: Escapes = [
+    ['\\', escape],
+    ['%', written],
+    ['&', entity],
+    ['+', () => [' ', 1]],
 ];
+
+/** A text with its lines joined or not, as each encoding of bytes is read in it. */
+interface Lines {
+    readonly base64: string;
+    /**
+     * Read line by line as well as across the lines, where several runs are read as one: each is read
+     * from the same place of its own.
+     */
+    readonly hexadecimal: readonly string[];
+    /** A break is a character of UTF-16 as well, so one that may be a fold is read both ways. */
+    readonly utf16: readonly string[];
+}
+
+/**
+ * How a text and each reading of it are read, by what a break in it is.
+ *
+ * Each encoding has an entry of its own in each pass, so the cost of a pass is the number of them, and
+ * an encoding that reads the signs beside a break another way is another entry or another pass.
+ */
+interface Pass {
+    /** What is joined in a text before it is read. */
+    readonly joins: Escapes;
+    readonly escapes: Escapes;
+    readonly lines: (text: string) => Lines;
+}
+
+/**
+ * A break is what is written: an escape is of one piece, and a run of Base64 or hexadecimal goes on
+ * over a break and ends at a blank.
+ */
+const STRICT: Pass = {
+    joins: [],
+    escapes: [...ESCAPES, ['=', printable]],
+    lines: (text) => {
+        const joined = text.replaceAll(/[\r\n]/g, '');
+        return { base64: joined, hexadecimal: [text, joined], utf16: [text] };
+    },
+};
+
+/**
+ * A break, with the blanks beside it, is a fold: it may stand within an escape, which is joined, and
+ * within what an encoding of bytes writes, whose lines are joined without those blanks.
+ *
+ * A `=` right before a break is left, and read both ways: quoted-printable ends a line with one, and a
+ * fold may stand between it and its digits.
+ */
+const MENDED: Pass = {
+    joins: [
+        ['\\', (text, at) => overBreaks(text, at, escape)],
+        ['%', (text, at) => overBreaks(text, at, written)],
+        ['&', (text, at) => overBreaks(text, at, entity)],
+        [
+            '=',
+            (text, at) =>
+                pastBlanks(text, at + 1, GAP) > at + 1 ? undefined : overBreaks(text, at, written),
+        ],
+    ],
+    escapes: [...ESCAPES, ['=', broken], ['=', folded]],
+    lines: (text) => {
+        const joined = unfolded(text);
+        return { base64: joined, hexadecimal: [joined], utf16: [text, joined] };
+    },
+};
+
+/**
+ * A sign before a break may begin an escape a fold broke, and may be none, as in `100%` at the end of
+ * a line. So a text is read twice, and in the same way in every layer: to choose in each would cost
+ * twice as much for each.
+ */
+const PASSES: readonly Pass[] = [STRICT, MENDED];
 
 /**
  * `text` read in each way a secret may be written in it, where that is another text, each made as it
  * is asked for. A secret is at least `shortest` long. Its tests read it alone, as no answer of a gate
  * tells a reading the text already was from one it never made.
  *
- * A reading that is the text itself is left out: the text was looked through, and is read deeper than
- * the reading would be. Nothing holds no secret.
+ * A reading that is what it was read from is left out: that was looked through, and is read deeper
+ * than the reading would be. Nothing holds no secret.
  */
-export function* readings(text: string, shortest: number): Generator<string, void> {
-    for (const reading of everyReading(text, shortest)) {
+export function* readings(
+    text: string,
+    shortest: number,
+    pass: Pass = STRICT,
+): Generator<string, void> {
+    for (const reading of everyReading(text, shortest, pass)) {
         if (reading !== '' && reading !== text) {
             yield reading;
         }
     }
 }
 
-function* everyReading(text: string, shortest: number): Generator<string, void> {
-    for (const [sign, reads] of ESCAPES) {
+function* everyReading(text: string, shortest: number, pass: Pass): Generator<string, void> {
+    for (const [sign, reads] of pass.escapes) {
         if (text.includes(sign)) {
-            yield reads(text);
+            yield decoded(text, sign, reads);
         }
     }
-    const whole = text.replace(/[\r\n]/g, '');
-    const base64 = runs(
-        whole.replaceAll('-', '+').replaceAll('_', '/'),
-        /[^A-Za-z0-9+/]/,
-        shortest,
-    );
+    const lines = pass.lines(text);
+    const signs = lines.base64.replaceAll('-', '+').replaceAll('_', '/');
+    const base64 = runs(signs, /[^A-Za-z0-9+/]/, shortest);
     for (const skip of [0, 1, 2, 3]) {
         yield fromBase64(base64, skip);
     }
-    // Read line by line as well as across its lines: where several runs are read as one, each is read
-    // from the same place of its own.
-    for (const one of new Set([text, whole])) {
+    for (const one of new Set(lines.hexadecimal)) {
         const digits = runs(one, /[^0-9A-Fa-f]/, shortest);
         yield fromHex(digits, 0);
         yield fromHex(digits, 1);
     }
-    yield* fromUtf16(text);
-}
-
-/**
- * `text` with its lines joined, as they are and without the blanks at the ends of each, for a secret
- * a mail, a terminal or a document folded over them. Nothing where it is of one line.
- *
- * They are looked through and read no deeper: an escape is read before the lines are joined as well
- * as after, and Base64, hexadecimal and quoted-printable join their own.
- */
-export function unbroken(text: string): string[] {
-    const lines = text.split(/[\r\n]/);
-    return lines.length === 1
-        ? []
-        : [lines.join(''), lines.map((line) => trimmed(line, ' \t')).join('')];
-}
-
-/** `line` without the signs of `blanks` at either end. */
-function trimmed(line: string, blanks: string): string {
-    let [start, end] = [0, line.length];
-    while (start < end && blanks.includes(line.charAt(start))) {
-        start++;
+    for (const one of new Set(lines.utf16)) {
+        yield* fromUtf16(one);
     }
-    while (end > start && blanks.includes(line.charAt(end - 1))) {
+}
+
+/** `text` with its lines joined, without the blanks beside each break. */
+function unfolded(text: string): string {
+    const lines = text.split(/[\r\n]/);
+    return lines.map((line) => line.slice(pastBlanks(line, 0), beforeBlanks(line))).join('');
+}
+
+/** `text` with what each of `joins` makes of an escape a break, and the blanks beside it, stood in. */
+function mended(text: string, joins: Escapes): string {
+    return /[\r\n]/.test(text)
+        ? joins.reduce((joined, [sign, one]) => decoded(joined, sign, one), text)
+        : text;
+}
+
+/** Where the signs of `blanks` that `text` has at `at` end. */
+function pastBlanks(text: string, at: number, blanks = BLANKS): number {
+    let end = at;
+    while (end < text.length && blanks.includes(text.charAt(end))) {
+        end++;
+    }
+    return end;
+}
+
+/** Where the blanks `line` ends with begin. */
+function beforeBlanks(line: string): number {
+    let end = line.length;
+    while (end > 0 && ' \t'.includes(line.charAt(end - 1))) {
         end--;
     }
-    return line.slice(start, end);
+    return end;
 }
 
 /** `text` with what `one` reads in place of each escape it starts with at a `sign`. */
-function decodedBy(text: string, sign: string, one: (text: string, at: number) => Escaped): string {
+function decoded(text: string, sign: string, one: Reads): string {
     const parts: string[] = [];
     let from = 0;
     let at = text.indexOf(sign);
@@ -217,6 +360,28 @@ function decodedBy(text: string, sign: string, one: (text: string, at: number) =
     }
     parts.push(text.slice(from));
     return parts.join('');
+}
+
+/** How many signs the longest escape is of: `&#xFFFFF;`. */
+const MOST_SIGNS = 9;
+
+/**
+ * The escape `one` reads in `text` at `at` as it is written in one piece, when a break and the blanks
+ * beside it may stand between any two of its signs.
+ */
+function overBreaks(text: string, at: number, one: Reads): Escaped {
+    let signs = '';
+    const ends = [at];
+    let end = at;
+    while (signs.length < MOST_SIGNS && end < text.length) {
+        const past = pastBlanks(text, end, GAP);
+        const from = /[\r\n]/.test(text.slice(end, past)) ? past : end;
+        signs += text.charAt(from);
+        end = from + 1;
+        ends.push(end);
+    }
+    const length = one(signs, 0)?.[1];
+    return length === undefined ? undefined : [signs.slice(0, length), Number(ends[length]) - at];
 }
 
 /** The number the hexadecimal `digits` write, or nothing where one is none. */
@@ -242,10 +407,14 @@ function escape(text: string, at: number): Escaped {
         return said === undefined ? undefined : [said, 6];
     }
     const sign = text[at + 1];
-    if (sign === undefined) {
-        return undefined;
-    }
-    return [{ n: '\n', r: '\r', t: '\t' }[sign] ?? sign, 2];
+    return sign === undefined ? undefined : [{ n: '\n', r: '\r', t: '\t' }[sign] ?? sign, 2];
+}
+
+/** `%2F` and `=2F`: the two digits after a sign, which write a byte. */
+function written(text: string, at: number): Escaped {
+    const digits = text.slice(at + 1, at + 3);
+    const byte = digits.length === 2 ? hex(digits) : undefined;
+    return byte === undefined ? undefined : [String.fromCharCode(byte), 3];
 }
 
 /** `&amp;` and `&#x2F;`, as XML and HTML write a character. */
@@ -272,15 +441,30 @@ function numbered(name: string): string | undefined {
  * (RFC 2045, section 6.7).
  */
 function printable(text: string, at: number): Escaped {
-    const digits = text.slice(at + 1, at + 3);
-    const byte = digits.length === 2 ? hex(digits) : undefined;
+    const byte = written(text, at);
     if (byte !== undefined) {
-        return [String.fromCharCode(byte), 3];
+        return byte;
     }
-    const broken = /=[ \t]*(?:\r\n|[\r\n])/y;
-    broken.lastIndex = at;
-    const [found] = broken.exec(text) ?? [];
+    const end = /=[ \t]*(?:\r\n|[\r\n])/y;
+    end.lastIndex = at;
+    const [found] = end.exec(text) ?? [];
     return found === undefined ? undefined : ['', found.length];
+}
+
+/**
+ * As `printable`, with the break left where a line ends in a `=`: what stands between two signs may
+ * hold any blanks beside a break, so the next line may be indented.
+ */
+function broken(text: string, at: number): Escaped {
+    const read = printable(text, at);
+    return read?.[0] === '' ? ['\n', read[1]] : read;
+}
+
+/** As `broken`, where the break a `=` stands before is one within an escape if digits are after it. */
+function folded(text: string, at: number): Escaped {
+    const [signs = '', length = 0] = overBreaks(text, at, written) ?? [];
+    const read = written(signs, 0);
+    return read === undefined ? broken(text, at) : [read[0], length];
 }
 
 /**

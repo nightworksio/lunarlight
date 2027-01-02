@@ -1,10 +1,10 @@
 import { inspect } from 'node:util';
 
 import { Secret } from '@nightworksio/lunarlight-secret';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { Checked, Gate, Leak, MOST_LAYERS, Redactor } from '../src/index.ts';
-import { Layers, Read, readings, unbroken } from '../src/layers.ts';
+import { Folded, Layers, Read, readings } from '../src/layers.ts';
 
 const SECRET = 'hunter2hunter2';
 const gate = new Gate([new Secret(SECRET, 'PASSWORD'), new Secret(' \t')]);
@@ -184,7 +184,7 @@ test('a secret in UTF-16 is found in either order and from either byte', () => {
     expect([...readings('a\0b\0cd\0e\0', 100)]).toEqual([]);
 });
 
-test('a secret broken over lines is found, and a text of one line is joined to nothing', () => {
+test('a secret broken over lines is found', () => {
     const one = new Gate([new Secret('hunter2 hunter3')]);
     for (const text of [
         'hunter2 hun\nter3',
@@ -198,9 +198,92 @@ test('a secret broken over lines is found, and a text of one line is joined to n
     }
     expect(one.finds('hunter2 hun ter3')).toBe(false);
     expect(one.finds('hun= ter2=20hunter3')).toBe(false);
-    expect(unbroken('of one line ')).toEqual([]);
-    expect(unbroken(' a \n \n\tb')).toEqual([' a  \tb', 'ab']);
     // A run of each line is read from the same place of its own, as well as across the lines.
     const split = new Gate([new Secret('abcd')]);
     expect([split.finds('f6162\nf6364'), split.finds('6162\n6364')]).toEqual([true, true]);
+});
+
+test('twice the text is twice the work of a gate', () => {
+    // What a gate reads is a stranger's. The bytes of each reading it makes are counted, whatever
+    // the text is made of, and not seconds.
+    const one = new Layers(['hunter2hunter2']);
+    const made = vi.spyOn(Read.prototype, 'holds');
+    const work = (text: string) => {
+        made.mockClear();
+        expect(one.finds(new TextEncoder().encode(text))).toBe(false);
+        return made.mock.calls.reduce((sum, [reading]) => sum + reading.length, text.length);
+    };
+    const nested = (text: string) => btoa(text).replace(/.{1,38}/g, '  $&\n');
+    for (const line of [
+        ' an ordinary line of text\n',
+        '  aHVudGVyMWh1bnRlcjFodW50ZXIxaHVudGVyMQ\n',
+        '  6162636465666768\n',
+        ' =41%41&#65;\\u0041+ab=\n',
+        '=\n       ',
+        '=       ',
+    ]) {
+        for (const written of [String, nested]) {
+            const [once, twice] = [written(line.repeat(60)), written(line.repeat(120))];
+            expect(work(twice), line).toBeLessThan((work(once) * 5) / 2);
+        }
+    }
+    made.mockRestore();
+});
+
+test('a text of every encoding is read no more than so many times its length', () => {
+    // Each way to read a text is one more for each reading of it, so a way too many is a cost for
+    // whoever lets a stranger write the text. These are the costliest mixes of escapes and breaks
+    // known, without UTF-16 and with it, at about 250 and 900 times their length.
+    for (const [pieces, times, more, most] of [
+        [
+            '=41|%41|&#65;|\\u0041|+|=\n  |\n  |=\n|%4\n  1|\\|&|=|%| |aHVu|6162|\\u00\n 41|&amp;|\\n|%0A|=3D|%25|\\\\',
+            340,
+            642,
+            270,
+        ],
+        [
+            'a\0b\0c\0|%61%00|=61=00|\n|%4\n1|=\n|\\|=4\n1|\0|%00|&#0;|a|%25|=3D|+|\\u0000|aHVu',
+            110,
+            507,
+            930,
+        ],
+    ] as const) {
+        const signs = pieces.split('|');
+        let [at, text] = [1, ''];
+        for (let piece = 0; piece < 300; piece++) {
+            at = (at * times + more) % 1009;
+            text += signs[at % signs.length] ?? '';
+        }
+        const made = vi.spyOn(Read.prototype, 'holds');
+        expect(new Layers(['hunter2hunter2']).finds(new TextEncoder().encode(text))).toBe(false);
+        const bytes = made.mock.calls.reduce((sum, [reading]) => sum + reading.length, 0);
+        made.mockRestore();
+        expect(bytes).toBeLessThan(text.length * most);
+    }
+});
+
+test('a gap with a break in it may be a fold, and any other is the secret’s own', () => {
+    const holds = (text: string, secret: string) => new Folded(text).holds(new Folded(secret));
+    for (const [text, secret] of [
+        ['x pass  \n\t word', 'pass word'],
+        ['pa\rss\n word y', 'pass word'],
+        ['pass\nword', 'pass\tword'],
+        ['a\n pass \n', '  pass  '],
+        ['a\t pass  b', ' pass '],
+        // The first place its signs stand at is not the secret, and the next is.
+        ['a b ab\n', 'ab'],
+    ] as const) {
+        expect(holds(text, secret), text).toBe(true);
+    }
+    for (const [text, secret] of [
+        ['pass  word\n', 'pass word'],
+        ['pa ss word\n', 'pass word'],
+        ['pass wo\n', 'pass word'],
+        ['a pass b\n', '  pass'],
+        ['a pass b\n', 'pass  '],
+        ['apass\n', ' pass'],
+        ['passb\na', 'pass '],
+    ] as const) {
+        expect(holds(text, secret), text).toBe(false);
+    }
 });
