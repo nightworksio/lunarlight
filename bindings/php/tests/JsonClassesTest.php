@@ -53,9 +53,9 @@ final class JsonClassesTest extends TestCase
     {
         $limits = Tables::of('json')['LIMITS'];
         self::assertIsArray($limits);
-        self::assertSame([$limits['bytes'], $limits['depth']], [Limits::MOST_BYTES, Limits::MOST_DEPTH]);
+        self::assertSame([$limits['bytes'], $limits['depth']], [Limits::BYTES, Limits::DEPTH]);
         $own = new Limits();
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [$own->mostBytes(), $own->mostDepth()]);
+        self::assertSame([Limits::BYTES, Limits::DEPTH], [$own->mostBytes(), $own->mostDepth()]);
         self::assertSame([3, 2], [new Limits()->bytes(3)->mostBytes(), new Limits()->depth(2)->mostDepth()]);
         self::assertSame(Tables::of('json')['MOST_INDENT'], Layout::MOST_INDENT);
     }

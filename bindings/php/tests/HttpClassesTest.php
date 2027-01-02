@@ -102,11 +102,13 @@ final class HttpClassesTest extends TestCase
                 'MULTIPART' => [
                     'MEDIA' => Http\Multipart::MEDIA,
                     'MOST_BOUNDARY_BYTES' => Http\Boundary::MOST_BYTES,
-                    'MOST_BYTES' => Http\MultipartLimits::MOST_BYTES,
-                    'MOST_HEADER_BYTES' => Http\MultipartLimits::MOST_HEADER_BYTES,
-                    'MOST_NAME_BYTES' => Http\MultipartLimits::MOST_NAME_BYTES,
-                    'MOST_PARTS' => Http\MultipartLimits::MOST_PARTS,
-                    'MOST_PART_BYTES' => Http\MultipartLimits::MOST_PART_BYTES,
+                    'LIMITS' => [
+                        'bytes' => Http\MultipartLimits::BYTES,
+                        'header_bytes' => Http\MultipartLimits::HEADER_BYTES,
+                        'name_bytes' => Http\MultipartLimits::NAME_BYTES,
+                        'parts' => Http\MultipartLimits::PARTS,
+                        'part_bytes' => Http\MultipartLimits::PART_BYTES,
+                    ],
                 ],
                 'QUOTA' => [
                     'DRAFT' => Http\Quota::DRAFT,

@@ -42,16 +42,20 @@ final class CrawlClassesTest extends TestCase
         $tables = Tables::of('crawl');
         self::assertSame(
             [
-                'bytes' => Limits::MOST_BYTES,
-                'entries' => Limits::MOST_ENTRIES,
-                'path_bytes' => Limits::MOST_PATH_BYTES,
-                'rule_bytes' => Limits::MOST_RULE_BYTES,
-                'rules' => Limits::MOST_RULES,
-                'sitemap_bytes' => Limits::MOST_SITEMAP_BYTES,
-                'steps' => Limits::MOST_STEPS,
-                'wildcards' => Limits::MOST_WILDCARDS,
+                'bytes' => Limits::BYTES,
+                'entries' => Limits::ENTRIES,
+                'path_bytes' => Limits::PATH_BYTES,
+                'rule_bytes' => Limits::RULE_BYTES,
+                'rules' => Limits::RULES,
+                'sitemap_bytes' => Limits::SITEMAP_BYTES,
+                'steps' => Limits::STEPS,
+                'wildcards' => Limits::WILDCARDS,
             ],
             $tables['LIMITS'],
+        );
+        self::assertSame(
+            [$tables['MOST_ENTRIES'], $tables['MOST_SITEMAP_BYTES']],
+            [Sitemap::MOST_ENTRIES, Sitemap::MOST_SITEMAP_BYTES],
         );
         $kinds = $tables['KINDS'];
         self::assertIsArray($kinds);
@@ -66,14 +70,14 @@ final class CrawlClassesTest extends TestCase
         $limits = new Limits();
         self::assertSame(
             [
-                Limits::MOST_BYTES,
-                Limits::MOST_RULES,
-                Limits::MOST_RULE_BYTES,
-                Limits::MOST_WILDCARDS,
-                Limits::MOST_PATH_BYTES,
-                Limits::MOST_STEPS,
-                Limits::MOST_SITEMAP_BYTES,
-                Limits::MOST_ENTRIES,
+                Limits::BYTES,
+                Limits::RULES,
+                Limits::RULE_BYTES,
+                Limits::WILDCARDS,
+                Limits::PATH_BYTES,
+                Limits::STEPS,
+                Limits::SITEMAP_BYTES,
+                Limits::ENTRIES,
             ],
             self::bounds($limits),
         );
@@ -309,24 +313,24 @@ final class CrawlClassesTest extends TestCase
         );
         self::assertSame('entry 1 holds a character XML cannot hold', $unwritable->getMessage());
         self::assertSame(['id' => 'crawl.write.unwritable', 'arguments' => ['entry' => 1]], $unwritable->said());
-        $entries = array_map(static fn(int $at): Entry => new Entry("/{$at}"), range(0, Limits::MOST_ENTRIES));
+        $entries = array_map(static fn(int $at): Entry => new Entry("/{$at}"), range(0, Sitemap::MOST_ENTRIES));
         $many = self::unwritten(Sitemap::urls($entries));
         self::assertSame(
-            [WriteReason::TooMany, WriteReason::TooMany, 'too_many', null, Limits::MOST_ENTRIES],
+            [WriteReason::TooMany, WriteReason::TooMany, 'too_many', null, Sitemap::MOST_ENTRIES],
             [$many->reason, $many->reason(), $many->kind(), $many->entry, $many->limit],
         );
-        $long = str_repeat('x', intdiv(Limits::MOST_SITEMAP_BYTES, 1000));
+        $long = str_repeat('x', intdiv(Sitemap::MOST_SITEMAP_BYTES, 1000));
         $large = self::unwritten(Sitemap::urls(array_map(
             static fn(int $at): Entry => new Entry("/{$at}/{$long}"),
             range(1, 1000),
         )));
         self::assertSame(
-            [WriteReason::TooLarge, WriteReason::TooLarge, null, Limits::MOST_SITEMAP_BYTES],
+            [WriteReason::TooLarge, WriteReason::TooLarge, null, Sitemap::MOST_SITEMAP_BYTES],
             [$large->reason, $large->reason(), $large->entry, $large->limit],
         );
         self::assertSame('a sitemap is at most 52428800 bytes', $large->getMessage());
         self::assertSame(
-            ['id' => 'crawl.write.too_large', 'arguments' => ['limit' => Limits::MOST_SITEMAP_BYTES]],
+            ['id' => 'crawl.write.too_large', 'arguments' => ['limit' => Sitemap::MOST_SITEMAP_BYTES]],
             $large->said(),
         );
     }
@@ -404,7 +408,7 @@ final class CrawlClassesTest extends TestCase
         $unwritten = 'No sitemap was written.';
         $larger = 'The sitemap is larger than one sitemap may be.';
         $split = 'Split the entries over several sitemaps, and list those in a sitemap index.';
-        $long = str_repeat('x', intdiv(Limits::MOST_SITEMAP_BYTES, 1000));
+        $long = str_repeat('x', intdiv(Sitemap::MOST_SITEMAP_BYTES, 1000));
         $refusals = [
             [
                 self::unwritten(Sitemap::urls([new Entry("/\u{1}")])),
@@ -414,7 +418,7 @@ final class CrawlClassesTest extends TestCase
             [
                 self::unwritten(Sitemap::urls(array_map(
                     static fn(int $at): Entry => new Entry("/{$at}"),
-                    range(0, Limits::MOST_ENTRIES),
+                    range(0, Sitemap::MOST_ENTRIES),
                 ))),
                 $larger,
                 $split,

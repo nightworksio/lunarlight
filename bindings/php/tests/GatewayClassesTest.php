@@ -61,7 +61,7 @@ final class GatewayClassesTest extends TestCase
         self::assertIsArray($crate['slack']);
         self::assertSame(
             [$crate['LIMITS']['bytes'], $crate['LIMITS']['depth']],
-            [Limits::MOST_BYTES, Limits::MOST_DEPTH],
+            [Limits::BYTES, Limits::DEPTH],
         );
         $discord = ['GATEWAY', 'DOMAIN', 'MOST_SENT', 'RATE_WINDOW', 'MOST_PAYLOAD_BYTES', 'RESUMING_CLOSE',
             'ENDING_CLOSE', 'HELLO_WITHIN'];
@@ -107,10 +107,10 @@ final class GatewayClassesTest extends TestCase
     public function testLimitsHoldWhatTheyAreGivenAndTheirOwnOtherwise(): void
     {
         $limits = new Limits();
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
+        self::assertSame([Limits::BYTES, Limits::DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
         $set = $limits->bytes(64)->depth(3);
         self::assertSame([64, 3], [$set->mostBytes(), $set->mostDepth()]);
-        self::assertSame(Limits::MOST_BYTES, $limits->mostBytes());
+        self::assertSame(Limits::BYTES, $limits->mostBytes());
     }
 
     public function testABotNamesItselfAsItIsTold(): void

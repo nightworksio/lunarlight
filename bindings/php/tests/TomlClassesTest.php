@@ -37,13 +37,13 @@ final class TomlClassesTest extends TestCase
         self::assertIsArray($crate['LIMITS']);
         self::assertSame(
             [$crate['DEPTH'], $crate['LIMITS']['bytes'], $crate['LIMITS']['lines']],
-            [Toml::MOST_DEPTH, Limits::MOST_BYTES, Limits::MOST_LINES],
+            [Toml::MOST_DEPTH, Limits::BYTES, Limits::LINES],
         );
         $limits = new Limits();
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_LINES], [$limits->mostBytes(), $limits->mostLines()]);
+        self::assertSame([Limits::BYTES, Limits::LINES], [$limits->mostBytes(), $limits->mostLines()]);
         $set = $limits->bytes(9)->lines(2);
         self::assertSame([9, 2], [$set->mostBytes(), $set->mostLines()]);
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_LINES], [$limits->mostBytes(), $limits->mostLines()]);
+        self::assertSame([Limits::BYTES, Limits::LINES], [$limits->mostBytes(), $limits->mostLines()]);
         self::assertSame(
             ['bool', 'integer', 'float', 'offset_date_time', 'local_date_time', 'local_date', 'local_time'],
             array_column(Spelt::cases(), 'value'),

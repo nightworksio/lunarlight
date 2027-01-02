@@ -38,10 +38,10 @@ final class ConfigClassesTest extends TestCase
     public function testTheConstantsAreTheCrates(): void
     {
         $crate = Tables::of('config');
-        self::assertSame(['bytes' => Limits::MOST_BYTES, 'lines' => Limits::MOST_LINES], $crate['LIMITS']);
+        self::assertSame(['bytes' => Limits::BYTES, 'lines' => Limits::LINES], $crate['LIMITS']);
         self::assertSame(['depth' => Php::MOST_DEPTH], $crate['PHP']);
         $own = new Limits();
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_LINES], [$own->mostBytes(), $own->mostLines()]);
+        self::assertSame([Limits::BYTES, Limits::LINES], [$own->mostBytes(), $own->mostLines()]);
         $set = $own->bytes(1)->lines(2);
         self::assertSame([1, 2], [$set->mostBytes(), $set->mostLines()]);
     }

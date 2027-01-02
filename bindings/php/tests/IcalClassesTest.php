@@ -60,18 +60,18 @@ final class IcalClassesTest extends TestCase
         self::assertSame(
             $crate['LIMITS'],
             [
-                'bytes' => Limits::MOST_BYTES,
-                'components' => Limits::MOST_COMPONENTS,
-                'depth' => Limits::MOST_DEPTH,
-                'line_bytes' => Limits::MOST_LINE_BYTES,
-                'params' => Limits::MOST_PARAMS,
-                'properties' => Limits::MOST_PROPERTIES,
+                'bytes' => Limits::BYTES,
+                'components' => Limits::COMPONENTS,
+                'depth' => Limits::DEPTH,
+                'line_bytes' => Limits::LINE_BYTES,
+                'params' => Limits::PARAMS,
+                'properties' => Limits::PROPERTIES,
             ],
         );
         self::assertSame(
             [
-                Limits::MOST_BYTES, Limits::MOST_LINE_BYTES, Limits::MOST_COMPONENTS,
-                Limits::MOST_PROPERTIES, Limits::MOST_PARAMS, Limits::MOST_DEPTH,
+                Limits::BYTES, Limits::LINE_BYTES, Limits::COMPONENTS,
+                Limits::PROPERTIES, Limits::PARAMS, Limits::DEPTH,
             ],
             self::most($own),
         );

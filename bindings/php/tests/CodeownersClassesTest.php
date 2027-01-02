@@ -65,8 +65,8 @@ final class CodeownersClassesTest extends TestCase
         $own = new Limits();
         self::assertSame(
             [
-                Limits::MOST_BYTES, Limits::MOST_LINES, Limits::MOST_LINE_BYTES, Limits::MOST_PATTERN_BYTES,
-                Limits::MOST_OWNERS, Limits::MOST_PATH_BYTES, Limits::MOST_COMPILED_LINE, Limits::MOST_COMPILED,
+                Limits::BYTES, Limits::LINES, Limits::LINE_BYTES, Limits::PATTERN_BYTES,
+                Limits::OWNERS, Limits::PATH_BYTES, Limits::COMPILED_LINE, Limits::COMPILED,
             ],
             self::most($own),
         );

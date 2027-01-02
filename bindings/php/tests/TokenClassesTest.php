@@ -57,8 +57,8 @@ final class TokenClassesTest extends TestCase
         );
         self::assertSame(
             [
-                $crate['TOTP_STEP'], $crate['TOTP_WINDOW'], $crate['TOTP_DIGITS'], $crate['TOTP_MOST_DIGITS'],
-                $crate['TOTP_SECRET_BYTES'], $crate['TOTP_MOST_STEP'],
+                $crate['TOTP_STEP'], $crate['TOTP_WINDOW'], $crate['TOTP_DIGITS'], $crate['MOST_TOTP_DIGITS'],
+                $crate['TOTP_SECRET_BYTES'], $crate['MOST_TOTP_STEP'],
             ],
             [
                 Totp::STEP, Totp::WINDOW, Totp::DIGITS, Totp::MOST_DIGITS, Totp::SECRET_BYTES, Totp::MOST_STEP,

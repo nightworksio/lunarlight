@@ -39,7 +39,7 @@ final class SocketClassesTest extends TestCase
     {
         $tables = Tables::of('socket');
 
-        self::assertSame([$tables['CONTROL'], $tables['MESSAGE']], [Frame::CONTROL, Handshake::MESSAGE]);
+        self::assertSame([$tables['MOST_CONTROL_BYTES'], $tables['MESSAGE']], [Frame::MOST_CONTROL_BYTES, Handshake::MESSAGE]);
         self::assertSame(Handshake::MESSAGE, new Handshake('wss://example.com/')->most);
     }
 
@@ -136,7 +136,7 @@ final class SocketClassesTest extends TestCase
 
     public function testAControlFrameLongerThanItCarriesIsWrittenAsNothing(): void
     {
-        $long = str_repeat('a', Frame::CONTROL + 1);
+        $long = str_repeat('a', Frame::MOST_CONTROL_BYTES + 1);
 
         self::assertNull(Frame::unmasked(Opcode::Ping, $long));
         self::assertNull(Frame::masked(Opcode::Close, $long, 'abcd'));
