@@ -40,7 +40,7 @@ fn repeated(pattern: &str, often: usize) -> String {
 /// Whether `facts` were read whole, and not cut where they nest too deep.
 fn whole(facts: &Facts) -> bool {
     let mut errors = facts.errors.iter();
-    !errors.any(|error| error.kind() == ErrorKind::NestingTooDeep)
+    !errors.any(|error| error.unread() == ErrorKind::NestingTooDeep)
 }
 
 /// Reads each of `patterns` as deep as `read` takes it, and one level deeper.

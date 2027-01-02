@@ -16,7 +16,7 @@ impl Explain for Error {
             &messages::explained_means(),
             &messages::explained_todo(),
         )
-        .detailed(&messages::detail(self.kind.name(), self))
+        .detailed(&messages::detail(self.kind(), self))
     }
 }
 
