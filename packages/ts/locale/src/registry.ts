@@ -17,11 +17,14 @@ function words(data: string, kind: string): string[] {
 const ISO_639_1: readonly string[] = words(CANONICAL, 'iso-639-1');
 const GRANDFATHERED: readonly string[] = words(CANONICAL, 'grandfathered');
 
+/** What a deprecated subtag is one of, or a whole `tag`. */
+type Replaceable = 'language' | 'region' | 'variant' | 'tag';
+
 /**
  * What replaces each deprecated subtag of a kind, or a whole `tag`: sorted `old=new` words, each
  * line found once, when the module is loaded, since every tag that is made canonical asks each.
  */
-const REPLACED = {
+const REPLACED: Readonly<Record<Replaceable, string>> = {
     language: line(CANONICAL, 'language'),
     region: line(CANONICAL, 'region'),
     variant: line(CANONICAL, 'variant'),
@@ -51,7 +54,7 @@ export function extendsWith(language: string, extlang: string): boolean {
 }
 
 /** What replaces a deprecated `subtag` of this kind, or a whole `tag`. */
-export function replacement(kind: keyof typeof REPLACED, subtag: string): string | undefined {
+export function replacement(kind: Replaceable, subtag: string): string | undefined {
     return find(REPLACED[kind], subtag);
 }
 
