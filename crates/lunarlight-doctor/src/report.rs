@@ -412,6 +412,9 @@ impl Report {
         gate: &lunarlight_redact::Gate,
         object: &str,
     ) -> Result<(), ExtensionError> {
+        // Within the limits first, as the gate bounds no text itself.
+        lunarlight_json::parse_object(object.as_bytes(), &lunarlight_json::Options::new())
+            .map_err(ExtensionError::Json)?;
         let checked = gate.check(object).map_err(ExtensionError::Leak)?;
         self.set_extension(checked.as_str())
             .map_err(ExtensionError::Json)
@@ -889,7 +892,10 @@ mod tests {
             assert!(std::error::Error::source(&refused).is_some());
             assert_eq!(report.extension(), Some(r#"{"zone":"eu"}"#), "{text}");
         }
-        let refused = report.set_extension_checked(&gate, "[]").unwrap_err();
+        // What is no object is refused before the gate reads it.
+        let refused = report
+            .set_extension_checked(&gate, r#"["hunter2-hunter2"]"#)
+            .unwrap_err();
         assert_eq!(refused.kind(), "not_an_object");
         assert_eq!(
             refused.to_string(),
