@@ -136,10 +136,11 @@ impl Event {
             .map_err(CloudEventError::thrown)?;
         let mut answered = ZendHashTable::new();
         for event in read {
-            answered.push(match event {
+            let event = match event {
                 Ok(event) => Self(event).into_zval(false)?,
                 Err(error) => refusal::object::<CloudEventError>(Some(error))?,
-            })?;
+            };
+            answered.push(event)?;
         }
         Ok(answered.into_zval(false)?)
     }

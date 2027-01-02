@@ -268,11 +268,8 @@ impl<'a> Hosted<'a> {
             .ok_or_else(|| type_error("a function that selects is a MessageFunction"))?;
         let (value, keys) = (input(value)?, keys.to_vec());
         let locale = locale.as_str();
-        match called(calling::method(
-            object,
-            "select",
-            vec![&value, &keys, &locale],
-        ))? {
+        let answered = calling::method(object, "select", vec![&value, &keys, &locale]);
+        match called(answered)? {
             Ok(selected) => Ok(Ok(selection(&selected)?)),
             Err(kind) => Ok(Err(kind)),
         }
