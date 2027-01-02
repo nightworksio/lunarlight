@@ -77,7 +77,7 @@ test('the bounds of each reader are the crate’s', () => {
             MOST_HEADER_BYTES: MOST_COOKIE_HEADER_BYTES,
             MOST_MAX_AGE,
         },
-        FORM: { MOST_BYTES: FORM_BYTES, MOST_FIELDS: FORM_FIELDS },
+        FORM: { LIMITS: { bytes: FORM_BYTES, fields: FORM_FIELDS } },
         HOST: { MOST_BYTES, MOST_LABEL_BYTES },
         IDEMPOTENCY: { HEADER: IDEMPOTENCY_HEADER, MOST_BYTES: MOST_KEY_BYTES },
         JAR: { PER_KEY: JAR_PER_KEY, TOTAL: JAR_TOTAL },
