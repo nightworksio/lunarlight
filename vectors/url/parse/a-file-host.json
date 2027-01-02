@@ -1,0 +1,188 @@
+{
+  "component": "url",
+  "case": "parse/a-file-host",
+  "input": {
+    "cases": [
+      {
+        "input": "file://h#f",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://h?q",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://h\\p",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://h",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://#f",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://localhost#f",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://LOCALHOST/p",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://localhost./p",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://C:/p",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://C|\\p",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file://h:1/p",
+        "base": null,
+        "origin": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "href": "file://h/#f",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": "#f"
+      },
+      {
+        "href": "file://h/?q",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/",
+        "search": "?q",
+        "hash": ""
+      },
+      {
+        "href": "file://h/p",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file://h/",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file:///#f",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": "#f"
+      },
+      {
+        "href": "file:///#f",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": "#f"
+      },
+      {
+        "href": "file:///p",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file://localhost./p",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "localhost.",
+        "hostname": "localhost.",
+        "port": "",
+        "pathname": "/p",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file:///C:/p",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/C:/p",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file:///C:/p",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/C:/p",
+        "search": "",
+        "hash": ""
+      },
+      null
+    ]
+  }
+}

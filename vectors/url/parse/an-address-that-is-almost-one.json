@@ -1,0 +1,162 @@
+{
+  "component": "url",
+  "case": "parse/an-address-that-is-almost-one",
+  "input": {
+    "cases": [
+      {
+        "input": "http://1.2.3.4.0/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://1.2.3.4.0.0/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://0.0.0.0.0/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://1.2.3.4./",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://10x5/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://00x5/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://a.00x5/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://0x/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://[1::2:]/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://[1:2:3:4:5:6:7:8:]/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://[1:2:3:4:5:6:7:]/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://[1::]/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "sc://[1::2:]/",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http:///",
+        "base": null,
+        "origin": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      null,
+      {
+        "href": "http://1.2.3.4/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "1.2.3.4",
+        "hostname": "1.2.3.4",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://10x5/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "10x5",
+        "hostname": "10x5",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://00x5/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "00x5",
+        "hostname": "00x5",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://a.00x5/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "a.00x5",
+        "hostname": "a.00x5",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://0.0.0.0/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "0.0.0.0",
+        "hostname": "0.0.0.0",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      null,
+      null,
+      null,
+      {
+        "href": "http://[1::]/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "[1::]",
+        "hostname": "[1::]",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      null,
+      null
+    ]
+  }
+}

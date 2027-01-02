@@ -1,0 +1,82 @@
+{
+  "component": "url",
+  "case": "parse/a-base-whose-path-is-opaque",
+  "input": {
+    "cases": [
+      {
+        "input": "",
+        "base": "sc:op?q",
+        "origin": false
+      },
+      {
+        "input": "x",
+        "base": "sc:op?q",
+        "origin": false
+      },
+      {
+        "input": "x#f",
+        "base": "sc:op?q",
+        "origin": false
+      },
+      {
+        "input": "?q#f",
+        "base": "sc:op?q",
+        "origin": false
+      },
+      {
+        "input": "/#",
+        "base": "sc:op?q",
+        "origin": false
+      },
+      {
+        "input": "//h#f",
+        "base": "sc:op?q",
+        "origin": false
+      },
+      {
+        "input": "#f",
+        "base": "sc:op?q",
+        "origin": false
+      },
+      {
+        "input": "#",
+        "base": "sc:op?q",
+        "origin": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        "href": "sc:op?q#f",
+        "protocol": "sc:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "op",
+        "search": "?q",
+        "hash": "#f"
+      },
+      {
+        "href": "sc:op?q#",
+        "protocol": "sc:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "op",
+        "search": "?q",
+        "hash": ""
+      }
+    ]
+  }
+}

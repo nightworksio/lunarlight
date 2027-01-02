@@ -1,0 +1,109 @@
+{
+  "component": "url",
+  "case": "parse/spaces-at-the-ends",
+  "input": {
+    "cases": [
+      {
+        "input": " \u0000http://h/a b \u001f\n",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "\u001f",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "   ",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "   ",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": " x ",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "\u007fx",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "\u00a0x",
+        "base": "http://h/a",
+        "origin": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "href": "http://h/a%20b",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/a%20b",
+        "search": "",
+        "hash": ""
+      },
+      null,
+      null,
+      {
+        "href": "http://h/a",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/a",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/x",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/x",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/%7Fx",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/%7Fx",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/%C2%A0x",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/%C2%A0x",
+        "search": "",
+        "hash": ""
+      }
+    ]
+  }
+}

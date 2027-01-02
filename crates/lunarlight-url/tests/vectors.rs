@@ -13,6 +13,8 @@
 //!   the URL Standard's API writes it, and `"origin"` beside them where the
 //!   case asks for it; or with `null` where the text is no URL. The login
 //!   is answered whole here, as the standard writes it.
+//! - `parse/…`: as `wpt/parse/`, of texts the web-platform-tests ask
+//!   nothing of, each held to the standard.
 //! - `wpt/host/…`: `input` is `{ "hosts": [<text>, …] }`, and each is read
 //!   as the host of `https://<text>/x`, which is answered with its `href`,
 //!   or `null` where it is no URL.
@@ -175,7 +177,7 @@ mod runner {
     }
 
     fn answer_case(case: &str, input: &Json) -> Json {
-        let answers: Vec<Json> = if case.starts_with("wpt/parse/") {
+        let answers: Vec<Json> = if case.starts_with("wpt/parse/") || case.starts_with("parse/") {
             input["cases"]
                 .as_array()
                 .unwrap()
@@ -221,6 +223,6 @@ mod runner {
             },
         )
         .unwrap();
-        assert!(answered >= 47);
+        assert!(answered >= 57);
     }
 }

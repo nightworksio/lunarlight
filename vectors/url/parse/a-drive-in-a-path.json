@@ -1,0 +1,199 @@
+{
+  "component": "url",
+  "case": "parse/a-drive-in-a-path",
+  "input": {
+    "cases": [
+      {
+        "input": "http://h/C:/..",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://h/C|/..",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "http://h/C:/../x",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "sc://h/C:/..",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file:///C:/..",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file:///C|/..",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "file:///C:/x/..",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "..",
+        "base": "http://h/C:",
+        "origin": false
+      },
+      {
+        "input": "..",
+        "base": "http://h/C:/",
+        "origin": false
+      },
+      {
+        "input": "..",
+        "base": "file:///C:/a",
+        "origin": false
+      },
+      {
+        "input": "..",
+        "base": "file:///C:",
+        "origin": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "href": "http://h/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/x",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/x",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "sc://h/",
+        "protocol": "sc:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file:///C:/",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/C:/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file:///C:/",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/C:/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file:///C:/",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/C:/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file:///C:/",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/C:/",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "file:///C:/",
+        "protocol": "file:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/C:/",
+        "search": "",
+        "hash": ""
+      }
+    ]
+  }
+}

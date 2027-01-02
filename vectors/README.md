@@ -318,7 +318,7 @@ validator, and is written from the row.
 | `tuf` | the head of `crates/lunarlight-tuf/tests/vectors.rs` | one kind: a client's renewals, one after the other |
 | `unicode` | the head of `crates/lunarlight-unicode/tests/vectors.rs` | the directory: `graphemes/` or `columns/` |
 | `units` | the head of `crates/lunarlight-units/tests/vectors.rs` | the directories: `write/`, `read/`, `duration/read/`, `duration/write/`, `duration/decimal/`, `rate/read/` or `rate/exceeds/` |
-| `url` | the head of `crates/lunarlight-url/tests/vectors.rs` | the directories: `wpt/parse/`, `wpt/host/`, `shown/`, `long/`, `slice/` or `origin/` |
+| `url` | the head of `crates/lunarlight-url/tests/vectors.rs` | the directories: `wpt/parse/`, `wpt/host/`, `parse/`, `shown/`, `long/`, `slice/` or `origin/` |
 | `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/`, `form/`, `mixed/`, `bump/`, `message/` or `pattern/` |
 | `webauthn` | the head of `crates/lunarlight-webauthn/tests/vectors.rs` | the directories: `configuration/`, `registration-options/`, `authentication-options/`, `registration/`, `authentication/`, `record/`, `ceremony/`, `models/`, `metadata/`, `app-attest/configuration/`, `app-attest/attestation/`, `app-attest/assertion/`, `app-attest/key/`, `android-attest/configuration/`, `android-attest/attestation/` or `android-attest/description/` |
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid`, `id_token`, `bot_framework`, `endorsement` or `sign` |
