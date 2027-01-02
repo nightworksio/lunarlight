@@ -13,7 +13,8 @@ use PHPUnit\Framework\TestCase;
  * A fatal error of PHP's met below the extension, in a callable it calls or as it asks PHP for
  * memory: what the handler held is dropped, the error is said once, by PHP, nothing of the
  * application's runs after but what it registered for the request's end, and the process serves the
- * next request. A build with debug assertions carries a function of each kind of handler that
+ * next request. An `exit` in such a callable, and a fiber let go of in one, end what they end and are
+ * no exception the extension answers for. A build with debug assertions carries a function of each kind of handler that
  * holds something while it calls what it is handed, one that asks for memory, and one that tells
  * how much of what they held was dropped.
  */
@@ -78,6 +79,50 @@ final class FatalErrorTest extends TestCase
         self::assertSame(['said 1', ''], [$answered, $written]);
     }
 
+    #[DataProvider('functions')]
+    public function testACallablePastItsMemoryEndsTheRequest(string $function): void
+    {
+        $answered = self::ended(
+            "ini_set('memory_limit', '8M'); {$function}(static function (): void {"
+            . ' for ($held = [];;) { $held[] = str_repeat("x", 1000); } });',
+        );
+
+        self::assertStringContainsString('Fatal error: Allowed memory size of 8388608 bytes exhausted', $answered);
+        self::assertStringEndsWith('|dropped 1|' . self::FAULT, $answered);
+    }
+
+    #[DataProvider('functions')]
+    public function testAnExitInACallableEndsTheRequest(string $function): void
+    {
+        $code = " {$function}(static function (): void { exit(3); }); echo 'went on';";
+        [$answered] = Alone::ran(self::AT_END . $code, 3);
+
+        self::assertSame('|dropped 1|' . self::FAULT, $answered);
+    }
+
+    public function testAnExitIsNoExceptionALookupThrew(): void
+    {
+        [$answered] = Alone::ran(
+            'try { ' . self::judged('static fn() => exit(3)') . ' } catch (Throwable) { echo "caught"; }'
+            . ' echo "went on";',
+            3,
+        );
+
+        self::assertSame('', $answered);
+    }
+
+    public function testTheEndOfAFiberIsNoExceptionALookupThrew(): void
+    {
+        $judged = self::judged('static function (): array { Fiber::suspend(); return []; }');
+        [$answered] = Alone::ran(
+            '$fiber = new Fiber(static function (): void {'
+            . " try { {$judged} } catch (Throwable) { echo 'caught '; } finally { echo 'finally '; }"
+            . ' echo "went on "; }); $fiber->start(); unset($fiber); echo "end";',
+        );
+
+        self::assertSame('finally end', $answered);
+    }
+
     public function testAnErrorMetInPhpsAllocatorDropsWhatAGuardHolds(): void
     {
         $answered = self::ended('ini_set("memory_limit", "8M"); Lunarlight\Native\Tests\pastMemory();');
@@ -101,6 +146,13 @@ final class FatalErrorTest extends TestCase
         self::assertStringContainsString('Access type for interface method Unmade::unmade()', $fatal);
         self::assertSame(1, substr_count($fatal, 'Fatal error'));
         self::assertSame($before, $after);
+    }
+
+    /** The code that judges a dial whose name `$lookup` looks up. */
+    private static function judged(string $lookup): string
+    {
+        return 'new Lunarlight\Egress\Policy()->dialing('
+            . "Lunarlight\Socket\Dial::tls('hooks.out-there', 443), {$lookup});";
     }
 
     /** What a PHP of its own writes as it runs `$code`, which a fatal error ends, said once. */

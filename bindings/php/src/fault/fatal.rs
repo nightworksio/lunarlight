@@ -15,8 +15,9 @@ use ext_php_rs::zend::{BailoutGuard, ExecuteData, run_handler};
 use super::caught;
 use crate::calling;
 
-/// The bytes `past_memory` asks PHP for at once.
-const PAST: usize = 16 << 20;
+/// The bytes `past_memory` asks PHP for at once: past the 8 MiB a test
+/// allows it, and within twice that, where PHP would end the process.
+const PAST: usize = 8 << 20;
 
 thread_local! {
     /// How many [`Held`] were dropped on the thread.
@@ -84,8 +85,9 @@ fn holding(call: &mut ExecuteData) {
 }
 
 /// Asks PHP for more memory at once than a test allows it, in a handler
-/// of the extension's own: the fatal error is met in PHP's allocator, and
-/// jumps past what the handler holds, which a guard drops.
+/// of the extension's own. Where PHP's allocator jumps past what the handler
+/// holds, a guard drops it; where it hands the memory over and ends the
+/// request after, the handler does.
 extern "C" fn past_memory(_: &mut ExecuteData, _: &mut Zval) {
     caught(|| {
         let held = BailoutGuard::new((Held, vec![0_u8; PAST]));

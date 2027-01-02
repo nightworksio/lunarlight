@@ -40,6 +40,19 @@
 //!   goes straight to the handler's end, and leaves the memory the frames
 //!   between held to the process, unwiped. What must not outlive the
 //!   request even then is held in a `BailoutGuard`, as `lent` holds it.
+//!
+//! A PHP that has `memory_hard_limit_percent` does not jump out of its
+//! allocator. It hands over what was asked past `memory_limit`, so the
+//! handler ends and drops what it holds, and ends the request at the next
+//! instruction it runs. Past the hard limit, twice `memory_limit` unless it
+//! is set, it ends the process there, with the exit code 137, and nothing is
+//! dropped: the system takes back all the process held.
+//!
+//! Such an end of the request, and an `exit`, come back from PHP's code as
+//! an exception pending that is no `Throwable`, and so does the end of a
+//! fiber that is let go of. `ended` unwinds the extension's frames for it
+//! and leaves it pending, so that no code here takes it for what a callable
+//! threw and lets the request go on.
 
 use std::cell::Cell;
 use std::ffi::CStr;
@@ -217,6 +230,21 @@ pub(crate) fn jumped(running: *mut ext_php_rs::zend::ExecuteData) -> ! {
     // An empty text holds no memory, for the jump that follows to pass. The
     // panic hook is not called.
     panic::resume_unwind(Box::new(""))
+}
+
+#[cfg(any(debug_assertions, calling))]
+/// Nothing, unless what a call into PHP's code left pending is the end of the
+/// request or of the fiber: then it unwinds the extension's frames, which
+/// drops what each holds. It stays pending, and nothing is thrown over it
+/// where the handler ends.
+pub(crate) fn ended() {
+    let ends = ExecutorGlobals::get()
+        .exception()
+        .is_some_and(|pending| pending.is_unwind_exit() || pending.is_graceful_exit());
+    if ends {
+        // The panic hook is not called.
+        panic::resume_unwind(Box::new(""));
+    }
 }
 
 /// PHP's hook on a thrown exception: where the thread panicked since it
