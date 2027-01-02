@@ -210,8 +210,8 @@ fn hexadecimal_is_read_line_by_line_as_well_as_across_lines() {
 #[test]
 fn a_reading_is_another_text_than_the_one_read_and_is_made_once() {
     let all = |text: &[u8]| readings(text, 100).collect::<Vec<_>>();
-    assert!(all(b"xyz").is_empty());
-    assert!(all(b"a=b%zz&no;\n").is_empty());
+    assert_eq!(all(b"xyz"), [b""; 0]);
+    assert_eq!(all(b"a=b%zz&no;\n"), [b""; 0]);
     assert_eq!(all(b"a\\/b"), [b"a/b"]);
     assert_eq!(
         all(b"a&amp;b\\/c"),
