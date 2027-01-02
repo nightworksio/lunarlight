@@ -319,13 +319,19 @@ public struct Withholder: Sendable, Hashable {
         return withoutParameters(value)
     }
 
-    /// Only where the fragment holds a parameter or is a key, since `#top` is
-    /// a place on a page.
+    /// Whole only where the fragment holds a parameter or is a key, since
+    /// `#top` is a place on a page. One that opens as a path is read as one: a
+    /// page that is a whole application writes its routes there, as
+    /// `#/reset-token/<token>` or `#!/reset-token/<token>`.
     private func withoutParameters(_ value: [UInt8]) -> [UInt8] {
         guard let (address, fragment) = cut(value, "#") else { return value }
         let read = standing(fragment)
-        guard read.contains(UInt8(ascii: "=")) || readsAsKey(read) || holdsARun(read) else { return value }
-        return address + Array("#".utf8) + mark
+        let shown = address + Array("#".utf8)
+        if read.contains(UInt8(ascii: "=")) || readsAsKey(read) || holdsARun(read) { return shown + mark }
+        guard read.starts(with: "/".utf8) || read.starts(with: "!/".utf8) else { return value }
+        // The `!` is no segment of the path.
+        let path = fragment.starts(with: "!".utf8) ? 1 : 0
+        return shown + fragment[..<path] + withoutKeys(Array(fragment[path...]))
     }
 
     /// The value with its logins and the keys of its paths withheld.
