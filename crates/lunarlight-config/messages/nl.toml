@@ -15,7 +15,7 @@ message = """
 1 {{het bestand is meer dan {$limit :integer useGrouping=never} niveau diep genest}}
 * {{het bestand is meer dan {$limit :integer useGrouping=never} niveaus diep genest}}
 """
-state = "draft"
+state = "reviewed"
 source = "b9034c22c1c9724d"
 
 [kind.line_break]
@@ -130,12 +130,12 @@ source = "4bdb4a478a176641"
 
 [explained.too_deep.what]
 message = "De instellingen van het bestand zijn dieper genest dan deze toepassing leest of schrijft."
-state = "draft"
+state = "reviewed"
 source = "319251740e4f828d"
 
 [explained.too_deep.todo]
 message = "Verplaats de diepste instellingen dichter naar het begin van het bestand."
-state = "draft"
+state = "reviewed"
 source = "ae3010054b3829d1"
 
 [explained.line_break.what]
