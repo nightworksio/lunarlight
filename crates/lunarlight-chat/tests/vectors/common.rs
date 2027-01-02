@@ -88,7 +88,7 @@ pub(crate) struct Aimed {
     tone: Option<String>,
     marking: Option<String>,
     team: Option<String>,
-    statuses: Option<Written>,
+    statuses: Option<Writing>,
     limits: Option<Bounds>,
     #[serde(default)]
     single: bool,
@@ -119,7 +119,7 @@ pub(crate) struct Named {
 /// How a Mastodon target writes each status.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Written {
+pub(crate) struct Writing {
     visibility: Option<String>,
     language: Option<String>,
     language_unlisted: Option<String>,
@@ -238,7 +238,7 @@ pub(crate) fn vendor(name: &str) -> Vendor {
     }
 }
 
-pub(crate) fn statuses(written: Option<Written>) -> Result<Statuses, Error> {
+pub(crate) fn statuses(written: Option<Writing>) -> Result<Statuses, Error> {
     let Some(written) = written else {
         return Ok(Statuses::new());
     };
