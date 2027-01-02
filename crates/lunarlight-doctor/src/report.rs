@@ -727,9 +727,8 @@ mod tests {
             (told.name(), told.extension()),
             ("doctor", Some(r#"{"a":1}"#))
         );
-        let [checked] = told.checks() else {
-            panic!("one check is in the report");
-        };
+        assert_eq!(told.checks().len(), 1);
+        let checked = &told.checks()[0];
         let finding = checked.finding();
         assert_eq!(
             (checked.id(), checked.title()),
