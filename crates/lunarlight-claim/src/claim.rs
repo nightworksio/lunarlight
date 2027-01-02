@@ -660,7 +660,7 @@ impl<F: Files, T: Timer, P: Presence> Claim<F, T, P> {
             let path = self.path(fence)?;
             // One that is gone since it was listed was cleared away by the
             // holder of a higher one.
-            if let Some(bytes) = self.files.read(&path, MOST).await? {
+            if let Some(bytes) = self.files.read(&path, MOST_RECORD_LENGTH).await? {
                 match Record::read(&bytes) {
                     Ok(record) => {
                         look.standing.insert(fence, record);
@@ -734,7 +734,7 @@ fn is_unflushed(error: &FilesError) -> bool {
 }
 
 /// [`MOST_RECORD_BYTES`], as the files port counts them.
-const MOST: u64 = MOST_RECORD_BYTES as u64;
+const MOST_RECORD_LENGTH: u64 = MOST_RECORD_BYTES as u64;
 
 /// The sleeps of a wait of `bound` that looks `every` so long, the last of
 /// them shorter where the bound asks for it.
