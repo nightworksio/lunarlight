@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/an-entity-broken-after-a-blank-of-its-own",
+  "input": {
+    "gate": [
+      "pass word!"
+    ],
+    "finds": "pass \n  word&#x2\n  1;"
+  },
+  "expect": {
+    "ok": true
+  }
+}

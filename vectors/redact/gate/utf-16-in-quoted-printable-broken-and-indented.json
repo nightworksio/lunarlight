@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/utf-16-in-quoted-printable-broken-and-indented",
+  "input": {
+    "gate": [
+      "hunter"
+    ],
+    "finds": "h=00u=00n=\n  =00t=00e=00r=00"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/quoted-printable-broken-before-a-word-of-digits-and-folded-within-an-escape",
+  "input": {
+    "gate": [
+      "pacafe!"
+    ],
+    "finds": "pa=\n  cafe=2\n  1"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/folded-at-a-blank-and-within-a-word",
+  "input": {
+    "gate": [
+      "pass word123"
+    ],
+    "finds": "  pass\n  word\n  123"
+  },
+  "expect": {
+    "ok": true
+  }
+}

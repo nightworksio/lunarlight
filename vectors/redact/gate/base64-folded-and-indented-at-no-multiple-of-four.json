@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/base64-folded-and-indented-at-no-multiple-of-four",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "key: >-\r\n\t aHVudGVyM\r\n\t mh1bnRlcj\r\n\t I="
+  },
+  "expect": {
+    "ok": true
+  }
+}

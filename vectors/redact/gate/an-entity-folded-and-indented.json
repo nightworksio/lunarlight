@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/an-entity-folded-and-indented",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "  hunter2&#x6\n  8;unter2"
+  },
+  "expect": {
+    "ok": true
+  }
+}

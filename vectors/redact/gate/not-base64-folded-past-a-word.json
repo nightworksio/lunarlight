@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-base64-folded-past-a-word",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "  aHVudGVyMmh1bnRl\n  = cjI="
+  },
+  "expect": {
+    "ok": false
+  }
+}

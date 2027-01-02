@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/folded-at-a-blank-as-yaml-folds-a-text",
+  "input": {
+    "gate": [
+      "pass word123"
+    ],
+    "finds": "pass\n  word123"
+  },
+  "expect": {
+    "ok": true
+  }
+}

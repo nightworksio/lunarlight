@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/in-a-url-broken-at-a-blank-of-its-own-and-within-an-escape",
+  "input": {
+    "gate": [
+      "hunter2 hunter3"
+    ],
+    "finds": "hunter2 \nhunter%3\n3"
+  },
+  "expect": {
+    "ok": true
+  }
+}

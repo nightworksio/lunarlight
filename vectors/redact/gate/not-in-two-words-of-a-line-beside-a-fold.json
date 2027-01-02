@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-in-two-words-of-a-line-beside-a-fold",
+  "input": {
+    "gate": [
+      "pass word123"
+    ],
+    "finds": "pass wo rd123\npass"
+  },
+  "expect": {
+    "ok": false
+  }
+}
