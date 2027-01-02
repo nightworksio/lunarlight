@@ -174,6 +174,8 @@ fn a_value_is_found_after_a_colon_an_equals_sign_or_a_flag() {
         ("pwd%3Dabc", vec!["abc"]),
         // After a flag named for a key, the word, and a login of a command that has one.
         ("tool --password abcdef", vec!["abcdef"]),
+        // One in the place of a value is the value, and takes its own.
+        ("api_key: --password zq9xw", vec!["--password", "zq9xw"]),
         ("Use --password abc --host x", vec!["abc"]),
         ("The --password a1b2c3 is set", vec!["a1b2c3"]),
         ("tool --token,abc", vec!["abc"]),
