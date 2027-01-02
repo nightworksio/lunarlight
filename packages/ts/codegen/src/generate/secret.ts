@@ -18,7 +18,8 @@ export class Shown extends Error {
     readonly types: readonly string[];
 
     constructor(types: readonly string[]) {
-        super(`${types.map((name) => `\`${name}\``).join(', ')} would print a secret as a shape`);
+        const named = types.map((name) => `\`${name}\``).join(', ');
+        super(`${named} would print a secret as a shape`);
         this.name = 'Shown';
         this.types = types;
     }

@@ -167,6 +167,34 @@ function index(plan: Plan): string {
     return writer.text;
 }
 
+/**
+ * Writes the type `name` of an option that is not known, which has the member `tag` where its union
+ * has one, and is a secret whole where it is `secret`.
+ */
+function unrecognisedOf(
+    writer: Writer,
+    name: string,
+    tag: string | undefined,
+    secret: boolean,
+): void {
+    const any = secret ? secretOf(atom('unknown')) : atom('unknown');
+    if (tag === undefined && secret) {
+        // No comparison narrows what is a secret whole, so the string is one as it is.
+        const value = union([atom('string'), { kind: 'map', value: atom('unknown') }]);
+        alias(writer, name, [secretOf(value)]);
+    } else if (tag === undefined) {
+        const held = `${UNRECOGNISED} | { [key: string]: unknown }`;
+        put(writer, either(`export type ${name} =`, held));
+    } else {
+        writer.open(`export interface ${name} {`);
+        member(writer, tag, '', atom(UNRECOGNISED));
+        // The tag is one of the members, so the type of any is its type too.
+        const every = secret ? union([any, atom(UNRECOGNISED)]) : any;
+        put(writer, statement('[key: string]:', every, 1, 'index'));
+        writer.close('}');
+    }
+}
+
 function written(item: Item): string {
     const writer = new Writer('typescript');
     writer.comment(HEADER);
@@ -235,25 +263,9 @@ function written(item: Item): string {
         case 'alias':
             alias(writer, name, [typed(body.type)]);
             break;
-        case 'unrecognised': {
-            const any = unrecognised ? secretOf(atom('unknown')) : atom('unknown');
-            if (body.tag === undefined && unrecognised) {
-                // No comparison narrows what is a secret whole, so the string is one as it is.
-                const value = union([atom('string'), { kind: 'map', value: atom('unknown') }]);
-                alias(writer, name, [secretOf(value)]);
-            } else if (body.tag === undefined) {
-                const held = `${UNRECOGNISED} | { [key: string]: unknown }`;
-                put(writer, either(`export type ${name} =`, held));
-            } else {
-                writer.open(`export interface ${name} {`);
-                member(writer, body.tag, '', atom(UNRECOGNISED));
-                // The tag is one of the members, so the type of any is its type too.
-                const every = unrecognised ? union([any, atom(UNRECOGNISED)]) : any;
-                put(writer, statement('[key: string]:', every, 1, 'index'));
-                writer.close('}');
-            }
+        case 'unrecognised':
+            unrecognisedOf(writer, name, body.tag, unrecognised);
             break;
-        }
     }
     return writer.text;
 }

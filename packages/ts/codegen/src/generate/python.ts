@@ -246,6 +246,19 @@ function written(own: Item, shapes: boolean, hidden: Hidden | undefined): [strin
         byBytes(one.stem, other.stem),
     );
     const typing = imported.length > 0 || text.includes('_typing.');
+    return [importing({ dataclass, typing, unset, imported }) + text, unset];
+}
+
+/** What the module of one type imports: each package it uses, and the types it names. */
+interface Imports {
+    readonly dataclass: boolean;
+    readonly typing: boolean;
+    readonly unset: boolean;
+    readonly imported: readonly Item[];
+}
+
+/** The head of a module that imports as much, up to its first type. */
+function importing({ dataclass, typing, unset, imported }: Imports): string {
     const writer = new Writer('python');
     writer.comment(HEADER);
     writer.blank();
@@ -273,7 +286,7 @@ function written(own: Item, shapes: boolean, hidden: Hidden | undefined): [strin
     }
     writer.blank();
     writer.blank();
-    return [writer.text + text, unset];
+    return writer.text;
 }
 
 function documented(writer: Writer, item: Item): void {

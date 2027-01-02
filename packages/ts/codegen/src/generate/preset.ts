@@ -3,7 +3,7 @@
 
 import type { Constant, Preset } from '@nightworksio/lunarlight-schema';
 
-import { type Member, namesItself, type Planned, whole, type Word } from './plan.ts';
+import { type Item, type Member, namesItself, type Planned, whole, type Word } from './plan.ts';
 import type { Width } from './width.ts';
 
 /** What a field is where it is left out, as each language writes it. */
@@ -32,23 +32,27 @@ export function given(field: Member): Given | undefined {
         : held(field.type, field.preset);
 }
 
+/** What `preset` is as an `item`, where it is one: what the type it names takes, or a word of it. */
+function heldBy(item: Item, preset: Preset): Given | undefined {
+    const { body } = item;
+    if (body.kind === 'alias') {
+        // One that names itself is no alias in every language, and so takes no constant.
+        return namesItself(item, body.type) ? undefined : held(body.type, preset);
+    }
+    const word =
+        body.kind === 'words'
+            ? body.words.find(({ value }) => value === textOf(preset))
+            : undefined;
+    return word === undefined ? undefined : { kind: 'word', set: item.name, word };
+}
+
 /** What `preset` is as a `planned`, where it is one. */
 function held(planned: Planned, preset: Preset): Given | undefined {
     if (planned.kind === 'nullable') {
         return isNull(preset) ? { kind: 'null' } : held(planned.inner, preset);
     }
     if (planned.kind === 'item') {
-        const { item } = planned;
-        const { body } = item;
-        if (body.kind === 'alias') {
-            // One that names itself is no alias in every language, and so takes no constant.
-            return namesItself(item, body.type) ? undefined : held(body.type, preset);
-        }
-        const word =
-            body.kind === 'words'
-                ? body.words.find(({ value }) => value === textOf(preset))
-                : undefined;
-        return word === undefined ? undefined : { kind: 'word', set: item.name, word };
+        return heldBy(planned.item, preset);
     }
     if (planned.kind === 'list' && preset.kind === 'empty_list') {
         return { kind: 'list' };

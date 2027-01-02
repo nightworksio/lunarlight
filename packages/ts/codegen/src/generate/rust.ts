@@ -584,8 +584,10 @@ class Defaults {
     add(field: string, type: Type, value: string): string {
         const base = `_default_${field.replace('r#', '')}`;
         let name = base;
-        for (let number = 2; this.#written.some(([taken]) => taken === name); number++) {
+        let number = 2;
+        while (this.#written.some(([taken]) => taken === name)) {
             name = `${base}_${String(number)}`;
+            number++;
         }
         this.#written.push([name, type, value]);
         return name;

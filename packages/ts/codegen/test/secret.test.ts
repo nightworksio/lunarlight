@@ -407,7 +407,7 @@ test('a default is none of a type that names itself, or of a set of another word
         kind: 'list',
     });
     // One that must be there is never what its default says.
-    expect(given({ ...field, required: true, type: { kind: 'list', item: { kind: 'any' } } })).toBe(
-        undefined,
-    );
+    expect(
+        given({ ...field, required: true, type: { kind: 'list', item: { kind: 'any' } } }),
+    ).toBeUndefined();
 });

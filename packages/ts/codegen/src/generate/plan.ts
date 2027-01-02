@@ -183,6 +183,9 @@ export interface Sources {
     readonly shapes: readonly (readonly [Item, Shape])[];
 }
 
+/** The sources of a plan that was made of none. */
+const NO_SOURCES: Sources = { words: [], shapes: [] };
+
 /** Every type to write, each by its place. */
 export class Plan {
     readonly items: readonly Item[];
@@ -200,7 +203,7 @@ export class Plan {
         items: readonly Item[],
         collisions: readonly Collision[] = [],
         named: ReadonlyMap<string, Item> = new Map(),
-        sources: Sources = { words: [], shapes: [] },
+        sources: Sources = NO_SOURCES,
         secret?: boolean,
     ) {
         this.items = items;

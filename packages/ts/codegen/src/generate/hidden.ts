@@ -32,6 +32,11 @@ function part(name: string): string {
     return name.replaceAll(/[~/*?!#=@]/gu, (one) => `~${String(ESCAPED.indexOf(one))}`);
 }
 
+/** The path of any member but those of `names`. */
+function besides(names: readonly string[]): string {
+    return ['/*', ...names.map(part)].join('!');
+}
+
 /**
  * The paths of each type of a plan. A type lists those of a type it holds as its own, so that one
  * look says every secret in it, but where that type holds itself, whose paths have no end, or has so
@@ -115,7 +120,7 @@ export class Hidden {
                     ...(body.kind === 'variant' ? [body.tag] : []),
                     ...fields.map(({ json }) => json),
                 ];
-                const others = `/*${named.map((name) => `!${part(name)}`).join('')}`;
+                const others = besides(named);
                 return [
                     ...fields.flatMap(({ json, type }) =>
                         this.within(type).map((path) => `/${part(json)}${path}`),
@@ -137,7 +142,7 @@ export class Hidden {
             case 'untagged':
                 return body.options.flatMap((option) =>
                     option.kind === 'item' && option.item.body.kind === 'unrecognised'
-                        ? [`/*${option.item.body.known.map((key) => `!${part(key)}`).join('')}`]
+                        ? [besides(option.item.body.known)]
                         : this.within(option),
                 );
             case 'alias':

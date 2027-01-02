@@ -246,32 +246,9 @@ function classOf(
         });
     }
     const unset = optional.some((field) => given(field) === undefined);
-    const wants: Wants = { unset, json: false };
     writer.open('{');
     if (parameters.length > 0) {
-        const tags = parameters.flatMap((one) =>
-            one.phpstan === undefined ? [] : [`@param ${one.phpstan} $${one.name}`],
-        );
-        if (tags.length > 0) {
-            writer.doc(tags.join('\n'));
-        }
-        writer.open('public function __construct(');
-        for (const one of parameters) {
-            if (one.doc !== undefined) {
-                writer.doc(one.doc);
-            }
-            if (one.json !== undefined) {
-                wants.json = true;
-                writer.line(`#[${JSON_NAME}(${quoted(one.json)})]`);
-            }
-            if (one.sensitive) {
-                writer.line(SENSITIVE);
-            }
-            writer.line(one.line);
-        }
-        writer.dedent();
-        writer.open(') {');
-        writer.close('}');
+        constructorOf(writer, parameters);
         if (parameters.some(({ hidden }) => hidden)) {
             printed(
                 writer,
@@ -280,7 +257,33 @@ function classOf(
         }
     }
     writer.close('}');
-    return wants;
+    return { unset, json: parameters.some(({ json }) => json !== undefined) };
+}
+
+/** Writes the constructor that takes `parameters`, each promoted to a property. */
+function constructorOf(writer: Writer, parameters: readonly Parameter[]): void {
+    const tags = parameters.flatMap((one) =>
+        one.phpstan === undefined ? [] : [`@param ${one.phpstan} $${one.name}`],
+    );
+    if (tags.length > 0) {
+        writer.doc(tags.join('\n'));
+    }
+    writer.open('public function __construct(');
+    for (const one of parameters) {
+        if (one.doc !== undefined) {
+            writer.doc(one.doc);
+        }
+        if (one.json !== undefined) {
+            writer.line(`#[${JSON_NAME}(${quoted(one.json)})]`);
+        }
+        if (one.sensitive) {
+            writer.line(SENSITIVE);
+        }
+        writer.line(one.line);
+    }
+    writer.dedent();
+    writer.open(') {');
+    writer.close('}');
 }
 
 /**
@@ -294,7 +297,8 @@ function printed(writer: Writer, properties: readonly (readonly [string, boolean
     writer.open('{');
     writer.open('return [');
     for (const [name, hidden] of properties) {
-        writer.line(`'${name}' => ${hidden ? `'${REDACTED}'` : `$this->${name}`},`);
+        const shown = hidden ? `'${REDACTED}'` : `$this->${name}`;
+        writer.line(`'${name}' => ${shown},`);
     }
     writer.close('];');
     writer.close('}');
