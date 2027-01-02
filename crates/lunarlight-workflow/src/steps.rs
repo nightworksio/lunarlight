@@ -421,9 +421,9 @@ impl Steps {
                     return Err(StopError::unreadable(said));
                 }
             }
-            number = number.checked_add(1).ok_or_else(|| {
-                StopError::failed(format!("the step `{name}` was tried too often"))
-            })?;
+            // No try comes after the one numbered `u32::MAX`: `Tries::most` is a
+            // `u32` too, so `Tries::decide` gives that one up where it failed.
+            number = number.saturating_add(1);
         }
     }
 

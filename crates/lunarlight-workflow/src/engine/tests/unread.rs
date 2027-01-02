@@ -197,6 +197,41 @@ fn an_input_this_version_cannot_read_waits_too() {
     assert_eq!(*log.lock().unwrap(), Vec::<String>::new());
 }
 
+/// Keeps `value` at `key` in place of what is there, which it answers.
+fn replaced(kv: &FakeKv, key: &[String], value: &[u8]) -> Vec<u8> {
+    let found = kept_at(kv, key).unwrap();
+    let written = answered(kv.set_if(key, value.to_vec(), Some(found.versionstamp)));
+    assert!(written.unwrap().unwrap().is_some());
+    found.value
+}
+
+#[test]
+fn a_sleep_whose_record_this_version_cannot_read_waits_too_and_is_not_over() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let workflows = workflows(&log, Duration::from_mins(30), None);
+    assert_eq!(passed(&engine, &workflows).0.asleep, 1);
+    let kept = answered(shared.kv.list(&[])).unwrap().unwrap();
+    let naps = |key: &Vec<String>| key.last().is_some_and(|step| step == "nap-1");
+    let nap = kept.into_iter().map(|pair| pair.key).find(naps).unwrap();
+    let until = replaced(&shared.kv, &nap, b"soon");
+    shared.clock.advance(Duration::from_mins(30));
+    // Neither a word nor bytes that are no text are an instant.
+    for (pass, next) in [(1, b"\xff".as_slice()), (2, until.as_slice())] {
+        let said = format!(
+            "the instance `o-1` of `orders` waits for a version that reads its step `nap`, after pass {pass}"
+        );
+        assert_eq!(passed(&engine, &workflows), (one_unread(), vec![said]));
+        assert_eq!(*log.lock().unwrap(), ["charge 1"]);
+        replaced(&shared.kv, &nap, next);
+        shared.clock.advance(Duration::from_mins(pass));
+    }
+    // Once it is read, the sleep is over, and nobody is charged again.
+    assert_eq!(passed(&engine, &workflows).0.done, 1);
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+}
+
 /// What a pass that was given `has` says of one instance of `workflow` that is
 /// due, where it was not given that workflow.
 fn one_unknown(workflow: &str, has: &str) -> String {
