@@ -65,7 +65,7 @@ pub enum Kind {
     /// the vendor mentions none of: a role on Matrix or Teams, anyone on
     /// any but those, Slack and Discord.
     BadMention,
-    /// A post names more than [`MOST_MENTIONS`](crate::MOST_MENTIONS)
+    /// A post names more than [`MENTIONS`](crate::MENTIONS)
     /// mentions.
     TooManyMentions,
     /// The Markdown cannot be read: [`Error::markdown`] says why.

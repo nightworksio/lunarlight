@@ -314,7 +314,7 @@ impl Target {
     /// [`Limits`](crate::Limits) are the target's, as for `cut`: the
     /// Markdown is read within them, a piece no message holds is dealt
     /// with as they say, and the post is cut into at most as many messages
-    /// as they allow, [`MOST_PARTS`](crate::MOST_PARTS) unless they say
+    /// as they allow, [`PARTS`](crate::PARTS) unless they say
     /// otherwise. The profile's own limits, lengths and last resort are
     /// not asked, and nothing of it is for a target that is sent a text
     /// [as it stands](Self::apprise_at).
