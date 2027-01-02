@@ -281,7 +281,7 @@ fn a_head_that_is_wrong_opens_its_body_before_the_brace() {
         "function f($a = 1[2, 3]) {} ",
         "function f($a = b::1) {} ",
         "function f($a = \\1) {} ",
-        "function f($a = self\\b) {} ",
+        "function f($a = 1\\b) {} ",
         "function f($a = array 1) {} ",
         "function f($a = * 1) {} ",
         "function f(A\\ $a) {} ",
