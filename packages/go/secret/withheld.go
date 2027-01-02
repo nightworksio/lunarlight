@@ -455,6 +455,11 @@ func (w *Withholder) withheldLine(given string, vouchedFor func(name string) boo
 	line := w.withoutTokens(given)
 	at := strings.IndexAny(line, ":=")
 	if at < 0 {
+		// Only a path's query can hold a key here, and a line that loses
+		// none is kept with its white space.
+		if slices.ContainsFunc(w.words(line), func(word string) bool { return w.withoutAsked(word) != word }) {
+			return w.withheldWithin(line)
+		}
 		return line
 	}
 	name, separator, value := line[:at], line[at:at+1], line[at+1:]
@@ -849,15 +854,30 @@ func (w *Withholder) withheldWord(word string) string {
 	return w.withoutAsked(w.withoutFragment(queried))
 }
 
-// withoutAsked is one word with the query of an address in it as a fragment
-// is shown, where no parameter says that it is one.
+// withoutAsked is one word with its query shown as far as no parameter says
+// that it is one: of an address as a fragment of it is, and of a path, as a
+// log writes a request, whole but for a key.
 func (w *Withholder) withoutAsked(word string) string {
-	address, rest, found := strings.Cut(word, "?")
-	if !found || !strings.Contains(address, "://") {
+	front, rest, _ := strings.Cut(word, "?")
+	if strings.Contains(front, "://") {
+		query, _, _ := strings.Cut(rest, "#")
+		return word[:len(word)-len(rest)] + w.shownBehind(query) + rest[len(query):]
+	}
+	// A quote around a path ends its query, and a \ past its last / makes
+	// source of it, and no path.
+	ends := indexOr(rest, func(r rune) bool { return r == '#' || r == '"' || r == '\\' })
+	if strings.LastIndexByte(front, '/') <= strings.LastIndexByte(front, '\\') || !w.asksAKey(standsFor(rest[:ends])) {
 		return word
 	}
-	ends := indexOr(rest, func(r rune) bool { return r == '#' })
-	return address + "?" + w.shownBehind(rest[:ends]) + rest[ends:]
+	return front + "?" + w.mark() + rest[ends:]
+}
+
+// asksAKey answers whether query, of a path in prose and read by what it
+// stands for, holds a parameter whose name is secret, or is a key. A route in
+// it is none, as prose keeps a path.
+func (w *Withholder) asksAKey(query string) bool {
+	isRoute := strings.HasPrefix(strings.TrimPrefix(query, "!"), "/")
+	return w.paired(query) != query || (!isRoute && readsAsKey(query, false))
 }
 
 // joined is one word that is a whole setting, `api_key=abc123` or
