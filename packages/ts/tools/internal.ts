@@ -128,6 +128,17 @@ export function sources(): [readonly ts.SourceFile[], ts.TypeChecker] {
     return [own, program.getTypeChecker()];
 }
 
+/** What `node` names a type by, where it is a node that does. */
+function namedBy(node: ts.Node): ts.EntityName | ts.Expression | undefined {
+    if (ts.isTypeReferenceNode(node)) {
+        return node.typeName;
+    }
+    if (ts.isExpressionWithTypeArguments(node)) {
+        return node.expression;
+    }
+    return ts.isTypeQueryNode(node) ? node.exprName : undefined;
+}
+
 /** What each of `sources` reaches that is left out where it is declared, as `path:line what`. */
 export function reached(files: readonly ts.SourceFile[], checker: ts.TypeChecker): string[] {
     const found: string[] = [];
@@ -158,12 +169,16 @@ export function reached(files: readonly ts.SourceFile[], checker: ts.TypeChecker
         /** Whether `declaration` is this package's, and left out of its declarations. */
         const ours = (declaration: ts.Node): boolean =>
             packageOf(declaration.getSourceFile().fileName) === own && internal(declaration);
-        const visit = (node: ts.Node): void => {
+        /** A name of another package's. */
+        const calls = (node: ts.Node): void => {
             if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) {
                 for (const declaration of resolved(node).filter(others)) {
                     say(node, `calls ${node.text}`, declaration);
                 }
             }
+        };
+        /** A constructor of another package's, called by `new` or by `super`. */
+        const makes = (node: ts.Node): void => {
             if (
                 ts.isNewExpression(node) ||
                 (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.SuperKeyword)
@@ -173,34 +188,38 @@ export function reached(files: readonly ts.SourceFile[], checker: ts.TypeChecker
                     say(node, `makes ${node.expression.getText()}`, declaration);
                 }
             }
-            if (ts.isClassDeclaration(node) && !node.members.some(ts.isConstructorDeclaration)) {
-                const bases = (node.heritageClauses ?? [])
-                    .filter((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)
-                    .flatMap((clause) => clause.types);
-                for (const base of bases) {
-                    const made = resolved(base.expression)
-                        .filter((declaration) => ts.isClassDeclaration(declaration))
-                        .flatMap((declaration) =>
-                            declaration.members.filter(ts.isConstructorDeclaration),
-                        );
-                    for (const declaration of made.filter(others)) {
-                        say(node, `extends ${base.expression.getText()}`, declaration);
-                    }
+        };
+        /** A constructor of another package's that a class with none of its own takes over. */
+        const takesOver = (node: ts.Node): void => {
+            if (!ts.isClassDeclaration(node) || node.members.some(ts.isConstructorDeclaration)) {
+                return;
+            }
+            const bases = (node.heritageClauses ?? [])
+                .filter((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)
+                .flatMap((clause) => clause.types);
+            for (const base of bases) {
+                const made = resolved(base.expression)
+                    .filter((declaration) => ts.isClassDeclaration(declaration))
+                    .flatMap((declaration) =>
+                        declaration.members.filter(ts.isConstructorDeclaration),
+                    );
+                for (const declaration of made.filter(others)) {
+                    say(node, `extends ${base.expression.getText()}`, declaration);
                 }
             }
-            const named = ts.isTypeReferenceNode(node)
-                ? node.typeName
-                : ts.isExpressionWithTypeArguments(node)
-                  ? node.expression
-                  : ts.isTypeQueryNode(node)
-                    ? node.exprName
-                    : undefined;
+        };
+        /** A type of this package's that a declaration it hands out names. */
+        const declares = (node: ts.Node): void => {
+            const named = namedBy(node);
             if (named !== undefined && emitted(node)) {
                 const name = ts.isQualifiedName(named) ? named.right : named;
                 for (const declaration of resolved(name).filter(ours)) {
                     say(node, `declares with ${named.getText()}`, declaration);
                 }
             }
+        };
+        /** A member that a class or an interface is asked for, left out of its declaration. */
+        const leavesOut = (node: ts.Node): void => {
             if (
                 (ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node)) &&
                 !internal(node)
@@ -209,11 +228,22 @@ export function reached(files: readonly ts.SourceFile[], checker: ts.TypeChecker
                     say(member, `leaves out ${name}, which ${base} asks for`, member);
                 }
             }
+        };
+        /** What an entry of this package's exports, left out of its declarations. */
+        const exported = (node: ts.Node): void => {
             if (ts.isExportSpecifier(node) && !internal(node.parent.parent)) {
                 for (const declaration of resolved(node.name).filter(ours)) {
                     say(node, `exports ${node.name.text}`, declaration);
                 }
             }
+        };
+        const visit = (node: ts.Node): void => {
+            calls(node);
+            makes(node);
+            takesOver(node);
+            declares(node);
+            leavesOut(node);
+            exported(node);
             ts.forEachChild(node, visit);
         };
         visit(file);

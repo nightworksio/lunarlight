@@ -134,8 +134,10 @@ for (const file of walk(types)) {
     // In either quote: an entry is written as its formatter leaves it.
     const text = readFileSync(file, 'utf8').replace(
         /(from |import\()["']@nightworksio\/lunarlight-([a-z0-9-]+)(?:\/([a-z0-9-]+))?["']/g,
-        (_, before: string, name: string, entry: string | undefined) =>
-            `${before}'${local(dirname(file), join(types, 'packages/ts', name, 'src', `${entry ?? 'index'}.ts`))}'`,
+        (_, before: string, name: string, entry = 'index') => {
+            const named = join(types, 'packages/ts', name, 'src', `${entry}.ts`);
+            return `${before}'${local(dirname(file), named)}'`;
+        },
     );
     writeFileSync(file, text);
 }
