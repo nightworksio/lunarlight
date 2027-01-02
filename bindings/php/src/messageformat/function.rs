@@ -252,13 +252,32 @@ impl<'a> Hosted<'a> {
     ) -> Result<Result<Selection, FunctionErrorKind>, PhpException> {
         let object = selector(self.function)
             .ok_or_else(|| type_error("a function that selects is a MessageFunction"))?;
-        let (value, keys) = (input(value)?, keys.to_vec());
+        let (value, keys) = (input(value)?, Keys(keys));
         let locale = locale.as_str();
         let answered = calling::method(object, "select", &[&value, &keys, &locale]);
         match called(answered)? {
             Ok(selected) => Ok(Ok(super::answer::selection(&selected)?)),
             Err(kind) => Ok(Err(kind)),
         }
+    }
+}
+
+/// Keys as a list of PHP's, made where PHP is handed it: each is read where
+/// it is, so that the list holds no memory but PHP's.
+#[derive(Clone, Copy)]
+struct Keys<'a>(&'a [String]);
+
+impl IntoZval for Keys<'_> {
+    const TYPE: DataType = DataType::Array;
+    const NULLABLE: bool = false;
+
+    fn set_zval(self, value: &mut Zval, _: bool) -> ext_php_rs::error::Result<()> {
+        let mut list = ZendHashTable::new();
+        for key in self.0 {
+            list.push(key.as_str())?;
+        }
+        value.set_hashtable(list);
+        Ok(())
     }
 }
 
