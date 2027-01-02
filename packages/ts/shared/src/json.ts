@@ -237,7 +237,7 @@ class Reader {
                 refuse();
             }
             this.#at += 6;
-            return String.fromCharCode(Number.parseInt(hex, 16));
+            return String.fromCodePoint(Number.parseInt(hex, 16));
         }
         const meant = ESCAPES.get(after);
         if (meant === undefined) {
