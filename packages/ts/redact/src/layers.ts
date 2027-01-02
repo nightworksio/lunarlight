@@ -464,15 +464,12 @@ const MOST_SIGNS = 9;
 /** A break, and the blanks beside it. */
 const FOLD = /[ \t]*[\r\n][ \t\r\n]*/g;
 
-/** As many signs as its place says, or what there are, each with a {@link FOLD} before it or none. */
-const SIGNS = Array.from(
-    { length: MOST_SIGNS + 1 },
-    (_, most) => new RegExp(`(?:(?:${FOLD.source})?[^ \\t\\r\\n]|[ \\t]){0,${most}}`, 'y'),
-);
-
-/** The `most` signs `text` has from `at` on, or what there are, as they are written in it. */
+/**
+ * The `most` signs `text` has from `at` on, or what there are, as they are written in it: each with a
+ * {@link FOLD} before it or none.
+ */
 function signsAt(text: string, at: number, most: number): string {
-    const signs = SIGNS[most] as RegExp;
+    const signs = new RegExp(`(?:(?:${FOLD.source})?[^ \\t\\r\\n]|[ \\t]){0,${String(most)}}`, 'y');
     signs.lastIndex = at;
     return String(signs.exec(text));
 }
