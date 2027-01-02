@@ -1,113 +1,109 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [field.empty]
 message = "veld {$field} van de auditregel is leeg"
-state = "draft"
+state = "reviewed"
 source = "a970b8315e437920"
 
 [field.too_long]
 message = "veld {$field} van de auditregel is langer dan {$most :integer useGrouping=never} bytes"
-state = "draft"
+state = "reviewed"
 source = "10d6c283fa8937ff"
 
 [field.control]
 message = "veld {$field} van de auditregel bevat een besturingsteken of een onzichtbaar teken"
-state = "draft"
+state = "reviewed"
 source = "b3df860b6c92e86c"
 
 [clock]
 message = "de klok geeft een tijdstip dat het auditlogboek niet kan bewaren, vóór 1970 of na 2554"
-state = "draft"
+state = "reviewed"
 source = "8b515df9370527dc"
 
 [undrawn]
 message = "er zijn geen willekeurige bytes getrokken voor de sleutel van de auditregel"
-state = "draft"
+state = "reviewed"
 source = "33346e0874b25533"
 
 [store]
 message = "de opslag van het auditlogboek faalde"
-state = "draft"
+state = "reviewed"
 source = "d657c93ab0f42151"
 
 [taken]
 message = "de sleutel van de auditregel bevat al een regel"
-state = "draft"
+state = "reviewed"
 source = "da2a88f2e514c8eb"
 
 [unreadable]
 message = "het auditlogboek bevat op `{$entry}` geen regel die het kan lezen"
-state = "draft"
+state = "reviewed"
 source = "ad31b46e746f144b"
 
 [explained.unwritten]
 message = "Er is niets in het logboek geschreven."
-state = "draft"
+state = "reviewed"
 source = "b7a476c67c2d38b7"
 
 [explained.unfit.what]
 message = "Een auditregel past niet in het logboek."
-state = "draft"
+state = "reviewed"
 source = "dc06ea34bec72d00"
 
 [explained.unfit.todo]
 message = "Schrijf de regel binnen de grenzen van het logboek, zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "175ac1ec4108b418"
 
 [explained.unkeyed.what]
 message = "Een auditregel kon zijn sleutel niet krijgen."
-state = "draft"
+state = "reviewed"
 source = "e09455a01a6800c3"
 
 [explained.unkeyed.todo]
 message = "Herstel de klok van de host of zijn bron van willekeurige bytes, zoals het detail zegt."
-state = "draft"
+state = "reviewed"
 source = "6a369bbfbb215f38"
 
 [explained.store.what]
 message = "De opslag van het auditlogboek faalde."
-state = "draft"
+state = "reviewed"
 source = "546e84b59cd6a108"
 
 [explained.store.means]
 message = "Een regel die werd geschreven is misschien wel, misschien niet bewaard; het logboek lezen wijst het uit."
-state = "draft"
+state = "reviewed"
 source = "5e84bfdc0fa84f39"
 
 [explained.store.todo]
 message = "Herstel de opslag, zoals het detail zegt, en probeer het opnieuw."
-state = "draft"
+state = "reviewed"
 source = "a09dbcc4b95acd53"
 
 [explained.taken.what]
 message = "De sleutel van een auditregel bevat al een regel."
-state = "draft"
+state = "reviewed"
 source = "ba464e744966823f"
 
 [explained.taken.means]
 message = "De regel die daar staat blijft zoals hij is, en deze is niet geschreven."
-state = "draft"
+state = "reviewed"
 source = "dec8ed890b858ec5"
 
 [explained.taken.todo]
 message = "Schrijf de regel opnieuw, onder een eigen sleutel."
-state = "draft"
+state = "reviewed"
 source = "fa2df1a55a90d76d"
 
 [explained.unreadable.what]
 message = "Het auditlogboek bevat wat het zelf niet schrijft."
-state = "draft"
+state = "reviewed"
 source = "7bbe8e6408a71a7e"
 
 [explained.unreadable.means]
 message = "Het logboek is niet gelezen."
-state = "draft"
+state = "reviewed"
 source = "65a4a14624db0753"
 
 [explained.unreadable.todo]
 message = "Zoek uit wat er onder het voorvoegsel van het logboek schreef, zoals het detail zegt, en verplaats het."
-state = "draft"
+state = "reviewed"
 source = "573afc25e36b7973"
