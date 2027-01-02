@@ -13,7 +13,7 @@ use super::{
     Calls, READING, SYSTEM, opened_where, read, remove, remove_directory, removed, write, written,
 };
 use crate::tests::{below, names, project, scratch, untouched};
-use crate::{ATTEMPTS, Directory};
+use crate::{Directory, MOST_ATTEMPTS};
 
 /// A pipe at `at`, which is neither a file nor a directory.
 pub(crate) fn pipe(at: &Path) {
@@ -456,7 +456,7 @@ fn a_write_whose_every_hidden_name_is_taken_gives_up() {
     .unwrap_err();
 
     assert_eq!(refused.reason(), FilesErrorKind::Refused, "{refused}");
-    assert_eq!(tried.get(), ATTEMPTS + 1);
+    assert_eq!(tried.get(), MOST_ATTEMPTS + 1);
     assert_eq!(
         std::fs::read(root.join("config/kept.json")).unwrap(),
         b"state"

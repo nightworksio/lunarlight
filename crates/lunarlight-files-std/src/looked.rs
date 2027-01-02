@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separators};
 
-use crate::{ATTEMPTS, Directory, added, failed, found, larger, overwritten, unready};
+use crate::{Directory, MOST_ATTEMPTS, added, failed, found, larger, overwritten, unready};
 
 pub(crate) mod aside;
 mod more;
@@ -301,7 +301,7 @@ impl Stage {
 
 /// The file `path` is written to first, made new under a hidden name in
 /// `here`, and where it is. A name something stands at is passed over for
-/// the next, [`ATTEMPTS`] times at most.
+/// the next, [`MOST_ATTEMPTS`] times at most.
 fn created(
     directory: &Directory,
     here: &Path,
@@ -309,7 +309,7 @@ fn created(
     calls: &Calls<'_>,
 ) -> Result<(PathBuf, File), FilesError> {
     let mut taken = std::io::Error::from(ErrorKind::AlreadyExists);
-    for _ in 0..=ATTEMPTS {
+    for _ in 0..=MOST_ATTEMPTS {
         let staged = here.join(directory.staging(path.name()));
         match (calls.create)(&staged) {
             Ok(file) => return Ok((staged, file)),

@@ -17,7 +17,7 @@ use super::{
     stage, unfollowed, write, written,
 };
 use crate::tests::{below, link_directory, link_file, names, scratch};
-use crate::{ATTEMPTS, Directory};
+use crate::{Directory, MOST_ATTEMPTS};
 
 /// The reason a call to `path` was refused for, which must have been.
 fn reason<T: std::fmt::Debug>(answered: Result<T, lunarlight_files::FilesError>) -> FilesErrorKind {
@@ -322,7 +322,7 @@ fn a_hidden_name_already_taken_is_passed_over_until_every_try_is_spent() {
     };
     let wrote = written(&files, &at, b"y", Kept::SHARED, &|| (), &all_taken);
     assert_eq!(reason(wrote), FilesErrorKind::Refused);
-    assert_eq!(tries.get(), ATTEMPTS + 1);
+    assert_eq!(tries.get(), MOST_ATTEMPTS + 1);
     // Any other refusal ends the write at once.
     tries.set(0);
     let refused = Calls {

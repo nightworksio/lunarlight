@@ -4,7 +4,7 @@ use lunarlight_files::{FilesError, FilesErrorKind, Place};
 
 use super::{Aside, Misplaced, joined, path_of, person, stand_in, untaken};
 use crate::tests::{below, scratch};
-use crate::{ATTEMPTS, Directory, Unpack, UnpackError};
+use crate::{Directory, MOST_ATTEMPTS, Unpack, UnpackError};
 
 #[test]
 fn a_name_that_is_no_text_is_read_as_one_that_is_as_long() {
@@ -59,9 +59,9 @@ fn another_hidden_name_is_tried_where_one_is_taken_and_so_many_at_most() {
         })
     };
     assert_eq!(free_at(1), Ok(1));
-    assert_eq!(free_at(ATTEMPTS + 1), Ok(ATTEMPTS + 1));
-    let refused = free_at(ATTEMPTS + 2).unwrap_err();
-    assert_eq!(tried.get(), ATTEMPTS + 1);
+    assert_eq!(free_at(MOST_ATTEMPTS + 1), Ok(MOST_ATTEMPTS + 1));
+    let refused = free_at(MOST_ATTEMPTS + 2).unwrap_err();
+    assert_eq!(tried.get(), MOST_ATTEMPTS + 1);
     assert_eq!(refused.reason(), FilesErrorKind::Refused);
     assert!(refused.to_string().contains("every hidden name is taken"));
     // What is refused for another reason is not tried again.

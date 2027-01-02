@@ -33,7 +33,7 @@ const ASIDE: Calls<'static> = Calls {
 
 /// How deep a tree is gone into that is taken away, which a stranger may have
 /// made: each level holds a handle open.
-const DEEPEST: usize = 1024;
+const MOST_DEPTH: usize = 1024;
 
 /// The hidden directory an archive is made in, and the directory it was made
 /// in, which the archive goes into: both held open from then on.
@@ -298,7 +298,7 @@ fn open(at: At<'_>) -> rustix::io::Result<OwnedFd> {
 /// as no call takes a directory away by its handle. What is put there after
 /// that look is taken away only where it is an empty directory.
 fn taken_away(at: At<'_>, here: &OwnedFd) -> rustix::io::Result<()> {
-    emptied(here, DEEPEST)?;
+    emptied(here, MOST_DEPTH)?;
     if !same(&look(at)?, &fstat(here)?) {
         return Err(Errno::STALE);
     }
@@ -344,7 +344,7 @@ fn take_old_through(
     };
     let at = (&above, OsStr::new(path.name()));
     let old = open(at).and_then(|here| {
-        if newest(&here, DEEPEST)?.is_none_or(|newest| newest >= before) {
+        if newest(&here, MOST_DEPTH)?.is_none_or(|newest| newest >= before) {
             return Ok(false);
         }
         meanwhile();

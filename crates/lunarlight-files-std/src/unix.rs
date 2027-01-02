@@ -14,7 +14,9 @@ use rustix::fs::{
 use rustix::io::Errno;
 
 use crate::hidden::writer_of;
-use crate::{ATTEMPTS, Directory, added, failed, found, larger, overwritten, unflushed, unready};
+use crate::{
+    Directory, MOST_ATTEMPTS, added, failed, found, larger, overwritten, unflushed, unready,
+};
 
 pub(crate) mod aside;
 mod made;
@@ -450,7 +452,7 @@ fn created(
                 }
                 return Ok((staged, File::from(file)));
             }
-            Err(Errno::EXIST) if attempt < ATTEMPTS => attempt = attempt.saturating_add(1),
+            Err(Errno::EXIST) if attempt < MOST_ATTEMPTS => attempt = attempt.saturating_add(1),
             Err(error) => return Err(opened(path, error)),
         }
     }
