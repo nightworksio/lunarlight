@@ -137,11 +137,12 @@ impl<'l> Flags<'l> {
     /// credential: by what it is known for, and by its name.
     pub(super) fn read(&mut self, at: usize) -> [Option<Read>; 2] {
         let (before, from) = self.line.split_at_checked(at).unwrap_or_default();
-        // What is glued to a list or an object is read as a word of its own.
-        if before
+        // What is glued to a list or an object is read as a word of its own, and an array
+        // of a shell begins with its first word right after `=(`.
+        let within = before
             .last()
-            .is_some_and(|byte| is_word(*byte) && !b"]}".contains(byte))
-        {
+            .is_some_and(|byte| is_word(*byte) && !b"]}".contains(byte));
+        if within && !before.ends_with(b"=(") {
             return [None, None];
         }
         // A word may have a list end at every byte, and is read for a flag once.
@@ -365,8 +366,9 @@ impl<'l> Flags<'l> {
                 && before.contains(&b',')
                 && !is_flag(rest.get(gap..).unwrap_or_default())
         };
+        let given = own || (opened && !empty) || self.reads_as_given(before, rest.get(gap..)?);
         // Another flag is no argument, and nor is an empty one.
-        if rest.get(gap) == Some(&b'-') && !(own || (opened && !empty)) {
+        if rest.get(gap) == Some(&b'-') && !given {
             return None;
         }
         if quote == 0 {
@@ -386,6 +388,26 @@ impl<'l> Flags<'l> {
             quoted: quoted
                 .map(|found| at.saturating_add(found.start)..at.saturating_add(found.end)),
         })
+    }
+
+    /// Whether the dash that `rest` begins with begins what is given to a flag, and no
+    /// flag, where `before` is what stands between the two: where that flag is in quotes,
+    /// this is the next word of a shell, in quotes or not, and it reads as a password.
+    /// Without quotes `mysql --password -h127.0.0.1` asks for the password.
+    fn reads_as_given(&self, before: &[u8], rest: &[u8]) -> bool {
+        let opening = |byte| matches!(byte, b'"' | b'\'' | b'\\');
+        let closed = scan::run(before, opening);
+        let after = before.get(closed..).unwrap_or_default();
+        let blanks = scan::run(after, is_space);
+        let opened = after.get(blanks..).unwrap_or_default();
+        let word = rest.get(..scan::run(rest, is_word)).unwrap_or_default();
+        closed > 0
+            && blanks > 0
+            && opened.iter().copied().all(opening)
+            && word.len() >= SHORTEST_PASSWORD
+            && self.fields.is_random(word)
+            && !is_flag(rest)
+            && !is_set_flag(word)
     }
 
     /// The word that starts at `start`, where it can be a value.
@@ -431,4 +453,15 @@ fn is_flag(text: &[u8]) -> bool {
                 .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
     });
     word == b"-p" || is_one_of(LOGINS, word) || named
+}
+
+/// Whether `word` is a flag with what it is given: `--name=value` or `-I/a/path`.
+fn is_set_flag(word: &[u8]) -> bool {
+    let name = scan::run(word, |byte| byte.is_ascii_alphanumeric() || byte == b'-');
+    let next = word.get(name);
+    if word.starts_with(b"--") {
+        next == Some(&b'=')
+    } else {
+        name == 2 && next == Some(&b'/')
+    }
 }
