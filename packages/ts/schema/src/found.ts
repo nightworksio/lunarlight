@@ -265,7 +265,10 @@ export class Index {
     #place(document: number, node: Node, pointer: Pointer, base: string): number {
         if (this.places.length >= this.limits.mostSchemas()) {
             const limit = this.limits.mostSchemas();
-            throw this.error('too_large', document, pointer, undefined, { what: 'schemas', limit });
+            throw this.error('too_large', document, pointer, undefined, {
+                what: 'schemas',
+                most: limit,
+            });
         }
         const id = this.places.length;
         this.#found.set(`${document}:${node.span[0]}`, id);

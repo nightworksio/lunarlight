@@ -41,19 +41,19 @@ test.each([
         messages.kindTooLarge(2),
         'the schema or the text is past its limit of 2',
         'schema.kind.too_large',
-        { limit: 2 },
+        { most: 2 },
     ],
     [
         messages.kindTooDeep(3),
         'the schema or the text nests past its limit of 3',
         'schema.kind.too_deep',
-        { limit: 3 },
+        { most: 3 },
     ],
     [
         messages.kindTooMuch(4),
         'the check does more work than its limit of 4',
         'schema.kind.too_much',
-        { limit: 4 },
+        { most: 4 },
     ],
     [
         messages.kindUnmodelled(),

@@ -482,7 +482,7 @@ class Reader {
         this.#work += cost;
         const limit = this.#schema.limits().mostWork();
         if (this.#work > limit) {
-            throw new SchemaError('too_much', {}, { limit });
+            throw new SchemaError('too_much', {}, { most: limit });
         }
     }
 
@@ -503,7 +503,7 @@ class Reader {
         const start = this.#visiting.length;
         const limit = this.#schema.limits().mostNesting();
         if (start >= limit) {
-            throw this.#schema.error('too_deep', id, undefined, { what: 'nesting', limit });
+            throw this.#schema.error('too_deep', id, undefined, { what: 'nesting', most: limit });
         }
         // What reads in place without a fault reads the same wherever it is reached, but for how
         // deep it reaches: one reached where it would reach past the nesting is read again, and

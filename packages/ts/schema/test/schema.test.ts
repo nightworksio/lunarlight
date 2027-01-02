@@ -180,7 +180,7 @@ test('a refusal names its place and keyword', () => {
     );
     // A bound of the json package is this package's own.
     const long = refusal(() => Schema.readAll('a', [['a', '{}']], new Limits().bytes(1)));
-    expect([long.kind, long.what, long.limit, long.offset, long.isBound()]).toEqual([
+    expect([long.kind, long.what, long.most, long.offset, long.isBound()]).toEqual([
         'too_large',
         'bytes',
         1,
@@ -189,19 +189,14 @@ test('a refusal names its place and keyword', () => {
     ]);
     const shallow = Schema.readAll('', [['', '{}']], new Limits().depth(1));
     const nests = refusal(() => shallow.check('[[]]'));
-    expect([nests.kind, nests.what, nests.limit, nests.offset]).toEqual([
-        'too_deep',
-        'depth',
-        1,
-        1,
-    ]);
+    expect([nests.kind, nests.what, nests.most, nests.offset]).toEqual(['too_deep', 'depth', 1, 1]);
     expect(nests.message).toBe(
         'the schema or the text nests past its limit of 1, in the value checked on line 1 at byte 1',
     );
     const tight = new Limits().nesting(1);
     const nested = Schema.readAll('', [['', '{"items": {"items": {}}}']], tight);
     const deep = refusal(() => nested.check('[[1]]'));
-    expect([deep.kind, deep.document, deep.at, deep.keyword, deep.what, deep.limit]).toEqual([
+    expect([deep.kind, deep.document, deep.at, deep.keyword, deep.what, deep.most]).toEqual([
         'too_deep',
         undefined,
         '',
@@ -254,7 +249,7 @@ test('what an error says names its kind, and keeps its place private', () => {
     const nested = Schema.readAll('', [['', '{"items": {"items": {}}}']], new Limits().nesting(1));
     expect(said(refusal(() => nested.check('[[1]]')))).toEqual({
         id: 'schema.place.value',
-        arguments: { what: what('too_deep', { limit: 1 }) },
+        arguments: { what: what('too_deep', { most: 1 }) },
     });
 });
 

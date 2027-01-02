@@ -46,23 +46,23 @@ export function kindCycle(): said.Message {
 }
 
 /** The limits are set by the application. The limit is a count of bytes, documents, schemas, instructions of a pattern or digits. */
-export function kindTooLarge(limit: number | bigint): said.Message {
-    return new said.Message('schema.kind.too_large', `the schema or the text is past its limit of ${limit}`, [
-        said.publicly('limit', said.whole(limit)),
+export function kindTooLarge(most: number | bigint): said.Message {
+    return new said.Message('schema.kind.too_large', `the schema or the text is past its limit of ${most}`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
 /** The limit is how many arrays and objects a text holds within each other, or how many schemas a check or a model applies within each other. */
-export function kindTooDeep(limit: number | bigint): said.Message {
-    return new said.Message('schema.kind.too_deep', `the schema or the text nests past its limit of ${limit}`, [
-        said.publicly('limit', said.whole(limit)),
+export function kindTooDeep(most: number | bigint): said.Message {
+    return new said.Message('schema.kind.too_deep', `the schema or the text nests past its limit of ${most}`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
 /** The work of a check is counted, and the limits hold it. */
-export function kindTooMuch(limit: number | bigint): said.Message {
-    return new said.Message('schema.kind.too_much', `the check does more work than its limit of ${limit}`, [
-        said.publicly('limit', said.whole(limit)),
+export function kindTooMuch(most: number | bigint): said.Message {
+    return new said.Message('schema.kind.too_much', `the check does more work than its limit of ${most}`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
