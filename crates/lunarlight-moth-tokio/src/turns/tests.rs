@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use lunarlight_store::{Answer, Dialect, StoreError, Value};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::ScriptedSql;
 use lunarlight_testkit::schedule::utc;
 
@@ -160,7 +160,7 @@ async fn of_two_processes_one_runs_a_job_woken_for_its_moment_and_runs_it_once()
     let (soon, later) = (at("2026-01-01T00:00:40.005Z"), at("2026-01-01T00:00:41Z"));
     // The one that answered comes first, and then the other.
     for answered_first in [true, false] {
-        let sqlite = Arc::new(Sqlite::in_memory().unwrap());
+        let sqlite = Arc::new(SqliteSql::in_memory().unwrap());
         let (one, other) = (
             Shared(Ledger::new(Arc::clone(&sqlite))),
             Shared(Ledger::new(sqlite)),

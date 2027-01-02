@@ -20,7 +20,7 @@ mod letters {
     use lunarlight_redact::Redactor;
     use lunarlight_secret::Secret;
     use lunarlight_store::Sql as _;
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::{FakeSender, StoppedClock};
 
     /// A message that holds a secret of the application's.
@@ -51,12 +51,12 @@ mod letters {
         Queue::new(name(text), Envelope::new("/x", "example.reset").unwrap())
     }
 
-    type Table = Arc<SqlQueue<Arc<Sqlite>, StoppedClock>>;
-    type Sent = Arc<Outbox<Arc<Sqlite>, StoppedClock>>;
+    type Table = Arc<SqlQueue<Arc<SqliteSql>, StoppedClock>>;
+    type Sent = Arc<Outbox<Arc<SqliteSql>, StoppedClock>>;
 
     /// The queue's table and the outbox of one database, laid out.
-    async fn laid() -> (Arc<Sqlite>, Table, Sent) {
-        let sqlite = Arc::new(Sqlite::in_memory().unwrap());
+    async fn laid() -> (Arc<SqliteSql>, Table, Sent) {
+        let sqlite = Arc::new(SqliteSql::in_memory().unwrap());
         let minute = Duration::from_mins(1);
         let clock = StoppedClock::default();
         let table = SqlQueue::new(Arc::clone(&sqlite), clock.clone(), minute).unwrap();
@@ -238,7 +238,7 @@ mod letters {
 
     #[tokio::test]
     async fn a_database_that_fails_says_why() {
-        let sqlite = Arc::new(Sqlite::in_memory().unwrap());
+        let sqlite = Arc::new(SqliteSql::in_memory().unwrap());
         let minute = Duration::from_mins(1);
         // Its table was never laid out.
         let table = SqlQueue::new(sqlite, StoppedClock::default(), minute).unwrap();

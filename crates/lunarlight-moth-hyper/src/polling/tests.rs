@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use lunarlight_clock::Clock as _;
 use lunarlight_queue::{Consumer, Received, SqlQueue, WorkError};
 use lunarlight_rand::Undrawn;
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
 use super::*;
@@ -31,8 +31,8 @@ fn reached(clock: &StoppedClock, second: i64) -> impl Future<Output = ()> + use<
 
 /// A database in memory with the queue's table, and the queue in it on
 /// `clock`, each message claimed for ten seconds, `batch` at a time.
-async fn table(clock: &StoppedClock, batch: u32) -> Arc<SqlQueue<Sqlite, StoppedClock>> {
-    let store = Sqlite::in_memory().unwrap();
+async fn table(clock: &StoppedClock, batch: u32) -> Arc<SqlQueue<SqliteSql, StoppedClock>> {
+    let store = SqliteSql::in_memory().unwrap();
     let queue = SqlQueue::new(store, clock.clone(), Duration::from_secs(10)).unwrap();
     let queue = queue.batch(batch);
     queue.lay_out().await.unwrap();
@@ -94,7 +94,7 @@ async fn a_poll_that_fails_is_noted_and_tried_again_after_the_pause() {
     let clock = StoppedClock::default();
     let timer = StoppedTimer::new(&clock);
     // No table is laid out, so each poll fails.
-    let store = Sqlite::in_memory().unwrap();
+    let store = SqliteSql::in_memory().unwrap();
     let queue = SqlQueue::new(store, clock.clone(), Duration::from_secs(10)).unwrap();
     let (queues, _) = consuming();
     let (notes, kept) = redacted();

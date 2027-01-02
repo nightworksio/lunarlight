@@ -13,7 +13,7 @@ use super::*;
 /// A database that fails each transaction one of whose statements
 /// holds `on`, and runs the others on SQLite.
 struct Failing<'a> {
-    sqlite: &'a Sqlite,
+    sqlite: &'a SqliteSql,
     on: &'static str,
 }
 
@@ -120,7 +120,7 @@ async fn a_record_that_cannot_be_made_read_or_written_stops_the_run() {
 /// another runner taking the lease over, as one does where the runner
 /// held it past its lifetime.
 struct Meddling<'a> {
-    sqlite: &'a Sqlite,
+    sqlite: &'a SqliteSql,
     timer: &'a Passing,
     meddled: AtomicBool,
 }
@@ -182,8 +182,8 @@ async fn a_runner_whose_lease_was_taken_over_stops() {
 /// between a runner's first read and its write where it is told to
 /// race, and fails the write it is told to, counted from 1.
 struct Contested<'a> {
-    sqlite: &'a Sqlite,
-    kv: SqlKv<&'a Sqlite>,
+    sqlite: &'a SqliteSql,
+    kv: SqlKv<&'a SqliteSql>,
     timer: &'a Passing,
     race: AtomicBool,
     failing: Option<usize>,
@@ -191,7 +191,7 @@ struct Contested<'a> {
 }
 
 impl<'a> Contested<'a> {
-    fn new(sqlite: &'a Sqlite, timer: &'a Passing, race: bool, failing: Option<usize>) -> Self {
+    fn new(sqlite: &'a SqliteSql, timer: &'a Passing, race: bool, failing: Option<usize>) -> Self {
         Self {
             sqlite,
             kv: SqlKv::new(sqlite, LEASES),
@@ -333,7 +333,7 @@ async fn a_lease_that_cannot_be_renewed_stops_the_run_and_is_let_go() {
 /// `finishing`, recording it done, as a runner that ran it in one
 /// transaction does.
 struct Beaten<'a> {
-    sqlite: &'a Sqlite,
+    sqlite: &'a SqliteSql,
     raced: AtomicBool,
     finishing: bool,
 }
@@ -423,7 +423,7 @@ async fn a_migration_recorded_by_another_runner_first_is_read_from_its_record() 
 /// A database whose transactions that record a migration are kept and
 /// answered as failed, as where a connection breaks after a commit.
 struct Unanswered<'a> {
-    sqlite: &'a Sqlite,
+    sqlite: &'a SqliteSql,
 }
 
 impl Sql for Unanswered<'_> {
@@ -482,7 +482,7 @@ async fn a_migration_kept_whose_answer_was_lost_is_read_from_its_record() {
 /// A database in which somebody does `repaired` to the migration that was
 /// begun before its statements run, as where its runner's lease lapsed.
 struct Repaired<'a> {
-    sqlite: &'a Sqlite,
+    sqlite: &'a SqliteSql,
     repaired: &'static str,
 }
 
@@ -564,14 +564,14 @@ enum After {
 /// its connection broken, the transaction kept where `keeps` says, and
 /// that answers as `after` says from then on.
 struct Broken<'a> {
-    sqlite: &'a Sqlite,
+    sqlite: &'a SqliteSql,
     keeps: bool,
     after: After,
     severed: AtomicBool,
 }
 
 impl<'a> Broken<'a> {
-    fn new(sqlite: &'a Sqlite, keeps: bool, after: After) -> Self {
+    fn new(sqlite: &'a SqliteSql, keeps: bool, after: After) -> Self {
         Self {
             sqlite,
             keeps,

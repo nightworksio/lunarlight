@@ -16,7 +16,7 @@ mod guide {
         Page, Slice, Sql, SqlError, Value,
     };
     use lunarlight_store::{Statement, StoreError};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::FakeRandom;
 
     /// A database that counts the transactions it is sent.
@@ -36,7 +36,7 @@ mod guide {
         }
     }
 
-    type Notes = Database<Counting<Sqlite>>;
+    type Notes = Database<Counting<SqliteSql>>;
 
     /// How many transactions `database` was sent.
     fn sent(database: &Notes) -> usize {
@@ -123,7 +123,7 @@ mod guide {
     /// second, the same in every run.
     async fn seeded() -> Notes {
         let database = Database::new(Counting {
-            inner: Sqlite::in_memory().unwrap(),
+            inner: SqliteSql::in_memory().unwrap(),
             sent: AtomicUsize::new(0),
         });
         database.change(AUTHORS, ()).await.unwrap();

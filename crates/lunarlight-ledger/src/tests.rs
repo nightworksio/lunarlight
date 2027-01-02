@@ -5,7 +5,7 @@
 use lunarlight_said::Says as _;
 use lunarlight_schedule::Interval;
 use lunarlight_store::{Dialect, StoreError};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::ScriptedSql;
 use lunarlight_testkit::schedule::utc;
 
@@ -31,7 +31,7 @@ fn minutely() -> When {
 }
 
 /// The rows of the table, by the job's name.
-async fn rows(sqlite: &Sqlite) -> Vec<(String, i64)> {
+async fn rows(sqlite: &SqliteSql) -> Vec<(String, i64)> {
     let read = Statement::query(
         "SELECT job, CAST(ran_to AS TEXT) FROM lunarlight_cron ORDER BY job",
         vec![],
@@ -46,14 +46,14 @@ async fn rows(sqlite: &Sqlite) -> Vec<(String, i64)> {
 }
 
 /// Runs `text` in a transaction of its own.
-async fn run_sql(sqlite: &Sqlite, text: &str) {
+async fn run_sql(sqlite: &SqliteSql, text: &str) {
     let statement = Statement::change(text, vec![]);
     sqlite.transaction(vec![statement]).await.unwrap();
 }
 
 /// A ledger over SQLite in memory, laid out.
-async fn laid_out() -> Ledger<Sqlite> {
-    let ledger = Ledger::new(Sqlite::in_memory().unwrap());
+async fn laid_out() -> Ledger<SqliteSql> {
+    let ledger = Ledger::new(SqliteSql::in_memory().unwrap());
     assert_eq!(ledger.lay_out().await.unwrap(), 2);
     // Once they are made, they are made.
     assert_eq!(ledger.lay_out().await.unwrap(), 0);
@@ -154,7 +154,7 @@ const MINUTE: Duration = Duration::from_secs(60);
 
 /// What a caller that reads the ledger and takes the job `post`, of the
 /// moment `moment`, at `now` comes to.
-async fn posted(ledger: &Ledger<Sqlite>, moment: Timestamp, now: Timestamp) -> Taken {
+async fn posted(ledger: &Ledger<SqliteSql>, moment: Timestamp, now: Timestamp) -> Taken {
     let entries = ledger.read().await.unwrap();
     let taken = ledger.take_moment(&entries, "post", moment, MINUTE, now);
     taken.await.unwrap()
@@ -212,7 +212,7 @@ async fn of_two_callers_that_find_one_moment_come_one_claims_the_run() {
 }
 
 /// The wakes `ledger` holds, each its job and its seconds after [`MIDNIGHT`].
-async fn woken(ledger: &Ledger<Sqlite>) -> Vec<(String, i64)> {
+async fn woken(ledger: &Ledger<SqliteSql>) -> Vec<(String, i64)> {
     let wakes = ledger.wakes(Timestamp::MAX).await.unwrap();
     let after = |at: Timestamp| at.as_second().checked_sub(MIDNIGHT).unwrap();
     let rows = wakes.all().map(|(job, at)| (job.to_owned(), after(at)));

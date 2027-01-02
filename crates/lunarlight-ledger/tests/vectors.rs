@@ -44,7 +44,7 @@ mod runner {
     use jiff::tz::TimeZone;
     use lunarlight_ledger::{Ledger, Taken, due};
     use lunarlight_schedule::{Cron, Interval, Schedule, When};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -117,7 +117,7 @@ mod runner {
     async fn taken(input: Json) -> Json {
         let case: Takes = serde_json::from_value(input).unwrap();
         let when = when(case.cron.as_deref(), case.zone.as_deref(), case.minutes);
-        let ledger = Ledger::new(Sqlite::in_memory().unwrap());
+        let ledger = Ledger::new(SqliteSql::in_memory().unwrap());
         ledger.lay_out().await.unwrap();
         let mut answers = Vec::new();
         for now in &case.at {
@@ -131,7 +131,7 @@ mod runner {
     async fn moments(input: Json) -> Json {
         let case: Moments = serde_json::from_value(input).unwrap();
         let (moment, again) = (instant(&case.moment), Duration::from_secs(case.again));
-        let ledger = Ledger::new(Sqlite::in_memory().unwrap());
+        let ledger = Ledger::new(SqliteSql::in_memory().unwrap());
         ledger.lay_out().await.unwrap();
         let mut answers = Vec::new();
         for now in &case.at {
@@ -144,7 +144,7 @@ mod runner {
 
     async fn woken(input: Json) -> Json {
         let case: Woken = serde_json::from_value(input).unwrap();
-        let ledger = Ledger::new(Sqlite::in_memory().unwrap());
+        let ledger = Ledger::new(SqliteSql::in_memory().unwrap());
         ledger.lay_out().await.unwrap();
         for at in &case.woken {
             ledger.wake("job", instant(at)).await.unwrap();

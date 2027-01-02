@@ -56,7 +56,7 @@ mod runner {
         Migrator, SetError, SqlError, Value, checksum,
     };
     use lunarlight_store::{Leases, SqlKv};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use lunarlight_testkit::{StoppedClock, StoppedTimer};
     use serde_json::{Value as Json, json};
@@ -154,7 +154,7 @@ mod runner {
         };
         let list = input["migrations"].as_array().unwrap();
         let migrations = Migrations::new("app", list.iter().map(listed)).unwrap();
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let clock = StoppedClock::default();
         let leases = Leases::new(
             SqlKv::new(&sqlite, "leases"),

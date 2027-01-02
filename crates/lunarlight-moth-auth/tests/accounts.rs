@@ -7,7 +7,7 @@ mod guide {
     use lunarlight_secret::Secret;
     use lunarlight_signin::{Account, Accounts, AccountsError, NewHash};
     use lunarlight_sql::{Database, SqlError};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::conformance::{accounts_conformance, first_password};
 
     const TABLE: &str = "CREATE TABLE accounts (id INTEGER PRIMARY KEY, \
@@ -22,7 +22,7 @@ mod guide {
     const VERIFY: &str = "UPDATE accounts SET verified = TRUE WHERE id = $1";
 
     /// The application's accounts, a row each.
-    struct Table(Database<Sqlite>);
+    struct Table(Database<SqliteSql>);
 
     /// A row of the table: its id, its address, its hash and whether its
     /// address is verified.
@@ -82,7 +82,7 @@ mod guide {
 
     /// The table, with nobody in it.
     async fn table() -> Table {
-        let database = Database::new(Sqlite::in_memory().unwrap());
+        let database = Database::new(SqliteSql::in_memory().unwrap());
         database.change(TABLE, ()).await.unwrap();
         Table(database)
     }

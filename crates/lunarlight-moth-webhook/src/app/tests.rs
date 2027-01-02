@@ -11,7 +11,7 @@ use lunarlight_queue::{Envelope, Message, MessageId, Unfit};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::Schedule;
 use lunarlight_secret::Secret;
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeResolver, FakeSubscribers, ScriptedHttp, StoppedClock};
 use lunarlight_webhook_sender::{RecordState, Subscriber, SubscriberId};
@@ -19,8 +19,14 @@ use lunarlight_webhook_sender::{RecordState, Subscriber, SubscriberId};
 use super::*;
 
 /// The webhooks of the application the tests start.
-type Hooks =
-    Webhooks<FakeSubscribers, Arc<ScriptedHttp>, FakeResolver, Arc<Sqlite>, StoppedClock, Undrawn>;
+type Hooks = Webhooks<
+    FakeSubscribers,
+    Arc<ScriptedHttp>,
+    FakeResolver,
+    Arc<SqliteSql>,
+    StoppedClock,
+    Undrawn,
+>;
 
 const HOOK: &str = "https://billing.out-there/hooks";
 
@@ -42,7 +48,7 @@ fn billing() -> SubscriberId {
 }
 
 /// The webhooks in `sql`, sent through `http`.
-fn hooks(sql: &Arc<Sqlite>, http: &Arc<ScriptedHttp>) -> Arc<Hooks> {
+fn hooks(sql: &Arc<SqliteSql>, http: &Arc<ScriptedHttp>) -> Arc<Hooks> {
     let subscriber = Subscriber::new(HOOK, Secret::new("whsec_AAAA"));
     let subscribers = FakeSubscribers::default().with(billing(), subscriber);
     let resolver = FakeResolver::default().with("billing.out-there", [[192, 88, 99, 10]]);
@@ -53,7 +59,7 @@ fn hooks(sql: &Arc<Sqlite>, http: &Arc<ScriptedHttp>) -> Arc<Hooks> {
 
 /// What the application holds.
 struct Shop {
-    sql: Arc<Sqlite>,
+    sql: Arc<SqliteSql>,
     hooks: Arc<Hooks>,
 }
 
@@ -79,7 +85,7 @@ fn minute() -> Schedule {
 
 #[tokio::test]
 async fn webhooks_chosen_as_a_program_starts_are_asked_as_any_are() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
     let http = Arc::new(ScriptedHttp::default());
     let chosen: Box<dyn DynSends + Send> = Box::new(hooks(&sql, &http));
     assert!(chosen.lay_out().await.unwrap() > 0);
@@ -91,7 +97,7 @@ async fn webhooks_chosen_as_a_program_starts_are_asked_as_any_are() {
 
 #[tokio::test]
 async fn a_webhook_a_handler_writes_is_sent_from_the_job() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
     let answer = Response::new(200, Headers::new(), "");
     let http = Arc::new(ScriptedHttp::default().answering(Method::Post, HOOK, answer));
     let hooks = hooks(&sql, &http);
@@ -122,7 +128,7 @@ async fn a_webhook_a_handler_writes_is_sent_from_the_job() {
 
 #[tokio::test]
 async fn an_application_that_writes_webhooks_and_sends_none_does_not_start() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
     let http = Arc::new(ScriptedHttp::default());
     let hooks = hooks(&sql, &http);
     let app = App::new(Shop { sql, hooks })
@@ -140,7 +146,7 @@ async fn an_application_that_writes_webhooks_and_sends_none_does_not_start() {
 
 #[tokio::test]
 async fn a_host_that_runs_no_job_and_a_second_job_are_refused() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
     let http = Arc::new(ScriptedHttp::default());
     let app = || {
         let shop = Shop {

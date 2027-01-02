@@ -2,7 +2,7 @@
 //! one with one flaw at a time.
 
 use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
 /// The write some flaws are about.
@@ -84,7 +84,7 @@ enum Flaw {
 }
 
 /// SQLite with one flaw.
-struct Flawed(Sqlite, Flaw);
+struct Flawed(SqliteSql, Flaw);
 
 impl Flawed {
     fn is(&self, flaw: Flaw) -> bool {
@@ -245,7 +245,7 @@ impl Sql for Flawed {
 /// migrations that are not the suite's.
 #[tokio::test]
 async fn a_database_passes_again_and_again_and_keeps_what_else_it_holds() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     sql_conformance().run(&sql).await.unwrap();
     let another = [lunarlight_store::Migration::new(
         "notes",
@@ -265,7 +265,7 @@ async fn a_database_passes_again_and_again_and_keeps_what_else_it_holds() {
 /// Holds the suite to failing each of `cases` over a database that has
 /// `flaw`.
 async fn failing(flaw: Flaw, cases: &[&str]) {
-    let flawed = Flawed(Sqlite::in_memory().unwrap(), flaw);
+    let flawed = Flawed(SqliteSql::in_memory().unwrap(), flaw);
     let failures = sql_conformance().run(&flawed).await.unwrap_err();
     for case in cases {
         assert!(
@@ -368,7 +368,7 @@ async fn each_flaw_fails_the_case_that_is_about_it() {
 /// Holds the suite to failing `case` over a database that has `flaw`, and for
 /// the reason `why`: a case is several claims, and a flaw is about one.
 async fn failing_as(flaw: Flaw, case: &str, why: &str) {
-    let flawed = Flawed(Sqlite::in_memory().unwrap(), flaw);
+    let flawed = Flawed(SqliteSql::in_memory().unwrap(), flaw);
     let failures = sql_conformance()
         .run(&flawed)
         .await
@@ -455,7 +455,10 @@ async fn each_flaw_of_a_race_on_a_count_fails_what_its_case_says_of_it() {
 /// turns.
 #[tokio::test]
 async fn transactions_take_turns_on_the_connections_they_are_spread_over() {
-    let (one, other) = (Sqlite::in_memory().unwrap(), Sqlite::in_memory().unwrap());
+    let (one, other) = (
+        SqliteSql::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
+    );
     let sql = Spread::new(one, other);
     assert_eq!(sql.dialect(), Dialect::Sqlite);
     let count = || {

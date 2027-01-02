@@ -10,7 +10,7 @@ use lunarlight_queue::{Consumer, MessageId, Received, WorkError};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::Schedule;
 use lunarlight_store::{Answer, Dialect, FailedKind, Statement, Value};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeBacklog, ScriptedSql, StoppedClock};
 
@@ -89,7 +89,7 @@ fn sweeping() -> App<Ran> {
 }
 
 /// The rows of the table, by the job's name.
-async fn rows(sqlite: &Sqlite) -> Vec<(String, i64)> {
+async fn rows(sqlite: &SqliteSql) -> Vec<(String, i64)> {
     let read = Statement::query(
         "SELECT job, ran_to FROM lunarlight_cron ORDER BY job",
         vec![],
@@ -106,7 +106,7 @@ async fn rows(sqlite: &Sqlite) -> Vec<(String, i64)> {
 }
 
 /// Runs `text` in a transaction of its own.
-async fn run_sql(sqlite: &Sqlite, text: &str) {
+async fn run_sql(sqlite: &SqliteSql, text: &str) {
     let statement = Statement::change(text, vec![]);
     sqlite.transaction(vec![statement]).await.unwrap();
 }
@@ -114,7 +114,7 @@ async fn run_sql(sqlite: &Sqlite, text: &str) {
 #[tokio::test]
 async fn a_job_the_table_does_not_know_is_written_in_and_runs_from_its_next_instant() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         sweeping(),
     );
@@ -145,7 +145,7 @@ async fn a_job_the_table_does_not_know_is_written_in_and_runs_from_its_next_inst
 #[tokio::test]
 async fn a_job_that_fell_behind_runs_once_for_the_last_instant_it_missed() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         sweeping(),
     );
@@ -158,7 +158,7 @@ async fn a_job_that_fell_behind_runs_once_for_the_last_instant_it_missed() {
 #[tokio::test]
 async fn an_instant_a_clock_ahead_wrote_is_not_due_until_now_reaches_it() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         sweeping(),
     );
@@ -181,7 +181,7 @@ async fn an_instant_a_clock_ahead_wrote_is_not_due_until_now_reaches_it() {
 #[tokio::test]
 async fn a_run_another_tick_claimed_first_is_not_run_again() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         sweeping(),
     );
@@ -207,7 +207,7 @@ async fn a_job_that_fails_is_said_by_its_name_and_keeps_no_other_from_running() 
         .unwrap()
         .schedule("sweep", every("* * * * *"), mark)
         .unwrap();
-    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), StoppedClock::at(at(30)));
+    let (sqlite, clock) = (SqliteSql::in_memory().unwrap(), StoppedClock::at(at(30)));
     tick(&sqlite, &clock, &app, Polling::new()).await;
     clock.set(at(90));
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
@@ -257,7 +257,7 @@ async fn a_table_that_cannot_be_made_is_said_and_runs_nothing() {
 #[tokio::test]
 async fn a_table_that_cannot_be_read_is_said() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         sweeping(),
     );
@@ -283,7 +283,7 @@ async fn a_table_that_cannot_be_read_is_said() {
 #[tokio::test]
 async fn a_row_this_host_did_not_write_is_said_and_runs_nothing() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         sweeping(),
     );
@@ -306,7 +306,7 @@ async fn a_row_this_host_did_not_write_is_said_and_runs_nothing() {
 #[tokio::test]
 async fn a_row_that_cannot_be_written_is_said_and_its_job_does_not_run() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         sweeping(),
     );
@@ -340,7 +340,7 @@ async fn a_row_that_cannot_be_written_is_said_and_its_job_does_not_run() {
 
 #[tokio::test]
 async fn a_job_of_an_interval_runs_once_for_the_last_instant_however_many_it_missed() {
-    let sqlite = Sqlite::in_memory().unwrap();
+    let sqlite = SqliteSql::in_memory().unwrap();
     let ninety = lunarlight_schedule::Interval::minutes(90).unwrap();
     let app = App::new(Ran::default())
         .schedule("sweep", ninety, mark)
@@ -365,7 +365,7 @@ fn nudged() -> App<Ran> {
 }
 
 /// Sends `count` nudges to the queue of `sqlite`, laid out first.
-async fn nudge(sqlite: &Sqlite, clock: &StoppedClock, count: u32) {
+async fn nudge(sqlite: &SqliteSql, clock: &StoppedClock, count: u32) {
     let queue = SqlQueue::new(sqlite, clock.clone(), Duration::from_secs(10)).unwrap();
     queue.lay_out().await.unwrap();
     for n in 0..count {
@@ -377,7 +377,7 @@ async fn nudge(sqlite: &Sqlite, clock: &StoppedClock, count: u32) {
 #[tokio::test]
 async fn a_tick_polls_the_queues_a_batch_at_a_time_as_many_rounds_as_it_may() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(0)),
         nudged(),
     );
@@ -407,7 +407,7 @@ async fn a_tick_polls_the_queues_a_batch_at_a_time_as_many_rounds_as_it_may() {
 #[tokio::test]
 async fn a_tick_lets_go_of_what_was_done_longer_ago_than_the_polling_says() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(0)),
         nudged(),
     );
@@ -432,7 +432,7 @@ async fn a_tick_lets_go_of_what_was_done_longer_ago_than_the_polling_says() {
 #[tokio::test]
 async fn a_tick_polls_each_queue_the_application_was_handed_and_no_table_beside() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(0)),
         nudged(),
     );
@@ -463,7 +463,7 @@ async fn a_tick_polls_each_queue_the_application_was_handed_and_no_table_beside(
 #[tokio::test]
 async fn no_round_is_still_one_round() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(0)),
         nudged(),
     );
@@ -478,7 +478,7 @@ async fn no_round_is_still_one_round() {
 #[tokio::test]
 async fn queues_that_cannot_be_polled_are_said() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(0)),
         nudged(),
     );
@@ -579,7 +579,7 @@ fn posting(moment: Option<SystemTime>) -> App<Ran> {
 
 #[tokio::test]
 async fn a_job_of_a_moment_runs_once_a_tick_for_its_moment_once_it_came() {
-    let sqlite = Sqlite::in_memory().unwrap();
+    let sqlite = SqliteSql::in_memory().unwrap();
     let clock = StoppedClock::at(at(30));
     let app = posting(Some(due(45)));
     tick(&sqlite, &clock, &app, Polling::new()).await;
@@ -605,7 +605,7 @@ async fn a_job_of_a_moment_runs_once_a_tick_for_its_moment_once_it_came() {
 
 #[tokio::test]
 async fn a_job_of_no_moment_runs_at_no_tick() {
-    let sqlite = Sqlite::in_memory().unwrap();
+    let sqlite = SqliteSql::in_memory().unwrap();
     let clock = StoppedClock::at(at(30));
     let app = posting(None);
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
@@ -622,7 +622,7 @@ fn failing_post() -> App<Ran> {
 
 #[tokio::test]
 async fn a_job_of_a_moment_that_fails_is_said_by_its_name() {
-    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), StoppedClock::at(at(50)));
+    let (sqlite, clock) = (SqliteSql::in_memory().unwrap(), StoppedClock::at(at(50)));
     let ticked = tick(&sqlite, &clock, &failing_post(), Polling::new()).await;
     assert_eq!(ticked.said(), Err("the job `post` failed".to_owned()));
 }
@@ -630,7 +630,7 @@ async fn a_job_of_a_moment_that_fails_is_said_by_its_name() {
 #[tokio::test]
 async fn a_job_of_a_moment_another_tick_claimed_first_is_not_run_again() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(50)),
         posting(Some(due(45))),
     );
@@ -646,7 +646,7 @@ async fn a_job_of_a_moment_another_tick_claimed_first_is_not_run_again() {
 #[tokio::test]
 async fn a_job_of_a_moment_whose_row_cannot_be_written_is_said_and_does_not_run() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(50)),
         posting(Some(due(45))),
     );
@@ -673,7 +673,7 @@ async fn a_job_of_a_moment_whose_row_cannot_be_written_is_said_and_does_not_run(
 async fn a_moment_past_the_last_instant_a_tick_can_be_has_not_come() {
     let far = SystemTime::UNIX_EPOCH + Duration::from_secs(400_000_000_000);
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(50)),
         posting(Some(far)),
     );
@@ -683,7 +683,7 @@ async fn a_moment_past_the_last_instant_a_tick_can_be_has_not_come() {
 }
 
 /// The wakes `sqlite` holds, each its job and its seconds after [`MIDNIGHT`].
-async fn held(sqlite: &Sqlite) -> Vec<(String, i64)> {
+async fn held(sqlite: &SqliteSql) -> Vec<(String, i64)> {
     let wakes = Ledger::new(sqlite).wakes(Timestamp::MAX).await.unwrap();
     let after = |at: Timestamp| at.as_second().checked_sub(MIDNIGHT).unwrap();
     let rows = wakes.all().map(|(job, at)| (job.to_owned(), after(at)));
@@ -691,7 +691,7 @@ async fn held(sqlite: &Sqlite) -> Vec<(String, i64)> {
 }
 
 /// Keeps a wake of `job` at each of `woken`, as an answer of `app` would.
-async fn wake(sqlite: &Sqlite, clock: &StoppedClock, app: &App<Ran>, job: &str, woken: &[i64]) {
+async fn wake(sqlite: &SqliteSql, clock: &StoppedClock, app: &App<Ran>, job: &str, woken: &[i64]) {
     for seconds in woken {
         let wake = Wake::at(job, due(*seconds));
         keep(sqlite, clock, app, &wake).await.unwrap();
@@ -703,7 +703,7 @@ async fn a_job_an_answer_wakes_runs_once_at_the_first_tick_after_its_instant() {
     let app = App::new(Ran::default())
         .schedule("tidy", every("0 0 1 1 *"), mark)
         .unwrap();
-    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), StoppedClock::at(at(30)));
+    let (sqlite, clock) = (SqliteSql::in_memory().unwrap(), StoppedClock::at(at(30)));
     // One whose instant has passed is due at once, and two that came are one.
     wake(&sqlite, &clock, &app, "tidy", &[10, 50, 200]).await;
     assert_eq!(
@@ -721,7 +721,7 @@ async fn a_job_an_answer_wakes_runs_once_at_the_first_tick_after_its_instant() {
 
 #[tokio::test]
 async fn a_job_woken_as_its_own_instant_is_due_runs_once_for_that() {
-    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), StoppedClock::at(at(30)));
+    let (sqlite, clock) = (SqliteSql::in_memory().unwrap(), StoppedClock::at(at(30)));
     let (sweeping, posting) = (sweeping(), posting(Some(due(45))));
     tick(&sqlite, &clock, &sweeping, Polling::new()).await;
     wake(&sqlite, &clock, &sweeping, "sweep", &[40, 65]).await;
@@ -737,7 +737,7 @@ async fn a_job_woken_as_its_own_instant_is_due_runs_once_for_that() {
 #[tokio::test]
 async fn a_job_of_a_moment_that_names_none_is_woken_all_the_same() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         posting(None),
     );
@@ -760,7 +760,7 @@ async fn a_job_that_wakes_another_at_a_tick_has_it_run_at_a_later_one() {
         .unwrap()
         .schedule("tidy", every("0 0 1 1 *"), mark)
         .unwrap();
-    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), StoppedClock::at(at(30)));
+    let (sqlite, clock) = (SqliteSql::in_memory().unwrap(), StoppedClock::at(at(30)));
     tick(&sqlite, &clock, &app, Polling::new()).await;
     clock.set(at(61));
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
@@ -776,7 +776,7 @@ async fn a_job_that_wakes_another_at_a_tick_has_it_run_at_a_later_one() {
 #[tokio::test]
 async fn a_wake_that_cannot_be_kept_or_taken_is_said() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         posting(None),
     );
@@ -807,7 +807,7 @@ async fn a_wake_that_cannot_be_kept_or_taken_is_said() {
 
 #[tokio::test]
 async fn a_wake_is_not_kept_where_the_ledger_cannot_be_laid_out() {
-    let sqlite = Sqlite::in_memory().unwrap();
+    let sqlite = SqliteSql::in_memory().unwrap();
     run_sql(&sqlite, "CREATE TABLE lunarlight_wakes (x INTEGER)").await;
     let clock = StoppedClock::at(at(30));
     let refused = keep(&sqlite, &clock, &posting(None), &Wake::at("post", due(40))).await;
@@ -820,7 +820,7 @@ async fn a_wake_is_not_kept_where_the_ledger_cannot_be_laid_out() {
 #[tokio::test]
 async fn rows_the_ledger_does_not_write_are_counted_and_the_jobs_run() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         sweeping(),
     );
@@ -844,7 +844,7 @@ async fn rows_the_ledger_does_not_write_are_counted_and_the_jobs_run() {
 #[tokio::test]
 async fn a_wake_past_the_most_of_a_job_is_said_by_the_job_s_name() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         posting(None),
     );
@@ -864,7 +864,7 @@ async fn a_wake_past_the_most_of_a_job_is_said_by_the_job_s_name() {
 #[tokio::test]
 async fn the_wakes_of_a_job_the_application_has_not_are_let_go_of_and_counted() {
     let (sqlite, clock, app) = (
-        Sqlite::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
         StoppedClock::at(at(30)),
         posting(None),
     );

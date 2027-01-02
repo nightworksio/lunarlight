@@ -20,7 +20,7 @@ mod app {
     use lunarlight_moth::{App, Feature as _, Runs};
     use lunarlight_moth_sql::{AppSql, Listed, Step};
     use lunarlight_sql::{Database, MigrationError, Migrations, Repair, SetError, State};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
 
     use super::support::{LEASES, laid_out, list, runner, sqlite};
 
@@ -30,7 +30,7 @@ mod app {
     }
 
     /// The versions and the states the record holds of the list `history`.
-    async fn recorded(sqlite: &Arc<Sqlite>, history: &str) -> Vec<(i64, String)> {
+    async fn recorded(sqlite: &Arc<SqliteSql>, history: &str) -> Vec<(i64, String)> {
         Database::new(&**sqlite)
             .rows(
                 "SELECT version, state FROM lunarlight_sql_migrations WHERE history = $1 ORDER BY version",

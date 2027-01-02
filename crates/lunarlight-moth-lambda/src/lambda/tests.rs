@@ -21,7 +21,7 @@ use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::Secret;
 use lunarlight_signin::Bearers;
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::{FakeResolver, FakeSubscribers, ScriptedHttp, answered};
 use lunarlight_token::{Keys, Mint, Signing};
 use lunarlight_webhook_sender::{RecordState, Subscriber, SubscriberId, Webhooks};
@@ -626,12 +626,12 @@ fn hooks<S: Sql + Clone>(sql: S, http: &Arc<ScriptedHttp>) -> Arc<Hooks<S>> {
 
 /// What an application that brings a database holds.
 struct Shop {
-    sql: Arc<Sqlite>,
-    hooks: Arc<Hooks<Arc<Sqlite>>>,
+    sql: Arc<SqliteSql>,
+    hooks: Arc<Hooks<Arc<SqliteSql>>>,
 }
 
-impl Holds<Arc<Hooks<Arc<Sqlite>>>> for Shop {
-    fn part(&self) -> Arc<Hooks<Arc<Sqlite>>> {
+impl Holds<Arc<Hooks<Arc<SqliteSql>>>> for Shop {
+    fn part(&self) -> Arc<Hooks<Arc<SqliteSql>>> {
         Arc::clone(&self.hooks)
     }
 }
@@ -646,7 +646,7 @@ impl Holds<Arc<Hooks<Away>>> for Unbrought {
 }
 
 /// Writes a webhook in the application's database.
-async fn tell(Sending(hooks): Sending<Hooks<Arc<Sqlite>>>, shop: Arc<Shop>) -> &'static str {
+async fn tell(Sending(hooks): Sending<Hooks<Arc<SqliteSql>>>, shop: Arc<Shop>) -> &'static str {
     let id = MessageId::new("order-7").unwrap();
     let event = crate::testing::chores().outgoing(id, &Chore("tell".to_owned()));
     let statements = hooks.statements([&billing()], &event.unwrap()).unwrap();
@@ -656,7 +656,7 @@ async fn tell(Sending(hooks): Sending<Hooks<Arc<Sqlite>>>, shop: Arc<Shop>) -> &
 
 #[tokio::test]
 async fn webhooks_in_a_database_the_application_brings_are_sent_by_their_rule() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
     let taken = Response::new(200, Headers::new(), "");
     let http = Arc::new(ScriptedHttp::default().answering(Post, HOOK, taken));
     let hooks = hooks(Arc::clone(&sql), &http);
@@ -665,7 +665,9 @@ async fn webhooks_in_a_database_the_application_brings_are_sent_by_their_rule() 
         hooks: Arc::clone(&hooks),
     };
     let app = App::new(shop).post("/orders", tell).unwrap();
-    let app = app.run_webhooks::<Hooks<Arc<Sqlite>>>(nightly()).unwrap();
+    let app = app
+        .run_webhooks::<Hooks<Arc<SqliteSql>>>(nightly())
+        .unwrap();
     let function = Lambda::new(app).unwrap().rules("notes-").unwrap();
     assert_eq!(
         function.rule_names().collect::<Vec<_>>(),
@@ -685,7 +687,7 @@ async fn webhooks_in_a_database_the_application_brings_are_sent_by_their_rule() 
 
 #[test]
 fn an_application_that_writes_webhooks_and_has_no_database_for_them_is_not_started() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
     let http = Arc::new(ScriptedHttp::default());
     let hooks = hooks(Arc::clone(&sql), &http);
     let app = App::new(Shop { sql, hooks }).post("/orders", tell).unwrap();

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, Unreadable, Value};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::Scratch;
 use lunarlight_testkit::conformance::{Spread, sql_conformance, sql_kv_conformance};
 
@@ -24,8 +24,8 @@ impl Directory {
     }
 }
 
-fn opened(path: &Path) -> Sqlite {
-    Sqlite::open(path, BUSY).unwrap()
+fn opened(path: &Path) -> SqliteSql {
+    SqliteSql::open(path, BUSY).unwrap()
 }
 
 fn change(sql: &str) -> Statement {
@@ -38,7 +38,7 @@ fn query(sql: &str) -> Statement {
 
 #[tokio::test]
 async fn a_database_in_memory_passes_the_suite() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     sql_conformance().run(&sql).await.unwrap();
 }
 
@@ -55,7 +55,7 @@ async fn a_database_file_passes_the_suite_from_one_connection_and_from_two() {
 
 #[tokio::test]
 async fn a_key_value_store_in_a_table_passes_its_suite_in_memory() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     sql_kv_conformance().run(&sql).await.unwrap();
 }
 
@@ -141,7 +141,7 @@ async fn a_file_that_others_could_read_is_made_its_owner_s_alone() {
 #[test]
 fn a_file_that_cannot_be_made_its_owner_s_alone_is_not_opened() {
     let unopened = |path: &Path| {
-        let error = Sqlite::open(path, BUSY).unwrap_err();
+        let error = SqliteSql::open(path, BUSY).unwrap_err();
         assert_eq!(error.failed(), FailedKind::Unavailable);
         let made = format!("{} cannot be made its owner's alone: ", path.display());
         assert!(error.reason().starts_with(&made), "{error}");
@@ -159,7 +159,7 @@ fn a_file_that_cannot_be_made_its_owner_s_alone_is_not_opened() {
 
 #[tokio::test]
 async fn an_answer_names_its_columns_as_sqlite_reports_them() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     let answers = sql
         .transaction(vec![
             change("CREATE TABLE notes (id BIGINT, said TEXT)"),
@@ -207,7 +207,7 @@ async fn an_answer_names_its_columns_as_sqlite_reports_them() {
 fn a_file_that_cannot_be_made_or_is_no_database_is_not_opened() {
     let directory = Directory::new("unopened");
     let missing = directory.0.join("missing").join("store.sqlite");
-    let error = Sqlite::open(&missing, BUSY).unwrap_err();
+    let error = SqliteSql::open(&missing, BUSY).unwrap_err();
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert!(
         error.reason().starts_with(&format!(
@@ -218,7 +218,7 @@ fn a_file_that_cannot_be_made_or_is_no_database_is_not_opened() {
     );
     let path = directory.file();
     std::fs::write(&path, "a letter, and not a database of any kind").unwrap();
-    let error = Sqlite::open(&path, BUSY).unwrap_err();
+    let error = SqliteSql::open(&path, BUSY).unwrap_err();
     assert_eq!(error.failed(), FailedKind::Refused);
     assert_eq!(error.reason(), "file is not a database");
 }
@@ -226,8 +226,8 @@ fn a_file_that_cannot_be_made_or_is_no_database_is_not_opened() {
 #[test]
 fn a_database_does_not_print_where_it_is() {
     assert_eq!(
-        format!("{:?}", Sqlite::in_memory().unwrap()),
-        "Sqlite { .. }"
+        format!("{:?}", SqliteSql::in_memory().unwrap()),
+        "SqliteSql { .. }"
     );
 }
 
@@ -236,7 +236,7 @@ fn a_database_does_not_print_where_it_is() {
 async fn a_transaction_waits_for_the_file_as_long_as_it_was_given_and_holds_up_nothing() {
     let directory = Directory::new("busy");
     let path = directory.file();
-    let sql = Sqlite::open(&path, Duration::from_millis(600)).unwrap();
+    let sql = SqliteSql::open(&path, Duration::from_millis(600)).unwrap();
     let holder = rusqlite::Connection::open(&path).unwrap();
     holder.execute_batch("BEGIN IMMEDIATE").unwrap();
     let started = Instant::now();
@@ -257,7 +257,7 @@ async fn a_transaction_waits_for_the_file_as_long_as_it_was_given_and_holds_up_n
 
 #[tokio::test]
 async fn a_column_of_another_kind_is_refused_and_named_by_its_statement() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     for (statement, reason, column) in [
         (
             "SELECT 1, 1.5 AS price",
@@ -294,7 +294,7 @@ async fn a_column_of_another_kind_is_refused_and_named_by_its_statement() {
 
 #[tokio::test]
 async fn an_error_says_which_statement_and_what_is_wrong_with_it() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     let made = change("CREATE TABLE notes (id BIGINT PRIMARY KEY, t TEXT CHECK (t <> 'no'))");
     sql.transaction(vec![made]).await.unwrap();
     let insert = "INSERT INTO notes VALUES (1, ?1)";
@@ -337,7 +337,7 @@ fn chain(error: &dyn std::error::Error) -> Vec<String> {
 
 #[tokio::test]
 async fn what_sqlite_said_is_kept_whole_beside_the_reason() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     let unread = "SELECT 1 FROM notes ORDER 1";
     let error = sql.transaction(vec![query(unread)]).await.unwrap_err();
     let said = error.said().unwrap();

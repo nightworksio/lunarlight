@@ -22,7 +22,7 @@ mod migrate {
     use lunarlight_moth_sql::AppSql;
     use lunarlight_sql::{Ddl, Migrations, Migrator};
     use lunarlight_store::{Leases, Sql as _, SqlKv, Statement, Taken};
-    use lunarlight_store_sqlite::Sqlite;
+    use lunarlight_store_sqlite::SqliteSql;
     use lunarlight_testkit::{StoppedClock, StoppedTimer, answered};
 
     use super::support::{LEASES, laid_out, list, runner, sqlite};
@@ -53,7 +53,7 @@ mod migrate {
 
     /// The program `notes` over `sqlite`, whose application lays the
     /// leases' table out and keeps each of `lists`.
-    fn cli(sqlite: &Arc<Sqlite>, lists: Vec<Migrations>) -> Cli<()> {
+    fn cli(sqlite: &Arc<SqliteSql>, lists: Vec<Migrations>) -> Cli<()> {
         let mut app = laid_out(sqlite);
         for migrations in lists {
             app = app.migrate(runner(sqlite), migrations).unwrap();
@@ -125,7 +125,7 @@ mod migrate {
                 ],
             )
         };
-        let kept = |sqlite: &Arc<Sqlite>| {
+        let kept = |sqlite: &Arc<SqliteSql>| {
             let app = laid_out(sqlite).migrate(runner(sqlite).ddl(Ddl::Kept), broken());
             program(app.unwrap())
         };
@@ -203,7 +203,7 @@ mod migrate {
 
     /// The program over `sqlite` with the one list `history` of
     /// `migrations`.
-    fn cli_of(sqlite: &Arc<Sqlite>, history: &str, migrations: &[(i64, &str, &str)]) -> Cli<()> {
+    fn cli_of(sqlite: &Arc<SqliteSql>, history: &str, migrations: &[(i64, &str, &str)]) -> Cli<()> {
         cli(sqlite, vec![list(history, migrations)])
     }
 
