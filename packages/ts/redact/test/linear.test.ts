@@ -82,6 +82,17 @@ test('a key before an operator is not read up to the blank for each in the line'
     }
 });
 
+test('a word that a flag may begin in again and again is looked along for all of them at once', () => {
+    const keys = new Redactor({ shapes: [] });
+    for (const part of ['=(-u', '-u=(', '--user=(', ']-u,']) {
+        const work = (length: number) => looks(() => keys.text(repeated(part, length)));
+        const once = work(2_400);
+        // Each byte is looked at once at the least, or nothing was counted.
+        expect(once, part).toBeGreaterThanOrEqual(2_400);
+        expect(work(4_800), part).toBeLessThan((once * 5) / 2);
+    }
+});
+
 test('a word with a marker after each of its keys is told once, by both readings of its line', () => {
     const keys = new Redactor({ shapes: [] });
     const work = (text: string) => looks(() => keys.text(text));

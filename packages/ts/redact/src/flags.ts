@@ -1,6 +1,6 @@
 // Credentials on a command line.
 
-import { anyOf, has, members, noneOf } from './bytes.ts';
+import { type Like, anyOf, has, members, noneOf } from './bytes.ts';
 import { type Entry, position } from './keys.ts';
 import type { Read } from './fields.ts';
 import { LineReader } from './line.ts';
@@ -97,6 +97,31 @@ interface Argument {
     readonly inQuotes: Range | undefined;
 }
 
+/**
+ * Where the bytes of a line that are `like` that end, from a place among them. A flag may begin
+ * within what an earlier one is given (`]-u,]-u,`), and both end at the same place, so that is kept
+ * and not looked for again from each.
+ */
+class Reach {
+    readonly #line: Uint8Array;
+    readonly #like: Like;
+    /** From where it was looked for last, and where that ended. */
+    #last: Range = [0, 0];
+
+    constructor(line: Uint8Array, like: Like) {
+        this.#line = line;
+        this.#like = like;
+    }
+
+    from(start: number): number {
+        // Past where the last look began and before where it ended.
+        if (!meets([this.#last], start, start)) {
+            this.#last = [start, run(this.#line, this.#like, start)];
+        }
+        return this.#last[1];
+    }
+}
+
 /** What the name of a flag ends with that is given a credential by what the command reads. */
 const STDIN = '-stdin';
 
@@ -117,6 +142,8 @@ export class Flags extends LineReader {
     #commands: ReadonlySet<string> | undefined;
     /** The word that a flag was read in last. */
     #read: Range = [0, 0];
+    readonly #words: Reach;
+    readonly #names: Reach;
     /** What a here-document that is an argument of the line is read by. */
     readonly #site: Site;
 
@@ -128,6 +155,8 @@ export class Flags extends LineReader {
     ) {
         super(line, keys, references);
         this.#site = { after: 'flag', ends, last };
+        this.#words = new Reach(line, isWord);
+        this.#names = new Reach(line, isNoColon);
     }
 
     /** What the flag says that starts at `at`, where it is one that has a credential. */
@@ -270,9 +299,8 @@ export class Flags extends LineReader {
             if (!given) {
                 return undefined;
             }
-            const colon = run(line, isNoColon, given[0], given[1]);
-            const password: Range = [colon + 1, given[1]];
-            // Without a colon, the password starts past where it ends, and is no value.
+            const password: Range = [this.#names.from(given[0]) + 1, given[1]];
+            // Without a colon in it, the password starts past where it ends, and is no value.
             return isReal(line, password) &&
                 (isKnown || isRandom(line, password, SHORTEST_PASSWORD))
                 ? given
@@ -347,7 +375,7 @@ export class Flags extends LineReader {
 
     /** The word that starts at `start`, where it can be a value. */
     #word(start: number): Range | undefined {
-        const value: Range = [start, run(this.line, isWord, start)];
+        const value: Range = [start, this.#words.from(start)];
         return isReal(this.line, value) ? value : undefined;
     }
 
