@@ -16,6 +16,6 @@
     "error": "too_large",
     "at": "/items/items",
     "what": "schemas",
-    "limit": 2
+    "most": 2
   }
 }

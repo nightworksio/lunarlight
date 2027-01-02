@@ -16,6 +16,6 @@
     "error": "too_deep",
     "at": "/properties/c/properties/x",
     "what": "nesting",
-    "limit": 5
+    "most": 5
   }
 }
