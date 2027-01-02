@@ -37,9 +37,10 @@ const PASSED: unique symbol = Symbol('checked');
  * once for a whole reading, for a choice at each would cost twice as much for each: where one text
  * needs both, a secret in it may be missed.
  *
- * A secret of fewer than six signs stands across the lines of a text by chance. So in a text that is
- * not decoded it is looked for with a break at a blank of its own, and within a word only with each
- * break taken alike: that a text passes proves less for such a secret, as it may be there folded.
+ * A secret of fewer than six signs stands across the lines of a text by chance. So in a text of which
+ * no more than escapes were read it is looked for with a break at a blank of its own, and within a word
+ * only with each break taken alike: that a text passes proves less for such a secret, as it may be
+ * there folded.
  *
  * Nothing about it shows a secret: what it holds is in fields of its own, which no inspection and
  * no JSON reaches.

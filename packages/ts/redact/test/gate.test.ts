@@ -119,7 +119,8 @@ test('what reads as no escape is the text as it is', () => {
 });
 
 test('a reading is another text than the one read, and never empty', () => {
-    const all = (text: string, shortest = 100) => [...readings(text, shortest)];
+    const all = (text: string, shortest = 100) =>
+        Array.from(readings(text, shortest), ([reading]) => reading);
     expect(all('xyz')).toEqual([]);
     expect(all('a=b%zz&no;\n')).toEqual([]);
     expect(all('a\\/b')).toEqual(['a/b']);
@@ -157,6 +158,18 @@ test('a reading that held nothing is read again only deeper, and is kept where t
     expect(read.holds('b'.repeat(Read.MOST - 1), 1)).toBe(true);
     read.keep('c', 1);
     expect(read.holds('c', 1)).toBe(false);
+    // What is read as a plain text is looked through for less than what bytes say.
+    const both = new Read(1);
+    both.keep('a', 1, true);
+    expect([both.holds('a', 1, true), both.holds('a', 1)]).toEqual([true, false]);
+    both.keep('a', 0);
+    expect([both.holds('a', 1, true), both.holds('a', 0), both.holds('a', 1)]).toEqual([
+        true,
+        true,
+        false,
+    ]);
+    both.keep('b', 1);
+    expect([both.holds('b', 1, true), both.holds('b', 2, true)]).toEqual([true, false]);
 });
 
 test('a secret in UTF-16 is found in either order and from either byte', () => {
@@ -319,7 +332,11 @@ test('a short secret is broken at its own blanks, or with each break read alike'
         ['日本 語日', 'a\n日本\n語日\nb'],
         ['theme', 'close the\n  menu'],
         ['to be', 'to%20\nbe'],
-        ['to be', btoa('to\nbe')],
+        ['to be', btoa('to\nb\ne')],
+        ['to be', '1+1 to\n  be'],
+        ['theme', '1+1 the\n  me'],
+        // A reading that held nothing as a plain text is read again as what bytes say.
+        ['to be', `to\nb\ne+ ${btoa('to\nb\ne ')}`],
         ['12345\n', 'a 12345 b'],
         ['to befo', 'to\nbefo'],
         ['日本 語日本語', '日本\n語日本語'],
@@ -330,6 +347,8 @@ test('a short secret is broken at its own blanks, or with each break read alike'
         ['to be', 'to\nb\ne'],
         ['to be', 'to \n  b\n e'],
         ['日本 語日', '日本\n語\n日'],
+        ['to be', '1+1 to\nb\ne'],
+        ['to be', '%2B&amp;\\/ to\n b\n e'],
     ] as const) {
         expect(found(secret, text), text).toBe(false);
     }

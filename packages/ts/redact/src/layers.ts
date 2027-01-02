@@ -37,22 +37,18 @@ export class Layers implements Finds {
         return (
             this.#secrets.length > 0 &&
             this.#passes.some(([pass, shortest]) => {
-                const plain = binary(text);
                 const read = new Read(text.length);
-                // A few signs stand across the lines of a text by chance, and no one who records the
-                // text can take them out. So within a word of a short secret each break is read alike.
-                return (
-                    this.#holds(pass.lines(plain).joined, (secret) => secret.short) ||
-                    this.#within(plain, shortest, MOST_LAYERS, pass, read, brokenAtBlanks)
-                );
+                const plain = this.#secrets.some((secret) => secret.short);
+                return this.#within(binary(text), shortest, MOST_LAYERS, pass, read, plain);
             })
         );
     }
 
     /**
-     * Whether `text`, or a reading of it `depth` deep, holds a secret that `may` stand in it, each read
-     * as `pass` does. Each reading is made when the ones before it found nothing, so no more than
-     * one a layer is held beside what was `read`.
+     * Whether `text`, or a reading of it `depth` deep, holds a secret, each read as `pass` does. It is
+     * `plain` where no more than escapes were read to come to it, and that makes a difference. Each
+     * reading is made when the ones before it found nothing, so no more than one a layer is held
+     * beside what was `read`.
      */
     #within(
         text: string,
@@ -60,26 +56,38 @@ export class Layers implements Finds {
         depth: number,
         pass: Pass,
         read: Read,
-        may?: May,
+        plain: boolean,
     ): boolean {
         // Before its escapes are joined: a break is free in what stands between two signs, and what is
         // decoded may look like an escape that is broken.
-        if (this.#holds(text, may)) {
+        if (plain ? this.#holdsPlain(text) : this.#holds(text)) {
             return true;
         }
         if (depth === 0) {
             return false;
         }
         const joined = mended(text, pass.joins);
-        for (const reading of readings(joined, shortest, pass)) {
-            if (!read.holds(reading, depth - 1)) {
-                if (this.#within(reading, shortest, depth - 1, pass, read)) {
+        for (const [reading, escaped] of readings(joined, shortest, pass)) {
+            const still = plain && escaped;
+            if (!read.holds(reading, depth - 1, still)) {
+                if (this.#within(reading, shortest, depth - 1, pass, read, still)) {
                     return true;
                 }
-                read.keep(reading, depth - 1);
+                read.keep(reading, depth - 1, still);
             }
         }
         return false;
+    }
+
+    /**
+     * As `#holds`, where a few signs stand across the lines of `text` by chance, and no one who records
+     * it can take them out: so within a word of a short secret each break is read alike.
+     */
+    #holdsPlain(text: string): boolean {
+        return (
+            PASSES.some(({ lines }) => this.#holds(lines(text).joined, (one) => one.short)) ||
+            this.#holds(text, brokenAtBlanks)
+        );
     }
 
     #holds(text: string, may?: May): boolean {
@@ -286,13 +294,15 @@ type Escapes = readonly (readonly [sign: string, reads: Reads])[];
  *
  * What is found in a text is settled by the text and by how deep it is read, and reading deeper finds
  * no less. So a reading that held nothing holds nothing again as deep or less deep, and one that is
- * to be read deeper is read again.
+ * to be read deeper is read again. Less is looked for in a plain text than in what bytes say, so what
+ * held nothing as the one holds nothing as the other, and not the other way round.
  */
 export class Read {
     /** How many times the text's own length is kept at the most. */
     static readonly MOST = 16;
 
-    readonly #foundNothing = new Map<string, number>();
+    /** How deep each was read as what bytes say, and as a plain text, or -1. */
+    readonly #foundNothing = new Map<string, readonly [bytes: number, plain: number]>();
     /**
      * How many bytes more are kept. A reading past it is not kept, and is read again where it comes
      * again, which costs time and loses nothing.
@@ -303,20 +313,26 @@ export class Read {
         this.#room = length * Read.MOST;
     }
 
-    /** Whether `reading` was read `depth` deep or deeper. */
-    holds(reading: string, depth: number): boolean {
-        return (this.#foundNothing.get(reading) ?? -1) >= depth;
+    /** Whether `reading` was read `depth` deep or deeper, and for as much as one that is `plain` or not. */
+    holds(reading: string, depth: number, plain = false): boolean {
+        const [bytes, escaped] = this.#foundNothing.get(reading) ?? NEVER;
+        return bytes >= depth || (plain && escaped >= depth);
     }
 
     /** Keeps `reading`, read `depth` deep, which it does not hold as deep. */
-    keep(reading: string, depth: number): void {
-        const room = this.#foundNothing.has(reading) ? this.#room : this.#room - reading.length;
+    keep(reading: string, depth: number, plain = false): void {
+        const held = this.#foundNothing.get(reading);
+        const room = held === undefined ? this.#room - reading.length : this.#room;
         if (room >= 0) {
+            const [bytes, escaped] = held ?? NEVER;
             this.#room = room;
-            this.#foundNothing.set(reading, depth);
+            this.#foundNothing.set(reading, plain ? [bytes, depth] : [depth, escaped]);
         }
     }
 }
+
+/** What was never read. */
+const NEVER = [-1, -1] as const;
 
 /**
  * Each escape but those of quoted-printable, by the sign it starts with. A text without the sign has
@@ -405,6 +421,9 @@ const MENDED: Pass = {
  */
 const PASSES: readonly Pass[] = [STRICT, MENDED];
 
+/** What a text says another way, and whether only an escape was read for it. */
+type Reading = readonly [said: string, escaped: boolean];
+
 /**
  * `text` read in each way a secret may be written in it, where that is another text, each made as it
  * is asked for. A secret is at least `shortest` long. Its tests read it alone, as no answer of a gate
@@ -417,33 +436,35 @@ export function* readings(
     text: string,
     shortest: number,
     pass: Pass = STRICT,
-): Generator<string, void> {
-    for (const reading of everyReading(text, shortest, pass)) {
+): Generator<Reading, void> {
+    for (const [reading, escaped] of everyReading(text, shortest, pass)) {
         if (reading !== '' && reading !== text) {
-            yield reading;
+            yield [reading, escaped];
         }
     }
 }
 
-function* everyReading(text: string, shortest: number, pass: Pass): Generator<string, void> {
+function* everyReading(text: string, shortest: number, pass: Pass): Generator<Reading, void> {
     for (const [sign, reads] of pass.escapes) {
         if (text.includes(sign)) {
-            yield decoded(text, sign, reads);
+            yield [decoded(text, sign, reads), true];
         }
     }
     const lines = pass.lines(text);
     const signs = lines.joined.replaceAll('-', '+').replaceAll('_', '/');
     const base64 = runs(signs, /[^A-Za-z0-9+/]/, shortest);
     for (const skip of [0, 1, 2, 3]) {
-        yield fromBase64(base64, skip);
+        yield [fromBase64(base64, skip), false];
     }
     for (const one of new Set(lines.hexadecimal)) {
         const digits = runs(one, /[^0-9A-Fa-f]/, shortest);
-        yield fromHex(digits, 0);
-        yield fromHex(digits, 1);
+        yield [fromHex(digits, 0), false];
+        yield [fromHex(digits, 1), false];
     }
     for (const one of new Set(lines.utf16)) {
-        yield* fromUtf16(one);
+        for (const reading of fromUtf16(one)) {
+            yield [reading, false];
+        }
     }
 }
 
