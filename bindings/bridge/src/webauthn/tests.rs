@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::*;
 
 /// A relying party with every default.
@@ -6,7 +8,7 @@ const CONFIGURATION: &str =
 
 fn registering(user: &str) -> String {
     format!(
-        r#"{{"configuration":{},"now":1800000000000,"user":{user}}}"#,
+        r#"{{"configuration":{},"now":{{"milliseconds":1800000000000}},"user":{user}}}"#,
         serde_json::to_string(CONFIGURATION).unwrap()
     )
 }
@@ -38,26 +40,38 @@ fn what_cannot_be_begun_is_refused_by_its_kind() {
         begin_registration(&nobody, &[7; 32]).unwrap_err().kind,
         "user"
     );
-    let unread = begin_authentication(r#"{"configuration":"{}","now":0,"more":1}"#, &[]);
-    assert_eq!(unread.unwrap_err().kind, Failure::REQUEST);
-    let never = r#"{"configuration":"{}","now":9223372036854775807}"#;
-    assert_eq!(
-        begin_authentication(never, &[]).unwrap_err().kind,
-        "configuration"
+    let unread = begin_authentication(
+        r#"{"configuration":"{}","now":{"milliseconds":0},"more":1}"#,
+        &[],
     );
+    assert_eq!(unread.unwrap_err().kind, Failure::REQUEST);
     assert_eq!(configuration("{}").unwrap_err().kind, "configuration");
     assert_eq!(configuration(CONFIGURATION), Ok(()));
     assert_eq!(record("{}").unwrap_err().kind, "record");
 }
 
 #[test]
-fn a_moment_no_timestamp_holds_is_a_request_of_its_own() {
-    let request = format!(
-        r#"{{"configuration":{},"now":9223372036854775807}}"#,
-        serde_json::to_string(CONFIGURATION).unwrap()
-    );
-    assert_eq!(
-        begin_authentication(&request, &[0; 32]).unwrap_err().kind,
-        Failure::REQUEST
-    );
+fn a_ceremony_is_begun_and_finished_at_an_instant_and_at_no_bare_count() {
+    crate::testing::instants_alone(|now| {
+        let asked = json!({ "configuration": CONFIGURATION, "now": now });
+        begin_authentication(&asked.to_string(), &[0; 32])
+    });
+    crate::testing::instants_alone(|now| {
+        let user = json!({ "id": [1], "name": "ada", "display_name": "Ada" });
+        let asked = json!({ "configuration": CONFIGURATION, "now": now, "user": user });
+        begin_registration(&asked.to_string(), &[0; 32])
+    });
+    crate::testing::instants_alone(|now| {
+        let asked = json!({
+            "configuration": CONFIGURATION, "ceremony": "", "response": "", "now": now,
+        });
+        finish_registration(&asked.to_string())
+    });
+    crate::testing::instants_alone(|now| {
+        let asked = json!({
+            "configuration": CONFIGURATION, "ceremony": "", "response": "", "record": "",
+            "now": now,
+        });
+        finish_authentication(&asked.to_string())
+    });
 }

@@ -8,25 +8,27 @@
 //! them with its own code: their directories are marked
 //! `PASSED-OVER-BY-BRIDGE.md`. Every case
 //! is answered as the crate's own runner answers it, the bridge's `now`
-//! in milliseconds and its bytes as lists.
+//! an instant and its bytes as lists.
 
 #![cfg(feature = "webauthn")]
 
-use crate::surface::Failure;
 use crate::surface::webauthn::{
     begin_authentication, begin_registration, ceremony, configuration, finish_authentication,
     finish_registration, record,
 };
+use crate::surface::{Failure, Instant};
+use crate::time;
 use lunarlight_testkit::vectors::{answer_every, carried, hex, unhex};
 use serde_json::{Value, json};
 
 /// The directory of the vectors, read whole when the test runs.
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webauthn");
 
-/// `input` with `now`, in seconds, as the bridge reads it, in milliseconds.
-fn at_milliseconds(input: &Value) -> Value {
+/// `input` with `now`, in seconds, as the bridge reads it, an instant.
+fn at_an_instant(input: &Value) -> Value {
     let mut asked = input.clone();
-    asked["now"] = json!(input["now"].as_i64().unwrap() * 1000);
+    let now = Instant::of(input["now"].as_i64().unwrap() * 1000).unwrap();
+    asked["now"] = time::json(now);
     asked
 }
 
@@ -64,25 +66,25 @@ fn answer(case: &str, input: &Value) -> Result<Value, Failure> {
     match case.split('/').next().unwrap() {
         "configuration" => configuration(&text("configuration")).map(|()| json!(true)),
         "registration-options" => {
-            let mut asked = at_milliseconds(input);
+            let mut asked = at_an_instant(input);
             asked["user"]["id"] = bytes(&input["user"]["id"]);
             asked.as_object_mut().unwrap().remove("drawn");
             let random = unhex(&text("drawn")).unwrap();
             begin_registration(&asked.to_string(), &random).map(|answer| begun(&answer))
         }
         "authentication-options" => {
-            let mut asked = at_milliseconds(input);
+            let mut asked = at_an_instant(input);
             asked.as_object_mut().unwrap().remove("drawn");
             let random = unhex(&text("drawn")).unwrap();
             begin_authentication(&asked.to_string(), &random).map(|answer| begun(&answer))
         }
-        "registration" => finish_registration(&at_milliseconds(input).to_string()).map(|answer| {
+        "registration" => finish_registration(&at_an_instant(input).to_string()).map(|answer| {
             let mut answer: Value = serde_json::from_str(&answer).unwrap();
             extensions(&mut answer);
             answer
         }),
         "authentication" => {
-            finish_authentication(&at_milliseconds(input).to_string()).map(|answer| {
+            finish_authentication(&at_an_instant(input).to_string()).map(|answer| {
                 let mut answer: Value = serde_json::from_str(&answer).unwrap();
                 extensions(&mut answer);
                 answer

@@ -6,8 +6,7 @@
 //! A relying party's configuration, a ceremony, a credential record and a
 //! browser's response each cross as the JSON text the crate reads and
 //! writes, held as a string, so what is kept is written byte for byte as
-//! the crate writes it. `now` is a moment in milliseconds since 1970, as a
-//! host's date gives it. A user's handle and an authenticator's extensions
+//! the crate writes it. `now` is an [`Instant`]. A user's handle and an authenticator's extensions
 //! cross as lists of bytes.
 //!
 //! ```text
@@ -33,7 +32,6 @@
 //! it. Apple's App Attest, Android's key attestation and the metadata models
 //! are read from are not carried: a package checks them with its own code.
 
-use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_webauthn::{
     AuthenticationResponse, Ceremony, CredentialRecord, Error, RegistrationResponse, RelyingParty,
@@ -43,6 +41,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::failure::{Failure, Kinded, at_once, read, written};
 use crate::handed::Handed;
+use crate::instant::Instant;
 
 /// A user a passkey is registered for, as JSON writes one.
 #[derive(Deserialize)]
@@ -58,7 +57,7 @@ struct Person {
 #[serde(deny_unknown_fields)]
 struct Registering {
     configuration: String,
-    now: i64,
+    now: Instant,
     user: Person,
     #[serde(default)]
     excluded: Vec<String>,
@@ -69,7 +68,7 @@ struct Registering {
 #[serde(deny_unknown_fields)]
 struct Authenticating {
     configuration: String,
-    now: i64,
+    now: Instant,
     #[serde(default)]
     allowed: Vec<String>,
 }
@@ -81,7 +80,7 @@ struct Registration {
     configuration: String,
     ceremony: String,
     response: String,
-    now: i64,
+    now: Instant,
 }
 
 /// An authentication's response to check against the ceremony it answers,
@@ -93,7 +92,7 @@ struct Authentication {
     ceremony: String,
     response: String,
     record: String,
-    now: i64,
+    now: Instant,
 }
 
 /// A ceremony begun: the options the browser is handed, and the ceremony
@@ -125,12 +124,6 @@ impl Kinded for Error {
     fn kind(&self) -> &'static str {
         Error::kind(self)
     }
-}
-
-/// The moment `now` names, in milliseconds since 1970.
-fn moment(now: i64) -> Result<Timestamp, Failure> {
-    Timestamp::from_millisecond(now)
-        .map_err(|_| Failure::new(Failure::REQUEST, "now is no moment a timestamp holds"))
 }
 
 /// The relying party the configuration's JSON text describes.
@@ -181,7 +174,12 @@ pub fn begin_registration(request: &str, random: &[u8]) -> Result<String, Failur
     let excluded = records(&asked.excluded)?;
     let user = User::new(&asked.user.id, &asked.user.name, &asked.user.display_name);
     let begun = party
-        .begin_registration(&Handed::new(random), moment(asked.now)?, &user, &excluded)
+        .begin_registration(
+            &Handed::new(random),
+            asked.now.timestamp(),
+            &user,
+            &excluded,
+        )
         .map_err(|error| Failure::of(&error))?;
     Ok(handed_out(begun))
 }
@@ -197,7 +195,7 @@ pub fn begin_authentication(request: &str, random: &[u8]) -> Result<String, Fail
     let party = party(&asked.configuration)?;
     let allowed = records(&asked.allowed)?;
     let begun = party
-        .begin_authentication(&Handed::new(random), moment(asked.now)?, &allowed)
+        .begin_authentication(&Handed::new(random), asked.now.timestamp(), &allowed)
         .map_err(|error| Failure::of(&error))?;
     Ok(handed_out(begun))
 }
@@ -218,7 +216,7 @@ pub fn finish_registration(request: &str) -> Result<String, Failure> {
         .map_err(|error| Failure::of(&error))?;
     let verifier = RustCrypto::verifying();
     let registered = at_once(
-        party.register(&verifier, &ceremony, &response, moment(asked.now)?),
+        party.register(&verifier, &ceremony, &response, asked.now.timestamp()),
         |error| Failure::of(&error),
     )?;
     Ok(written(&Registered {
@@ -248,7 +246,13 @@ pub fn finish_authentication(request: &str) -> Result<String, Failure> {
         .map_err(|error| Failure::of(&error))?;
     let verifier = RustCrypto::verifying();
     let signed_in = at_once(
-        party.authenticate(&verifier, &ceremony, &response, &record, moment(asked.now)?),
+        party.authenticate(
+            &verifier,
+            &ceremony,
+            &response,
+            &record,
+            asked.now.timestamp(),
+        ),
         |error| Failure::of(&error),
     )?;
     Ok(written(&Authenticated {
