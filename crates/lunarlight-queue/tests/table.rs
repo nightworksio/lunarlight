@@ -12,9 +12,9 @@ mod table {
     use lunarlight_backoff::Backoff;
     use lunarlight_json::{New, Node, Step};
     use lunarlight_queue::{
-        AsideKind, Consumer, DeadLetter, Delivery, Envelope, WorkError, Message, MessageId, Polled,
-        Queue, QueueName, Queues, Received, Receivers, STANDARD_TRIES, Sender, SqlQueue, Tries,
-        Unfit, Verdict,
+        AsideKind, Consumer, DeadLetter, Delivery, Envelope, Message, MessageId, Polled, Queue,
+        QueueName, Queues, Received, Receivers, STANDARD_TRIES, Sender, SqlQueue, Tries, Unfit,
+        Verdict, WorkError,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_store::{Sql as _, Statement, Value};
@@ -112,7 +112,10 @@ mod table {
 
     /// The queue in `sqlite`, by `clock`, each message claimed for ten
     /// seconds.
-    fn table<'a>(sqlite: &'a SqliteSql, clock: &StoppedClock) -> SqlQueue<&'a SqliteSql, StoppedClock> {
+    fn table<'a>(
+        sqlite: &'a SqliteSql,
+        clock: &StoppedClock,
+    ) -> SqlQueue<&'a SqliteSql, StoppedClock> {
         SqlQueue::new(sqlite, clock.clone(), Duration::from_secs(10)).unwrap()
     }
 
