@@ -24,7 +24,7 @@ thread_local! {
 /// As deep as a request is written. The bridge reads none as deep as this,
 /// and refuses it: written all the same, a deeper one would exhaust the
 /// component's stack, and the trap would end the instance.
-pub(crate) const DEEPEST: usize = 128;
+pub(crate) const MOST_DEPTH: usize = 128;
 
 /// A secret is written as its place among those the call lends.
 impl Serialize for SecretBorrow<'_> {
