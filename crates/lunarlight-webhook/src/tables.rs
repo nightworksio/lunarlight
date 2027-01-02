@@ -109,7 +109,7 @@ fn the_tables_are_the_constants() {
             "FEWEST_RSA_BITS": openid::FEWEST_RSA_BITS,
             "MOST_SIGNATURES": MOST_SIGNATURES,
             "MOST_TOLERANCE": MOST_TOLERANCE.as_secs(),
-            "MOST_TOKEN_BYTES": openid::MOST,
+            "MOST_TOKEN_BYTES": openid::MOST_TOKEN_BYTES,
             "TOKEN_SKEW": openid::SKEW,
         }))
         .unwrap();
