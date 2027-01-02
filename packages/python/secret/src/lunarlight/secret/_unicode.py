@@ -27,6 +27,7 @@ __all__ = [
     "is_lowercase",
     "is_numeric",
     "is_white",
+    "lines",
     "trimmed",
     "words",
 ]
@@ -75,6 +76,16 @@ def is_numeric(character: str) -> bool:
 def is_alphanumeric(character: str) -> bool:
     """Whether ``character`` is alphabetic or a number of any kind."""
     return is_alphabetic(character) or is_numeric(character)
+
+
+def lines(text: str) -> list[str]:
+    """The lines of ``text`` as Rust reads them: cut at each line feed,
+    without a carriage return before it, and with no line after a last line
+    feed. A carriage return that ends the text is kept."""
+    every = text.split("\n")
+    last = every.pop()
+    ended = [line.removesuffix("\r") for line in every]
+    return [*ended, last] if last else ended
 
 
 def words(text: str) -> list[str]:

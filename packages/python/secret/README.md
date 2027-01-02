@@ -158,8 +158,8 @@ is_secret("STRIPE_API_KEY")  # True
 
 A settings line loses its value where its name holds a credential word
 (`is_secret`), and a sentence keeps its words but for an address's login, a
-query, a key in a path, a header whose value is a credential, a field
-written out mid-sentence and a JWT.
+query, a key in an address's path or in the query of a path alone, a header
+whose value is a credential, a field written out mid-sentence and a JWT.
 
 `Withholder.of(marker)` shows another marker, and
 `withheld_by(line, vouched_for)` lets the names a caller vouches for keep

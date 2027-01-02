@@ -28,7 +28,7 @@ from lunarlight_native import whole
 from . import _names as names
 from ._jwt import jwt_in
 from ._secret import REDACTED, Secret, _Redacted
-from ._unicode import WHITE, trimmed, words_around
+from ._unicode import WHITE, lines, trimmed, words_around
 
 _SHORT: Final = 3
 """The most characters of a piece that says nothing of what it stands in:
@@ -167,6 +167,8 @@ _VERSION: Final = re.compile(r"v?\d+(?:\.[0-9A-Za-z+-]+)*", re.ASCII)
 _ADDRESS: Final = re.compile(r"\d+(?:\.\d+){3}", re.ASCII)
 _SCHEMED: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
 _OPENER: Final = re.compile(r";|%3[BbFf]|(?P<fragment>%23)")
+_QUERY_ENDS: Final = re.compile(r"[#\"\\]")
+"""What ends a path's query in prose: a quote around the path does too."""
 _EQUALS: Final = re.compile(r"=|%3[Dd]")
 _ESCAPE: Final = re.compile(r"%[0-7][0-9A-Fa-f]")
 _STANDS_FOR_ONE: Final = re.compile(f"{_ESCAPE.pattern}|(?s:.)")
@@ -515,16 +517,6 @@ def _joined(letters: str) -> bool:
     return len(letters) >= _SHORT * len(names.segment_words(letters))
 
 
-def _lines(text: str) -> list[str]:
-    """The lines of ``text`` as Rust reads them: cut at each line feed,
-    without a carriage return before it, and with no line after a last line
-    feed. A carriage return that ends the text is kept."""
-    every = text.split("\n")
-    last = every.pop()
-    ended = [line.removesuffix("\r") for line in every]
-    return [*ended, last] if last else ended
-
-
 class _Announced(NamedTuple):
     """What a piece of a path says of the next one."""
 
@@ -618,7 +610,7 @@ class Withholder:
     def withheld_text(self, text: str) -> str:
         """Every line of ``text``, each withheld where it carries a
         credential."""
-        return "\n".join(self.withheld(line) for line in _lines(text))
+        return "\n".join(self.withheld(line) for line in lines(text))
 
     def excerpt(self, said: str, most: int) -> str:
         """At most ``most`` characters of ``said``, withheld before it is
@@ -683,7 +675,10 @@ class Withholder:
         line = self._without_tokens(given)
         found = _SEPARATES.search(line)
         if found is None:
-            return line
+            # Only a path's query can hold a key here, and a line that loses
+            # none is kept with its white space.
+            asked = (self._without_asked(word) != word for word in words_around(line, trimmed(self._marker)))
+            return self._withheld_within(line) if any(asked) else line
         name, separator, value = line[: found.start()], found.group(), line[found.end() :]
         # A name with nothing after it opens a block, and a value an earlier
         # pass withheld has nothing left to take.
@@ -927,13 +922,24 @@ class Withholder:
         return self.without_query(token) if found and "=" in query else None
 
     def _without_asked(self, token: str) -> str:
-        """One token with the query of an address in it as a fragment is shown,
-        where no parameter says that it is one."""
-        address, _, rest = token.partition("?")
-        if "://" not in address:
+        """One token with its query shown as far as no parameter says that it
+        is one: of an address as a fragment of it is, and of a path, as a log
+        writes a request, whole but for a key."""
+        front, asked, rest = token.partition("?")
+        if "://" in front:
+            query, opens, fragment = rest.partition("#")
+            return f"{front}{asked}{self._shown_behind(query)}{opens}{fragment}"
+        query = _QUERY_ENDS.split(rest)[0]
+        # A `\` past the last `/` makes source of it, and no path.
+        if front.rfind("/") <= front.rfind("\\") or not self._asks_a_key(_read(query)):
             return token
-        query, opens, fragment = rest.partition("#")
-        return f"{token.removesuffix(rest)}{self._shown_behind(query)}{opens}{fragment}"
+        return f"{front}{asked}{self._marker}{rest.removeprefix(query)}"
+
+    def _asks_a_key(self, query: str) -> bool:
+        """Whether ``query``, of a path in prose and read by what it stands
+        for, holds a parameter whose name is secret, or is a key. A route in
+        it is none, as prose keeps a path."""
+        return self._paired(query) != query or (not query.startswith(("/", "!/")) and _reads_as_key(query))
 
     def _without_tokens(self, text: str) -> str:
         """``text`` with each JWT in it as the marker."""
