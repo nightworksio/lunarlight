@@ -74,6 +74,12 @@ fn a_dialer_that_reaches_nothing_fails_every_case_that_needs_a_connection() {
             "no secret is written before the stream is secured",
         ]
     );
+    // Each case dialed, and none was scripted a connection.
+    let strayed = peer.0.finish().unwrap_err().to_string();
+    assert!(
+        strayed.contains("asked, and not scripted: open service.invalid:25 plain"),
+        "{strayed}"
+    );
 }
 
 #[test]
@@ -88,6 +94,12 @@ fn sockets_that_open_nothing_fail_every_case() {
             .to_string()
             .contains("a redirect was refused without its status"),
         "{failures}"
+    );
+    // Each case asked for a socket, and none was scripted one.
+    let strayed = peer.0.finish().unwrap_err().to_string();
+    assert!(
+        strayed.contains("asked, and not scripted: open wss://service.invalid/"),
+        "{strayed}"
     );
 }
 
@@ -408,7 +420,8 @@ fn sockets_that_open_where_a_redirect_answered_fail_and_say_so() {
     let sockets = (0..7).fold(ScriptedWebSockets::default(), |sockets, _| {
         sockets.opening("wss://service.invalid/", ScriptedWebSocket::default())
     });
-    let failures = answered(websocket_conformance().run(&Opens(sockets)))
+    let peer = Opens(sockets);
+    let failures = answered(websocket_conformance().run(&peer))
         .unwrap()
         .unwrap_err();
     assert!(
@@ -416,6 +429,12 @@ fn sockets_that_open_where_a_redirect_answered_fail_and_say_so() {
             .to_string()
             .contains("a redirect answering a handshake was followed"),
         "{failures}"
+    );
+    // The sockets open, and hold no script for what a case does over one.
+    let strayed = peer.0.finish().unwrap_err().to_string();
+    assert!(
+        strayed.contains("a receive, where the script has nothing more"),
+        "{strayed}"
     );
 }
 
@@ -425,7 +444,8 @@ fn sockets_that_receive_what_was_not_sent_fail_each_case_that_reads_it() {
     let sockets = (0..7).fold(ScriptedWebSockets::default(), |sockets, _| {
         sockets.opening("wss://service.invalid/", heard())
     });
-    let failures = answered(websocket_conformance().run(&Opens(sockets)))
+    let peer = Opens(sockets);
+    let failures = answered(websocket_conformance().run(&peer))
         .unwrap()
         .unwrap_err();
     let failed: Vec<&str> = failures.cases().collect();
@@ -440,6 +460,12 @@ fn sockets_that_receive_what_was_not_sent_fail_each_case_that_reads_it() {
             .to_string()
             .contains("Text(5 bytes) was sent, and Heard received"),
         "{failures}"
+    );
+    // A case that reads on is answered nothing more.
+    let strayed = peer.0.finish().unwrap_err().to_string();
+    assert!(
+        strayed.contains("a receive, where the script has nothing more"),
+        "{strayed}"
     );
 }
 
