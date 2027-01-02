@@ -4,7 +4,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test, vi } from 'vitest';
 
 import { Checked, Gate, Leak, MOST_LAYERS, Redactor } from '../src/index.ts';
-import { Folded, Layers, Read, readings } from '../src/layers.ts';
+import { Folded, Layers, Read, readings, sought } from '../src/layers.ts';
 
 const SECRET = 'hunter2hunter2';
 const gate = new Gate([new Secret(SECRET, 'PASSWORD'), new Secret(' \t')]);
@@ -263,11 +263,13 @@ test('a text of every encoding is read no more than so many times its length', (
 });
 
 test('a gap with a break in it may be a fold, and any other is the secret’s own', () => {
-    const holds = (text: string, secret: string) => new Folded(text).holds(new Folded(secret));
+    const holds = (text: string, secret: string) => new Folded(text).holds(sought(secret));
     for (const [text, secret] of [
         ['x pass  \n\t word', 'pass word'],
         ['pa\rss\n word y', 'pass word'],
         ['pass\nword', 'pass\tword'],
+        ['a password b', 'pass\nword\n'],
+        ['pass  word', '\npass \nword'],
         ['a\n pass \n', '  pass  '],
         ['a\t pass  b', ' pass '],
         // The first place its signs stand at is not the secret, and the next is.
@@ -285,5 +287,48 @@ test('a gap with a break in it may be a fold, and any other is the secret’s ow
         ['passb\na', 'pass '],
     ] as const) {
         expect(holds(text, secret), text).toBe(false);
+    }
+});
+
+test('a secret that repeats itself is looked for once at each sign', () => {
+    // The signs of such a secret are at nearly every place of a text that repeats them, and a stranger
+    // may write both. The gaps that are read are counted, and not seconds: as many more as the text is
+    // longer, and no more for a longer secret.
+    const read = vi.spyOn(RegExp.prototype, 'test');
+    const work = (one: string, times: number, lengths: number) => {
+        const text = `${one.repeat(times)} `.repeat(lengths);
+        const secret = sought(one.repeat(times + 1).trim());
+        read.mockClear();
+        expect(new Folded(text).holds(secret)).toBe(false);
+        return read.mock.calls.length;
+    };
+    for (const one of ['a', 'a ']) {
+        const once = work(one, 200, 20);
+        expect(work(one, 200, 40), one).toBeLessThan((once * 5) / 2);
+        expect(work(one, 400, 10), one).toBeLessThan((once * 5) / 4);
+    }
+    read.mockRestore();
+});
+
+test('a short secret is looked for over the breaks of a text only where each is read alike', () => {
+    const found = (secret: string, text: string) =>
+        new Layers([secret]).finds(new TextEncoder().encode(text));
+    for (const [secret, text] of [
+        ['to be', 'to \n\nbe'],
+        ['theme', 'close the\n  menu'],
+        ['to be', 'to%20\nbe'],
+        ['to be', btoa('to\nbe')],
+        ['12345\n', 'a 12345 b'],
+        ['to befo', 'to\nbefo'],
+        ['日本 語日本語', '日本\n語日本語'],
+    ] as const) {
+        expect(found(secret, text), text).toBe(true);
+    }
+    for (const [secret, text] of [
+        ['to be', 'to\nbe'],
+        ['to be', 'to\n  be'],
+        ['日本 語日', '日本\n語日'],
+    ] as const) {
+        expect(found(secret, text), text).toBe(false);
     }
 });

@@ -37,6 +37,9 @@ const PASSED: unique symbol = Symbol('checked');
  * once for a whole reading, for a choice at each would cost twice as much for each: where one text
  * needs both, a secret in it may be missed.
  *
+ * A secret of fewer than six signs stands across the lines of a text by chance, so in one that is not
+ * decoded each break is taken alike for it: as nothing, or as nothing with the blanks beside it.
+ *
  * Nothing about it shows a secret: what it holds is in fields of its own, which no inspection and
  * no JSON reaches.
  *
@@ -58,7 +61,14 @@ export class Gate {
         this.#reads = gateOf(values) ?? new Layers(values);
     }
 
-    /** Whether `text` holds a secret, however it is written in it. */
+    /**
+     * Whether `text` holds a secret, however it is written in it.
+     *
+     * Its caller bounds the text: the time it takes grows with the length, and a text made for it has
+     * up to some nine hundred times its bytes read, where an ordinary one has a few times. That is some
+     * seconds for 32 KiB of it where no wasm module reads. Up to sixteen times its length is held
+     * meanwhile.
+     */
     finds(text: string | Uint8Array): boolean {
         return this.#reads.finds(typeof text === 'string' ? utf8(text) : text);
     }
