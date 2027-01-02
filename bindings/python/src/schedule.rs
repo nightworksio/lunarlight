@@ -3,6 +3,7 @@
 //! bridge's module writes them. A zone is made once and kept, from the
 //! bytes of its file or, with the feature `zones`, by its name.
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::schedule as bridge;
 use pyo3::prelude::*;
 
@@ -53,9 +54,13 @@ impl Zone {
     }
 
     /// The instant the time on the wall clock the JSON `placed` writes
-    /// stands for, or `None` past the last instant there is.
-    fn instant(&self, placed: &str) -> Result<Option<String>> {
-        guarded(|| self.0.instant(placed))
+    /// stands for, in milliseconds since the Unix epoch, or `None` past the
+    /// last instant there is.
+    fn instant(&self, placed: &str) -> Result<Option<i64>> {
+        guarded(|| {
+            let at = self.0.instant(placed)?;
+            Ok(at.map(Instant::milliseconds))
+        })
     }
 }
 
