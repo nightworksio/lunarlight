@@ -30,12 +30,12 @@ source = "3bd851f4d65164c8"
 
 [kind.no_source]
 message = "het pad in het bestand om uit over te nemen noemt geen waarde"
-state = "draft"
+state = "reviewed"
 source = "54da58f6b72bdeb2"
 
 [kind.source_mismatch]
 message = "het pad in het bestand om uit over te nemen gaat door een waarde van een andere soort"
-state = "draft"
+state = "reviewed"
 source = "152ecf050904c189"
 
 [reason.toml]
@@ -170,12 +170,12 @@ source = "625baca3ff17c871"
 
 [explained.what.no_source]
 message = "Het pad noemt geen instelling die het bestand om uit over te nemen heeft."
-state = "draft"
+state = "reviewed"
 source = "dccdecbfb461880f"
 
 [explained.what.source_mismatch]
 message = "Het pad gaat door een instelling van het bestand om uit over te nemen van een andere soort dan het noemt, of noemt geen sectie ervan."
-state = "draft"
+state = "reviewed"
 source = "61b65ea577c8eecd"
 
 [explained.what.duplicate_key]
@@ -250,10 +250,10 @@ source = "9b91f24666f4fa35"
 
 [explained.todo.no_source]
 message = "Vergelijk het pad met het bestand om uit over te nemen."
-state = "draft"
+state = "reviewed"
 source = "a8bf367c31d9646c"
 
 [explained.todo.source_mismatch]
 message = "Noem een sectie van het bestand om uit over te nemen: een tabel die een kop opent, of een item van een array van tabellen."
-state = "draft"
+state = "reviewed"
 source = "1e37c9632d74175c"
