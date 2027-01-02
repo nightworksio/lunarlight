@@ -309,7 +309,7 @@ Schemas and the code written from them are in
   that `Edit::read()` makes and `get()`, `set()`, `put()`, `putAt()`,
   `push()`, `insertAt()` and `removeAt()` edit, a `Tree` that
   `Tree::sequence()`, `mapping()` and `tagged()` make for them to write, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
-  whose `at`, `textLine` and `limit` say where and which bound, and which
+  whose `at`, `textLine` and `most` say where and which bound, and which
   implements `Problem\Explain` where the build carries `problem`. A text
   that is not UTF-8 is refused as `syntax` at its first byte that is no
   part of a character.
@@ -430,7 +430,7 @@ Schemas and the code written from them are in
   completed and, where the chunk is refused, hands the ones before the
   refusal by `beforeRefusal()`; `Event`, whose data is behind `data()`;
   `Reconnect`, a wait in milliseconds; `Frame`; and `SseError`, whose
-  `Reason` is the crate's kind and whose `limit` is the one a stream
+  `Reason` is the crate's kind and whose `most` is the one a stream
   passed.
 - What each refusal says is a message of the crate's catalog, and `said()`
   its id with its arguments.
