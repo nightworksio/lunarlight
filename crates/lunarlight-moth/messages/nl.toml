@@ -134,8 +134,8 @@ state = "reviewed"
 source = "07687ee915b5b122"
 
 [segment.refused]
-message = "de waarde kan geen enkel deel van een pad zijn"
-state = "draft"
+message = "de waarde kan niet één deel van een pad zijn"
+state = "reviewed"
 source = "5b5d545248a27643"
 
 [explained.not_found.what]
@@ -370,17 +370,17 @@ source = "e18381aa17b247fd"
 
 [explained.segment.what]
 message = "Een waarde kan niet als één naam in een pad staan."
-state = "draft"
+state = "reviewed"
 source = "5692882eb54b9371"
 
 [explained.segment.means]
 message = "Er is niets mee opgezocht of geschreven."
-state = "draft"
+state = "reviewed"
 source = "e4e4d238d1977494"
 
 [explained.segment.todo]
 message = "Geef een naam die niet leeg is, geen slash, geen backslash en geen besturingsteken bevat, en uit meer dan punten bestaat."
-state = "draft"
+state = "reviewed"
 source = "3ecfb4e6219ba449"
 
 [feature.other.what]
@@ -730,37 +730,37 @@ source = "180b31c4e22145f1"
 
 [feature.idempotency.broken.detail]
 message = "het verzoek met deze idempotency key is afgebroken"
-state = "draft"
+state = "reviewed"
 source = "c012a47e8f2286ca"
 
 [feature.idempotency.broken.what]
 message = "Een verzoek met deze Idempotency-Key is afgebroken voordat het was beantwoord."
-state = "draft"
+state = "reviewed"
 source = "33964fb153631a1a"
 
 [feature.idempotency.broken.means]
 message = "Een deel van wat het vroeg, kan gedaan zijn."
-state = "draft"
+state = "reviewed"
 source = "dab024db79175572"
 
 [feature.idempotency.broken.todo]
 message = "Stuur hetzelfde verzoek nog eens om het te laten uitvoeren."
-state = "draft"
+state = "reviewed"
 source = "ce3b1d14c572226b"
 
 [feature.idempotency.full.detail]
 message = "wie het verzoek stuurde, heeft al zoveel idempotency keys als mag"
-state = "draft"
+state = "reviewed"
 source = "e8e7a0341bbf5a07"
 
 [feature.idempotency.full.what]
 message = "Wie het verzoek stuurde, heeft al zoveel Idempotency-Keys in gebruik als mag."
-state = "draft"
+state = "reviewed"
 source = "8da592ff00148b21"
 
 [feature.idempotency.full.todo]
 message = "Wacht tot een van de lopende verzoeken is beantwoord, en stuur het dan nog eens."
-state = "draft"
+state = "reviewed"
 source = "01994a8b09a40424"
 
 [feature.idempotency.unavailable.detail]
