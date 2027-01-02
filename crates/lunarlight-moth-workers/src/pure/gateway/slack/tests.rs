@@ -394,6 +394,8 @@ fn an_app_stops_the_session_by_its_answer_or_by_its_work_beside_it() {
     let closed = format!("CLOSE {CLOSE}");
     assert_eq!(sockets.transcript().last(), Some(&closed));
     assert!(held.live.lapsed(held.clock.now(), STALE), "none runs");
+    assert_eq!(sockets.finish(), Ok(()));
+    assert_eq!(http.finish(), Ok(()));
     // By the work on an event, at the next thing the session is told.
     let held = Held::new();
     let app = Slow::new(&held, SECOND, Flow::Stop);
@@ -419,6 +421,7 @@ fn a_serving_another_took_the_place_of_hands_over_what_it_has_and_stops() {
     let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
     assert_eq!(held.serves(&app, &sockets, &opening(), outdone), Ok(()));
     assert_eq!(app.seen(), []);
+    assert_eq!(sockets.finish(), Ok(()));
     // An envelope, answered or not: it is handed over, acknowledged, and the
     // session stops.
     for (delivered, sent) in [
@@ -438,10 +441,13 @@ fn a_serving_another_took_the_place_of_hands_over_what_it_has_and_stops() {
     let http = ScriptedHttp::default().unreached(lunarlight_http::Method::Post, OPEN);
     let sockets = ScriptedWebSockets::default();
     assert_eq!(held.serves(&app, &sockets, &http, outdone), Ok(()));
+    assert_eq!(sockets.finish(), Ok(()));
+    assert_eq!(http.finish(), Ok(()));
     let socket = ScriptedWebSocket::default().receives(Received::Binary(vec![1]));
     let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
     assert_eq!(held.serves(&app, &sockets, &opening(), outdone), Ok(()));
     assert_eq!(app.seen().len(), 2);
+    assert_eq!(sockets.finish(), Ok(()));
     assert!(
         !held.live.lapsed(held.clock.now(), STALE),
         "the serving that took its place runs on"
@@ -465,6 +471,7 @@ fn an_acknowledgement_not_sent_is_told_to_a_current_serving_s_app_alone() {
         let served = held.serves(&app, &sockets, &opening(), generation);
         assert_eq!(served, Ok(()));
         assert_eq!(app.unacknowledged().len(), usize::from(current));
+        assert_eq!(sockets.finish(), Ok(()));
     }
 }
 

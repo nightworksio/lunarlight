@@ -136,6 +136,7 @@ fn a_serving_runs_while_it_reads_beside_work_that_does_not_end_and_no_longer() {
     assert!(!lapsed());
     held.clock.advance(Duration::from_millis(1));
     assert!(lapsed());
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -203,6 +204,7 @@ fn an_app_that_hangs_so_is_given_up_as_another_serving_takes_the_place_of_its_ow
     assert_eq!(*held.kept.told.lock().unwrap(), [Unfinished::Told]);
     let closed = format!("CLOSE {CLOSE}");
     assert_eq!(sockets.transcript().last(), Some(&closed));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]

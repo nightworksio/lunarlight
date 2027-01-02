@@ -260,6 +260,7 @@ fn a_bot_that_stops_its_session_so_late_stops_the_serving_that_is_current() {
     assert_eq!(held.clock.now().as_second(), 400);
     assert_eq!(held.kept(), [KEPT, PAST, PAST]);
     assert!(held.live.lapsed(held.clock.now(), STALE), "none runs");
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -274,6 +275,7 @@ fn a_bot_has_as_long_for_a_dispatch_as_it_was_told() {
         assert_eq!(held.worked(), (1, done), "{takes:?}");
         assert_eq!(held.keep.told().len(), 1 - done);
         assert_eq!(held.kept(), [KEPT, PAST]);
+        assert_eq!(sockets.finish(), Ok(()));
     }
 }
 
