@@ -11,7 +11,7 @@ use lunarlight_moth::{BodySource, Pieces, PolledTimer, Taken, Unread, run};
 use crate::received::Waiting;
 
 /// The most of a body read at once, onto the stack, before it is kept.
-const PART: usize = 8192;
+const MOST_PART: usize = 8192;
 
 /// A request's body as Compute holds it, not read yet.
 pub(crate) struct Given(pub(crate) Waiting);
@@ -55,7 +55,7 @@ fn unread(fault: &io::Error) -> Unread {
 ///
 /// Where `body` broke off before its end, or before the byte past the limit.
 fn read(body: &mut dyn Read, mut taken: Taken) -> io::Result<Vec<u8>> {
-    let mut part = [0_u8; PART];
+    let mut part = [0_u8; MOST_PART];
     while let Some(wanted) = taken.wanted() {
         // A read is held to what is wanted, so no byte past it is asked of
         // the client.
@@ -86,7 +86,7 @@ pub(crate) struct Asked(pub(crate) Waiting);
 
 impl BodySource for Asked {
     fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
-        let mut part = vec![0_u8; PART];
+        let mut part = vec![0_u8; MOST_PART];
         Poll::Ready(match part_of(&mut self.0, &mut part) {
             Ok(0) => None,
             Ok(size) => {

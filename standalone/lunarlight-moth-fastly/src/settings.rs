@@ -7,7 +7,7 @@ use std::future::{Future, ready};
 use lunarlight_secret::{Secret, SecretError, Secrets};
 
 /// The most characters Fastly takes in a key of either store.
-const MOST: usize = 255;
+const MOST_KEY_CHARS: usize = 255;
 
 /// What a name has to be for a store of Fastly's to hold it.
 const EXPECTED: &str =
@@ -64,7 +64,7 @@ impl Stores {
     /// The setting `name`, of whichever store holds it.
     fn read(&self, name: &str) -> Result<Secret<String>, SecretError> {
         let written = |one: char| one.is_ascii_alphanumeric() || ['.', '_', '-'].contains(&one);
-        if name.is_empty() || name.len() > MOST || !name.chars().all(written) {
+        if name.is_empty() || name.len() > MOST_KEY_CHARS || !name.chars().all(written) {
             return Err(SecretError::unavailable(name, EXPECTED));
         }
         let of = |store: &Option<Box<dyn Held>>| {
