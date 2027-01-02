@@ -876,8 +876,13 @@ func (w *Withholder) withoutAsked(word string) string {
 // stands for, holds a parameter whose name is secret, or is a key. A route in
 // it is none, as prose keeps a path.
 func (w *Withholder) asksAKey(query string) bool {
+	for _, pair := range strings.FieldsFunc(query, func(r rune) bool { return r == '&' || r == ';' }) {
+		if _, found := w.joined(pair); found {
+			return true
+		}
+	}
 	isRoute := strings.HasPrefix(strings.TrimPrefix(query, "!"), "/")
-	return w.paired(query) != query || (!isRoute && readsAsKey(query, false))
+	return !isRoute && readsAsKey(query, false)
 }
 
 // joined is one word that is a whole setting, `api_key=abc123` or
