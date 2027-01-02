@@ -72,7 +72,7 @@ pub(crate) const SCHEME: &str = "openid";
 /// The one algorithm that is accepted. A list would let the token choose.
 const ALGORITHM: Algorithm = Algorithm::RsaPkcs1Sha256;
 /// The most bytes a token is read from.
-pub(crate) const MOST: usize = 16 * 1024;
+pub(crate) const MOST_TOKEN_BYTES: usize = 16 * 1024;
 /// How many seconds the issuer's clock and this one may differ.
 pub(crate) const SKEW: i64 = 60;
 
@@ -156,8 +156,8 @@ async fn pushed(
         what: HEADER.to_owned(),
     };
     let written = bearer(headers)?;
-    let token =
-        Compact::read_within(written.expose(), MOST).map_err(|error| refused(error, HEADER))?;
+    let token = Compact::read_within(written.expose(), MOST_TOKEN_BYTES)
+        .map_err(|error| refused(error, HEADER))?;
     let claims: Value = unique_bounded(token.payload(), Mark::Refused).map_err(|_| malformed())?;
     // Before the key is looked for, so no token can choose how it is checked.
     let algorithm = token
