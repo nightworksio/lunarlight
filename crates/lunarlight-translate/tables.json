@@ -131,15 +131,17 @@
     "UY",
     "VE"
   ],
+  "LIMITS": {
+    "answer_bytes": 2097152,
+    "depth": 16,
+    "excerpt": 300
+  },
   "LOST": [
     "dropped",
     "repeated",
     "markup"
   ],
-  "MOST_ANSWER_BYTES": 2097152,
-  "MOST_DEPTH": 16,
   "MOST_DEPTH_SET": 127,
-  "MOST_EXCERPT": 300,
   "MOST_GLOSSARY": 10485760,
   "MOST_NAME": 128,
   "MOST_TAG": 256,

@@ -46,41 +46,41 @@ pub const MOST_NAME: usize = 128;
 /// The most bytes of DeepL's request: 128 KiB, its body whole.
 ///
 /// <https://developers.deepl.com/docs/resources/usage-limits>
-pub const DEEPL_MOST_BYTES: usize = 128 * 1024;
+pub const MOST_DEEPL_BYTES: usize = 128 * 1024;
 
 /// The most texts Google's Advanced API takes in one request.
-pub const GOOGLE_MOST_TEXTS: usize = 1024;
+pub const MOST_GOOGLE_TEXTS: usize = 1024;
 
 /// The most code points Google's Advanced API takes in one request, its
 /// texts' together.
 ///
 /// <https://docs.cloud.google.com/translate/quotas>
-pub const GOOGLE_MOST_CHARACTERS: usize = 30_000;
+pub const MOST_GOOGLE_CHARACTERS: usize = 30_000;
 
 /// The most texts Google's Basic API takes in one request.
-pub const GOOGLE_BASIC_MOST_TEXTS: usize = 128;
+pub const MOST_GOOGLE_BASIC_TEXTS: usize = 128;
 
 /// The most bytes of Google's Basic request, its body whole.
-pub const GOOGLE_BASIC_MOST_BYTES: usize = 100_000;
+pub const MOST_GOOGLE_BASIC_BYTES: usize = 100_000;
 
 /// The most texts Azure's Translator takes in one request.
 ///
 /// <https://learn.microsoft.com/en-us/azure/ai-services/translator/service-limits>
-pub const AZURE_MOST_TEXTS: usize = 1000;
+pub const MOST_AZURE_TEXTS: usize = 1000;
 
 /// The most characters Azure's Translator takes in one request, its texts'
 /// together.
-pub const AZURE_MOST_CHARACTERS: usize = 50_000;
+pub const MOST_AZURE_CHARACTERS: usize = 50_000;
 
 /// The most bytes of an answer read, where the caller sets no other: the
 /// longest request a service takes, translated into a language that writes
 /// it at four times the bytes, and its escapes, is less.
-pub const MOST_ANSWER_BYTES: usize = 2 << 20;
+pub const ANSWER_BYTES: usize = 2 << 20;
 
 /// How deep the JSON of an answer may nest, where the caller sets no
 /// other: every service's answer is five deep at most, and its refusal
 /// less.
-pub const MOST_DEPTH: usize = 16;
+pub const DEPTH: usize = 16;
 
 /// The deepest a caller may set: one less than the 128 most JSON libraries
 /// stop at, `serde_json` among them.
@@ -88,7 +88,7 @@ pub const MOST_DEPTH_SET: usize = 127;
 
 /// The most characters of what a service said that an error quotes, where
 /// the caller sets no other: a sentence or two, never a page.
-pub const MOST_EXCERPT: usize = 300;
+pub const EXCERPT: usize = 300;
 
 /// A machine translation service's API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -143,16 +143,16 @@ impl Service {
     #[must_use]
     pub const fn bounds(self) -> Bounds {
         match self {
-            Self::DeepL => Bounds::NONE.bytes(DEEPL_MOST_BYTES),
+            Self::DeepL => Bounds::NONE.bytes(MOST_DEEPL_BYTES),
             Self::Google => Bounds::NONE
-                .texts(GOOGLE_MOST_TEXTS)
-                .characters(GOOGLE_MOST_CHARACTERS),
+                .texts(MOST_GOOGLE_TEXTS)
+                .characters(MOST_GOOGLE_CHARACTERS),
             Self::GoogleBasic => Bounds::NONE
-                .texts(GOOGLE_BASIC_MOST_TEXTS)
-                .bytes(GOOGLE_BASIC_MOST_BYTES),
+                .texts(MOST_GOOGLE_BASIC_TEXTS)
+                .bytes(MOST_GOOGLE_BASIC_BYTES),
             Self::Azure => Bounds::NONE
-                .texts(AZURE_MOST_TEXTS)
-                .characters(AZURE_MOST_CHARACTERS),
+                .texts(MOST_AZURE_TEXTS)
+                .characters(MOST_AZURE_CHARACTERS),
             Self::LibreTranslate => Bounds::NONE,
         }
     }
@@ -297,7 +297,7 @@ pub struct Limits {
     excerpt: usize,
 }
 
-/// [`MOST_ANSWER_BYTES`], [`MOST_DEPTH`] and [`MOST_EXCERPT`].
+/// [`ANSWER_BYTES`], [`DEPTH`] and [`EXCERPT`].
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -305,14 +305,14 @@ impl Default for Limits {
 }
 
 impl Limits {
-    /// The reader's own limits: [`MOST_ANSWER_BYTES`] of an answer, JSON
-    /// nested [`MOST_DEPTH`] deep and [`MOST_EXCERPT`] characters quoted.
+    /// The reader's own limits: [`ANSWER_BYTES`] of an answer, JSON
+    /// nested [`DEPTH`] deep and [`EXCERPT`] characters quoted.
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            answer: MOST_ANSWER_BYTES,
-            depth: MOST_DEPTH,
-            excerpt: MOST_EXCERPT,
+            answer: ANSWER_BYTES,
+            depth: DEPTH,
+            excerpt: EXCERPT,
         }
     }
 

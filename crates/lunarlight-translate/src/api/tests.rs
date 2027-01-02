@@ -24,22 +24,22 @@ fn each_service_bounds_a_request_as_its_documentation_says() {
             deepl.most_characters(),
             deepl.most_bytes()
         ),
-        (None, None, Some(DEEPL_MOST_BYTES))
+        (None, None, Some(MOST_DEEPL_BYTES))
     );
     let google = Service::Google.bounds();
     assert_eq!(
         (google.most_texts(), google.most_characters()),
-        (Some(GOOGLE_MOST_TEXTS), Some(GOOGLE_MOST_CHARACTERS))
+        (Some(MOST_GOOGLE_TEXTS), Some(MOST_GOOGLE_CHARACTERS))
     );
     let basic = Service::GoogleBasic.bounds();
     assert_eq!(
         (basic.most_texts(), basic.most_bytes()),
-        (Some(GOOGLE_BASIC_MOST_TEXTS), Some(GOOGLE_BASIC_MOST_BYTES))
+        (Some(MOST_GOOGLE_BASIC_TEXTS), Some(MOST_GOOGLE_BASIC_BYTES))
     );
     let azure = Service::Azure.bounds();
     assert_eq!(
         (azure.most_texts(), azure.most_characters()),
-        (Some(AZURE_MOST_TEXTS), Some(AZURE_MOST_CHARACTERS))
+        (Some(MOST_AZURE_TEXTS), Some(MOST_AZURE_CHARACTERS))
     );
     assert_eq!(Service::LibreTranslate.bounds(), Bounds::NONE);
     assert_eq!(Bounds::default(), Bounds::NONE);
@@ -93,7 +93,7 @@ fn limits_hold_within_their_own() {
             limits.most_depth(),
             limits.most_excerpt()
         ),
-        (MOST_ANSWER_BYTES, MOST_DEPTH, MOST_EXCERPT)
+        (ANSWER_BYTES, DEPTH, EXCERPT)
     );
     let set = limits.answer(0).depth(0).excerpt(12);
     assert_eq!(
