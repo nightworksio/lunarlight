@@ -13,6 +13,7 @@ const OWN: &str = include_str!("pins.json");
 /// One tool's pin.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Pin {
     /// Its version, a word of what it answers `--version` with.
     pub version: String,
@@ -24,6 +25,7 @@ pub struct Pin {
 /// A tool's archive for one system.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Build {
     /// Where it is downloaded from, over `https`.
     pub url: String,
@@ -36,6 +38,7 @@ pub struct Build {
 /// The pin of each tool a build runs.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Pins {
     /// `wasm-bindgen`, whose version is the one of the library in the crate's
     /// lock file: it writes glue for that library alone.
