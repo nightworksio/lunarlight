@@ -185,6 +185,36 @@ final class FatalErrorTest extends TestCase
         );
     }
 
+    /** @return array<string, array{string, string, int, int}> what runs, is said, PHP exits with and is dropped */
+    public static function destroyed(): array
+    {
+        return [
+            'nothing' => ['', 'went on', 0, 2],
+            'an exit' => ['exit(3);', '', 3, 1],
+            'an error' => [self::FATAL, self::SAID, Alone::FATAL, 1],
+        ];
+    }
+
+    /** What is called with an object may be the last to hold it, and PHP runs its destructor as it is let go of. */
+    #[DataProvider('destroyed')]
+    public function testTheDestructorOfAnArgumentRunsWithinTheCall(
+        string $code,
+        string $said,
+        int $exit,
+        int $dropped,
+    ): void {
+        $made = "static fn(): object => new class { public function __destruct() { {$code} } }";
+        [$answered] = Alone::ran(
+            self::AT_END . " Lunarlight\\Native\\Tests\\handedOver(static function (object \$made): void {}, {$made});"
+            . ' echo "went on";',
+            $exit,
+        );
+
+        self::assertSame($said === 'went on', str_contains($answered, 'went on'));
+        self::assertStringContainsString($said, $answered);
+        self::assertStringEndsWith("|dropped {$dropped}|" . self::FAULT, $answered);
+    }
+
     public function testAnExitInAnAutoloaderEndsTheRequest(): void
     {
         $code = self::autoloading('exit(3);')
