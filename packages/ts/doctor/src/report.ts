@@ -222,6 +222,8 @@ export class Report {
      *   The report is then as it was.
      */
     setExtensionChecked(gate: SecretGate, object: string): void {
+        // Within the limits first, as the gate bounds no text itself.
+        parseObject(utf8(object));
         gate.check(object);
         this.setExtension(object);
     }
