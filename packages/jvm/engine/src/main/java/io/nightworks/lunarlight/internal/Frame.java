@@ -38,6 +38,8 @@ public final class Frame {
     private static final int COUNT = FLAG + POINTER_BYTES;
     private static final int WORD = COUNT + POINTER_BYTES;
     private static final int LIMIT = WORD + STR_BYTES;
+    // It is of eight bytes, and is at a place eight goes into, as the engine writes one.
+    private static final int INSTANT = LIMIT + 2 * POINTER_BYTES;
 
     private static final int FAILED = 1;
     private static final int ASKS = 2;
@@ -188,15 +190,20 @@ public final class Frame {
             return this;
         }
 
-        /** Hands a number with a fraction over, such as the milliseconds of a moment. */
+        /** Hands a number with a fraction over, such as what a histogram is told. */
         public Call fraction(double number) {
             arguments.add(Double.doubleToRawLongBits(number));
             return this;
         }
 
-        /** Hands an instant over, as the milliseconds since the Unix epoch. */
+        /** Hands over the instant something is asked at, which {@link Moments#asked} cuts. */
         public Call moment(Instant at) {
-            return fraction(at.getEpochSecond() * 1000.0 + at.getNano() / 1000 / 1000.0);
+            return whole(Moments.asked(at));
+        }
+
+        /** Hands over the instant something is kept until, which {@link Moments#kept} cuts. */
+        public Call until(Instant until) {
+            return whole(Moments.kept(until));
         }
 
         /** Lends a size by its place, where the engine takes none as well. */
@@ -257,6 +264,12 @@ public final class Frame {
         public @Nullable Integer countedWhere() {
             pointer(scratch + FLAG).pointer(scratch + COUNT).run();
             return memory.read(scratch + FLAG) == 0 ? null : memory.readInt(scratch + COUNT);
+        }
+
+        /** Runs it, for the instant it answers. */
+        public Instant instant() {
+            pointer(scratch + INSTANT).run();
+            return Instant.ofEpochMilli(memory.readLong(scratch + INSTANT));
         }
 
         /** Runs it, for the word it answers, which the engine keeps. */

@@ -2,8 +2,6 @@ package io.nightworks.lunarlight.internal;
 
 import io.nightworks.lunarlight.LunarlightException;
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -176,15 +174,6 @@ public final class Json {
         try {
             return Base64.getDecoder().decode(text(value));
         } catch (IllegalArgumentException refused) {
-            throw unread();
-        }
-    }
-
-    /** The instant {@code value} writes. */
-    public static Instant instant(@Nullable Object value) {
-        try {
-            return Instant.parse(text(value));
-        } catch (DateTimeParseException refused) {
             throw unread();
         }
     }

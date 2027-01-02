@@ -3,6 +3,7 @@ package io.nightworks.lunarlight.schedule;
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Moments;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,12 +60,12 @@ public final class Interval {
         Given.here(after, AFTER);
         Map<String, Object> asked = new LinkedHashMap<>();
         asked.put("minutes", minutes);
-        asked.put(AFTER, Zone.written(after));
+        asked.put(AFTER, Moments.written(after));
         asked.put("count", count);
         return Json.each(
                 PackageEngine.ENGINE.run(
                         frame -> frame.call("lunarlight_schedule_interval").json(asked).read()),
-                Json::instant);
+                Moments::read);
     }
 
     @Override

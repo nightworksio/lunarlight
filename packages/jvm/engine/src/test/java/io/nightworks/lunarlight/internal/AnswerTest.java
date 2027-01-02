@@ -84,7 +84,7 @@ class AnswerTest {
         fault(() -> ANSWER.each("text", Json::text));
         fault(() -> ANSWER.object("text"));
         fault(() -> ANSWER.read("bad", Json::decoded));
-        fault(() -> ANSWER.read("text", Json::instant));
+        fault(() -> ANSWER.read("text", Moments::read));
         fault(() -> Json.pair(Json.read("[\"a\"]")));
         fault(() -> Answer.of(null));
     }

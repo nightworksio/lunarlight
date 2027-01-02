@@ -6,6 +6,7 @@ import io.nightworks.lunarlight.internal.Frame;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Moments;
 import io.nightworks.lunarlight.openid.IdToken;
 import java.time.Instant;
 import java.util.Collections;
@@ -29,7 +30,7 @@ public final class Verified implements AutoCloseable {
         scheme = read.text("scheme");
         proof = read.word("proof", Proof.values());
         id = read.textOrNone("id");
-        until = read.orNone(UNTIL_NAME, Json::instant);
+        until = read.orNone(UNTIL_NAME, Moments::read);
         key = read.textOrNone("key");
         digest = read.textOrNone("digest");
     }
@@ -116,12 +117,12 @@ public final class Verified implements AutoCloseable {
                         frame ->
                                 frame.call("lunarlight_verified_once")
                                         .handle(handle)
-                                        .text(until.toString()),
+                                        .until(until),
                         "insert",
                         question ->
                                 seen.insert(
                                         question.text("id"),
-                                        question.read(UNTIL_NAME, Json::instant)));
+                                        question.read(UNTIL_NAME, Moments::read)));
         return new Verified(handle, Answer.of(Json.read(accepted)));
     }
 

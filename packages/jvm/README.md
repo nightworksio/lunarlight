@@ -122,6 +122,11 @@ what is held through the application's client.
 
 ## What holds everywhere
 
+- **Instants.** An instant is a `java.time.Instant`, of which the engine holds
+  whole milliseconds from the year -9999 to the year 9999. What is finer is
+  cut: an instant something is asked at toward the past, and one something is
+  kept until to the next millisecond. Asking at one past either end is refused
+  as `request`; what is kept until one is kept until that end.
 - **Errors.** What a component refuses is a `LunarlightException`, unchecked,
   whose `kind()` is the word every language has for it, and whose `said()`
   is what the engine's error said in no language: its message's `id` and

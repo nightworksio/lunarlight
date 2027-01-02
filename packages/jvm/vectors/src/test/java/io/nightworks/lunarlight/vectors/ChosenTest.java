@@ -87,7 +87,7 @@ class ChosenTest {
     }
 
     @Test
-    void aValueIsHeldToAPartOfASecondPastItsExpiry() {
+    void aValueIsHeldToTheNextWholeSecondPastItsMargin() {
         Standing clock = new Standing();
         try (Learned learned =
                 Learned.of(6, Rules.STANDARD)
@@ -97,9 +97,9 @@ class ChosenTest {
                         .crowdedPast(8)
                         .build()) {
             learned.keepUntil(Secret.of(VALUE), START);
-            clock.now = START.plusMillis(1250);
-            assertEquals(Secret.REDACTED, redacted(learned));
             clock.now = START.plusMillis(1750);
+            assertEquals(Secret.REDACTED, redacted(learned));
+            clock.now = START.plusMillis(2250);
             assertEquals(VALUE, redacted(learned));
         }
     }

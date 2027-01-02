@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.internal;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -31,11 +30,14 @@ public final class Told {
         return made;
     }
 
-    /** {@code work}, as an operation that starts by telling the time it is now. */
+    /**
+     * {@code work}, as an operation that starts by telling the time it is now. It is refused, of
+     * kind {@code request}, where the clock tells an instant the engine does not hold.
+     */
     public <T extends @Nullable Object> Function<Frame, T> telling(Function<Frame, T> work) {
-        Instant now = clock.instant();
+        long now = Moments.asked(clock.instant());
         return frame -> {
-            frame.call("lunarlight_told_set").handle(in(frame)).moment(now).done();
+            frame.call("lunarlight_told_set_ms").handle(in(frame)).whole(now).done();
             return work.apply(frame);
         };
     }

@@ -144,9 +144,9 @@ public final class Lent {
         return expires == null
                 ? handle
                 : frame.owned(
-                        frame.call("lunarlight_secret_with_expires")
+                        frame.call("lunarlight_secret_with_expires_ms")
                                 .owned(handle)
-                                .moment(expires),
+                                .until(expires),
                         FREE);
     }
 }

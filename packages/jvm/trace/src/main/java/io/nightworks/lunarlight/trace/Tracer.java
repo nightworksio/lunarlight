@@ -75,7 +75,7 @@ public final class Tracer implements AutoCloseable {
                                     .made("lunarlight_trace_span_free");
                     Object context =
                             frame.call("lunarlight_trace_span_context").handle(span).read();
-                    return new Span(span, SpanContext.read(context), options.clock());
+                    return new Span(span, SpanContext.read(context), now, options.clock());
                 });
     }
 

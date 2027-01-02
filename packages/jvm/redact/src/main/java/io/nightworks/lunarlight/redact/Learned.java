@@ -5,6 +5,7 @@ import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
+import io.nightworks.lunarlight.internal.Moments;
 import io.nightworks.lunarlight.internal.Told;
 import io.nightworks.lunarlight.secret.Lent;
 import io.nightworks.lunarlight.secret.Secret;
@@ -67,7 +68,10 @@ public final class Learned implements AutoCloseable {
         run(
                 frame -> {
                     int lent = Lent.handle(frame, secret);
-                    call(frame, "lunarlight_learned_keep_until").owned(lent).moment(expires).done();
+                    call(frame, "lunarlight_learned_keep_until_ms")
+                            .owned(lent)
+                            .until(expires)
+                            .done();
                     return null;
                 });
     }
@@ -150,27 +154,32 @@ public final class Learned implements AutoCloseable {
         }
 
         /**
-         * How long a value is held past its expiry: 10 minutes unless it is set. One below none is
-         * refused when the values are built.
+         * How long a value is held past its expiry, a part of a second cut up to the next: 10
+         * minutes unless it is set.
+         *
+         * @throws io.nightworks.lunarlight.LunarlightException of kind {@code request} for one
+         *     below none
          */
         public Builder margin(Duration margin) {
             Given.here(margin, "margin");
-            return with((frame, held) -> lasting(frame, held, "margin", margin));
+            return lasting("lunarlight_learned_margin_seconds", margin);
         }
 
         /**
-         * How long a value that was only sent is held: 24 hours unless it is set. One below none is
-         * refused when the values are built.
+         * How long a value that was only sent is held, a part of a second cut up to the next: 24
+         * hours unless it is set.
+         *
+         * @throws io.nightworks.lunarlight.LunarlightException of kind {@code request} for one
+         *     below none
          */
         public Builder retained(Duration retained) {
             Given.here(retained, "retained");
-            return with((frame, held) -> lasting(frame, held, "retained", retained));
+            return lasting("lunarlight_learned_retained_seconds", retained);
         }
 
-        private static Frame.Call lasting(
-                Frame frame, Handle held, String what, Duration duration) {
-            double seconds = duration.getSeconds() + duration.getNano() / 1e9;
-            return frame.call("lunarlight_learned_" + what).handle(held).fraction(seconds);
+        private Builder lasting(String function, Duration length) {
+            long seconds = Moments.held(length);
+            return with((frame, held) -> frame.call(function).handle(held).whole(seconds));
         }
 
         /** How many values are many: 4096 unless it is set. */

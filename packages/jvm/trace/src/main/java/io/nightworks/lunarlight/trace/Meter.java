@@ -2,6 +2,7 @@ package io.nightworks.lunarlight.trace;
 
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Moments;
 import io.nightworks.lunarlight.internal.Word;
 import io.nightworks.lunarlight.redact.Redactor;
 import java.io.IOException;
@@ -53,7 +54,8 @@ public final class Meter implements AutoCloseable {
     }
 
     private Instant now() {
-        Instant now = options.clock().instant();
+        // One the engine does not hold is refused here, so that none is kept to start again at.
+        Instant now = Instant.ofEpochMilli(Moments.asked(options.clock().instant()));
         last = now;
         return now;
     }

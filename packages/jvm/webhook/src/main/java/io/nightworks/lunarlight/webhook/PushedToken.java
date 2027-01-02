@@ -2,6 +2,7 @@ package io.nightworks.lunarlight.webhook;
 
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Given;
+import io.nightworks.lunarlight.internal.Moments;
 import io.nightworks.lunarlight.openid.Jwks;
 import io.nightworks.lunarlight.secret.Lent;
 import java.time.Clock;
@@ -71,7 +72,7 @@ public final class PushedToken {
         request.put(JWKS, jwks.written());
         request.put(AUDIENCE, audience);
         request.put(EMAIL, email);
-        request.put("now", clock.instant().toString());
+        request.put("now", Moments.written(clock.instant()));
         return PackageEngine.ENGINE.run(
                 frame ->
                         Verified.made(

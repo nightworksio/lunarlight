@@ -5,6 +5,7 @@ import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Kept;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.UnaryOperator;
@@ -14,14 +15,18 @@ import java.util.function.UnaryOperator;
  * a {@code try} over the work is all it takes.
  */
 public final class Span implements AutoCloseable {
+    private static final long NANOS_OF_A_SECOND = 1_000_000_000;
+
     private final Kept kept;
     private final SpanContext context;
+    private final Instant began;
     private final Clock clock;
     private final AtomicBoolean closed = new AtomicBoolean();
 
-    Span(Handle handle, SpanContext context, Clock clock) {
+    Span(Handle handle, SpanContext context, Instant began, Clock clock) {
         this.kept = PackageEngine.ENGINE.held(handle);
         this.context = context;
+        this.began = began;
         this.clock = clock;
     }
 
@@ -65,10 +70,24 @@ public final class Span implements AutoCloseable {
         tell("status", call -> call.json(status.written()));
     }
 
-    /** Ends it now, and keeps it where its trace is sampled. What it is told after is not kept. */
+    /**
+     * Ends it now, and keeps it where its trace is sampled. What it is told after is not kept. It
+     * lasted for as long as the clock went on since it was begun, and for no time where the clock
+     * was set back.
+     */
     public void end() {
-        Instant now = clock.instant();
-        tell("end", call -> call.moment(now));
+        long lasted = nanoseconds(Duration.between(began, clock.instant()));
+        tell("end_ns", call -> call.whole(lasted));
+    }
+
+    /** The nanoseconds of {@code length}, none below none and the most a {@code long} holds. */
+    private static long nanoseconds(Duration length) {
+        if (length.isNegative()) {
+            return 0;
+        }
+        return length.getSeconds() < Long.MAX_VALUE / NANOS_OF_A_SECOND
+                ? length.toNanos()
+                : Long.MAX_VALUE;
     }
 
     /** Ends it, unless it has ended, and frees what the engine holds of it. */

@@ -6,6 +6,7 @@ import io.nightworks.lunarlight.internal.Frame;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
+import io.nightworks.lunarlight.internal.Moments;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -70,9 +71,9 @@ public final class Zone implements AutoCloseable {
         Given.here(after, "after");
         Map<String, Object> firing = new LinkedHashMap<>();
         firing.put("cron", cron);
-        firing.put("after", written(after));
+        firing.put("after", Moments.written(after));
         firing.put("count", count);
-        return Json.each(asked("lunarlight_schedule_fires", firing), Json::instant);
+        return Json.each(asked("lunarlight_schedule_fires", firing), Moments::read);
     }
 
     /**
@@ -118,7 +119,7 @@ public final class Zone implements AutoCloseable {
                                 call(frame, "lunarlight_schedule_instant")
                                         .json(placed)
                                         .answeredOrNone());
-        return at == null ? null : Json.instant(at);
+        return at == null ? null : Moments.read(Json.read(at));
     }
 
     private Frame.Call call(Frame frame, String function) {
@@ -132,7 +133,7 @@ public final class Zone implements AutoCloseable {
     private static Map<String, Object> windowed(String window, Collection<Instant> at) {
         List<Object> instants = new ArrayList<>();
         for (Instant one : at) {
-            instants.add(written(one));
+            instants.add(Moments.written(one));
         }
         Map<String, Object> asked = new LinkedHashMap<>();
         asked.put(WINDOW, window);
@@ -141,11 +142,11 @@ public final class Zone implements AutoCloseable {
     }
 
     /**
-     * {@code moment} as the engine reads one. A year before the common era has six digits there,
+     * {@code wall} as the engine reads one. A year before the common era has six digits there,
      * and as many as it needs in Java.
      */
-    static String written(Object moment) {
-        String text = moment.toString();
+    private static String written(LocalDateTime wall) {
+        String text = wall.toString();
         return text.startsWith("-") && text.indexOf('-', 1) == 5 ? "-00" + text.substring(1) : text;
     }
 

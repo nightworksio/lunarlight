@@ -192,6 +192,48 @@ class StatedTest {
         }
     }
 
+    private static String ended(Instant began, Instant ended) {
+        Standing clock = new Standing();
+        clock.now = began;
+        try (Redactor redactor = new Redactor(Rules.STANDARD);
+                Endpoint endpoint =
+                        Endpoint.json(SecretText.of("https://collector.example/v1/traces"));
+                Tracer tracer =
+                        new Tracer("shop", endpoint, redactor, Options.STANDARD.clock(clock))) {
+            Span span = tracer.begin("work", SpanKind.INTERNAL);
+            clock.now = ended;
+            span.end();
+            String body = new String(tracer.take().body(), StandardCharsets.UTF_8);
+            return body.replaceAll("(?s).*\"endTimeUnixNano\":\"(\\d+)\".*", "$1");
+        }
+    }
+
+    @Test
+    void aSpanLastsAsLongAsItsClockWentOn() {
+        Instant began = Instant.ofEpochSecond(1_797_238_800);
+        assertEquals("1797238800000000001", ended(began, began.plusNanos(1)));
+        assertEquals("1797238800000000000", ended(began, began.minusSeconds(5)));
+        // More nanoseconds than there are instants to end at is no failure of what it timed.
+        assertTrue(ended(began, Instant.MAX).startsWith("1"));
+    }
+
+    @Test
+    void aClockTheEngineDoesNotHoldIsRefused() {
+        Standing clock = new Standing();
+        try (Redactor redactor = new Redactor(Rules.STANDARD);
+                Endpoint endpoint =
+                        Endpoint.json(SecretText.of("https://collector.example/v1/traces"));
+                Tracer tracer =
+                        new Tracer("shop", endpoint, redactor, Options.STANDARD.clock(clock))) {
+            clock.now = Instant.MAX;
+            LunarlightException refused =
+                    assertThrows(
+                            LunarlightException.class,
+                            () -> tracer.begin("work", SpanKind.INTERNAL));
+            assertEquals(LunarlightException.REQUEST, refused.kind());
+        }
+    }
+
     @Test
     void aTracerThatStrangersCallCarriesNoTraceOn() {
         String parent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";

@@ -2,6 +2,7 @@ package io.nightworks.lunarlight.schedule;
 
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Moments;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -14,8 +15,8 @@ public final class Stretch {
     Stretch(@Nullable Object item) {
         Answer read = Answer.of(item);
         holds = read.flag("holds");
-        start = read.orNone("start", Json::instant);
-        end = read.orNone("end", Json::instant);
+        start = read.orNone("start", Moments::read);
+        end = read.orNone("end", Moments::read);
         // There is one from both ends or there is none, and an instant is in none.
         if ((start == null) != (end == null) || holds && start == null) {
             throw Json.unread();

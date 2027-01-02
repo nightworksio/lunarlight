@@ -5,6 +5,7 @@ import io.nightworks.lunarlight.internal.Frame;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Moments;
 import io.nightworks.lunarlight.secret.Lent;
 import io.nightworks.lunarlight.secret.Secret;
 import java.time.Clock;
@@ -88,7 +89,7 @@ public final class IdToken implements AutoCloseable {
             Secret token, Rules rules, Clock clock, Lent lent) {
         Map<String, @Nullable Object> request = new LinkedHashMap<>(rules.written(lent));
         request.put(TOKEN, lent.place(token));
-        request.put("now", clock.instant().toString());
+        request.put("now", Moments.written(clock.instant()));
         return request;
     }
 
@@ -104,8 +105,8 @@ public final class IdToken implements AutoCloseable {
         Handle handle = call.made("lunarlight_id_token_free");
         Object said = frame.call("lunarlight_id_token_said").handle(handle).read();
         String id = frame.call("lunarlight_id_token_id").handle(handle).answered();
-        String until = frame.call("lunarlight_id_token_until").handle(handle).answered();
-        return new IdToken(handle, Answer.of(said), id, Json.instant(until));
+        Instant until = frame.call("lunarlight_id_token_until").handle(handle).instant();
+        return new IdToken(handle, Answer.of(said), id, until);
     }
 
     /** Whether a token is checked with the algorithm {@code name}, as JWS names it. */

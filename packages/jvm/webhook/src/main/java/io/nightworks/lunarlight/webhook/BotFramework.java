@@ -4,6 +4,7 @@ import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Moments;
 import io.nightworks.lunarlight.internal.Word;
 import io.nightworks.lunarlight.openid.IdToken;
 import io.nightworks.lunarlight.openid.Jwks;
@@ -50,7 +51,7 @@ public final class BotFramework {
         request.put("app_id", appId);
         request.put(CHANNEL, channel);
         request.put("cloud", Word.of(cloud));
-        request.put("now", clock.instant().toString());
+        request.put("now", Moments.written(clock.instant()));
         String written = Json.write(request);
         return PackageEngine.ENGINE.run(
                 frame ->

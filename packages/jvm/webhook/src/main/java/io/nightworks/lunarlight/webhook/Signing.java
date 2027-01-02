@@ -2,6 +2,7 @@ package io.nightworks.lunarlight.webhook;
 
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Moments;
 import io.nightworks.lunarlight.internal.Unshown;
 import io.nightworks.lunarlight.secret.Lent;
 import java.time.Instant;
@@ -21,7 +22,12 @@ public final class Signing {
         this.body = new Unshown<>(body);
     }
 
-    /** A delivery of {@code body} at {@code at}, signed as {@code scheme} signs one. */
+    /**
+     * A delivery of {@code body} at {@code at}, signed as {@code scheme} signs one.
+     *
+     * @throws io.nightworks.lunarlight.LunarlightException of kind {@code request} for an instant
+     *     before the year -9999 or past the year 9999
+     */
     public static Signing of(Scheme scheme, Key key, byte[] body, Instant at) {
         Given.here(scheme, "scheme");
         Given.here(key, "key");
@@ -29,7 +35,7 @@ public final class Signing {
         Given.here(at, "at");
         Signing signing = new Signing(key, body.clone());
         scheme.into(signing.request);
-        signing.request.put("at", at.toString());
+        signing.request.put("at", Moments.written(at));
         return signing;
     }
 
