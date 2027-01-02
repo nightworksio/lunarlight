@@ -17,6 +17,8 @@ It holds the one copy of what those packages share:
   the same mistake.
 - `opened(holding)` reads an answer that holds credentials, each from beside
   its JSON.
+- `instantOf(date)` and `dateOf(instant)` turn a `Date` into the instant the
+  module's JSON writes, `{ "milliseconds": n }`, and back.
 
 ## Taking a module
 

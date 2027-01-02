@@ -15,4 +15,5 @@ export {
     handoff,
 } from './handoff.ts';
 export { type Holding, opened } from './holding.ts';
+export { type Instant, dateOf, instantOf } from './instant.ts';
 export { type Detail, type Exports, Fault, type Own, settled, through } from './thrown.ts';

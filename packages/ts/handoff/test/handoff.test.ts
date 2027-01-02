@@ -5,7 +5,9 @@ import {
     type Exports,
     Fault,
     ModuleRequired,
+    dateOf,
     handoff,
+    instantOf,
     opened,
     settled,
     through,
@@ -36,6 +38,12 @@ function later<T>(): { readonly promise: Promise<T>; readonly settle: (value: T)
 
 test('the cases that run inside workerd are answered here', async () => {
     expect(await failures(cases(), answer)).toEqual([]);
+});
+
+test('an instant is the milliseconds of a date, named as such', () => {
+    const at = new Date('1969-12-31T23:59:59.500Z');
+    expect(JSON.stringify(instantOf(at))).toBe('{"milliseconds":-500}');
+    expect(dateOf({ milliseconds: -500 })).toEqual(at);
 });
 
 test('a module that matches is used, given as it is or as a promise', async () => {
