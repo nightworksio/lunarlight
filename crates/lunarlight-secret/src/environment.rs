@@ -53,7 +53,7 @@ const NO_FILES: &str = "this target has no files";
 /// with [`EnvSecrets::holding`].
 ///
 /// The secrets directory is named by a variable the caller chooses with
-/// [`EnvSecrets::with_directory_variable`], because the variable's name
+/// [`EnvSecrets::directory_variable`], because the variable's name
 /// belongs to the application: `MYAPP_SECRETS_DIR`, not a name of this
 /// library's. Without one, no directory is looked in.
 ///
@@ -129,7 +129,7 @@ impl EnvSecrets {
     /// The same secrets, with `variable` naming the directory that holds a
     /// file per secret, each named as its secret is.
     #[must_use]
-    pub fn with_directory_variable(mut self, variable: impl Into<String>) -> Self {
+    pub fn directory_variable(mut self, variable: impl Into<String>) -> Self {
         self.directory_variable = Some(variable.into());
         self
     }
