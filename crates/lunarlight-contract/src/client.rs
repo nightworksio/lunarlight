@@ -29,6 +29,7 @@ const NAMESPACE: &str = "Contract";
 /// A file of a client: where it goes, under the client's directory, with
 /// `/` between its parts, and what it says.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Source {
     /// Where it goes.
     pub path: String,

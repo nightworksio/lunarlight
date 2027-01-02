@@ -245,6 +245,7 @@ impl Change {
 
 /// One change, where it is, and whether it breaks a client.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Difference {
     /// Where it is: `credential`, the contract's; a webhook the
     /// application sends as `webhook` and its name, with ` body` after it
