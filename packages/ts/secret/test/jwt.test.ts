@@ -97,5 +97,8 @@ test('a token behind a name glued to it, or after JSON’s escape, is withheld',
 test('a header of ten million characters is read without running out of stack', () => {
     const header = `eyJ${'a'.repeat(quick(10_000_000, 100_000))}`;
     expect(withoutJwts(`at ${header}.eyJhIjoxfQ.c`, MARKER)).toBe(`at ${MARKER}`);
-    expect(withoutJwts(header, MARKER) === header).toBe(true);
+    // Held to its length and to what is beside the run, so that a failure prints neither text.
+    const kept = withoutJwts(header, MARKER);
+    expect(kept).toHaveLength(header.length);
+    expect(kept.replaceAll('a', '')).toBe('eyJ');
 });
