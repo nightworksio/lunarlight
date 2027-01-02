@@ -28,9 +28,9 @@ test('a byte is placed on the line the `\\n`s before it make, in its column from
 });
 
 test('a place holds the bound that was passed only where one was', () => {
-    expect(placed(utf8('abc'), 2, 2)).toEqual({ at: 2, line: 1, column: 3, limit: 2 });
-    expect(placed(utf8('abc'), 2, 0)).toEqual({ at: 2, line: 1, column: 3, limit: 0 });
-    expect('limit' in placed(utf8('abc'), 2)).toBe(false);
+    expect(placed(utf8('abc'), 2, 2)).toEqual({ at: 2, line: 1, column: 3, most: 2 });
+    expect(placed(utf8('abc'), 2, 0)).toEqual({ at: 2, line: 1, column: 3, most: 0 });
+    expect('most' in placed(utf8('abc'), 2)).toBe(false);
 });
 
 test('a column counts characters, and a byte inside one is that character’s', () => {
