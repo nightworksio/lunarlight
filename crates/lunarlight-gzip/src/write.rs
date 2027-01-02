@@ -31,7 +31,7 @@ const WINDOW: usize = 1 << 15;
 /// is forgotten once more than this is kept, and not after each block: to
 /// forget costs a step for each place that is kept, which a block of a few
 /// bytes, as each flush makes, is not to cost.
-const KEPT: usize = 2 * WINDOW;
+const MOST_KEPT: usize = 2 * WINDOW;
 
 /// A member's header (RFC 1952, section 2.3): gzip's two bytes, deflate,
 /// no flag, no time, nothing said of how hard it was packed, and a system
@@ -179,12 +179,12 @@ impl Packer {
     }
 
     /// Packs the bytes that wait as a block, the last one or not, and
-    /// forgets those no later match reaches where more than [`KEPT`] are
+    /// forgets those no later match reaches where more than [`MOST_KEPT`] are
     /// kept.
     fn pack(&mut self, last: bool) {
         let places = &mut self.places;
         block::write(&mut self.put, places, &self.window, self.packed, last);
-        if self.window.len() > KEPT {
+        if self.window.len() > MOST_KEPT {
             let forgotten = self.window.len().saturating_sub(WINDOW);
             self.window.drain(..forgotten);
             self.places.forget(forgotten);

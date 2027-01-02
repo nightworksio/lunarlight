@@ -20,7 +20,7 @@ const MOST_ORDER_BITS: usize = 7;
 
 /// The most bits a stored block is beside its bytes: its header, what fills
 /// the byte it ends in, and its length twice.
-const STORED_BITS: usize = 3 + 7 + 32;
+const MOST_STORED_BITS: usize = 3 + 7 + 32;
 
 /// A symbol, and the bits that follow it: their value and how many.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -251,7 +251,10 @@ pub(super) fn write(put: &mut Put, places: &mut Places, window: &[u8], from: usi
     let by_own = cost(&own.0, &own.1).saturating_add(own_header.bits);
 
     let bytes = window.get(from..).unwrap_or_default();
-    let as_is = bytes.len().saturating_mul(8).saturating_add(STORED_BITS);
+    let as_is = bytes
+        .len()
+        .saturating_mul(8)
+        .saturating_add(MOST_STORED_BITS);
     if as_is <= by_known.min(by_own) {
         stored(put, bytes, last);
         return;
