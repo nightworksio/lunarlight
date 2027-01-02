@@ -184,8 +184,10 @@
     ]
   },
   "FORM": {
-    "MOST_BYTES": 1048576,
-    "MOST_FIELDS": 1000
+    "LIMITS": {
+      "bytes": 1048576,
+      "fields": 1000
+    }
   },
   "FORM_KINDS": [
     "too_long",

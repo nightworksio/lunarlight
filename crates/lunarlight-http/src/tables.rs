@@ -96,8 +96,10 @@ fn the_tables_are_the_constants() {
                 "WORDS": crate::withheld::WORDS,
             },
             "FORM": {
-                "MOST_BYTES": form::Limits::new().most_bytes(),
-                "MOST_FIELDS": form::Limits::new().most_fields(),
+                "LIMITS": {
+                    "bytes": form::Limits::new().most_bytes(),
+                    "fields": form::Limits::new().most_fields(),
+                },
             },
             "FORM_KINDS": forms,
             "FORWARDING": forwarding,
