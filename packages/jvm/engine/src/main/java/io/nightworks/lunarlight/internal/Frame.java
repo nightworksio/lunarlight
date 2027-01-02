@@ -31,9 +31,8 @@ public final class Frame {
     static final int FAILURE_BYTES = FAILURE_SAID + BUFFER_BYTES;
 
     // Where in the page of its own a call writes each answer, each after the one before it, so
-    // that none grows into the next.
-    private static final int BUFFER = 0;
-    static final int FAILURE = BUFFER + BUFFER_BYTES;
+    // that none grows into the next. A buffer is the first of them.
+    static final int FAILURE = BUFFER_BYTES;
     static final int HANDLE = FAILURE + FAILURE_BYTES;
     private static final int TASK = HANDLE + POINTER_BYTES;
     private static final int FLAG = TASK + POINTER_BYTES;
@@ -48,6 +47,7 @@ public final class Frame {
     private final Instance instance;
     private final Memory memory;
     private final int scratch;
+    private final int buffer;
     private final List<Runnable> ends = new ArrayList<>();
     private @Nullable Error hosts;
 
@@ -56,6 +56,7 @@ public final class Frame {
         this.instance = instance;
         this.memory = instance.memory();
         this.scratch = scratch;
+        this.buffer = scratch;
     }
 
     /** Whether {@code thrown} is what a host threw that was asked a question. */
@@ -227,8 +228,8 @@ public final class Frame {
 
         /** Runs it, for the bytes it answers or none. */
         public byte @Nullable [] answeredBytes() {
-            pointer(scratch + BUFFER).run();
-            return taken(scratch + BUFFER);
+            pointer(buffer).run();
+            return taken(buffer);
         }
 
         /** Runs it, where it answers nothing. */
@@ -276,38 +277,43 @@ public final class Frame {
          * may the host. What the host throws gives the operation up.
          */
         public String asking(UnaryOperator<String> host) {
-            int status = pointer(scratch + BUFFER).pointer(scratch + TASK).run();
+            int status = pointer(buffer).pointer(scratch + TASK).run();
             while (status == ASKS) {
                 status = asked(memory.readInt(scratch + TASK), host);
             }
-            return new String(Json.there(taken(scratch + BUFFER)), StandardCharsets.UTF_8);
+            return new String(Json.there(taken(buffer)), StandardCharsets.UTF_8);
         }
 
         private int asked(int task, UnaryOperator<String> host) {
-            // A task is freed by its answer, and otherwise here.
-            boolean answered = false;
+            Call next;
             try {
-                String question = call("lunarlight_task_question").pointer(task).word();
-                String answer;
-                try {
-                    answer = engine.unlocked(() -> host.apply(question));
-                } catch (Error theirs) {
-                    hosts = theirs;
-                    throw theirs;
-                }
-                if (!engine.isCurrent(instance)) {
-                    throw new LunarlightException(
-                            LunarlightException.FAULT,
-                            "the engine broke off while its host answered");
-                }
-                Call next = call("lunarlight_task_answer").pointer(task).text(answer);
-                answered = true;
-                return next.pointer(scratch + BUFFER).pointer(scratch + TASK).run();
-            } finally {
-                if (!answered && engine.isCurrent(instance)) {
+                next = call("lunarlight_task_answer").pointer(task).text(answer(task, host));
+            } catch (Throwable unanswered) {
+                // A task is freed by its answer, and otherwise here, whatever the host threw.
+                if (engine.isCurrent(instance)) {
                     engine.release("lunarlight_task_free", unsigned(task));
                 }
+                throw unanswered;
             }
+            return next.pointer(buffer).pointer(scratch + TASK).run();
+        }
+
+        /** What {@code host} answers the question of {@code task}. */
+        private String answer(int task, UnaryOperator<String> host) {
+            String question = call("lunarlight_task_question").pointer(task).word();
+            String answer;
+            try {
+                answer = engine.unlocked(() -> host.apply(question));
+            } catch (Error theirs) {
+                hosts = theirs;
+                throw theirs;
+            }
+            if (!engine.isCurrent(instance)) {
+                throw new LunarlightException(
+                        LunarlightException.FAULT,
+                        "the engine broke off while its host answered");
+            }
+            return answer;
         }
 
         /** Runs it, for the JSON it answers. */
@@ -376,13 +382,8 @@ public final class Frame {
                                 + engine.ceilingMiB()
                                 + " MiB");
             }
-            held(
-                    engine.invoke(
-                            "lunarlight_buffer_new",
-                            length,
-                            unsigned(scratch + BUFFER),
-                            unsigned(scratch + FAILURE)));
-            int pointer = memory.readInt(scratch + BUFFER);
+            call("lunarlight_buffer_new").pointer(length).pointer(buffer).run();
+            int pointer = memory.readInt(buffer);
             ends.add(() -> engine.release("lunarlight_buffer_free", unsigned(pointer), length));
             memory.write(pointer, bytes, 0, length);
             return pointer;
