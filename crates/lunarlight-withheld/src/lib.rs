@@ -341,7 +341,7 @@ impl<'a> Withholder<'a> {
 
     /// A value with every place a URL can carry a credential in withheld: the
     /// query, a fragment of parameters, the login in front of each host, and a
-    /// path segment that is a key.
+    /// segment that is a key of a path or of a fragment written as one.
     ///
     /// The login goes whole rather than only the password after its colon. A
     /// service reached as `https://<token>@host` authenticates by the name
@@ -442,9 +442,9 @@ impl<'a> Withholder<'a> {
     /// A sign-in that hands its token back to a page writes it after the `#`
     /// rather than the `?` (`#state=…&access_token=…`), where the browser keeps
     /// it from the server and a log line keeps it from nobody. Only in an
-    /// address, and only where the fragment holds a parameter or a key: `#top`
-    /// and `#/settings` are a place on a page, and a `#` in prose is a number
-    /// or a language.
+    /// address, and whole only where the fragment holds a parameter or a key:
+    /// `#top` is a place on a page, and a `#` in prose is a number or a
+    /// language.
     fn without_fragment<'v>(&self, value: &'v str) -> Cow<'v, str> {
         match value.split_once('#') {
             Some((address, _)) if logins::address(address).is_some() => {
@@ -456,10 +456,22 @@ impl<'a> Withholder<'a> {
 
     /// The same value with what follows its `#` withheld where it holds a
     /// parameter or is a key.
+    ///
+    /// Where it opens as a path does, it is read as one: a page that is a whole
+    /// application writes its routes there, as `#/reset-token/<token>` or
+    /// `#!/reset-token/<token>`.
     fn without_parameters<'v>(&self, value: &'v str) -> Cow<'v, str> {
         match value.split_once('#') {
             Some((address, fragment)) if self.holds_a_credential(fragment) => {
                 Cow::Owned(format!("{address}#{}", self.marker))
+            }
+            Some((address, fragment)) if address::is_a_route(fragment) => {
+                // The `!` is no segment of the path.
+                let (bang, path) = match fragment.strip_prefix('!') {
+                    Some(path) => ("!", path),
+                    None => ("", fragment),
+                };
+                Cow::Owned(format!("{address}#{bang}{}", self.without_keys(path)))
             }
             _ => Cow::Borrowed(value),
         }
