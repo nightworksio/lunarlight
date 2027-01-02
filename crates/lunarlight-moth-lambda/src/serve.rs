@@ -4,7 +4,7 @@
 use std::fmt;
 use std::io;
 
-use lunarlight_aws_lambda::{Failure, Runtime, RuntimeError, Stopped, step, unstarted};
+use lunarlight_aws_lambda::{Failure, RunError, Runtime, RuntimeError, step, unstarted};
 use lunarlight_clock::{SystemClock, Timeout};
 use lunarlight_egress::{Egress, Outward, Policy};
 use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, SystemResolver, client};
@@ -151,7 +151,7 @@ where
 /// the next is asked for, does the work its application does once it has
 /// answered, as Lambda lets the function run until it asks again, and may
 /// freeze it then. The process's panics are written through its redactor.
-async fn invoked<A, C>(runtime: &Runtime, api: &A, lambda: Lambda<C>) -> Stopped
+async fn invoked<A, C>(runtime: &Runtime, api: &A, lambda: Lambda<C>) -> RunError
 where
     A: Http,
     C: Send + Sync + 'static,
@@ -186,7 +186,7 @@ pub enum Ended {
     /// failure.
     Unstarted(Failure),
     /// The runtime API is gone or broken, as the runtime says.
-    Stopped(Stopped),
+    Stopped(RunError),
 }
 
 impl Ended {

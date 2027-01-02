@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use http::{HeaderMap, Method, Uri};
 use jiff::tz::TimeZone;
-use lunarlight_aws_lambda::{RequestId, Stopped, step};
+use lunarlight_aws_lambda::{RequestId, RunError, step};
 use lunarlight_clock::SystemClock;
 use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
@@ -338,7 +338,7 @@ fn each_invocation_is_stepped_through_the_runtime_api_to_its_answer() {
         assert_eq!(answered(step(&runtime(), &api, &function)).unwrap(), Ok(()));
     }
     let stopped = answered(step(&runtime(), &api, &function)).unwrap();
-    assert_eq!(stopped, Err(Stopped::Refused(500)));
+    assert_eq!(stopped, Err(RunError::Refused(500)));
     let posted = posted(&api);
     let paths: Vec<&str> = posted.iter().map(|(path, _)| path.as_str()).collect();
     assert_eq!(

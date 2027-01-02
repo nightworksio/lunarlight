@@ -2,7 +2,7 @@
 
 use lunarlight_http::Http;
 
-use crate::error::Stopped;
+use crate::error::RunError;
 use crate::failure::Failure;
 use crate::function::Function;
 use crate::runtime::{Given, Next, Runtime};
@@ -12,7 +12,7 @@ use crate::runtime::{Given, Next, Runtime};
 ///
 /// It answers why it stopped; a program then ends, and Lambda starts
 /// another process for the next invocation. Every turn is a [`step`].
-pub async fn run<H: Http, F: Function>(runtime: &Runtime, http: &H, function: &F) -> Stopped {
+pub async fn run<H: Http, F: Function>(runtime: &Runtime, http: &H, function: &F) -> RunError {
     loop {
         if let Err(stopped) = step(runtime, http, function).await {
             return stopped;
@@ -33,13 +33,13 @@ pub async fn run<H: Http, F: Function>(runtime: &Runtime, http: &H, function: &F
 ///
 /// # Errors
 ///
-/// [`Stopped`], where the runtime API cannot be reached, answers with an
+/// [`RunError`], where the runtime API cannot be reached, answers with an
 /// error of its own, or hands over an invocation without an id.
 pub async fn step<H: Http, F: Function>(
     runtime: &Runtime,
     http: &H,
     function: &F,
-) -> Result<(), Stopped> {
+) -> Result<(), RunError> {
     let (id, answered) = match runtime.invoked(http.send(runtime.next()).await) {
         Next::Invoked(invocation) => {
             let id = invocation.context().id().clone();
@@ -65,12 +65,12 @@ pub async fn step<H: Http, F: Function>(
 ///
 /// # Errors
 ///
-/// [`Stopped`], where the runtime API answers with an error of its own.
+/// [`RunError`], where the runtime API answers with an error of its own.
 pub async fn unstarted<H: Http>(
     runtime: &Runtime,
     http: &H,
     failure: &Failure,
-) -> Result<Given, Stopped> {
+) -> Result<Given, RunError> {
     Given::of(http.send(runtime.init_failure(failure)).await)
 }
 

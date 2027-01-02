@@ -60,7 +60,7 @@ fn a_function_built_and_started_takes_invocations_until_the_runtime_api_is_gone(
     ))
     .unwrap();
     assert_eq!(ended.kind(), "stopped");
-    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
+    assert!(matches!(ended, Ended::Stopped(RunError::Refused(503))));
     api.finish().unwrap();
     http.finish().unwrap();
 }
@@ -95,7 +95,7 @@ fn the_work_after_each_answer_is_done_before_the_next_invocation_is_asked_for() 
         |_: Tested| async move { Lambda::new(App::new(()).after(after)) },
     ))
     .unwrap();
-    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
+    assert!(matches!(ended, Ended::Stopped(RunError::Refused(503))));
     assert_eq!(*asked.lock().unwrap(), [Then::Stops]);
     api.finish().unwrap();
     http.finish().unwrap();
@@ -140,7 +140,7 @@ async fn work_left_for_an_event_of_the_program_s_own_is_done_before_the_next_is_
         Lambda::new(App::new(()).leaving(&leave)).map(|lambda| lambda.otherwise(own))
     })
     .await;
-    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
+    assert!(matches!(ended, Ended::Stopped(RunError::Refused(503))));
     assert_eq!(*done.lock().unwrap(), ["answered", "worked"]);
     api.finish().unwrap();
     http.finish().unwrap();
@@ -164,7 +164,7 @@ fn a_function_with_no_work_after_its_answers_asks_for_the_next_invocation_at_onc
         |_: Tested| async move { Lambda::new(App::new(())) },
     ))
     .unwrap();
-    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
+    assert!(matches!(ended, Ended::Stopped(RunError::Refused(503))));
     // Each invocation was answered, and the next asked for, in turn.
     api.finish().unwrap();
     http.finish().unwrap();
@@ -246,7 +246,7 @@ fn a_runtime_api_that_breaks_as_it_is_told_stops_the_function() {
         |_: Tested| async { Lambda::new(App::new(())) },
     ))
     .unwrap();
-    assert!(matches!(ended, Ended::Stopped(Stopped::Refused(500))));
+    assert!(matches!(ended, Ended::Stopped(RunError::Refused(500))));
     api.finish().unwrap();
 }
 
@@ -311,7 +311,7 @@ fn each_end_is_named_and_says_why() {
         Ended::NoRuntime(io::Error::other("no threads")),
         Ended::NoClient(BuildError::Unchecked),
         Ended::Unstarted(Failure::new(UNSTARTED, "no table")),
-        Ended::Stopped(Stopped::Refused(500)),
+        Ended::Stopped(RunError::Refused(500)),
     ];
     let said: Vec<(&str, String)> = ended
         .iter()

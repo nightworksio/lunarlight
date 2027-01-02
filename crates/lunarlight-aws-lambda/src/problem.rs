@@ -3,7 +3,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{RuntimeError, Stopped, messages};
+use crate::{RunError, RuntimeError, messages};
 
 /// Where the runtime API is is Lambda's to say, so a variable that is not
 /// set means the program runs elsewhere; a deadline that is no moment is
@@ -44,7 +44,7 @@ impl Explain for RuntimeError {
 /// A runtime API that cannot be reached is explained as any request that
 /// was not answered is. One that refuses, or hands over an invocation it
 /// does not name, is Lambda's, and the process ends for a new one.
-impl Explain for Stopped {
+impl Explain for RunError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Unreachable(error) => return error.explain(code),
@@ -136,11 +136,11 @@ mod tests {
         let url = SecretText::plain("http://127.0.0.1:9001/2018-06-01/runtime/invocation/next");
         let error = HttpError::new(UnansweredKind::Unconnected, &url, "nothing listens");
         assert_eq!(
-            Stopped::Unreachable(error.clone()).explain(LAMBDA),
+            RunError::Unreachable(error.clone()).explain(LAMBDA),
             error.explain(LAMBDA),
             "an unreachable runtime API is a request nothing answered"
         );
-        let refused = Stopped::Refused(500).explain(LAMBDA);
+        let refused = RunError::Refused(500).explain(LAMBDA);
         assert_eq!(refused.code(), LAMBDA);
         assert_eq!(refused.what(), "Lambda's runtime API refused the runtime.");
         assert_eq!(refused.detail(), Some("the runtime API answered 500"));
@@ -152,7 +152,7 @@ mod tests {
             refused.todo(),
             "Let the process end, as Lambda asks; if it recurs, read the function's logs."
         );
-        let unidentified = Stopped::Unidentified.explain(LAMBDA);
+        let unidentified = RunError::Unidentified.explain(LAMBDA);
         assert_eq!(
             unidentified.what(),
             "Lambda's runtime API handed over an invocation without an id."
