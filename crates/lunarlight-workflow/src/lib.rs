@@ -205,8 +205,14 @@
 //! is let go of where the two do not fit: no run reads the input of one that
 //! failed.
 //!
-//! A step's value larger than the store holds fails its instance, with a
-//! reason that says so: the step's work is done, and is not done again.
+//! A step's value larger than the store holds, or that the store refuses, fails
+//! its instance, with a reason that says so: the step's work is done, and is
+//! not done again. So it is where the store names no largest value, as Spin's
+//! and Fastly's.
+//!
+//! Where the store refuses the short record of that failure too, the instance
+//! fails in the same run. The work is done again only where the body goes on
+//! from that failure and sleeps, or the store keeps no end of the instance.
 //!
 //! The engine keeps every key below `lunarlight-workflow`, and reads no
 //! other. Instances kept below another first part are brought there before
