@@ -291,7 +291,8 @@ function allowlist(allowed: Allowed): string {
 
 /** `text`, printable ASCII, as a string of a structured field writes it. */
 function quoted(text: string): string {
-    return `"${text.replaceAll(/["\\]/g, String.raw`\$&`)}"`;
+    const escaped = text.replaceAll(/["\\]/g, String.raw`\$&`);
+    return `"${escaped}"`;
 }
 
 /** The policy `csp` writes, `nonce` in it, with who may frame a page as `framing` says where it does. */
