@@ -6,10 +6,11 @@
 use std::{iter, thread};
 
 use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
+use ext_php_rs::flags::DataType;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::{ExecuteData, run_handler};
 
-use super::{caught, unwound};
+use super::{PANICKED, caught, unwound};
 
 /// What each panics with, spelled in two halves so that no scanner
 /// reads it as a real credential.
@@ -33,10 +34,13 @@ pub(crate) fn tests(module: ModuleBuilder) -> ModuleBuilder {
             "Lunarlight\\Native\\Tests\\panickedOnAnotherThread",
             panicked_on_another_thread,
         ))
-        .function(FunctionBuilder::new(
-            "Lunarlight\\Native\\Tests\\panickedAndWentOn",
-            panicked_and_went_on,
-        ))
+        .function(
+            FunctionBuilder::new(
+                "Lunarlight\\Native\\Tests\\panickedAndWentOn",
+                panicked_and_went_on,
+            )
+            .returns(DataType::Bool, false, false),
+        )
 }
 
 /// Panics in a handler of the extension's own.
@@ -64,19 +68,22 @@ extern "C" fn panicked_on_another_thread(_: &mut ExecuteData, _: &mut Zval) {
     });
 }
 
-/// Panics in the extension's own code, which goes on and answers: the
-/// thread stays marked as one that panicked, and throws nothing for it.
-extern "C" fn panicked_and_went_on(_: &mut ExecuteData, _: &mut Zval) {
+/// Panics in the extension's own code, which goes on and throws nothing for
+/// it. It answers whether the thread is marked as one that panicked, as it
+/// stays until it next throws.
+extern "C" fn panicked_and_went_on(_: &mut ExecuteData, answered: &mut Zval) {
     caught(|| {
         let _ = unwound(|| refused(SAID));
+        answered.set_bool(PANICKED.get());
     });
 }
 
 /// What the thread `panicked_on_another_thread` starts runs: a panic
-/// in the extension's own code, and then one out of it.
+/// in the extension's own code, and then one out of it, which is not there
+/// where the first was not.
 fn panicking() {
     let _ = unwound(|| refused(SAID));
-    refused(ELSEWHERE);
+    refused(PANICKED.get().then_some(ELSEWHERE).unwrap_or_default());
 }
 
 /// Panics with `said`, as a check would that quotes what it was handed:

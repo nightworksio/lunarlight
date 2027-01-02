@@ -77,12 +77,12 @@ final class FaultTest extends TestCase
     public function testWhatIsThrownAfterAPanicTheExtensionRecoveredFromKeepsItsMessage(): void
     {
         [$answered] = Alone::ran(
-            'Lunarlight\Native\Tests\panickedAndWentOn();'
+            'echo Lunarlight\Native\Tests\panickedAndWentOn() ? "panicked, " : "";'
             . ' try { throw new RuntimeException("said by the application"); }'
             . ' catch (Throwable $thrown) { echo $thrown::class, ": ", $thrown->getMessage(); }',
         );
 
-        self::assertSame('RuntimeException: said by the application', $answered);
+        self::assertSame('panicked, RuntimeException: said by the application', $answered);
     }
 
     #[DataProvider('functions')]
