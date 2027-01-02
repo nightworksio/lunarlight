@@ -16,7 +16,7 @@ use lunarlight_socket::SocketError;
 use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
-use crate::script::Strayed;
+use crate::script::ScriptError;
 
 /// When what the other side sends arrives: at once, once the clock has run
 /// so long since it began, or never.
@@ -219,14 +219,14 @@ impl<S: Shown, C, A: Clone> Opener<S, C, A> {
 
     /// Whether it was asked each opening that was scripted and no other, and
     /// each connection what was scripted and no more.
-    pub(crate) fn finish(&self) -> Result<(), Strayed> {
+    pub(crate) fn finish(&self) -> Result<(), ScriptError> {
         let opens = self.opens.lock();
         let mut unused: Vec<String> = opens.iter().map(|one| one.shown.clone()).collect();
         drop(opens);
         for steps in self.talks.lock().iter() {
             unused.extend(steps.lock().unused());
         }
-        Strayed::of(self.log.lock().strayed.clone(), unused)
+        ScriptError::of(self.log.lock().strayed.clone(), unused)
     }
 
     /// What `attempt` is answered with; `none` is why it is refused where the

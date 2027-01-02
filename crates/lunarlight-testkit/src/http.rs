@@ -10,7 +10,7 @@ use lunarlight_secret::SecretText;
 
 use crate::StoppedTimer;
 use crate::awaited::awaited;
-use crate::script::{Script, Strayed};
+use crate::script::{Script, ScriptError};
 use crate::when::When;
 
 /// The answer of `status` with `headers` and `body`, as a client hands one
@@ -197,7 +197,7 @@ impl ScriptedHttp {
     /// # Errors
     ///
     /// Each request that was one and not the other, without its secrets.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ScriptError> {
         self.0.finish()
     }
 

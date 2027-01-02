@@ -4,7 +4,7 @@
 use lunarlight_llm::{Answer, Error, Infer, Inference, Kind, Usage};
 
 use crate::awaited::awaited;
-use crate::script::{Script, Strayed};
+use crate::script::{Script, ScriptError};
 
 /// An [`Infer`] that answers the inferences a test scripted, each once, and
 /// keeps every inference it was asked.
@@ -103,7 +103,7 @@ impl ScriptedInfer {
     /// # Errors
     ///
     /// The model of each inference that was one and not the other.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ScriptError> {
         self.0.finish()
     }
 

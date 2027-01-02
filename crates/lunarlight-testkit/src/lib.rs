@@ -368,7 +368,7 @@ pub use round_trip::{RoundTrip, round_trip};
 pub use samples::FakeSamples;
 pub use scratch::Scratch;
 #[cfg(any(feature = "http", feature = "llm", feature = "store"))]
-pub use script::Strayed;
+pub use script::ScriptError;
 #[cfg(feature = "trace")]
 pub use scrub::FakeScrub;
 #[cfg(feature = "secret")]
