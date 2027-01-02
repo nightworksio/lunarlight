@@ -132,6 +132,7 @@ pub struct SpanRecord {
 /// What a span is told, before it passes through a redactor: what
 /// [`SpanRecord::of`] keeps.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct SpanParts {
     /// What it is named.
     pub name: String,

@@ -103,6 +103,7 @@ pub struct LogRecord {
 /// What a log record is told, before it passes through a redactor: what
 /// [`LogRecord::of`] keeps.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct LogParts {
     /// When it was written, in nanoseconds since the Unix epoch.
     pub time: u64,
