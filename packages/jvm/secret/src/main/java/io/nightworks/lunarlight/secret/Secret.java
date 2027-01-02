@@ -75,13 +75,11 @@ public final class Secret {
      * which is shown wherever its value would be.
      */
     public static Secret named(String name, String value) {
-        Given.here(name, "name");
         return of(value).withName(name);
     }
 
     /** The same, of {@code value}, which is copied and is the caller's to wipe. */
     public static Secret named(String name, byte[] value) {
-        Given.here(name, "name");
         return of(value).withName(name);
     }
 
@@ -90,7 +88,6 @@ public final class Secret {
      * preview: a header written from it is written as one from the secret itself would be.
      */
     public static Secret standIn(String name) {
-        Given.here(name, "name");
         return named(name, STAND_IN);
     }
 
@@ -131,7 +128,6 @@ public final class Secret {
      * @throws io.nightworks.lunarlight.LunarlightException as {@link Bound#to} refuses a host
      */
     public Secret onlyTo(String... hosts) {
-        Given.here(hosts, "hosts");
         return boundTo(Bound.to(hosts));
     }
 

@@ -8,6 +8,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -31,7 +33,7 @@ public final class Withholder {
     /** The fewest characters {@link #excerpt} reads before it cuts. */
     private static final int READ_AHEAD = 1024;
 
-    private static final String ENCODED_SLASH = "%2F";
+    private static final Pattern ENCODED_SLASH = Pattern.compile("%2[Ff]");
 
     private static final int NONE = Logins.NONE;
 
@@ -512,22 +514,13 @@ public final class Withholder {
     private String withoutPieces(String name, Announced announced) {
         StringBuilder shown = new StringBuilder();
         int start = 0;
-        for (int at = slash(name, 0); at >= 0; at = slash(name, start)) {
-            shown.append(withoutKey(name.substring(start, at), announced));
-            start = at + ENCODED_SLASH.length();
-            shown.append(name, at, start);
+        Matcher slash = ENCODED_SLASH.matcher(name);
+        while (slash.find()) {
+            shown.append(withoutKey(name.substring(start, slash.start()), announced));
+            shown.append(slash.group());
+            start = slash.end();
         }
         return shown.append(withoutKey(name.substring(start), announced)).toString();
-    }
-
-    /** Where the next percent-encoded {@code /} is, from {@code from} on, or below zero. */
-    private static int slash(String name, int from) {
-        for (int at = from; at < name.length(); at++) {
-            if (name.regionMatches(true, at, ENCODED_SLASH, 0, ENCODED_SLASH.length())) {
-                return at;
-            }
-        }
-        return -1;
     }
 
     private String withoutKey(String piece, Announced announced) {
