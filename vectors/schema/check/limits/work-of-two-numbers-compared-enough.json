@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-two-numbers-compared-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"const\": 12345}"
+      ]
+    ],
+    "limits": {
+      "work": 2
+    },
+    "value": "1"
+  },
+  "expect": {
+    "ok": {
+      "keyword": "const",
+      "document": "",
+      "at": "/const",
+      "span": [
+        0,
+        1
+      ]
+    }
+  }
+}

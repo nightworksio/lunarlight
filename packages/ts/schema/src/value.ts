@@ -102,15 +102,8 @@ function saidOf(node: Node): Said {
  * units, less the second of each surrogate pair. `json` reads no half of one alone.
  */
 export function characters(text: string): number {
-    let count = text.length;
-    for (let at = 0; at < text.length; at += 1) {
-        const unit = text.charCodeAt(at);
-        // The second half of a pair is the same character as the first.
-        if (unit >= 0xdc00 && unit <= 0xdfff) {
-            count -= 1;
-        }
-    }
-    return count;
+    // Without the `u` flag, which reads a pair as one, the pattern finds the second half of each.
+    return text.replace(/[\udc00-\udfff]/g, '').length;
 }
 
 /**
