@@ -692,7 +692,9 @@ public final class Withholder {
      */
     private boolean asksAKey(String query) {
         boolean isRoute = query.startsWith("/") || query.startsWith("!/");
-        return !paired(query).equals(query) || (!isRoute && Drawn.isKey(query, false));
+        boolean holdsAKey =
+                Arrays.stream(query.split("[&;]", -1)).anyMatch(pair -> set(pair) != null);
+        return holdsAKey || (!isRoute && Drawn.isKey(query, false));
     }
 
     /** A word that is a whole setting, such as {@code api_key=…}, withheld, or none. */
