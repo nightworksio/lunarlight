@@ -79,6 +79,7 @@ pub fn done<T>(step: Step<T>) -> Option<T> {
 /// What came of a flow driven over answers given in turn, as [`driven`]
 /// drives one: each request it asked for, in order, and what it came to.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Driven<T, E> {
     /// Each request the flow asked for, the first among them, in order.
     pub sent: Vec<Request>,
