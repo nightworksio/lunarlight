@@ -98,10 +98,11 @@ fn what_lies_beside_the_way_is_not_read_but_where_it_is_kept() {
         outer(r#"{"\u006cist":[{"a":}]}"#).unwrap(),
         r#"{"\u006cist":[[0]]}"#
     );
-    // What is kept is read with the outer part, as strictly.
+    // What is kept is read with the outer part, as strictly, and a name given
+    // twice is told at the quote that opens the later.
     assert_eq!(
         outer(r#"{"list":[{"x":1}],"kept":{"a":1,"a":2}}"#),
-        Err(("repeated", 33))
+        Err(("repeated", 32))
     );
 }
 
