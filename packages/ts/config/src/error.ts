@@ -70,7 +70,7 @@ type Named = 'yaml' | 'toml' | 'php' | 'json' | 'xml';
  * What each reason means, with the limit it went past where it has one. A refusal of the YAML, the
  * TOML, the PHP, the JSON or the XML says what its own kind means.
  */
-const SAID: Readonly<Record<Exclude<Reason, Named>, (limit: number) => Message>> = {
+const SAID: Readonly<Record<Exclude<Reason, Named>, (most: number) => Message>> = {
     too_large: refused.fileTooLong,
     too_many_lines: messages.kindTooManyLines,
     too_deep: messages.kindTooDeep,
@@ -130,7 +130,7 @@ export class ConfigError extends KindedError<string> {
     }
     #path: readonly string[] | undefined;
     /** The bound the file passed, for `too_large`, `too_many_lines` and `too_deep`. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
     /**
      * How to put it right, for the file's author to read beside the message: a TOML reader's
      * refusal and a program's of a setting carry their reason's. Nothing for any other error. It is
@@ -149,9 +149,9 @@ export class ConfigError extends KindedError<string> {
         place?: Place,
         path?: readonly string[],
         named?: Message,
-        limit: number | undefined = place?.limit,
+        most: number | undefined = place?.most,
     ) {
-        const fault = named ?? SAID[reason as Exclude<Reason, Named>](limit ?? 0);
+        const fault = named ?? SAID[reason as Exclude<Reason, Named>](most ?? 0);
         const message =
             place === undefined ? fault : joined.atLine(place.line, place.column, fault);
         super(reason, message);
@@ -161,7 +161,7 @@ export class ConfigError extends KindedError<string> {
         this.line = place?.line;
         this.column = place?.column;
         this.#path = path === undefined ? undefined : [...path];
-        this.limit = limit;
+        this.most = most;
         this.fix = undefined;
     }
 
@@ -182,11 +182,11 @@ export class ConfigError extends KindedError<string> {
      */
     static bound(
         reason: Bound,
-        limit: number,
+        most: number,
         place?: Place,
         path?: readonly string[],
     ): ConfigError {
-        return new ConfigError(reason, place, path, undefined, limit);
+        return new ConfigError(reason, place, path, undefined, most);
     }
 
     /**
@@ -199,11 +199,7 @@ export class ConfigError extends KindedError<string> {
         // A YAML text past its bytes or its depth is past a bound every format has, as a JSON text
         // is, which is refused for it before.
         if (error.kind === 'too_large' || error.kind === 'too_deep') {
-            const refused = ConfigError.bound(
-                error.kind,
-                Number((error as YamlError).limit),
-                place,
-            );
+            const refused = ConfigError.bound(error.kind, Number((error as YamlError).most), place);
             Object.defineProperty(refused, 'cause', { value: error });
             return refused;
         }
@@ -240,14 +236,14 @@ export class ConfigError extends KindedError<string> {
             line === undefined ? undefined : { at: Number(at), line, column: Number(column) };
         if (BOUNDS.has(error.kind)) {
             const bound = error.kind as Bound;
-            const refused = ConfigError.bound(bound, Number(error.limit), place, error.path);
+            const refused = ConfigError.bound(bound, Number(error.most), place, error.path);
             Object.defineProperty(refused, 'cause', { value: error });
             return refused;
         }
         const refused = new ConfigError('toml', place, error.path, faultOf(error));
         Object.defineProperties(refused, {
             kind: { value: error.kind },
-            limit: { value: error.limit },
+            most: { value: error.most },
             fix: { value: error.fix },
             cause: { value: error },
         });

@@ -22,12 +22,7 @@ import { refusal } from './refusal.ts';
 describe('an error', () => {
     test('says where the file is the reason, in bytes, and nothing where it is not', () => {
         const lines = refusal(() => Dotenv.read('é=1\nb=2\n', new Limits().lines(1)));
-        expect([lines.kind, lines.at, lines.line, lines.limit]).toEqual([
-            'too_many_lines',
-            5,
-            2,
-            1,
-        ]);
+        expect([lines.kind, lines.at, lines.line, lines.most]).toEqual(['too_many_lines', 5, 2, 1]);
         expect(lines.message).toBe('line 2, column 1: the file has more than 1 line');
         expect(refusal(() => Dotenv.read('a=1\nb=2\nc=3\n', new Limits().lines(2))).message).toBe(
             'line 3, column 1: the file has more than 2 lines',
@@ -57,7 +52,7 @@ describe('an error', () => {
         const open = refusal(() => {
             Dotenv.read('# a\nA="open\n').put('B', 'a b');
         });
-        expect([open.kind, open.at, open.line, open.limit]).toEqual(['unclosed', 4, 2, undefined]);
+        expect([open.kind, open.at, open.line, open.most]).toEqual(['unclosed', 4, 2, undefined]);
         expect([open.column, open.path]).toEqual([1, ['A']]);
         expect(open.message).not.toContain('A');
         // It names the setting that opens a quote nothing closes, and not one whose value, read,

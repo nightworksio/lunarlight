@@ -43,5 +43,5 @@ test('an element keeps the key PHP gave it with none written, where what is left
 test('a TOML file past a bound is refused with the toml package’s refusal as its cause', () => {
     const error = refused(() => get('toml', 'a = 1\n', ['a'], new Limits().bytes(5)));
     expect(error.cause).toBeInstanceOf(TomlError);
-    expect(error.cause).toMatchObject({ kind: 'too_large', limit: 5 });
+    expect(error.cause).toMatchObject({ kind: 'too_large', most: 5 });
 });

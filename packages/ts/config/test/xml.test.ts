@@ -479,7 +479,7 @@ test('a refusal says what it means', () => {
     }
     // Elements nested past the depth are a bound, as in every format.
     const deep = refusal(() => get('xml', '<a>'.repeat(129), ['a']));
-    expect([deep.reason, deep.kind, deep.limit, deep.at, deep.isBound()]).toEqual([
+    expect([deep.reason, deep.kind, deep.most, deep.at, deep.isBound()]).toEqual([
         'too_deep',
         'too_deep',
         128,

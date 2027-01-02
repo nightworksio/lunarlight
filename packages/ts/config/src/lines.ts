@@ -82,7 +82,7 @@ function placedOn(bytes: Uint8Array, at: number, limit: number, ends: Ends): Pla
     if (ends === 'newline') {
         return placed(bytes, at, limit);
     }
-    return { at, line: lineAt(bytes, at), column: columnOf(bytes, at, true), limit };
+    return { at, line: lineAt(bytes, at), column: columnOf(bytes, at, true), most: limit };
 }
 
 /** Where the line that `at` is on starts: past the last `\n` or `\r` before it. */

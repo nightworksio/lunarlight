@@ -138,7 +138,7 @@ describe('an error', () => {
         const seen = (['too_large', 'too_deep', 'too_many', 'too_long', 'syntax'] as const).map(
             (kind) => {
                 const refused = read(kind);
-                return [refused.reason, refused.kind, refused.limit, refused.isBound()];
+                return [refused.reason, refused.kind, refused.most, refused.isBound()];
             },
         );
         expect(seen).toEqual([
