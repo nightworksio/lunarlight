@@ -3,8 +3,9 @@ import { describe, expect, test } from 'vitest';
 import { readsOf } from '../src/edit.ts';
 import { Options, Tagged, type Tree, Yaml } from '../src/index.ts';
 import { layoutOf } from '../src/layout.ts';
-import { isTag } from '../src/spell.ts';
+import { isTag, stands } from '../src/spell.ts';
 import { push, put, refused, set } from './edits.ts';
+import { quick } from '../../tools/quick.ts';
 
 describe('a mapping', () => {
     test('is a Map or a plain object of its keys, in their order', () => {
@@ -151,4 +152,14 @@ test('a tag that is there is asked as it is written', () => {
     expect(set(same, ['p'], new Tagged('!a', 'y'), options)).toBe("p: !a 'y'\n");
     expect(set(same, ['p'], new Tagged('!b', 'x'), options)).toBe("p: !b 'x'\n");
     expect(put('a: 1\n', ['p'], new Tagged('!a', 'x'), options)).toBe('a: 1\np: !a x\n');
+});
+
+test('a tag and a text of ten million characters are read without running out of stack', () => {
+    const most = quick(10_000_000, 100_000);
+    for (const tag of [`!${'a'.repeat(most)}`, `!a!${'a%41'.repeat(most / 4)}`]) {
+        expect([isTag(tag), isTag(`${tag}[`)]).toEqual([true, false]);
+    }
+    // Past Latin-1, a class that holds characters of two code units takes stack for each it reads.
+    const text = '\u4e00'.repeat(most);
+    expect([stands(text), stands(`${text}\n`)]).toEqual([true, false]);
 });

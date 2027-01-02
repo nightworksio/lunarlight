@@ -44,15 +44,16 @@ export class Tagged {
 export type Scalar = null | boolean | bigint | string | Tagged;
 
 /**
- * The characters that stand in a line as themselves in every reader: what YAML prints, but for
- * `U+0085`, `U+2028` and `U+2029`, which end a line in YAML 1.1, and the byte order mark.
+ * A character that does not stand in a line as itself in every reader: none that YAML prints, and
+ * `U+0085`, `U+2028` and `U+2029`, which end a line in YAML 1.1, and the byte order mark. It is
+ * looked for alone, as a run of those that stand takes stack for each of them.
  */
-const STANDS =
-    /^[\t -~\u00a0-\u2027\u202a-\ud7ff\ue000-\ufefe\uff00-\ufffd\u{10000}-\u{10FFFF}]*$/u;
+const STANDS_NOT =
+    /[^\t -~\u00a0-\u2027\u202a-\ud7ff\ue000-\ufefe\uff00-\ufffd\u{10000}-\u{10FFFF}]/u;
 
 /** Whether every character of `text` stands as itself in a line. */
 export function stands(text: string): boolean {
-    return STANDS.test(text);
+    return !STANDS_NOT.test(text);
 }
 
 /** The characters that cannot start a plain scalar, as YAML's indicators, and a space. */
@@ -94,27 +95,31 @@ export function scalar(
     if (old === 'double') {
         return double(value);
     }
-    if (old === 'single' && STANDS.test(value)) {
+    if (old === 'single' && stands(value)) {
         return single(value);
     }
     if (plainFits(value, flow, quoting)) {
         return value;
     }
-    return STANDS.test(value) ? single(value) : double(value);
+    return stands(value) ? single(value) : double(value);
 }
 
-/** A name of a tag: the characters of a URI but for `!`, `,`, `[` and `]`, or a `%` and two digits. */
-const NAME = String.raw`(?:[-\w#;/?:@&=+$.~*'()]|%[\dA-Fa-f]{2})`;
+/** A `%` and two digits, which stand for one character of a tag's name. */
+const ESCAPED = /%[\dA-Fa-f]{2}/g;
 
 /**
  * A tag as YAML writes one: `!name`, `!!name` or `!handle!name`, `!` alone, or a verbatim `!<name>`,
- * which alone may hold `!`, `,`, `[` and `]`, as they end any other, or part it.
+ * which alone may hold `!`, `,`, `[` and `]`, as they end any other, or part it. A name is the other
+ * characters of a URI. Each is a class repeated and no alternation, so a tag of any length is read
+ * without running out of stack.
  */
-const TAG = new RegExp(String.raw`^!(?:${NAME}*|[-\dA-Za-z]*!${NAME}+|<(?:${NAME}|[!,[\]])+>)$`);
+const TAG =
+    /^!(?:[-\w#;/?:@&=+$.~*'()]*|[-\dA-Za-z]*![-\w#;/?:@&=+$.~*'()]+|<[-\w#;/?:@&=+$.~*'()!,[\]]+>)$/;
 
 /** Whether `tag` is a tag as YAML writes one. */
 export function isTag(tag: string): boolean {
-    return TAG.test(tag);
+    // A `_` is of a name and of no handle, as an escape is.
+    return TAG.test(tag.replaceAll(ESCAPED, '_'));
 }
 
 /**
@@ -125,7 +130,7 @@ export function key(name: string, flow: boolean, quoting: Quoting): string {
     if (name !== '<<' && plainFits(name, flow, quoting)) {
         return name;
     }
-    return STANDS.test(name) ? single(name) : double(name);
+    return stands(name) ? single(name) : double(name);
 }
 
 /**
@@ -152,7 +157,7 @@ function plainFits(text: string, flow: boolean, quoting: Quoting): boolean {
         !text.includes(': ') &&
         !text.includes(' #') &&
         !text.startsWith('...') &&
-        STANDS.test(text) &&
+        stands(text) &&
         !(flow && /[,[\]{}:]/u.test(text))
     );
 }
@@ -169,7 +174,7 @@ function single(text: string): string {
 function double(text: string): string {
     let written = '"';
     for (const character of text) {
-        written += ESCAPES[character] ?? (STANDS.test(character) ? character : escaped(character));
+        written += ESCAPES[character] ?? (stands(character) ? character : escaped(character));
     }
     return `${written}"`;
 }
