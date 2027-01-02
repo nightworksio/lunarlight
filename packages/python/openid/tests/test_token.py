@@ -75,8 +75,9 @@ def test_keys_are_taken_as_an_object_and_as_its_text() -> None:
 
 def test_keys_that_are_none_are_unusable() -> None:
     input = given("accepted")
+    held = rules(input)
     with pytest.raises(Refused) as refused:
-        check(input["token"], jwks=None, rules=rules(input), clock=lambda: AT)
+        check(input["token"], jwks=None, rules=held, clock=lambda: AT)
     assert refused.value.reason is Reason.UNUSABLE_KEY
     assert refused.value.what is None
     assert refused.value.timing is None
@@ -93,7 +94,8 @@ def test_a_refusal_names_what_it_is_about() -> None:
 
 def test_the_hosts_clock_is_read_where_none_is_handed() -> None:
     input = given("accepted")
+    held = rules(input)
     with pytest.raises(Refused) as refused:
-        check(input["token"], jwks=input["jwks"], rules=rules(input))
+        check(input["token"], jwks=input["jwks"], rules=held)
     assert refused.value.reason is Reason.OUTSIDE_TOLERANCE
     assert refused.value.timing is not None
