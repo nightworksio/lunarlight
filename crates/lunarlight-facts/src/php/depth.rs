@@ -8,12 +8,14 @@
 //! Levels are not brackets alone: each cast of `(int) (int) $a` is one, and
 //! each `if` of `if ($a) if ($b) c();`. What is open is followed the way the
 //! parser follows it, by how tight each operator binds, so a long row of
-//! `$a . $b . $c` is no deeper than a short one. Where a source is wrong,
-//! what is open is counted for longer, and never for less long, than the
-//! parser holds it. That was held against each step of the parser over many
-//! random sources, and is not proven. What has a body between braces counts as open from its
-//! word on until its head is known to come to its `{`, so a right one counts
-//! for no longer than the parser holds it.
+//! `$a . $b . $c` is no deeper than a short one. What has a body between
+//! braces counts as open from its word on until its head is known to come to
+//! its `{`, so a right one counts for no longer than the parser holds it.
+//!
+//! Where a source is wrong, what is open is meant to count for at least as
+//! long as the parser holds it. That is held against the parser over random
+//! sources, and is not proven: a few in a million of them are deeper than
+//! they weigh. Those the parser stops at its own bound.
 //!
 //! A word or a brace is taken for what holds nothing, as a name does, only
 //! where the parser itself finds the statement right up to there. After
@@ -79,6 +81,9 @@ enum Open {
     /// The statement a control structure is given, and whether an `else` may
     /// come after it.
     Body(bool),
+    /// The statement a `do` is given, after which the parser reads what its
+    /// `while` is given, whether that is there or not.
+    Repeated,
     /// The operand of an operator that binds this tight.
     Operand(u8),
     /// What is between `?` and `:`.
@@ -201,6 +206,10 @@ pub(super) struct Depth<'source> {
     starts: bool,
     /// Whether one may after the attribute that is open.
     attributed: bool,
+    /// Whether something was opened that only a wrong source has. The parser may
+    /// have left what is open around it, so no `else` after it is known to be of
+    /// an `if`.
+    missed: bool,
     waits: Waits,
 }
 
@@ -231,6 +240,7 @@ impl<'source> Depth<'source> {
             // The code in a string is an expression.
             starts: outer == 0,
             attributed: false,
+            missed: false,
             waits: Waits::Nothing,
         }
     }
@@ -241,8 +251,12 @@ impl<'source> Depth<'source> {
         let written = self.source.get(bytes.clone()).unwrap_or_default();
         self.begin_statement(kind, &bytes);
         self.go_on(kind, written, bytes.start);
+        if self.is_indexed(kind) {
+            self.last = Last::Operand;
+        }
         if self.last == Last::Ended && !follows(kind) {
-            if self.before != TokenKind::RightBrace || !self.beside() {
+            let goes_on = self.before == TokenKind::RightBrace && self.beside();
+            if !goes_on && !self.repeats() {
                 self.end_statement();
             }
             self.last = Last::Start;
@@ -321,7 +335,7 @@ impl<'source> Depth<'source> {
             at: bytes.start,
             follows: alternative || kind == TokenKind::Do,
             around: within.map_or(0, |place| place.saturating_add(1)),
-            wrong: alternative && !self.takes_else(),
+            wrong: alternative && (self.missed || !self.takes_else()),
         });
     }
 
@@ -364,6 +378,7 @@ impl<'source> Depth<'source> {
 
     /// Opens something that only a wrong source has.
     fn miss(&mut self, open: Open) {
+        self.missed = true;
         self.leave_members();
         self.open.push(open);
         self.last = Last::Start;
@@ -533,6 +548,7 @@ impl<'source> Depth<'source> {
                         Before::Nothing | Before::Missing | Before::Switch | Before::Cases
                     ) | Open::Block(_)
                         | Open::Body(_)
+                        | Open::Repeated
                 )
             )
     }
@@ -594,7 +610,7 @@ impl<'source> Depth<'source> {
                 self.open.push(Open::Body(false));
             }
         } else if kind == TokenKind::Do {
-            self.open.push(Open::Body(false));
+            self.open.push(Open::Repeated);
             self.last = Last::Start;
         } else if finishes(kind) {
             self.finish(kind);
@@ -709,12 +725,13 @@ impl<'source> Depth<'source> {
             self.last = Last::Control(kind);
             return;
         }
-        // The `while` of a `do` comes after its body.
-        if kind == TokenKind::While
-            && self.last == Last::Ended
-            && let Some(Open::Body(_)) = self.open.last()
-        {
-            self.open.pop();
+        // The `while` of a `do` comes after its body, and all that is in it.
+        if kind == TokenKind::While && self.last == Last::Ended {
+            if let Some(place) = self.repeated() {
+                self.open.truncate(place);
+            } else if let Some(Open::Body(_)) = self.open.last() {
+                self.open.pop();
+            }
         }
         self.open.push(Open::Body(end == TokenKind::EndIf));
         self.last = Last::Control(kind);
@@ -873,6 +890,8 @@ impl<'source> Depth<'source> {
                 *end = TokenKind::Else;
                 true
             }
+            // That of a `switch` with nothing before it.
+            Some(Open::Block(TokenKind::Switch)) => true,
             Some(Open::Block(TokenKind::EndSwitch) | Open::Bracket(_, Before::Cases)) => {
                 is_case(word)
             }
@@ -899,6 +918,25 @@ impl<'source> Depth<'source> {
         {
             self.open.pop();
         }
+    }
+
+    /// Goes past the end of what a `do` is given, where no `while` is next. The
+    /// parser reads an expression there. Answers whether there was such a `do`.
+    fn repeats(&mut self) -> bool {
+        let Some(place) = self.repeated() else {
+            return false;
+        };
+        self.open.truncate(place);
+        self.open.push(Open::Operand(LOOSE));
+        self.starts = false;
+        true
+    }
+
+    /// The place of the last `do` whose statement is open.
+    fn repeated(&self) -> Option<usize> {
+        let ends = |open: &Open| !matches!(open, Open::Body(_) | Open::Operand(_));
+        let place = self.open.iter().rposition(ends)?;
+        (self.open.get(place) == Some(&Open::Repeated)).then_some(place)
     }
 
     /// Ends the statement that is open.

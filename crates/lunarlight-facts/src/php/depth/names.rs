@@ -118,6 +118,18 @@ impl<'source> Depth<'source> {
         operand && !body && !self.statement.is_some_and(namespace)
     }
 
+    /// Whether `kind` is the `{` of an index of what the last `}` ends, which is
+    /// a class, a `match` or a function inside an expression.
+    pub(super) fn is_indexed(&self, kind: TokenKind) -> bool {
+        let ended = self.last == Last::Ended && self.before == TokenKind::RightBrace;
+        match self.open.last() {
+            Some(Open::Operand(_) | Open::Choice | Open::Arrow | Open::Function) => {
+                ended && kind == TokenKind::LeftBrace
+            }
+            _ => false,
+        }
+    }
+
     /// Whether the last token is in a member that is a property, and in no
     /// parenthesis of it.
     pub(super) fn is_property(&self) -> bool {
@@ -129,9 +141,12 @@ impl<'source> Depth<'source> {
     /// Whether the `(` that is next is that of the parameters of a function.
     pub(super) fn is_declared(&self) -> bool {
         match self.open.last() {
-            Some(Open::Function) => {
-                !matches!(self.before, TokenKind::RightParen | TokenKind::Variable)
-            }
+            // Those after the `use` of a closure are of no types.
+            Some(Open::Function) => match self.before {
+                TokenKind::Function | TokenKind::Ampersand => true,
+                TokenKind::RightParen | TokenKind::Variable => false,
+                _ => self.last == Last::Operand,
+            },
             Some(Open::Arrow) => matches!(self.before, TokenKind::Fn_ | TokenKind::Ampersand),
             _ => false,
         }
