@@ -248,7 +248,9 @@ impl Withholder<'_> {
     /// as prose keeps a path.
     fn asks_a_key(&self, query: &str) -> bool {
         let standing = escaped::read(query);
-        self.paired(&standing) != standing
+        standing
+            .split(['&', ';'])
+            .any(|pair| self.joined(pair).is_some())
             || (!address::is_a_route(query) && key::reads_as_key(&standing, false))
     }
 }
