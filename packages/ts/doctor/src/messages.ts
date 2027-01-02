@@ -27,9 +27,9 @@ export function tally(failed: number | bigint, warned: number | bigint, ok: numb
 }
 
 /** A report written within a number of bytes leaves out the checks that do not fit. */
-export function leftOut(limit: number | bigint, left: number | bigint, total: number | bigint): said.Message {
-    return new said.Message('doctor.left_out', `Left out to fit in ${limit} bytes: ${left} of ${total} checks.`, [
-        said.publicly('limit', said.whole(limit)),
+export function leftOut(most: number | bigint, left: number | bigint, total: number | bigint): said.Message {
+    return new said.Message('doctor.left_out', `Left out to fit in ${most} bytes: ${left} of ${total} checks.`, [
+        said.publicly('most', said.whole(most)),
         said.publicly('left', said.whole(left)),
         said.publicly('total', said.whole(total)),
     ]);
