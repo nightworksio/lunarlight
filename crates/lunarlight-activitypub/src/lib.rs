@@ -121,7 +121,7 @@ mod write;
 
 pub use activity::{Activity, Object};
 pub use actor::{ACTOR_TYPES, Actor, ActorKey, Claimed, Found, Owned, key};
-pub use error::{Error, Kind, Refusal};
+pub use error::{DeliveryError, Error, Kind};
 pub use fetch::{answered, fetch};
 pub use id::{Ids, document_of};
 pub use inbox::{COVERED, Delivery, Inbox, MOST_DIGEST, Presented, Signed, Verified};

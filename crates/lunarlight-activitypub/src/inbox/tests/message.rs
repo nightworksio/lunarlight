@@ -182,7 +182,9 @@ fn an_rfc_9421_signature_says_its_key_and_an_algorithm_an_actor_signs_with() {
     assert_eq!(refused.kind(), "algorithm");
     assert!(matches!(
         refused.signature(),
-        Some(Refusal::Message(message::SignatureError::Algorithm { .. }))
+        Some(DeliveryError::Message(
+            message::SignatureError::Algorithm { .. }
+        ))
     ));
 }
 
@@ -196,7 +198,7 @@ fn an_rfc_9421_signature_is_refused_for_what_it_leaves_out() {
     let refused = answer(&Inbox::new(HOST), "/inbox", &headers, &body).unwrap_err();
     assert_eq!(
         refused.signature(),
-        Some(&Refusal::Shown(message::Refused::Uncovered {
+        Some(&DeliveryError::Shown(message::Refused::Uncovered {
             component: "content-digest".to_owned(),
         }))
     );
@@ -238,7 +240,7 @@ fn an_rfc_9421_signature_is_refused_for_what_it_leaves_out() {
     .unwrap_err();
     assert_eq!(
         refused.signature(),
-        Some(&Refusal::Shown(message::Refused::Uncovered {
+        Some(&DeliveryError::Shown(message::Refused::Uncovered {
             component: "content-type".to_owned(),
         }))
     );
