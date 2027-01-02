@@ -59,6 +59,12 @@ const NULLABLE: &[(&str, &str, &str, &str)] = &[
     (
         "doctor.rs",
         "Checked",
+        "said",
+        "a check whose words no message says",
+    ),
+    (
+        "doctor.rs",
+        "Checked",
         "location",
         "a finding may point at no file",
     ),
