@@ -1,0 +1,22 @@
+{
+  "component": "ci",
+  "case": "log/after-what-is-no-command",
+  "input": {
+    "writes": [
+      [
+        "##foo",
+        false
+      ],
+      [
+        "::x",
+        false
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      "##foo",
+      "\n\\::x"
+    ]
+  }
+}

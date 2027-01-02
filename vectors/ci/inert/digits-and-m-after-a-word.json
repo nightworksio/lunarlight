@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/digits-and-m-after-a-word",
+  "input": {
+    "text": "a 5m::x"
+  },
+  "expect": {
+    "ok": "a 5m::x"
+  }
+}
