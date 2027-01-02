@@ -66,7 +66,7 @@ impl Bench {
     }
 
     /// Its next piece, as text, where there is one yet.
-    fn next(&mut self) -> Poll<Result<Option<String>, BodyFault>> {
+    fn next(&mut self) -> Poll<Result<Option<String>, BodyError>> {
         let mut context = Context::from_waker(Waker::noop());
         let polled = self.body.poll_piece(&mut context);
         polled.map_ok(|piece| piece.map(|piece| String::from_utf8(piece).unwrap()))
@@ -79,15 +79,15 @@ impl Bench {
 }
 
 /// The piece `text`, as a handler reads it.
-fn piece(text: &str) -> Poll<Result<Option<String>, BodyFault>> {
+fn piece(text: &str) -> Poll<Result<Option<String>, BodyError>> {
     Poll::Ready(Ok(Some(text.to_owned())))
 }
 
 /// The end of a body that is whole.
-const ENDED: Poll<Result<Option<String>, BodyFault>> = Poll::Ready(Ok(None));
+const ENDED: Poll<Result<Option<String>, BodyError>> = Poll::Ready(Ok(None));
 
 /// A body that ended in `fault`.
-const fn faulty(fault: BodyFault) -> Poll<Result<Option<String>, BodyFault>> {
+const fn faulty(fault: BodyError) -> Poll<Result<Option<String>, BodyError>> {
     Poll::Ready(Err(fault))
 }
 
@@ -111,7 +111,7 @@ fn a_body_is_read_a_piece_at_a_time_as_it_is_asked_for() {
 
 #[test]
 fn a_body_past_its_bound_is_refused_at_the_piece_that_passes_it() {
-    let too_large = BodyFault::TooLarge { most: 4 };
+    let too_large = BodyError::TooLarge { most: 4 };
     let mut bench = Bench::of(&[Some(Ok("abcd")), Some(Ok("e"))], 4, None);
     assert_eq!(bench.next(), piece("abcd"));
     assert_eq!(bench.next(), faulty(too_large));
@@ -122,7 +122,7 @@ fn a_body_past_its_bound_is_refused_at_the_piece_that_passes_it() {
 #[test]
 fn a_body_said_to_be_past_its_bound_is_not_read() {
     let mut bench = Bench::of(&[Some(Ok("ab"))], 4, Some("5"));
-    assert_eq!(bench.next(), faulty(BodyFault::TooLarge { most: 4 }));
+    assert_eq!(bench.next(), faulty(BodyError::TooLarge { most: 4 }));
     assert_eq!(bench.asked(), 0);
 }
 
@@ -134,7 +134,7 @@ fn a_handler_holds_a_body_to_less_than_its_application_and_never_to_more() {
             body: bench.body.at_most(most),
             ..bench
         };
-        assert_eq!(bench.next(), faulty(BodyFault::TooLarge { most: held }));
+        assert_eq!(bench.next(), faulty(BodyError::TooLarge { most: held }));
     }
 }
 
@@ -142,17 +142,17 @@ fn a_handler_holds_a_body_to_less_than_its_application_and_never_to_more() {
 fn a_body_that_is_not_as_long_as_it_said_is_refused() {
     let mut bench = Bench::of(&[Some(Ok("ab"))], 9, Some("3"));
     assert_eq!(bench.next(), piece("ab"));
-    assert_eq!(bench.next(), faulty(BodyFault::Shorter));
-    assert_eq!(bench.next(), faulty(BodyFault::Shorter));
+    assert_eq!(bench.next(), faulty(BodyError::Shorter));
+    assert_eq!(bench.next(), faulty(BodyError::Shorter));
     let mut bench = Bench::of(&[Some(Ok("abcd"))], 9, Some("3"));
-    assert_eq!(bench.next(), faulty(BodyFault::Longer));
+    assert_eq!(bench.next(), faulty(BodyError::Longer));
 }
 
 #[test]
 fn a_body_that_breaks_off_or_that_its_host_gave_up_on_is_refused_so() {
     for (unread, fault) in [
-        (Unread::Broken, BodyFault::Broken),
-        (Unread::Late, BodyFault::Late),
+        (Unread::Broken, BodyError::Broken),
+        (Unread::Late, BodyError::Late),
     ] {
         let mut bench = Bench::of(&[Some(Ok("ab")), Some(Err(unread))], 9, None);
         assert_eq!(bench.next(), piece("ab"));
@@ -167,7 +167,7 @@ fn a_body_is_late_once_its_time_is_over_whatever_came_of_it() {
     assert_eq!(bench.next(), piece("ab"));
     assert_eq!(bench.next(), Poll::Pending);
     bench.clock.advance(WITHIN);
-    assert_eq!(bench.next(), faulty(BodyFault::Late));
+    assert_eq!(bench.next(), faulty(BodyError::Late));
     assert_eq!(bench.asked(), 2);
 }
 

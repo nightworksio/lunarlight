@@ -14,7 +14,7 @@ use lunarlight_http::media;
 use lunarlight_port::Boxed;
 
 use super::piece::Piece;
-use super::{BodyFault, StreamBounds, counted};
+use super::{BodyError, StreamBounds, counted};
 use crate::answer::{Answer, Answered, Response, empty};
 use crate::extract::Extract;
 use crate::held::{self, Connection};
@@ -171,7 +171,7 @@ impl AnswerStream {
     pub fn produced<F, Fut>(self, capacity: usize, produce: F) -> Pieces
     where
         F: FnOnce(PieceWriter) -> Fut,
-        Fut: Future<Output = Result<(), BodyFault>> + Send + 'static,
+        Fut: Future<Output = Result<(), BodyError>> + Send + 'static,
     {
         self.made(capacity, None, produce)
     }
@@ -183,7 +183,7 @@ impl AnswerStream {
     pub fn sized<F, Fut>(self, capacity: usize, length: u64, produce: F) -> Pieces
     where
         F: FnOnce(PieceWriter) -> Fut,
-        Fut: Future<Output = Result<(), BodyFault>> + Send + 'static,
+        Fut: Future<Output = Result<(), BodyError>> + Send + 'static,
     {
         self.made(capacity, Some(length), produce)
     }
@@ -211,7 +211,7 @@ impl AnswerStream {
     fn made<F, Fut>(self, capacity: usize, length: Option<u64>, produce: F) -> Pieces
     where
         F: FnOnce(PieceWriter) -> Fut,
-        Fut: Future<Output = Result<(), BodyFault>> + Send + 'static,
+        Fut: Future<Output = Result<(), BodyError>> + Send + 'static,
     {
         let (mut writer, mut pieces) = self.channel(capacity);
         writer.length = length;
@@ -258,14 +258,14 @@ impl PieceWriter {
     ///
     /// # Errors
     ///
-    /// [`BodyFault::Gone`] where the client went, [`BodyFault::TooLarge`]
+    /// [`BodyError::Gone`] where the client went, [`BodyError::TooLarge`]
     /// where the answer would be longer than its bound, and
-    /// [`BodyFault::Longer`] where it would be longer than it said. The piece
+    /// [`BodyError::Longer`] where it would be longer than it said. The piece
     /// is not written then.
     pub fn send(
         &mut self,
         piece: impl Into<Vec<u8>>,
-    ) -> impl Future<Output = Result<(), BodyFault>> + Send + '_ {
+    ) -> impl Future<Output = Result<(), BodyError>> + Send + '_ {
         self.send_piece(Piece::from(piece.into()))
     }
 
@@ -278,7 +278,7 @@ impl PieceWriter {
     pub fn send_piece(
         &mut self,
         piece: Piece,
-    ) -> impl Future<Output = Result<(), BodyFault>> + Send + '_ {
+    ) -> impl Future<Output = Result<(), BodyError>> + Send + '_ {
         let mut waiting = Some(piece);
         poll_fn(move |context| {
             let Some(piece) = waiting.take() else {
@@ -286,10 +286,10 @@ impl PieceWriter {
             };
             let written = self.written.saturating_add(counted(&piece));
             if self.length.is_some_and(|length| written > length) {
-                return Poll::Ready(Err(BodyFault::Longer));
+                return Poll::Ready(Err(BodyError::Longer));
             }
             if written > self.most {
-                return Poll::Ready(Err(BodyFault::TooLarge { most: self.most }));
+                return Poll::Ready(Err(BodyError::TooLarge { most: self.most }));
             }
             match self.pipe.put(piece, Some(context.waker())) {
                 Ok(()) => {
@@ -300,7 +300,7 @@ impl PieceWriter {
                     waiting = Some(piece);
                     Poll::Pending
                 }
-                Err((_, Stuck::Gone)) => Poll::Ready(Err(BodyFault::Gone)),
+                Err((_, Stuck::Gone)) => Poll::Ready(Err(BodyError::Gone)),
             }
         })
     }
@@ -323,11 +323,11 @@ impl PieceWriter {
     ///
     /// # Errors
     ///
-    /// [`BodyFault::Shorter`] where less was written than the answer said it
+    /// [`BodyError::Shorter`] where less was written than the answer said it
     /// is long, which then breaks off.
-    pub fn end(self) -> Result<(), BodyFault> {
+    pub fn end(self) -> Result<(), BodyError> {
         if self.length.is_some_and(|length| self.written < length) {
-            return Err(BodyFault::Shorter);
+            return Err(BodyError::Shorter);
         }
         self.whole.store(true, Ordering::Release);
         Ok(())
@@ -438,7 +438,7 @@ impl PiecesWriting {
     pub fn poll_piece(
         &mut self,
         context: &mut Context<'_>,
-    ) -> Poll<Option<Result<Piece, BodyFault>>> {
+    ) -> Poll<Option<Result<Piece, BodyError>>> {
         if self.ended {
             return Poll::Ready(None);
         }
@@ -459,8 +459,8 @@ impl PiecesWriting {
                 Poll::Ready(None)
             }
             Poll::Ready(None) => {
-                self.broken(BodyFault::Broken);
-                Poll::Ready(Some(Err(BodyFault::Broken)))
+                self.broken(BodyError::Broken);
+                Poll::Ready(Some(Err(BodyError::Broken)))
             }
             Poll::Pending => Poll::Pending,
         }
@@ -473,22 +473,22 @@ impl PiecesWriting {
     ///
     /// A host polls it before [`poll_piece`](Self::poll_piece) answered an
     /// end or a fault, and not after.
-    pub fn poll_late(&mut self, context: &mut Context<'_>) -> Poll<BodyFault> {
+    pub fn poll_late(&mut self, context: &mut Context<'_>) -> Poll<BodyError> {
         self.late.as_mut().poll(context).map(|()| {
-            self.broken(BodyFault::Late);
-            BodyFault::Late
+            self.broken(BodyError::Late);
+            BodyError::Late
         })
     }
 
     /// Ends in `fault`, which a line of the request's says.
-    fn broken(&mut self, fault: BodyFault) {
+    fn broken(&mut self, fault: BodyError) {
         self.ended = true;
         let logger = &self.pieces.logger;
         logger.warning(&format!("the answer broke off: {fault}"));
     }
 
     /// The next bytes to send, as [`poll_piece`](Self::poll_piece) says.
-    pub fn piece(&mut self) -> impl Future<Output = Option<Result<Piece, BodyFault>>> + Send + '_ {
+    pub fn piece(&mut self) -> impl Future<Output = Option<Result<Piece, BodyError>>> + Send + '_ {
         poll_fn(move |context| self.poll_piece(context))
     }
 }

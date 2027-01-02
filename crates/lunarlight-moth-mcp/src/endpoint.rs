@@ -12,8 +12,8 @@ use lunarlight_mcp::http::Gate;
 use lunarlight_mcp::typed::ToolError;
 use lunarlight_mcp::{Outcome, Server, Ticket, ToolResult};
 use lunarlight_moth::{
-    Answer, Answered, Answering, EventStream, Events, Extract, Handler, Incoming, Logger,
-    MOST_WAITING, Publisher, Refusal, Unsent, Wiring,
+    Answer, Answered, Answering, EventError, EventStream, Events, Extract, Handler, Incoming,
+    Logger, MOST_WAITING, Publisher, Refusal, Wiring,
 };
 use lunarlight_port::Boxed;
 use lunarlight_sse::Frame;
@@ -137,7 +137,7 @@ impl Run {
     async fn told(mut self, publisher: Arc<Publisher>) {
         for reply in self.done().await {
             let sent = publisher.send(&Frame::message(&reply)).await;
-            if let Err(unsent @ Unsent::TooLong { .. }) = sent {
+            if let Err(unsent @ EventError::TooLong { .. }) = sent {
                 self.logger.with([exception(&unsent)]).error(UNANSWERED);
                 for failed in self.failed() {
                     publisher.send(&Frame::message(&failed)).await.ok();

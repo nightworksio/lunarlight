@@ -16,7 +16,7 @@ use super::Unending;
 use crate::Connection;
 #[cfg(feature = "sse")]
 use crate::Writing;
-use crate::{BodyFault, Response};
+use crate::{BodyError, Response};
 
 /// The most characters of an answer's body an [`Unmet`] shows.
 const MOST_SHOWN: usize = 2048;
@@ -85,7 +85,7 @@ impl TestAnswer {
     /// by piece that did: a client sees a connection cut short, and never a
     /// body that ended.
     #[must_use]
-    pub fn broke_off(&self) -> Option<BodyFault> {
+    pub fn broke_off(&self) -> Option<BodyError> {
         self.0.extensions().get().copied()
     }
 

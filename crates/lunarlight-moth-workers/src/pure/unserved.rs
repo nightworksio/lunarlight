@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_moth::handover::{Sent, Unreceived};
+use lunarlight_moth::handover::{HandoverError, Sent};
 
 /// Why the host answers a request itself: the application is not there to
 /// answer it, it cannot be handed the request, or the Worker's own
@@ -16,7 +16,7 @@ pub(crate) enum Unserved {
     /// was logged by the start.
     Unstarted,
     /// The request's head cannot be held as an `http` request.
-    Head(Unreceived),
+    Head(HandoverError),
     /// The binding a request is sent on through is not one the Worker
     /// has, by its name in the Worker's configuration.
     Unbound(String),

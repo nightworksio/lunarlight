@@ -66,7 +66,7 @@ impl StreamBounds {
 /// `400`, each a refusal of its kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum BodyFault {
+pub enum BodyError {
     /// It has more bytes than its bound, or says that it has: `413`.
     TooLarge {
         /// The most it may have.
@@ -85,7 +85,7 @@ pub enum BodyFault {
     Gone,
 }
 
-impl BodyFault {
+impl BodyError {
     /// Its kind, in `snake_case`: what a caller matches on.
     #[must_use]
     pub const fn kind(self) -> &'static str {
@@ -100,7 +100,7 @@ impl BodyFault {
     }
 }
 
-impl BodyFault {
+impl BodyError {
     fn message(self) -> Sentence<'static> {
         match self {
             Self::TooLarge { most } => messages::feature_body_too_large(most),
@@ -113,11 +113,11 @@ impl BodyFault {
     }
 }
 
-lunarlight_said::says!(BodyFault);
+lunarlight_said::says!(BodyError);
 
-impl std::error::Error for BodyFault {}
+impl std::error::Error for BodyError {}
 
-impl From<Unread> for BodyFault {
+impl From<Unread> for BodyError {
     fn from(unread: Unread) -> Self {
         match unread {
             Unread::Late => Self::Late,
@@ -129,15 +129,15 @@ impl From<Unread> for BodyFault {
 /// The refusal of a request whose body did not go by whole: of the kinds a
 /// body read whole is refused by, and of two of its own where it was not as
 /// long as it said.
-impl From<BodyFault> for Refusal {
-    fn from(fault: BodyFault) -> Self {
+impl From<BodyError> for Refusal {
+    fn from(fault: BodyError) -> Self {
         match fault {
-            BodyFault::TooLarge { most } => Self::TooLarge {
+            BodyError::TooLarge { most } => Self::TooLarge {
                 most: usize::try_from(most).unwrap_or(usize::MAX),
             },
-            BodyFault::Late => Self::Late,
-            BodyFault::Broken | BodyFault::Gone => Self::Broken,
-            BodyFault::Shorter | BodyFault::Longer => {
+            BodyError::Late => Self::Late,
+            BodyError::Broken | BodyError::Gone => Self::Broken,
+            BodyError::Shorter | BodyError::Longer => {
                 FeatureRefusal::new(fault, fault.kind(), StatusCode::BAD_REQUEST)
                     .saying(
                         fault.message(),
@@ -154,7 +154,7 @@ impl From<BodyFault> for Refusal {
 }
 
 /// Answered as the refusal it is.
-impl Answer for BodyFault {
+impl Answer for BodyError {
     fn answer(self) -> Answered {
         Refusal::from(self).answer()
     }

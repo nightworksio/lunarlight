@@ -16,31 +16,31 @@ fn bounds_are_a_size_and_a_time_64_mebibytes_in_five_minutes_unless_said() {
 fn a_fault_is_answered_as_the_refusal_of_its_kind() {
     for (fault, status, named, said) in [
         (
-            BodyFault::TooLarge { most: 9 },
+            BodyError::TooLarge { most: 9 },
             413,
             "too_large",
             "the body is longer than its 9 bytes",
         ),
         (
-            BodyFault::Late,
+            BodyError::Late,
             408,
             "late",
             "the body took longer than it may",
         ),
         (
-            BodyFault::Broken,
+            BodyError::Broken,
             400,
             "broken",
             "the body broke off before its end",
         ),
         (
-            BodyFault::Shorter,
+            BodyError::Shorter,
             400,
             "body_shorter",
             "the body is shorter than it said",
         ),
         (
-            BodyFault::Longer,
+            BodyError::Longer,
             400,
             "body_longer",
             "the body is longer than it said",
@@ -59,14 +59,14 @@ fn a_fault_is_answered_as_the_refusal_of_its_kind() {
         assert_eq!(answer.status().as_u16(), status, "{named}");
         assert_eq!(kind(&answer), named);
     }
-    assert_eq!(BodyFault::Gone.kind(), "gone");
+    assert_eq!(BodyError::Gone.kind(), "gone");
     assert_eq!(
-        BodyFault::Gone.to_string(),
+        BodyError::Gone.to_string(),
         "the client the body is for went"
     );
-    assert_eq!(Refusal::from(BodyFault::Gone), Refusal::Broken);
-    assert_eq!(BodyFault::from(Unread::Late), BodyFault::Late);
-    assert_eq!(BodyFault::from(Unread::Broken), BodyFault::Broken);
+    assert_eq!(Refusal::from(BodyError::Gone), Refusal::Broken);
+    assert_eq!(BodyError::from(Unread::Late), BodyError::Late);
+    assert_eq!(BodyError::from(Unread::Broken), BodyError::Broken);
 }
 
 #[test]

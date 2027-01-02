@@ -29,7 +29,7 @@ fn a_request_is_what_the_runtime_s_texts_say() {
     assert_eq!(tags, [&b"caf\xe9"[..], &b"two"[..]]);
     let url = "https://notes.example/".to_owned();
     let refused = head("GE T".to_owned(), url, [], &none, None);
-    assert_eq!(refused.err(), Some(Unreceived::Method));
+    assert_eq!(refused.err(), Some(HandoverError::Method));
 }
 
 #[test]

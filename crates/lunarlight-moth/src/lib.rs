@@ -502,7 +502,7 @@
 //! - A handler that takes a [`BodyStream`] runs once the request's head is
 //!   there, and reads its body a [`piece`](BodyStream::piece) at a time. One
 //!   that is too long, late, broken off or not as long as it said is a
-//!   [`BodyFault`], which the handler answers with as a refusal.
+//!   [`BodyError`], which the handler answers with as a refusal.
 //! - A handler that takes an [`AnswerStream`] answers with [`Pieces`], which a
 //!   [`PieceWriter`] writes while they are sent. An answer whose writer was
 //!   not ended breaks off, so that no part is taken for the whole.
@@ -685,10 +685,10 @@ pub use cached::{Cached, OtherVersion, precondition};
 pub use cors::{Cors, CorsError, CorsRefused};
 #[cfg(feature = "sse")]
 pub use events::{
-    EventStream, Events, HEARTBEAT, MOST_EVENT, MOST_WAITING, Publisher, Unsent, Writing,
+    EventError, EventStream, Events, HEARTBEAT, MOST_EVENT, MOST_WAITING, Publisher, Writing,
 };
 pub use extract::{Body, Extract, Holds, Part, Path, Query, Text};
-pub use feature::{FeatureRefusal, MemberRefused};
+pub use feature::{FeatureRefusal, MemberError};
 pub use file::{File, FileAsked, FileError, Written};
 pub use form::{Form, FormRefused, Multipart, MultipartRefused};
 pub use group::Group;
@@ -702,7 +702,7 @@ pub use held::Events;
 pub use held::{Connection, Held, Hold, Unheld};
 pub use hosted::{Feature, Runs};
 #[cfg(feature = "idempotency")]
-pub use idempotency::{IdempotencyBounds, IdempotencyRefused, Idempotent};
+pub use idempotency::{IdempotencyBounds, IdempotencyError, Idempotent};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
@@ -731,11 +731,11 @@ pub use start::StartError;
 pub use stream::piece::Piece;
 pub use stream::read::{BodySource, BodyStream};
 pub use stream::write::{AnswerStream, PieceWriter, Pieces, PiecesWriting};
-pub use stream::{BodyFault, PolledTimer, StreamBounds};
+pub use stream::{BodyError, PolledTimer, StreamBounds};
 pub use taken::Taken;
 #[cfg(feature = "socket")]
 pub use test_host::TestSocket;
-pub use test_host::{Actor, TestAnswer, TestHost, TestRequest, Unasked, Unmet};
+pub use test_host::{Actor, AskError, TestAnswer, TestHost, TestRequest, Unmet};
 pub use unread::Unread;
 pub use unserved::Unserved;
 #[cfg(feature = "socket")]

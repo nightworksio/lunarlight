@@ -22,12 +22,9 @@ fn what_a_handler_answers_with_explains_itself_as_the_refusal_it_is() {
     };
     told(&NonceUndrawn, NonceUndrawn.into());
     told(&Panicked, Panicked.into());
-    told(&BodyFault::Shorter, BodyFault::Shorter.into());
+    told(&BodyError::Shorter, BodyError::Shorter.into());
     #[cfg(feature = "idempotency")]
-    told(
-        &IdempotencyRefused::Reused,
-        IdempotencyRefused::Reused.into(),
-    );
+    told(&IdempotencyError::Reused, IdempotencyError::Reused.into());
 }
 
 #[cfg(feature = "audit")]
@@ -147,9 +144,9 @@ fn a_rate_limits_refusal_names_its_wait_and_a_store_that_failed_none() {
 #[test]
 fn an_event_not_published_says_what_its_publisher_does_next() {
     for (unsent, todo) in [
-        (Unsent::Full, "Wait for room"),
-        (Unsent::Gone, "Stop publishing"),
-        (Unsent::TooLong { most: 8 }, "Write the event"),
+        (EventError::Full, "Wait for room"),
+        (EventError::Gone, "Stop publishing"),
+        (EventError::TooLong { most: 8 }, "Write the event"),
     ] {
         let problem = unsent.explain(REFUSED);
         assert_eq!(problem.what(), "An event was not published to its stream.");
@@ -172,7 +169,7 @@ fn a_cors_that_cannot_be_set_says_what_to_name() {
 
 #[test]
 fn a_request_a_host_cannot_hand_over_says_what_was_wrong_with_it() {
-    let error = Unreceived::Field;
+    let error = HandoverError::Field;
     let problem = error.explain(REFUSED);
     assert!(problem.todo().starts_with("Send the request with a method"));
     assert_eq!(problem.detail(), Some(error.to_string().as_str()));
@@ -306,7 +303,7 @@ fn a_file_and_a_redirect_not_made_explain_themselves_as_their_refusals() {
 
 #[test]
 fn a_test_s_request_not_answered_says_what_to_write_again_or_what_waits() {
-    let header = Unasked::Header.explain(REFUSED);
+    let header = AskError::Header.explain(REFUSED);
     assert_eq!(header.what(), "A test's request was not answered.");
     assert_eq!(
         header.means(),
@@ -320,7 +317,7 @@ fn a_test_s_request_not_answered_says_what_to_write_again_or_what_waits() {
         header.detail(),
         Some("a test's request has a header that cannot be written")
     );
-    let waits = Unasked::Waits.explain(REFUSED);
+    let waits = AskError::Waits.explain(REFUSED);
     assert_eq!(
         waits.todo(),
         "Hand the application ports that answer at once, as a test's fakes do, or run it on a host that waits."
@@ -533,9 +530,9 @@ fn a_job_says_whose_fault_it_is_and_a_failed_one_its_fault_in_the_detail() {
 #[test]
 fn a_member_a_refusal_does_not_take_says_how_to_name_it() {
     for (refused, todo) in [
-        (MemberRefused::Name, "Name the member by a letter"),
-        (MemberRefused::Reserved, "Name the member by a word"),
-        (MemberRefused::Repeated, "Give the refusal each member once"),
+        (MemberError::Name, "Name the member by a letter"),
+        (MemberError::Reserved, "Name the member by a word"),
+        (MemberError::Repeated, "Give the refusal each member once"),
     ] {
         let problem = refused.explain(REFUSED);
         assert!(problem.todo().starts_with(todo), "{}", problem.todo());

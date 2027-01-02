@@ -29,7 +29,7 @@ fn parted(scheme: Option<&str>, authority: Option<&str>, path: Option<&str>) -> 
 }
 
 /// The head of `received` where no header's word is taken.
-fn head(received: Received) -> Result<Parts, Unreceived> {
+fn head(received: Received) -> Result<Parts, HandoverError> {
     received.head(&TrustedHeaders::none())
 }
 
@@ -212,34 +212,37 @@ fn a_named_header_s_scheme_is_the_request_s_and_https_says_it_is_encrypted() {
 fn what_cannot_be_held_is_refused_by_what_is_wrong_and_quotes_none_of_it() {
     let url = |method: &str, url: &str| Received::of(method, Target::Url(url.to_owned()));
     for (received, refused) in [
-        (url("GE T", "/"), Unreceived::Method),
-        (url("GET", "https://notes example/"), Unreceived::Target),
-        (url("GET", "notes.example"), Unreceived::Target),
-        (parted(None, None, Some("/a b")), Unreceived::Target),
-        (parted(None, None, Some("a")), Unreceived::Target),
-        (parted(Some("no scheme"), None, None), Unreceived::Target),
-        (parted(None, Some("a b"), None), Unreceived::Target),
-        (parted(None, Some("a\nb"), None), Unreceived::Target),
-        (fetched("/", &[("x name", "one")]), Unreceived::Field),
-        (fetched("/", &[("x-name", "\u{100}")]), Unreceived::Field),
-        (fetched("/", &[("x-name", "one\ntwo")]), Unreceived::Field),
+        (url("GE T", "/"), HandoverError::Method),
+        (url("GET", "https://notes example/"), HandoverError::Target),
+        (url("GET", "notes.example"), HandoverError::Target),
+        (parted(None, None, Some("/a b")), HandoverError::Target),
+        (parted(None, None, Some("a")), HandoverError::Target),
+        (parted(Some("no scheme"), None, None), HandoverError::Target),
+        (parted(None, Some("a b"), None), HandoverError::Target),
+        (parted(None, Some("a\nb"), None), HandoverError::Target),
+        (fetched("/", &[("x name", "one")]), HandoverError::Field),
+        (fetched("/", &[("x-name", "\u{100}")]), HandoverError::Field),
+        (
+            fetched("/", &[("x-name", "one\ntwo")]),
+            HandoverError::Field,
+        ),
     ] {
         let shown = format!("{:?}", received.target);
         assert_eq!(head(received).err(), Some(refused), "{shown}");
     }
     for (refused, kind, said) in [
         (
-            Unreceived::Method,
+            HandoverError::Method,
             "method",
             "the request's method is no token",
         ),
         (
-            Unreceived::Target,
+            HandoverError::Target,
             "target",
             "where the request was sent is no URI",
         ),
         (
-            Unreceived::Field,
+            HandoverError::Field,
             "field",
             "a header of the request cannot be held as one",
         ),

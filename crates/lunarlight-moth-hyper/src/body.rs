@@ -19,7 +19,7 @@ use hyper::upgrade::OnUpgrade;
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::handover::HostBody;
 use lunarlight_moth::{
-    App, BodyFault, BodySource, Connection, Hold, PiecesWriting, Refusal, Taken, Unread, Unserved,
+    App, BodyError, BodySource, Connection, Hold, PiecesWriting, Refusal, Taken, Unread, Unserved,
     Wake, Writing,
 };
 use lunarlight_native::clients::Seat;
@@ -436,12 +436,12 @@ impl Body for Sent {
     type Data = Bytes;
     /// Why an answer written piece by piece broke off, on which `hyper` breaks
     /// off its connection, or its stream in HTTP/2.
-    type Error = BodyFault;
+    type Error = BodyError;
 
     fn poll_frame(
         self: Pin<&mut Self>,
         context: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Bytes>, BodyFault>>> {
+    ) -> Poll<Option<Result<Frame<Bytes>, BodyError>>> {
         let sent = self.get_mut();
         match sent {
             Self::Whole(bytes) => Poll::Ready(bytes.take().map(|bytes| Ok(Frame::data(bytes)))),

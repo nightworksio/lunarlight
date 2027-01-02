@@ -12,7 +12,7 @@ use lunarlight_files::{
 };
 use lunarlight_http::CacheControl;
 use lunarlight_moth::{
-    Answer, AnswerStream, Answered, App, BodyFault, BodyStream, File, FileAsked, Hold, Logger,
+    Answer, AnswerStream, Answered, App, BodyError, BodyStream, File, FileAsked, Hold, Logger,
     PieceWriter, Refusal, RouteError, Written,
 };
 
@@ -143,11 +143,11 @@ async fn written(
     mut first: u64,
     mut writer: PieceWriter,
     logger: Logger,
-) -> Result<(), BodyFault> {
+) -> Result<(), BodyError> {
     while let Some(left @ 1..) = writer.left() {
         let piece = opened.read_boxed(first, left).await.map_err(|error| {
             logger.error(&format!("a file could not be read on: {error}"));
-            BodyFault::Broken
+            BodyError::Broken
         })?;
         if piece.is_empty() {
             break;

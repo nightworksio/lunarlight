@@ -4,7 +4,7 @@ use super::*;
 fn each_is_answered_with_its_status_and_no_body() {
     for (unserved, status) in [
         (Unserved::Unstarted, 503),
-        (Unserved::Head(Unreceived::Target), 400),
+        (Unserved::Head(HandoverError::Target), 400),
         (Unserved::Unbound("ROOMS".to_owned()), 500),
         (Unserved::Unforwarded, 500),
         (Unserved::Unupgraded, 426),
@@ -36,7 +36,7 @@ fn each_says_why_and_names_no_value_of_the_request() {
     for (unserved, said) in [
         (Unserved::Unstarted, "the application is not started"),
         (
-            Unserved::Head(Unreceived::Method),
+            Unserved::Head(HandoverError::Method),
             "the request's method is no token",
         ),
         (
@@ -67,7 +67,7 @@ fn what_every_host_answers_alike_is_answered_as_the_core_says() {
         Some(lunarlight_moth::Unserved::Unstarted)
     );
     assert_eq!(
-        Unserved::Head(Unreceived::Field).common(),
+        Unserved::Head(HandoverError::Field).common(),
         Some(lunarlight_moth::Unserved::Unread)
     );
     assert_eq!(Unserved::Unupgraded.common(), None);

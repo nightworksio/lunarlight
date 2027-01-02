@@ -129,7 +129,7 @@ fn named(name: &str) -> bool {
 /// Why a feature crate's refusal does not take a member, by its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum MemberRefused {
+pub enum MemberError {
     /// It is not an ASCII letter and then ASCII letters, digits and `_`.
     Name,
     /// A problem document writes a member of the name itself.
@@ -138,7 +138,7 @@ pub enum MemberRefused {
     Repeated,
 }
 
-impl MemberRefused {
+impl MemberError {
     /// The error's kind, in `snake_case`: what a caller matches on.
     #[must_use]
     pub const fn kind(self) -> &'static str {
@@ -150,7 +150,7 @@ impl MemberRefused {
     }
 }
 
-impl fmt::Display for MemberRefused {
+impl fmt::Display for MemberError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Name => {
@@ -162,7 +162,7 @@ impl fmt::Display for MemberRefused {
     }
 }
 
-impl std::error::Error for MemberRefused {}
+impl std::error::Error for MemberError {}
 
 impl FeatureRefusal {
     /// The refusal `refused`, of the kind `kind`, in `snake_case`,
@@ -235,18 +235,18 @@ impl FeatureRefusal {
     ///
     /// # Errors
     ///
-    /// [`MemberRefused`] where the name is no ASCII letter and then letters,
+    /// [`MemberError`] where the name is no ASCII letter and then letters,
     /// digits and `_`, is one a problem document writes itself, or was given
     /// before.
-    pub fn member(mut self, name: &'static str, value: &New<'_>) -> Result<Self, MemberRefused> {
+    pub fn member(mut self, name: &'static str, value: &New<'_>) -> Result<Self, MemberError> {
         if !named(name) {
-            return Err(MemberRefused::Name);
+            return Err(MemberError::Name);
         }
         if RESERVED.contains(&name) {
-            return Err(MemberRefused::Reserved);
+            return Err(MemberError::Reserved);
         }
         if self.0.members.iter().any(|(held, _)| *held == name) {
-            return Err(MemberRefused::Repeated);
+            return Err(MemberError::Repeated);
         }
         self.0.members.push((name, value.compact()));
         Ok(self)
@@ -543,10 +543,10 @@ mod tests {
         let one = New::from(1_u8);
         let refused = |name| unseen().member(name, &one).unwrap_err();
         for name in RESERVED {
-            assert_eq!(refused(name), MemberRefused::Reserved, "{name}");
+            assert_eq!(refused(name), MemberError::Reserved, "{name}");
         }
         for name in ["", "1st", "_a", "a-b", "a b", "é", "aé"] {
-            assert_eq!(refused(name), MemberRefused::Name, "{name}");
+            assert_eq!(refused(name), MemberError::Name, "{name}");
         }
         for name in ["a", "Z9", "field_errors", "kinds"] {
             let held = unseen().member(name, &one).unwrap();
@@ -554,18 +554,15 @@ mod tests {
         }
         let two = unseen().member("errors", &one).unwrap();
         let two = two.member("other", &one).unwrap();
-        assert_eq!(
-            two.member("errors", &New::Null),
-            Err(MemberRefused::Repeated)
-        );
+        assert_eq!(two.member("errors", &New::Null), Err(MemberError::Repeated));
         for (refused, kind, said) in [
-            (MemberRefused::Name, "name", "is not a letter"),
+            (MemberError::Name, "name", "is not a letter"),
             (
-                MemberRefused::Reserved,
+                MemberError::Reserved,
                 "reserved",
                 "the document writes itself",
             ),
-            (MemberRefused::Repeated, "repeated", "already"),
+            (MemberError::Repeated, "repeated", "already"),
         ] {
             assert_eq!(refused.kind(), kind);
             assert!(refused.to_string().contains(said), "{refused}");

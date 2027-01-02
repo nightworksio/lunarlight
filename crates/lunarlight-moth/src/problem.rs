@@ -11,13 +11,13 @@ use lunarlight_said::Sentence;
 
 use crate::cors::CorsError;
 #[cfg(feature = "sse")]
-use crate::events::Unsent;
+use crate::events::EventError;
 use crate::explained;
-use crate::feature::{FeatureRefusal, MemberRefused};
+use crate::feature::{FeatureRefusal, MemberError};
 use crate::file::FileError;
-use crate::handover::Unreceived;
+use crate::handover::HandoverError;
 #[cfg(feature = "idempotency")]
-use crate::idempotency::IdempotencyRefused;
+use crate::idempotency::IdempotencyError;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
 use crate::later::{BUSY, Busy};
@@ -30,8 +30,8 @@ use crate::redirect::RedirectError;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
 use crate::start::StartError;
-use crate::stream::BodyFault;
-use crate::test_host::{Unasked, Unmet};
+use crate::stream::BodyError;
+use crate::test_host::{AskError, Unmet};
 
 /// Each refusal says what of the request was not as the application reads
 /// it, and how to send it so that it is; the refusal's own sentence is the
@@ -226,7 +226,7 @@ impl Explain for Busy {
 
 /// A member a refusal does not take is the feature crate's own fault, found
 /// as its refusal is written.
-impl Explain for MemberRefused {
+impl Explain for MemberError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Name => "Name the member by a letter, and then letters, digits and `_`.",
@@ -305,7 +305,7 @@ impl Explain for Panicked {
 
 /// A body that did not go by whole explains itself as the refusal a handler
 /// that reads one answers with.
-impl Explain for BodyFault {
+impl Explain for BodyError {
     fn explain(&self, code: Code) -> Problem {
         Refusal::from(*self).explain(code)
     }
@@ -313,7 +313,7 @@ impl Explain for BodyFault {
 
 /// A request its key was refused for explains itself as the refusal it is.
 #[cfg(feature = "idempotency")]
-impl Explain for IdempotencyRefused {
+impl Explain for IdempotencyError {
     fn explain(&self, code: Code) -> Problem {
         Refusal::from(*self).explain(code)
     }
@@ -321,7 +321,7 @@ impl Explain for IdempotencyRefused {
 
 /// A test's request that was not answered is the test's to write again,
 /// or the application's to answer at once.
-impl Explain for Unasked {
+impl Explain for AskError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Waits => {
@@ -356,7 +356,7 @@ impl Explain for Unmet {
 
 /// A request its host cannot hand over is its sender's to write again; what
 /// was wrong is the detail, which quotes none of it.
-impl Explain for Unreceived {
+impl Explain for HandoverError {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
             code,
@@ -482,7 +482,7 @@ impl Explain for JobError {
 /// write shorter, and one sent to a stream that is full or whose client
 /// went, its to send later or not at all.
 #[cfg(feature = "sse")]
-impl Explain for Unsent {
+impl Explain for EventError {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self {
             Self::Full => (

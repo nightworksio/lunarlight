@@ -9,7 +9,7 @@ use http::HeaderMap;
 use lunarlight_clock::Timer;
 use lunarlight_port::Boxed;
 
-use super::{BodyFault, StreamBounds, counted};
+use super::{BodyError, StreamBounds, counted};
 use crate::extract::Extract;
 use crate::incoming::Incoming;
 use crate::refusal::Refusal;
@@ -85,7 +85,7 @@ impl BodySource for Whole {
 /// [`Limits::reading`](crate::Limits::reading), and to less where the handler
 /// says [`at_most`](Self::at_most). One that is longer, that takes too long,
 /// that breaks off, or that is not as long as its `Content-Length` says is a
-/// [`BodyFault`], and so is every piece asked for after it. A request that
+/// [`BodyError`], and so is every piece asked for after it. A request that
 /// says its body is longer than the bound reaches no handler.
 ///
 /// So a handler that keeps what it reads keeps it nowhere it is read from
@@ -104,9 +104,9 @@ impl BodySource for Whole {
 /// ```
 /// use std::task::Poll;
 ///
-/// use lunarlight_moth::{App, BodyFault, BodyStream};
+/// use lunarlight_moth::{App, BodyError, BodyStream};
 ///
-/// async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
+/// async fn measured(mut body: BodyStream) -> Result<String, BodyError> {
 ///     while body.piece().await?.is_some() {}
 ///     Ok(format!("{} bytes", body.read()))
 /// }
@@ -125,7 +125,7 @@ pub struct BodyStream {
     most: u64,
     read: u64,
     /// How it ended, once it did.
-    ended: Option<Result<(), BodyFault>>,
+    ended: Option<Result<(), BodyError>>,
 }
 
 /// How much was read of how much: never the bytes.
@@ -177,14 +177,14 @@ impl BodyStream {
     ///
     /// # Errors
     ///
-    /// The [`BodyFault`] it ended in, and the same again for each call after:
-    /// [`TooLarge`](BodyFault::TooLarge) past its bound, with nothing read
-    /// where it says it is longer, [`Late`](BodyFault::Late),
-    /// [`Broken`](BodyFault::Broken), and [`Shorter`](BodyFault::Shorter) or
-    /// [`Longer`](BodyFault::Longer) than it said.
+    /// The [`BodyError`] it ended in, and the same again for each call after:
+    /// [`TooLarge`](BodyError::TooLarge) past its bound, with nothing read
+    /// where it says it is longer, [`Late`](BodyError::Late),
+    /// [`Broken`](BodyError::Broken), and [`Shorter`](BodyError::Shorter) or
+    /// [`Longer`](BodyError::Longer) than it said.
     pub fn piece(
         &mut self,
-    ) -> impl Future<Output = Result<Option<Vec<u8>>, BodyFault>> + Send + '_ {
+    ) -> impl Future<Output = Result<Option<Vec<u8>>, BodyError>> + Send + '_ {
         poll_fn(move |context| self.poll_piece(context))
     }
 
@@ -196,7 +196,7 @@ impl BodyStream {
     pub fn poll_piece(
         &mut self,
         context: &mut Context<'_>,
-    ) -> Poll<Result<Option<Vec<u8>>, BodyFault>> {
+    ) -> Poll<Result<Option<Vec<u8>>, BodyError>> {
         if let Some(ended) = self.ended {
             return Poll::Ready(ended.map(|()| None));
         }
@@ -204,9 +204,9 @@ impl BodyStream {
             .announced
             .is_some_and(|announced| announced > self.most)
         {
-            Err(BodyFault::TooLarge { most: self.most })
+            Err(BodyError::TooLarge { most: self.most })
         } else if self.arriving.late.as_mut().poll(context).is_ready() {
-            Err(BodyFault::Late)
+            Err(BodyError::Late)
         } else {
             match self.arriving.source.poll_piece(context) {
                 Poll::Pending => return Poll::Pending,
@@ -224,21 +224,21 @@ impl BodyStream {
     }
 
     /// `piece`, counted, where it is within the bound and what was said.
-    fn taken(&mut self, piece: Vec<u8>) -> Result<Vec<u8>, BodyFault> {
+    fn taken(&mut self, piece: Vec<u8>) -> Result<Vec<u8>, BodyError> {
         self.read = self.read.saturating_add(counted(&piece));
         if self.read > self.most {
-            return Err(BodyFault::TooLarge { most: self.most });
+            return Err(BodyError::TooLarge { most: self.most });
         }
         if self.announced.is_some_and(|said| self.read > said) {
-            return Err(BodyFault::Longer);
+            return Err(BodyError::Longer);
         }
         Ok(piece)
     }
 
     /// Whether as much was read as was said.
-    fn whole(&self) -> Result<(), BodyFault> {
+    fn whole(&self) -> Result<(), BodyError> {
         if self.announced.is_some_and(|said| self.read < said) {
-            Err(BodyFault::Shorter)
+            Err(BodyError::Shorter)
         } else {
             Ok(())
         }

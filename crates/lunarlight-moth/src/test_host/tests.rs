@@ -155,7 +155,7 @@ fn a_stream_the_test_publishes_to_is_read_as_it_is_written() {
     let host = answered(TestHost::start(app)).unwrap().unwrap();
     // It ends only once its publisher goes, which the test holds.
     let waits = host.get("/feed").answer();
-    assert_eq!(waits.unwrap_err(), Unasked::Waits);
+    assert_eq!(waits.unwrap_err(), AskError::Waits);
     kept.lock().unwrap().clear();
     let answer = host.get("/feed").opened().unwrap();
     let mut events = answer.events().unwrap();
@@ -172,5 +172,5 @@ fn a_stream_the_test_publishes_to_is_read_as_it_is_written() {
 fn a_part_that_cannot_be_written_opens_no_stream() {
     let host = hosted(App::new(()));
     let refused = host.get("feed").opened();
-    assert_eq!(refused.unwrap_err(), Unasked::Target);
+    assert_eq!(refused.unwrap_err(), AskError::Target);
 }

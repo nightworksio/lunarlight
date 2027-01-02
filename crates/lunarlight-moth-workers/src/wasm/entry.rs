@@ -18,7 +18,7 @@ use http::request::Parts;
 use js_sys::BigInt;
 use lunarlight_apart::{apart, apart_in_object};
 use lunarlight_http::isomorphic;
-use lunarlight_moth::handover::Unreceived;
+use lunarlight_moth::handover::HandoverError;
 use lunarlight_moth::{Accepted, Events, Lasting, Response as Answer, Then, Wake};
 use lunarlight_moth_fetch_handler::{Admits, Answered, Carried, Over, respond, woke};
 use lunarlight_secret::SecretText;
@@ -139,7 +139,7 @@ fn afterwards(host: &Rc<Host>, kept: &Kept) {
 
 /// The head of `request`, as the `http` crate holds one, its client the
 /// one Cloudflare's edge names.
-fn head_of(request: &Request) -> Result<Parts, Unreceived> {
+fn head_of(request: &Request) -> Result<Parts, HandoverError> {
     lunarlight_moth_fetch_handler::head_of(request, &trusted(), None)
 }
 

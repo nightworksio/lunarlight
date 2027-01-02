@@ -21,7 +21,7 @@ fn means(most: u64) -> AnswerStream {
 }
 
 /// The next bytes of `writing`, as text.
-fn next(writing: &mut PiecesWriting) -> Poll<Option<Result<String, BodyFault>>> {
+fn next(writing: &mut PiecesWriting) -> Poll<Option<Result<String, BodyError>>> {
     let mut context = Context::from_waker(Waker::noop());
     writing.poll_piece(&mut context).map(|piece| {
         piece.map(|piece| piece.map(|piece| String::from_utf8(piece.into_vec()).unwrap()))
@@ -29,15 +29,15 @@ fn next(writing: &mut PiecesWriting) -> Poll<Option<Result<String, BodyFault>>> 
 }
 
 /// The piece `text`, as a host sends it.
-fn piece(text: &str) -> Poll<Option<Result<String, BodyFault>>> {
+fn piece(text: &str) -> Poll<Option<Result<String, BodyError>>> {
     Poll::Ready(Some(Ok(text.to_owned())))
 }
 
 /// The end of a whole answer.
-const ENDED: Poll<Option<Result<String, BodyFault>>> = Poll::Ready(None);
+const ENDED: Poll<Option<Result<String, BodyError>>> = Poll::Ready(None);
 
 /// What `writer` says of `text`, written at once.
-fn sent(writer: &mut PieceWriter, text: &str) -> Poll<Result<(), BodyFault>> {
+fn sent(writer: &mut PieceWriter, text: &str) -> Poll<Result<(), BodyError>> {
     poll_with(std::pin::pin!(writer.send(text)).as_mut(), Waker::noop())
 }
 
@@ -67,7 +67,7 @@ fn an_answer_whose_writer_went_unended_breaks_off_after_what_it_wrote() {
     assert_eq!(sent(&mut writer, "ab"), Poll::Ready(Ok(())));
     drop(writer);
     assert_eq!(next(&mut writing), piece("ab"));
-    let broken = Poll::Ready(Some(Err(BodyFault::Broken)));
+    let broken = Poll::Ready(Some(Err(BodyError::Broken)));
     assert_eq!(next(&mut writing), broken);
     assert_eq!(next(&mut writing), ENDED);
 }
@@ -88,7 +88,7 @@ fn a_writer_waits_for_a_client_that_reads_slowly_and_is_told_that_it_went() {
     assert!(!writer.is_gone());
     drop(writing);
     assert!(writer.is_gone());
-    assert_eq!(sent(&mut writer, "e"), Poll::Ready(Err(BodyFault::Gone)));
+    assert_eq!(sent(&mut writer, "e"), Poll::Ready(Err(BodyError::Gone)));
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn a_piece_that_was_sent_is_not_sent_again_by_asking_once_more() {
 
 #[test]
 fn an_answer_is_held_to_its_size() {
-    let too_large = Poll::Ready(Err(BodyFault::TooLarge { most: 3 }));
+    let too_large = Poll::Ready(Err(BodyError::TooLarge { most: 3 }));
     let (mut writer, pieces) = means(3).channel(4);
     assert_eq!(sent(&mut writer, "ab"), Poll::Ready(Ok(())));
     assert_eq!(sent(&mut writer, "cd"), too_large);
@@ -128,7 +128,7 @@ fn an_answer_is_held_to_its_time() {
     assert_eq!(next(&mut writing), piece("ab"));
     clock.advance(WITHIN);
     assert_eq!(sent(&mut writer, "cd"), Poll::Ready(Ok(())));
-    let late = Poll::Ready(Some(Err(BodyFault::Late)));
+    let late = Poll::Ready(Some(Err(BodyError::Late)));
     assert_eq!(next(&mut writing), late);
     assert_eq!(next(&mut writing), ENDED);
 }
@@ -161,7 +161,7 @@ fn an_answer_whose_client_takes_nothing_is_late_all_the_same() {
     let mut context = Context::from_waker(Waker::noop());
     assert_eq!(writing.poll_late(&mut context), Poll::Pending);
     clock.advance(WITHIN);
-    let late = Poll::Ready(BodyFault::Late);
+    let late = Poll::Ready(BodyError::Late);
     assert_eq!(writing.poll_late(&mut context), late);
     // It ended there, and nothing of it is sent after.
     assert_eq!(next(&mut writing), ENDED);
@@ -198,7 +198,7 @@ fn an_answer_that_says_its_length_is_held_to_it() {
     let faults = faults.lock().unwrap();
     assert_eq!(
         *faults,
-        [Ok(()), Err(BodyFault::Longer), Err(BodyFault::Shorter)]
+        [Ok(()), Err(BodyError::Longer), Err(BodyError::Shorter)]
     );
 }
 
@@ -229,7 +229,7 @@ fn an_answer_whose_writing_panicked_breaks_off() {
     });
     let mut writing = writing(answer);
     assert_eq!(next(&mut writing), piece("ab"));
-    let broken = Poll::Ready(Some(Err(BodyFault::Broken)));
+    let broken = Poll::Ready(Some(Err(BodyError::Broken)));
     assert_eq!(next(&mut writing), broken);
 }
 
@@ -266,7 +266,7 @@ fn why_an_answer_broke_off_is_a_line_of_its_request_s() {
     let host = answered(TestHost::start(app)).unwrap().unwrap();
     let answer = host.get("/half").answer().unwrap();
     answer.status(200).unwrap().text("ab").unwrap();
-    assert_eq!(answer.broke_off(), Some(BodyFault::Broken));
+    assert_eq!(answer.broke_off(), Some(BodyError::Broken));
     let lines = lines.lock().unwrap();
     let said = lines.last().unwrap();
     assert!(
@@ -312,7 +312,7 @@ fn a_whole_answer_is_its_one_piece_shared_and_said_long() {
     let empty = means(9).whole(Piece::from(Vec::new()));
     assert_eq!(head_of(empty), (ENDED, ENDED));
     let longer = means(2).whole(Piece::shared(bytes, 0..3));
-    let broken = Poll::Ready(Some(Err(BodyFault::Broken)));
+    let broken = Poll::Ready(Some(Err(BodyError::Broken)));
     assert_eq!(head_of(longer).0, broken);
 }
 
@@ -329,7 +329,7 @@ fn a_shared_piece_is_written_as_a_piece_of_its_own_is() {
     };
     assert_eq!(sending(&mut writer, shared("ab")), Poll::Ready(Ok(())));
     assert_eq!(next(&mut writing), piece("ab"));
-    let over = Poll::Ready(Err(BodyFault::TooLarge { most: 4 }));
+    let over = Poll::Ready(Err(BodyError::TooLarge { most: 4 }));
     assert_eq!(sending(&mut writer, shared("cde")), over);
 }
 
