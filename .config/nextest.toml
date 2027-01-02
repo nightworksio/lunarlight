@@ -8,6 +8,12 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 filter = 'package(lunarlight-wit) & test(=the_component_answers_every_vector_under_wasmtime)'
 slow-timeout = { period = "60s", terminate-after = 11 }
 
+# The wasm module's vectors are one test too, which builds the module of each
+# engine and ends itself after as long.
+[[profile.default.overrides]]
+filter = 'package(lunarlight-wasm) & test(=every_engine_s_module_answers_its_vectors_within_its_budget)'
+slow-timeout = { period = "60s", terminate-after = 11 }
+
 [profile.ci]
 slow-timeout = { period = "60s", terminate-after = 5 }
 failure-output = "immediate-final"
