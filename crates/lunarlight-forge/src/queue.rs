@@ -127,7 +127,7 @@ impl Queueing {
     /// request first. GitLab's is the same flow, as GitLab names a merge
     /// request by its number alone.
     #[must_use]
-    pub fn with_node(mut self, id: &str) -> Self {
+    pub fn node(mut self, id: &str) -> Self {
         if self.repository.forge() == Forge::GitHub {
             self.node = Some(id.to_owned());
             self.first = Stage::Mutation;

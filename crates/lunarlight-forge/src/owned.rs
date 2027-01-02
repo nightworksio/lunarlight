@@ -677,7 +677,7 @@ impl Owner {
     /// topics, and the repositories a user may only push to left out;
     /// GitLab's a group's or a user's projects, in one query each page too,
     /// in the order GitLab lists them, a subgroup's left out unless it is
-    /// asked [`with_subgroups`](List::with_subgroups); and Forgejo's
+    /// asked [`subgroups`](List::subgroups); and Forgejo's
     /// through its REST API, which offers no GraphQL, page by numbered
     /// page, so a caller that kept each page's validators asks it again
     /// [`relisted`](List::relisted), which GraphQL's listings are not:
@@ -776,7 +776,7 @@ impl List<OwnedRepository> {
     /// GitHub and Forgejo the listing is the same listing: an owner there
     /// holds no other owner, so there is nothing below it to list.
     #[must_use]
-    pub fn with_subgroups(self) -> Self {
+    pub fn subgroups(self) -> Self {
         if self.forge() == Forge::GitLab && !self.of_graph() {
             return self.asking_anew("include_subgroups", "true");
         }
