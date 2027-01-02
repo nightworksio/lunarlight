@@ -66,6 +66,7 @@ fn a_dial_to_an_internal_address_is_refused_and_never_made() {
     let refused = answered(egress.dial(literal)).unwrap().err().unwrap();
     assert_eq!(refused.place(), "127.0.0.1:465");
     assert_eq!(dialer.dialed(), []);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -343,6 +344,7 @@ fn a_connection_refused_for_its_secret_is_never_made_and_says_which() {
     let why = refused.misdirected().unwrap();
     assert_eq!((why.kind(), why.host()), ("unlisted", Some(MAIL)));
     assert_eq!(dialer.dialed(), []);
+    assert_eq!(dialer.finish(), Ok(()));
 
     let sockets = ScriptedWebSockets::default();
     let egress = Egress::new(&sockets, at(&[OUT_V4]), Policy::STANDARD);
@@ -353,6 +355,7 @@ fn a_connection_refused_for_its_secret_is_never_made_and_says_which() {
     let why = refused.misdirected().unwrap();
     assert_eq!(why.secret(), Some("GATEWAY_TOKEN"));
     assert_eq!(sockets.opened().len(), 0);
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -403,6 +406,7 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
         "its host stands for an address of this host's own"
     );
     assert_eq!(dialer.dialed(), []);
+    assert_eq!(dialer.finish(), Ok(()));
     let resolver = FakeResolver::default();
     let written = Dial::plain(OUT_V4, 25).unwrap();
     for policy in [
@@ -466,6 +470,7 @@ fn a_dial_is_held_to_one_connect_over_the_lookup_and_the_opening() {
         timer.waits(),
         [Duration::from_secs(6), Policy::STANDARD.connect.get()]
     );
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -486,6 +491,7 @@ fn a_handshake_is_held_to_one_connect_and_one_done_as_it_passes_is_taken() {
     assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
     assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
     assert_eq!(passed.place(), url);
+    assert_eq!(sockets.finish(), Ok(()));
 
     // Looked up as the time passes, and opened at once: it is taken.
     let clock = StoppedClock::default();
@@ -496,6 +502,7 @@ fn a_handshake_is_held_to_one_connect_and_one_done_as_it_passes_is_taken() {
     assert!(poll_once(opening.as_mut()).is_pending());
     clock.advance(Duration::from_secs(10));
     assert!(matches!(poll_once(opening.as_mut()), Poll::Ready(Ok(_))));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -506,9 +513,11 @@ fn a_host_that_looks_nothing_up_holds_its_own_opening() {
     let mut dialing = pin!(egress.dial(plain()));
     assert!(poll_once(dialing.as_mut()).is_pending());
     assert_eq!(dialer.dialed(), [plain()]);
+    assert_eq!(dialer.finish(), Ok(()));
     let url = "wss://api.out-there/";
     let sockets = ScriptedWebSockets::default().silent(url);
     let egress = Egress::hosted(&sockets, names_unchecked).unwrap();
     let mut opening = pin!(egress.open(Handshake::new(url)));
     assert!(poll_once(opening.as_mut()).is_pending());
+    assert_eq!(sockets.finish(), Ok(()));
 }
