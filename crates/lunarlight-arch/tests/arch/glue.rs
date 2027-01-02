@@ -18,10 +18,12 @@
 //! says how short, so a decision that grows in the glue shows as a file past
 //! its cap, and moves into the bridge.
 //!
-//! The extension's glue spells every result `Result<T, PhpException>`, and
-//! never by ext-php-rs's `PhpResult` alias: cargo-mutants knows a result by
-//! its name alone, so behind the alias it makes replacements that never
-//! compile, and none of the `Ok(…)` mutants that test what a call answers.
+//! The glue of both extensions names every result `Result`, PHP's as
+//! `Result<T, PhpException>` and Python's as its own `Result<T>`, and never
+//! by ext-php-rs's `PhpResult` or PyO3's `PyResult`: cargo-mutants knows a
+//! result by its name alone, so behind such an alias it makes replacements
+//! that never compile, and none of the `Ok(…)` mutants that test what a call
+//! answers.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -640,26 +642,30 @@ fn a_file_past_its_cap_a_file_with_none_and_a_cap_with_no_file_are_named() {
     );
 }
 
-/// The alias the extension's glue does not name.
-const ALIAS: &str = "PhpResult";
+/// The aliases an extension's glue does not name: the glue's directory, the
+/// alias, and how a result is spelt there.
+const ALIASES: [(&str, &str, &str); 2] = [
+    (PHP_GLUE, "PhpResult", "Result<T, PhpException>"),
+    (PYTHON_GLUE, "PyResult", "crate::failure::Result<T>"),
+];
 
-/// Every line of `found`, files and their text, that names [`ALIAS`] as a
-/// word of its own, by its file and line.
-fn aliased(found: &[(String, String)]) -> Vec<String> {
+/// Every line of `found`, files and their text, that names `alias` as a word
+/// of its own, by its file and line, and `spelt`, what it is to be.
+fn aliased(found: &[(String, String)], alias: &str, spelt: &str) -> Vec<String> {
     let word = |c: char| c.is_alphanumeric() || c == '_';
     let mut aliased = Vec::new();
     for (file, text) in found {
         for (at, line) in (1..).zip(text.lines()) {
-            let named = line.match_indices(ALIAS).any(|(start, _)| {
+            let named = line.match_indices(alias).any(|(start, _)| {
                 let before = line.get(..start).and_then(|text| text.chars().next_back());
                 let after = line
-                    .get(start + ALIAS.len()..)
+                    .get(start + alias.len()..)
                     .and_then(|text| text.chars().next());
                 !before.is_some_and(word) && !after.is_some_and(word)
             });
             if named {
                 aliased.push(format!(
-                    "{file}:{at}: spell {ALIAS}<T> as Result<T, PhpException>, which cargo-mutants reads as a result"
+                    "{file}:{at}: spell {alias}<T> as {spelt}, which cargo-mutants reads as a result"
                 ));
             }
         }
@@ -667,14 +673,14 @@ fn aliased(found: &[(String, String)]) -> Vec<String> {
     aliased
 }
 
-/// Every file of the PHP extension's glue, and its text.
-fn php_glue() -> Vec<(String, String)> {
+/// Every file of the glue under `directory`, and its text.
+fn glue(directory: &str) -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
         .expect("the workspace's root exists");
     let mut files = Vec::new();
-    rust_files(&root, &root.join(PHP_GLUE), &mut files);
+    rust_files(&root, &root.join(directory), &mut files);
     files
         .into_iter()
         .map(|file| {
@@ -684,13 +690,18 @@ fn php_glue() -> Vec<(String, String)> {
         .collect()
 }
 
-/// Every result of the extension's glue is spelt out, so cargo-mutants
-/// makes the `Ok(…)` mutants of each call that may throw.
+/// Every result of an extension's glue is named as one, so cargo-mutants
+/// makes the `Ok(…)` mutants of each call that may fail.
 #[test]
-fn the_php_glue_spells_every_result_out() {
-    let found = php_glue();
-    assert!(found.len() > 2, "the PHP extension's glue is found");
-    held("the PHP glue names a result by its alias", &aliased(&found));
+fn an_extension_s_glue_names_every_result_as_one() {
+    for (directory, alias, spelt) in ALIASES {
+        let found = glue(directory);
+        assert!(found.len() > 2, "the glue under {directory} is found");
+        held(
+            &format!("{directory} names a result by {alias}"),
+            &aliased(&found, alias, spelt),
+        );
+    }
 }
 
 #[test]
@@ -709,10 +720,21 @@ fn the_alias_is_named_where_it_is_a_word_of_its_own() {
     let advice =
         "spell PhpResult<T> as Result<T, PhpException>, which cargo-mutants reads as a result";
     assert_eq!(
-        aliased(&found),
+        aliased(&found, "PhpResult", "Result<T, PhpException>"),
         [
             format!("bindings/php/src/used.rs:1: {advice}"),
             format!("bindings/php/src/returned.rs:3: {advice}"),
+        ]
+    );
+    let python = vec![(
+        "bindings/python/src/asked.rs".to_owned(),
+        "use crate::failure::Result;\nfn f() -> Result<()> {}\nfn g() -> PyResult<()> {}\n"
+            .to_owned(),
+    )];
+    assert_eq!(
+        aliased(&python, "PyResult", "crate::failure::Result<T>"),
+        [
+            "bindings/python/src/asked.rs:3: spell PyResult<T> as crate::failure::Result<T>, which cargo-mutants reads as a result"
         ]
     );
 }
@@ -745,7 +767,7 @@ fn unguarded(found: &[(String, String)]) -> Vec<String> {
 /// error is caught and what the extension holds is dropped.
 #[test]
 fn the_php_glue_calls_php_where_a_fatal_error_is_caught() {
-    let found = php_glue();
+    let found = glue(PHP_GLUE);
     assert!(
         found.iter().any(|(file, _)| file == CALLING),
         "the file that calls PHP is found"
