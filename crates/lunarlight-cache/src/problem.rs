@@ -2,12 +2,12 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::key::NoKey;
+use crate::key::KeyError;
 use crate::messages;
 
 /// No value was looked for, so the fault is the program's, or that of
 /// whoever sent the name it passed on.
-impl Explain for NoKey {
+impl Explain for KeyError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::NoSubject => (
@@ -36,11 +36,11 @@ mod tests {
     fn each_refusal_says_what_to_do() {
         for (refused, what, todo) in [
             (
-                NoKey::NoSubject,
+                KeyError::NoSubject,
                 "without saying whom.",
                 "Ask for it with the id",
             ),
-            (NoKey::TooLong, "is too long.", "Shorten the name"),
+            (KeyError::TooLong, "is too long.", "Shorten the name"),
         ] {
             let problem = refused.explain(NO_KEY);
             assert_eq!(problem.code(), NO_KEY);

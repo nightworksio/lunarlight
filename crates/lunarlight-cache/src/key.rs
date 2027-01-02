@@ -40,13 +40,13 @@ impl Subject {
     ///
     /// # Errors
     ///
-    /// [`NoKey::NoSubject`] where `id` is empty: it is what a reader nobody
+    /// [`KeyError::NoSubject`] where `id` is empty: it is what a reader nobody
     /// signed in as is often read as, and every such reader would share one
     /// value.
-    pub fn new(id: impl Into<String>) -> Result<Self, NoKey> {
+    pub fn new(id: impl Into<String>) -> Result<Self, KeyError> {
         let id = id.into();
         if id.is_empty() {
-            return Err(NoKey::NoSubject);
+            return Err(KeyError::NoSubject);
         }
         Ok(Self(id))
     }
@@ -83,7 +83,7 @@ impl<A, V> Kind<A, V> {
     }
 
     /// The key `name` of this kind for `subject`, where it is for one.
-    fn keyed(&self, subject: Option<&Subject>, name: &str) -> Result<Key<V>, NoKey> {
+    fn keyed(&self, subject: Option<&Subject>, name: &str) -> Result<Key<V>, KeyError> {
         let subject = subject.map(|subject| subject.0.clone());
         let length = self
             .name
@@ -91,7 +91,7 @@ impl<A, V> Kind<A, V> {
             .saturating_add(subject.as_deref().map_or(0, str::len))
             .saturating_add(name.len());
         if length > MOST_KEY_BYTES {
-            return Err(NoKey::TooLong);
+            return Err(KeyError::TooLong);
         }
         Ok(Key {
             kind: self.name,
@@ -108,9 +108,9 @@ impl<V> Kind<Everyone, V> {
     ///
     /// # Errors
     ///
-    /// [`NoKey::TooLong`] where the kind and `name` are longer than
+    /// [`KeyError::TooLong`] where the kind and `name` are longer than
     /// [`MOST_KEY_BYTES`].
-    pub fn key(&self, name: &str) -> Result<Key<V>, NoKey> {
+    pub fn key(&self, name: &str) -> Result<Key<V>, KeyError> {
         self.keyed(None, name)
     }
 }
@@ -121,9 +121,9 @@ impl<V> Kind<Subject, V> {
     ///
     /// # Errors
     ///
-    /// [`NoKey::TooLong`] where the kind, `subject` and `name` are longer
+    /// [`KeyError::TooLong`] where the kind, `subject` and `name` are longer
     /// than [`MOST_KEY_BYTES`].
-    pub fn key(&self, subject: &Subject, name: &str) -> Result<Key<V>, NoKey> {
+    pub fn key(&self, subject: &Subject, name: &str) -> Result<Key<V>, KeyError> {
         self.keyed(Some(subject), name)
     }
 }
@@ -225,7 +225,7 @@ impl<V> fmt::Debug for Key<V> {
 /// Why there is no such key. It quotes nothing of what it was made from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum NoKey {
+pub enum KeyError {
     /// The subject is empty.
     NoSubject,
     /// The kind, the subject and the name are longer than
@@ -233,7 +233,7 @@ pub enum NoKey {
     TooLong,
 }
 
-impl NoKey {
+impl KeyError {
     /// The word for this refusal, `no_subject` or `too_long`, the one a
     /// caller matches.
     #[must_use]
@@ -245,7 +245,7 @@ impl NoKey {
     }
 }
 
-impl NoKey {
+impl KeyError {
     fn message(self) -> Message<'static> {
         match self {
             Self::NoSubject => messages::no_subject(),
@@ -254,9 +254,9 @@ impl NoKey {
     }
 }
 
-lunarlight_said::says!(NoKey);
+lunarlight_said::says!(KeyError);
 
-impl std::error::Error for NoKey {}
+impl std::error::Error for KeyError {}
 
 #[cfg(test)]
 mod tests {
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn a_subject_is_never_empty() {
         let refused = Subject::new("").unwrap_err();
-        assert_eq!(refused, NoKey::NoSubject);
+        assert_eq!(refused, KeyError::NoSubject);
         assert_eq!(refused.kind(), "no_subject");
         assert_eq!(
             refused.to_string(),
@@ -323,7 +323,7 @@ mod tests {
         assert!(SHARED.key(&name).is_ok());
         let one = Subject::new("7").unwrap();
         let refused = OWN.key(&one, &name).unwrap_err();
-        assert_eq!(refused, NoKey::TooLong);
+        assert_eq!(refused, KeyError::TooLong);
         assert_eq!(refused.kind(), "too_long");
         assert_eq!(
             refused.to_string(),
@@ -334,7 +334,10 @@ mod tests {
             r#"{"id":"cache.too_long","arguments":{"most":384}}"#
         );
         assert!(OWN.key(&one, &name[1..]).is_ok());
-        assert_eq!(SHARED.key(&format!("{name}n")).unwrap_err(), NoKey::TooLong);
+        assert_eq!(
+            SHARED.key(&format!("{name}n")).unwrap_err(),
+            KeyError::TooLong
+        );
     }
 
     #[test]
