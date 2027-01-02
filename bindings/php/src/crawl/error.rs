@@ -61,13 +61,19 @@ pub struct SitemapError {
     refusal: Error,
 }
 
-/// A refusal of no sitemap, which PHP never makes of a final class of an
-/// extension with no constructor.
+/// A refusal of a sitemap too large, which PHP never makes of a final class
+/// of an extension with no constructor.
 impl Default for SitemapError {
     fn default() -> Self {
         Self {
             reason: Reason::default(),
-            refusal: Error::new(Kind::TooLarge { most: 0 }, "", 0),
+            refusal: Error::new(
+                Kind::TooLarge {
+                    most: lunarlight_crawl::SITEMAP_BYTES,
+                },
+                "",
+                0,
+            ),
         }
     }
 }
