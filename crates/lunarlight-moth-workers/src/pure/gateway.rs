@@ -79,16 +79,6 @@ impl fmt::Display for Unkept {
 
 impl std::error::Error for Unkept {}
 
-/// The servings of one object: a session of each platform at most, each
-/// with its own, as both may be the work of the one alarm the object has.
-#[derive(Debug, Default)]
-pub(crate) struct Lives {
-    /// That of a Discord bot's session.
-    pub(crate) discord: Arc<Live>,
-    /// That of a Slack app's session.
-    pub(crate) slack: Arc<Live>,
-}
-
 /// One object's serving of its session, as the isolate that holds the
 /// object knows it. An object that was let go of comes back with none.
 #[derive(Debug, Default)]
