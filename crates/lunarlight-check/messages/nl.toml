@@ -914,6 +914,18 @@ state = "reviewed"
 source = "2b2dd9e9fa830baa"
 
 [usage]
-message = "gebruik: lunarlight-check <groep> [--manifest <bestand>] [--sarif <bestand>] [--code-quality <bestand>] [--timeout <seconden>] [--language <taal>] [<optie>...]\n  smoke [--no-typos] [--no-workflows] [-- <opdracht>...]\n  test [-- <opdracht>...]\n  coverage [--floor <procent>] [--report <bestand>] [-- <opdracht>...]\n  mutants [--base <commit>] [-- <opdracht> <argument>...]\n  fuzz [--seconds <seconden>] [--base <commit>]\n  supply-chain\n  secrets [--log-opts <opties>]\n  vectors --runner <opdracht> [--directory <map>] -- <onderdeel>...\n  messages [--write] [--strict] [--since <commit>] [-- <map>...]\n  cassettes [--secret-from <variabele>...] -- <map>...\n  install -- <hulpmiddel>..."
+message = """
+gebruik: lunarlight-check {|<groep>|} [--manifest {|<bestand>|}] [--sarif {|<bestand>|}] [--code-quality {|<bestand>|}] [--timeout {|<seconden>|}] [--language {|<taal>|}] [{|<optie>|}...]
+  smoke [--no-typos] [--no-workflows] [-- {|<opdracht>|}...]
+  test [-- {|<opdracht>|}...]
+  coverage [--floor {|<procent>|}] [--report {|<bestand>|}] [-- {|<opdracht>|}...]
+  mutants [--base {|<commit>|}] [-- {|<opdracht>|} {|<argument>|}...]
+  fuzz [--seconds {|<seconden>|}] [--base {|<commit>|}]
+  supply-chain
+  secrets [--log-opts {|<opties>|}]
+  vectors --runner {|<opdracht>|} [--directory {|<map>|}] -- {|<onderdeel>|}...
+  messages [--write] [--strict] [--since {|<commit>|}] [-- {|<map>|}...]
+  cassettes [--secret-from {|<variabele>|}...] -- {|<map>|}...
+  install -- {|<hulpmiddel>|}..."""
 state = "reviewed"
-source = "04e1c0e4e56fbc8a"
+source = "1465cc09506c7e67"

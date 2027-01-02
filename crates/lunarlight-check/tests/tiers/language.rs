@@ -101,7 +101,8 @@ fn why_a_run_cannot_be_is_in_the_language_asked_for() {
         (
             &["lint", "--language", "nl"][..],
             &[][..],
-            "lunarlight-check: `lint` is geen groep controles die dit kent\ngebruik: ",
+            "lunarlight-check: `lint` is geen groep controles die dit kent\n\
+             gebruik: lunarlight-check <groep> [--manifest <bestand>]",
         ),
         (
             &["smoke", "--manifest", "nowhere.json"],
