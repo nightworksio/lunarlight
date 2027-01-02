@@ -18,7 +18,7 @@ pub(super) fn read(bytes: &[u8], limits: Limits) -> Result<Sitemap, Error> {
     let most = limits.most_sitemap_bytes();
     if bytes.len() > most {
         let read = bytes.get(..most).unwrap_or(bytes);
-        return Err(Error::in_bytes(Kind::TooLarge { limit: most }, read, most));
+        return Err(Error::in_bytes(Kind::TooLarge { most }, read, most));
     }
     let text = std::str::from_utf8(bytes)
         .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))?;
@@ -55,7 +55,7 @@ pub(super) fn read(bytes: &[u8], limits: Limits) -> Result<Sitemap, Error> {
                 if seen > limits.most_entries() {
                     let limit = limits.most_entries();
                     let at = element.start_tag().start;
-                    return Err(Error::new(Kind::TooMany { limit }, text, at));
+                    return Err(Error::new(Kind::TooMany { most: limit }, text, at));
                 }
                 match entry(&element, index) {
                     Some(entry) => sitemap.entries.push(entry),

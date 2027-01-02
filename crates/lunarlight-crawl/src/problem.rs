@@ -137,8 +137,8 @@ mod tests {
         assert!(problem.todo().starts_with("Take the control character"));
         assert_eq!(problem.detail(), Some(unwritable.to_string().as_str()));
         for large in [
-            WriteError::TooMany { limit: 1 },
-            WriteError::TooLarge { limit: 1 },
+            WriteError::TooMany { most: 1 },
+            WriteError::TooLarge { most: 1 },
         ] {
             let problem = large.explain(NO_SITEMAP);
             assert!(problem.what().starts_with("The sitemap is larger"));

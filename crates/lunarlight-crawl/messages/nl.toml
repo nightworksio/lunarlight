@@ -34,12 +34,12 @@ state = "reviewed"
 source = "8aa27165d46e899f"
 
 [write.too_many]
-message = "een sitemap bevat ten hoogste {$limit :integer useGrouping=never} vermeldingen"
+message = "een sitemap bevat ten hoogste {$most :integer useGrouping=never} vermeldingen"
 state = "reviewed"
 source = "0933aba27cc92975"
 
 [write.too_large]
-message = "een sitemap is ten hoogste {$limit :integer useGrouping=never} bytes"
+message = "een sitemap is ten hoogste {$most :integer useGrouping=never} bytes"
 state = "reviewed"
 source = "ad681aa079ca8c42"
 

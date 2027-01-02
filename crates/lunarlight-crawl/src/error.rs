@@ -14,7 +14,7 @@ pub enum Kind {
     /// The bytes are more than the limits read, and none of them was read.
     TooLarge {
         /// The most bytes the limits read.
-        limit: usize,
+        most: usize,
     },
     /// The bytes are not UTF-8, which the sitemap protocol asks a sitemap
     /// to be written in.
@@ -25,7 +25,7 @@ pub enum Kind {
     /// Elements nest deeper than a sitemap's do.
     TooDeep {
         /// The deepest that is read.
-        limit: usize,
+        most: usize,
     },
     /// The root element is neither a `urlset` nor a `sitemapindex`: an HTML
     /// page, a feed, or another document a server answered a sitemap's
@@ -34,7 +34,7 @@ pub enum Kind {
     /// The sitemap holds more entries than the limits read.
     TooMany {
         /// The most entries the limits read.
-        limit: usize,
+        most: usize,
     },
 }
 
@@ -95,7 +95,7 @@ pub type Error = Refusal<Kind>;
 /// crate's.
 pub(crate) fn from_xml(error: lunarlight_xml::Error, text: &str) -> Error {
     let kind = match error.reason() {
-        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { limit },
+        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { most: limit },
         lunarlight_xml::Kind::NoRoot => Kind::NotASitemap,
         other => Kind::Xml(other),
     };
@@ -119,12 +119,12 @@ pub enum WriteError {
     /// those in an index.
     TooMany {
         /// The most entries of a sitemap.
-        limit: usize,
+        most: usize,
     },
     /// The sitemap would be larger than the protocol lets one be.
     TooLarge {
         /// The most bytes of a sitemap.
-        limit: usize,
+        most: usize,
     },
 }
 
@@ -145,8 +145,8 @@ impl WriteError {
     fn message(&self) -> Message<'static> {
         match self {
             Self::Unwritable { entry } => messages::write_unwritable(*entry),
-            Self::TooMany { limit } => messages::write_too_many(*limit),
-            Self::TooLarge { limit } => messages::write_too_large(*limit),
+            Self::TooMany { most } => messages::write_too_many(*most),
+            Self::TooLarge { most } => messages::write_too_large(*most),
         }
     }
 }
@@ -164,12 +164,12 @@ mod tests {
     #[test]
     fn each_kind_has_its_name() {
         let names = [
-            (Kind::TooLarge { limit: 1 }, "too_large"),
+            (Kind::TooLarge { most: 1 }, "too_large"),
             (Kind::Encoding, "encoding"),
             (Kind::Xml(lunarlight_xml::Kind::Syntax), "xml"),
-            (Kind::TooDeep { limit: 1 }, "too_deep"),
+            (Kind::TooDeep { most: 1 }, "too_deep"),
             (Kind::NotASitemap, "not_a_sitemap"),
-            (Kind::TooMany { limit: 1 }, "too_many"),
+            (Kind::TooMany { most: 1 }, "too_many"),
         ];
         for (kind, name) in names {
             assert_eq!(kind.name(), name);
@@ -203,7 +203,7 @@ mod tests {
     fn a_depth_and_a_missing_root_are_this_crate_s() {
         let deep = "<a><b><c/></b></a>";
         let refused = lunarlight_xml::parse(deep, lunarlight_xml::Options::new(2)).unwrap_err();
-        assert_eq!(from_xml(refused, deep).reason(), Kind::TooDeep { limit: 2 });
+        assert_eq!(from_xml(refused, deep).reason(), Kind::TooDeep { most: 2 });
         let empty = " ";
         let refused = lunarlight_xml::parse(empty, lunarlight_xml::Options::new(2)).unwrap_err();
         assert_eq!(from_xml(refused, empty).reason(), Kind::NotASitemap);
@@ -218,12 +218,12 @@ mod tests {
                 "entry 3 holds a character XML cannot hold",
             ),
             (
-                WriteError::TooMany { limit: 5 },
+                WriteError::TooMany { most: 5 },
                 "too_many",
                 "a sitemap holds at most 5 entries",
             ),
             (
-                WriteError::TooLarge { limit: 9 },
+                WriteError::TooLarge { most: 9 },
                 "too_large",
                 "a sitemap is at most 9 bytes",
             ),

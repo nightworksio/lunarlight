@@ -13,18 +13,18 @@ use crate::{
 #[test]
 fn the_tables_are_the_constants() {
     let kinds = [
-        Kind::TooLarge { limit: 0 },
+        Kind::TooLarge { most: 0 },
         Kind::Encoding,
         Kind::Xml(lunarlight_xml::Kind::Syntax),
-        Kind::TooDeep { limit: 0 },
+        Kind::TooDeep { most: 0 },
         Kind::NotASitemap,
-        Kind::TooMany { limit: 0 },
+        Kind::TooMany { most: 0 },
     ]
     .map(|kind| json!([kind.name(), kind.to_string()]));
     let written = [
         WriteError::Unwritable { entry: 0 },
-        WriteError::TooMany { limit: 0 },
-        WriteError::TooLarge { limit: 0 },
+        WriteError::TooMany { most: 0 },
+        WriteError::TooLarge { most: 0 },
     ]
     .map(|error| error.kind());
     let limits = Limits::new();
