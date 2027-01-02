@@ -49,9 +49,13 @@ export function answer(input: Fields): unknown {
 
 /** The place `named` names, or none where it is `null`. */
 function place(named: unknown): Position | undefined {
-    const found = POSITIONS.find((position) => position === named);
-    if (found === undefined && named !== null) {
-        throw new TypeError(`${String(named)} is no place`);
+    if (named === null) {
+        return undefined;
+    }
+    const name = text(named);
+    const found = POSITIONS.find((position) => position === name);
+    if (found === undefined) {
+        throw new TypeError(`${name} is no place`);
     }
     return found;
 }
