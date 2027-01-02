@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::*;
 use crate::actor::{Found, key};
-use crate::error::Refusal;
+use crate::error::DeliveryError;
 use crate::outbox::{LABEL, delivery, sign, sign_message};
 use crate::testing::{ec, ed25519, pem, rsa};
 

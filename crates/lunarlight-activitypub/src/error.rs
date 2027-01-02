@@ -166,7 +166,7 @@ lunarlight_said::says!(Kind);
 /// by.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Refusal {
+pub enum DeliveryError {
     /// By the draft RFC 9421 came of, a `Signature` header alone.
     Draft(cavage::SignatureError),
     /// By RFC 9421, before the signature's bytes are checked.
@@ -175,7 +175,7 @@ pub enum Refusal {
     Message(message::SignatureError),
 }
 
-impl Refusal {
+impl DeliveryError {
     /// The kind the refusal names, in `snake_case`, such as `stale`,
     /// `uncovered` or `unsigned`.
     #[must_use]
@@ -198,13 +198,13 @@ impl Refusal {
 }
 
 /// The refusal as its scheme words it.
-impl fmt::Display for Refusal {
+impl fmt::Display for DeliveryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self.error(), f)
     }
 }
 
-impl Says for Refusal {
+impl Says for DeliveryError {
     fn said(&self) -> Said<'_> {
         match self {
             Self::Draft(error) => error.said(),
@@ -214,7 +214,7 @@ impl Says for Refusal {
     }
 }
 
-impl std::error::Error for Refusal {
+impl std::error::Error for DeliveryError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(self.error())
     }
@@ -228,7 +228,7 @@ pub struct Error {
     /// What the server answered: its status, and the limit an answer too
     /// long was read within.
     answer: ServiceAnswer,
-    signature: Option<Refusal>,
+    signature: Option<DeliveryError>,
 }
 
 impl Error {
@@ -270,7 +270,7 @@ impl Error {
     /// Why the signature was refused, or could not be made or checked,
     /// where that is the reason.
     #[must_use]
-    pub const fn signature(&self) -> Option<&Refusal> {
+    pub const fn signature(&self) -> Option<&DeliveryError> {
         self.signature.as_ref()
     }
 }
@@ -280,8 +280,8 @@ lunarlight_http::answers!(Error.answer: status, most);
 lunarlight_http::answers!(Error.answer where too_long => Kind::TooLarge);
 
 /// A signature refused, or not made or checked, for `refusal`.
-impl From<Refusal> for Error {
-    fn from(refusal: Refusal) -> Self {
+impl From<DeliveryError> for Error {
+    fn from(refusal: DeliveryError) -> Self {
         Self {
             signature: Some(refusal),
             ..Self::new(Kind::Signature)
@@ -301,7 +301,7 @@ impl From<cavage::SignatureError> for Error {
     fn from(error: cavage::SignatureError) -> Self {
         match error {
             cavage::SignatureError::Forged => Self::new(Kind::Forged),
-            error => Refusal::Draft(error).into(),
+            error => DeliveryError::Draft(error).into(),
         }
     }
 }
@@ -317,14 +317,14 @@ impl From<message::SignatureError> for Error {
     fn from(error: message::SignatureError) -> Self {
         match error {
             message::SignatureError::Forged => Self::new(Kind::Forged),
-            error => Refusal::Message(error).into(),
+            error => DeliveryError::Message(error).into(),
         }
     }
 }
 
 impl From<message::Refused> for Error {
     fn from(refused: message::Refused) -> Self {
-        Refusal::Shown(refused).into()
+        DeliveryError::Shown(refused).into()
     }
 }
 
@@ -349,7 +349,7 @@ lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.signature.as_ref().map(Refusal::error)
+        self.signature.as_ref().map(DeliveryError::error)
     }
 }
 
@@ -445,7 +445,9 @@ mod tests {
         assert!(refused.source().is_some());
         assert_eq!(
             refused.signature(),
-            Some(&Refusal::Draft(SignatureError::Refused(Refused::Stale)))
+            Some(&DeliveryError::Draft(SignatureError::Refused(
+                Refused::Stale
+            )))
         );
         assert!(refused.to_string().starts_with(
             "the delivery's signature is refused: the signature was made too long ago"

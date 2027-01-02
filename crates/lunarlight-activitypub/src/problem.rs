@@ -3,7 +3,7 @@
 use lunarlight_problem::{Code, Explain, Problem};
 use lunarlight_said::Sentence;
 
-use crate::{Error, Kind, Refusal, messages};
+use crate::{DeliveryError, Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -37,7 +37,7 @@ impl Explain for Error {
 
 /// A signature refused by itself is explained as the delivery it refuses is:
 /// its scheme's own sentence is the detail.
-impl Explain for Refusal {
+impl Explain for DeliveryError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = unsigned();
         Problem::saying(code, &what, &means, &todo).detailed(self)
