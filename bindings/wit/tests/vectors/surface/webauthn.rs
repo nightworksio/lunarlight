@@ -24,8 +24,8 @@ impl Asked {
         listed.map_or_else(Vec::new, |listed| serde_json::from_value(listed).unwrap())
     }
 
-    fn now(&self) -> i64 {
-        self.0["now"].as_i64().unwrap()
+    fn now(&self) -> wit::Instant {
+        serde_json::from_value(self.0["now"].clone()).unwrap()
     }
 }
 
