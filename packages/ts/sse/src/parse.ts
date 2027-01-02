@@ -192,7 +192,7 @@ export class Parser {
      */
     feed(chunk: Uint8Array, events: Event[]): void {
         if (this.#refused !== undefined) {
-            throw new SseError(this.#refused.kind, this.#refused.limit);
+            throw new SseError(this.#refused.kind, this.#refused.most);
         }
         try {
             this.#read(chunk, events);

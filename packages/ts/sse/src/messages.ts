@@ -6,36 +6,36 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** The stream is one of events a server sends, in lines. */
-export function streamLineTooLong(limit: number | bigint): said.Message {
+export function streamLineTooLong(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
+    if (String(most) === '1') {
         return new said.Message('sse.stream.line_too_long', 'the stream has a line longer than 1 byte', given);
     }
-    return new said.Message('sse.stream.line_too_long', `the stream has a line longer than ${limit} bytes`, given);
+    return new said.Message('sse.stream.line_too_long', `the stream has a line longer than ${most} bytes`, given);
 }
 
 /** The stream is one of events a server sends. */
-export function streamEventTooLarge(limit: number | bigint): said.Message {
+export function streamEventTooLarge(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
+    if (String(most) === '1') {
         return new said.Message('sse.stream.event_too_large', 'the stream has an event larger than 1 byte', given);
     }
-    return new said.Message('sse.stream.event_too_large', `the stream has an event larger than ${limit} bytes`, given);
+    return new said.Message('sse.stream.event_too_large', `the stream has an event larger than ${most} bytes`, given);
 }
 
 /** The stream is one of events a server sends, and what is held of it is what waits for the end of an event. */
-export function streamHeldTooMuch(limit: number | bigint): said.Message {
+export function streamHeldTooMuch(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
+    if (String(most) === '1') {
         return new said.Message('sse.stream.held_too_much', 'the stream asks to hold more than 1 byte', given);
     }
-    return new said.Message('sse.stream.held_too_much', `the stream asks to hold more than ${limit} bytes`, given);
+    return new said.Message('sse.stream.held_too_much', `the stream asks to hold more than ${most} bytes`, given);
 }
 
 /** The id is that of an event, by which a page says where in the stream it was. */

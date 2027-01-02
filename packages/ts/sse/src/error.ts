@@ -21,7 +21,7 @@ export type Reason =
     | 'retry_too_long';
 
 /** What each reason means, with the limit it went past where it has one. */
-const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
+const SAID: Readonly<Record<Reason, (most: number) => Message>> = {
     line_too_long: messages.streamLineTooLong,
     event_too_large: messages.streamEventTooLarge,
     held_too_much: messages.streamHeldTooMuch,
@@ -39,11 +39,11 @@ const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
 export class SseError extends KindedError<Reason> {
     override readonly name = 'SseError';
     /** The limit the stream passed, in bytes, where the refusal is of a stream. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
 
     /** @internal */
-    constructor(kind: Reason, limit?: number) {
-        super(kind, SAID[kind](Number(limit)));
-        this.limit = limit;
+    constructor(kind: Reason, most?: number) {
+        super(kind, SAID[kind](Number(most)));
+        this.most = most;
     }
 }
