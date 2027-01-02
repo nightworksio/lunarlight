@@ -275,7 +275,7 @@ impl Timed for Timing {
 
 impl Reasoned for Reason {
     type Timing = Timing;
-    type Engine = lunarlight_webhook::Refused;
+    type Engine = lunarlight_webhook::VerifyError;
 
     fn engine(self, what: &str, timing: Option<Timing>) -> Self::Engine {
         told(self, what, timing)
@@ -291,8 +291,8 @@ pub(crate) fn told(
     reason: Reason,
     what: &str,
     timing: Option<Timing>,
-) -> lunarlight_webhook::Refused {
-    use lunarlight_webhook::Refused as Engine;
+) -> lunarlight_webhook::VerifyError {
+    use lunarlight_webhook::VerifyError as Engine;
 
     let what = what.to_owned();
     match reason {
@@ -359,8 +359,8 @@ extern "C" fn unsigned_message(call: &mut ExecuteData, answered: &mut Zval) {
 #[cfg(feature = "webhook-sign")]
 impl UnsignedReason {
     /// The crate's refusal to sign of the same name.
-    pub(crate) const fn engine(self) -> lunarlight_webhook::Unsigned {
-        use lunarlight_webhook::Unsigned as Engine;
+    pub(crate) const fn engine(self) -> lunarlight_webhook::SignError {
+        use lunarlight_webhook::SignError as Engine;
 
         match self {
             Self::Presented => Engine::Presented,

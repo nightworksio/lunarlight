@@ -199,7 +199,7 @@ fn each_service_is_checked_under_its_own_scheme_or_rules() {
         .unwrap();
     assert_eq!(
         answered(checking).unwrap().unwrap_err(),
-        Refused::Missing {
+        VerifyError::Missing {
             what: "authorization".to_owned(),
         }
     );

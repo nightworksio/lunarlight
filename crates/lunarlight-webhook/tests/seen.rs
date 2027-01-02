@@ -13,7 +13,7 @@ mod seen {
     use lunarlight_testkit::vectors::hex;
     use lunarlight_testkit::{FakeSeen, StoppedClock, answered};
     use lunarlight_webhook::{
-        DynSeen, Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Verified, verify,
+        DynSeen, Encoding, Hash, Key, Keys, Scheme, Seen, SeenError, Verified, VerifyError, verify,
     };
     use sha2::Sha256;
 
@@ -57,7 +57,7 @@ mod seen {
         );
         assert_eq!(
             answered(one.once(&seen, at(10))).unwrap(),
-            Err(Refused::Replayed)
+            Err(VerifyError::Replayed)
         );
         let other = delivery("other");
         assert_eq!(
@@ -74,7 +74,7 @@ mod seen {
             let once = || answered(delivery("one").once(&seen, at(until))).unwrap();
             assert!(once().is_ok());
             clock.set(at(last));
-            assert_eq!(once(), Err(Refused::Replayed), "{until}");
+            assert_eq!(once(), Err(VerifyError::Replayed), "{until}");
             clock.advance(Duration::from_secs(1));
             assert!(once().is_ok(), "{until}");
         }
@@ -99,14 +99,14 @@ mod seen {
         seen.fail_next(SeenError::new("it is full"));
         assert_eq!(
             answered(delivery("one").once(&seen, at(10))).unwrap(),
-            Err(Refused::Unkept {
+            Err(VerifyError::Unkept {
                 reason: SeenError::new("it is full")
             })
         );
         let unsigned = verified(&Scheme::token("Acme"), KEY.to_owned(), "one");
         assert_eq!(
             answered(unsigned.once(&seen, at(10))).unwrap(),
-            Err(Refused::Unidentified)
+            Err(VerifyError::Unidentified)
         );
     }
 
@@ -122,7 +122,7 @@ mod seen {
         );
         assert_eq!(
             answered(one.once(&seen, at(10))).unwrap(),
-            Err(Refused::Replayed)
+            Err(VerifyError::Replayed)
         );
     }
 
@@ -138,7 +138,7 @@ mod seen {
         );
         assert_eq!(
             answered(one.once(&seen, at(10))).unwrap(),
-            Err(Refused::Replayed)
+            Err(VerifyError::Replayed)
         );
         // A store told to fail its next call fails no release of a
         // delivery that names no id, which never asks it.
@@ -147,7 +147,7 @@ mod seen {
         assert_eq!(answered(unsigned.release(&seen)).unwrap(), Ok(()));
         assert_eq!(
             answered(delivery("two").once(&seen, at(10))).unwrap(),
-            Err(Refused::Unkept {
+            Err(VerifyError::Unkept {
                 reason: SeenError::new("it is gone")
             })
         );
@@ -160,7 +160,7 @@ mod seen {
         assert_eq!(answered(one().once(&form, at(10))).unwrap(), Ok(one()));
         assert_eq!(
             answered(one().once(store, at(10))).unwrap(),
-            Err(Refused::Replayed)
+            Err(VerifyError::Replayed)
         );
         // Released through the form, it is forgotten by the store.
         answered(one().release(&form)).unwrap().unwrap();

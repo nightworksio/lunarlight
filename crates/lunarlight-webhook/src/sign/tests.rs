@@ -7,7 +7,7 @@ use lunarlight_testkit::{FakeCrypto, FakeRandom, StoppedClock, answered};
 use super::*;
 use crate::scheme::Part;
 use crate::vendors;
-use crate::{Keys, Refused, Verified};
+use crate::{Keys, Verified, VerifyError};
 
 const SECRET: &str = "an invented signing secret";
 
@@ -24,11 +24,11 @@ fn sign_with(
     scheme: &Scheme<'_>,
     key: SendingKey<'_>,
     outgoing: &Outgoing<'_>,
-) -> Result<SignedHeaders, Unsigned> {
+) -> Result<SignedHeaders, SignError> {
     answered(sign(&crypto(), scheme, key, outgoing)).unwrap()
 }
 
-fn signed(scheme: &Scheme<'_>, outgoing: &Outgoing<'_>) -> Result<SignedHeaders, Unsigned> {
+fn signed(scheme: &Scheme<'_>, outgoing: &Outgoing<'_>) -> Result<SignedHeaders, SignError> {
     sign_with(
         scheme,
         SendingKey::Shared(&Key::new(Secret::new(SECRET))),
@@ -42,7 +42,7 @@ fn verify(
     body: &[u8],
     keys: &Keys,
     now: Timestamp,
-) -> Result<Verified, Refused> {
+) -> Result<Verified, VerifyError> {
     let clock = StoppedClock::at(now);
     answered(crate::verify(
         &crypto(),
@@ -62,7 +62,7 @@ fn verify_sent(
     body: &[u8],
     keys: &Keys,
     now: Timestamp,
-) -> Result<Verified, Refused> {
+) -> Result<Verified, VerifyError> {
     answered(crate::verify_sent(
         &crypto(),
         scheme,
@@ -116,12 +116,12 @@ fn a_label_no_delivery_can_carry_is_not_signed_under() {
         let scheme = Scheme::stamped_labelled("x-signature", label);
         assert_eq!(
             signed(&scheme, &Outgoing::new(b"{}", at())),
-            Err(Unsigned::Label),
+            Err(SignError::Label),
             "{label}"
         );
-        assert_eq!(Unsigned::Label.kind(), "label");
+        assert_eq!(SignError::Label.kind(), "label");
         assert_eq!(
-            Unsigned::Label.to_string(),
+            SignError::Label.to_string(),
             "the scheme names its signatures by a label no delivery can carry"
         );
         let keys = Keys::from(Secret::new(SECRET));
@@ -143,7 +143,7 @@ fn a_signature_carried_in_the_body_or_as_credentials_is_not_signed() {
         };
         assert_eq!(
             signed(&scheme, &Outgoing::new(b"{}", at())),
-            Err(Unsigned::Presented),
+            Err(SignError::Presented),
             "{carried:?}"
         );
     }
@@ -170,7 +170,7 @@ fn a_scheme_that_signs_nothing_is_not_signed() {
     ] {
         assert_eq!(
             signed(&scheme, &Outgoing::new(b"{}", at())),
-            Err(Unsigned::Presented)
+            Err(SignError::Presented)
         );
     }
 }
@@ -180,7 +180,7 @@ fn a_text_encoding_writes_no_signature() {
     let scheme = Scheme::body("x-signature", "", Hash::Sha256, Encoding::Text);
     assert_eq!(
         signed(&scheme, &Outgoing::new(b"", at())),
-        Err(Unsigned::Encoding)
+        Err(SignError::Encoding)
     );
 }
 
@@ -194,11 +194,11 @@ fn a_key_of_the_wrong_kind_is_refused() {
             SendingKey::Private(&private, None),
             &outgoing
         ),
-        Err(Unsigned::WrongKey)
+        Err(SignError::WrongKey)
     );
     assert_eq!(
         signed(&vendors::DISCORD, &outgoing),
-        Err(Unsigned::WrongKey)
+        Err(SignError::WrongKey)
     );
     assert!(
         sign_with(
@@ -214,7 +214,7 @@ fn a_key_of_the_wrong_kind_is_refused() {
             SendingKey::Private(&private, None),
             &outgoing.id("msg_1")
         ),
-        Err(Unsigned::NoKeyId)
+        Err(SignError::NoKeyId)
     );
 }
 
@@ -229,7 +229,7 @@ fn a_key_the_scheme_cannot_read_is_refused() {
                 SendingKey::Shared(&key),
                 &outgoing
             ),
-            Err(Unsigned::UnusableKey),
+            Err(SignError::UnusableKey),
             "{secret:?}"
         );
     }
@@ -242,7 +242,7 @@ fn an_id_that_cannot_be_signed_is_refused() {
         let outgoing = id.map_or(outgoing, |id| outgoing.id(id));
         assert_eq!(
             signed(&vendors::STANDARD_WEBHOOKS, &outgoing),
-            Err(Unsigned::NoId),
+            Err(SignError::NoId),
             "{id:?}"
         );
     }
@@ -285,10 +285,10 @@ fn an_id_a_header_cannot_hold_is_refused_and_one_it_can_is_written_as_it_is() {
         "msg_1\t",
         "msg_\u{e9}",
     ] {
-        assert_eq!(sign(id), Err(Unsigned::Unwritable), "{id:?}");
+        assert_eq!(sign(id), Err(SignError::Unwritable), "{id:?}");
     }
     // An id that cannot be signed is refused as that first.
-    assert_eq!(sign("a.b\n"), Err(Unsigned::NoId));
+    assert_eq!(sign("a.b\n"), Err(SignError::NoId));
     for id in ["msg 1", "msg\t1"] {
         let written = sign(id).unwrap();
         assert_eq!(
@@ -307,14 +307,14 @@ fn a_key_s_id_or_a_scheme_a_header_cannot_hold_is_refused() {
     let outgoing = Outgoing::new(b"a=1", at()).sent(sent);
     assert_eq!(
         sign_with(&vendors::TWILIO, SendingKey::Shared(&key), &outgoing),
-        Err(Unsigned::Unwritable)
+        Err(SignError::Unwritable)
     );
     // An id that the header of settings would read as settings of its own.
     for id in ["k1,algorithm=HMAC_SHA1", "k1=k2", ",", "="] {
         let key = Key::new(Secret::new(SECRET)).with_id(id);
         assert_eq!(
             sign_with(&vendors::TWILIO, SendingKey::Shared(&key), &outgoing),
-            Err(Unsigned::Unwritable),
+            Err(SignError::Unwritable),
             "{id:?}"
         );
     }
@@ -328,7 +328,7 @@ fn a_key_s_id_or_a_scheme_a_header_cannot_hold_is_refused() {
         Scheme::stamped("x-signature\n"),
         Scheme::stamped_labelled("x-signature", "v1\r\nx-injected: 1"),
     ] {
-        assert_eq!(signed(&scheme, &outgoing), Err(Unsigned::Unwritable));
+        assert_eq!(signed(&scheme, &outgoing), Err(SignError::Unwritable));
     }
     let spaced = Scheme::body("x-signature", "sha256 ", Hash::Sha256, Encoding::Hex);
     assert!(signed(&spaced, &outgoing).is_ok());
@@ -339,7 +339,7 @@ fn a_scheme_that_signs_the_address_needs_it() {
     let outgoing = Outgoing::new(b"a=1", at());
     assert_eq!(
         signed(&vendors::TWILIO, &outgoing),
-        Err(Unsigned::Unaddressed)
+        Err(SignError::Unaddressed)
     );
     let sent = Sent::new("POST", "https://hooks.example/sms");
     let written = signed(&vendors::TWILIO, &outgoing.sent(sent)).unwrap();
@@ -398,7 +398,7 @@ fn a_shared_key_s_id_is_signed_where_the_scheme_covers_it() {
     assert_eq!(written.headers(), alike.headers());
     assert_eq!(
         sign_with(&covering, SendingKey::Shared(&key), &outgoing),
-        Err(Unsigned::NoKeyId)
+        Err(SignError::NoKeyId)
     );
 }
 
@@ -407,11 +407,11 @@ fn a_time_before_1970_is_written_by_no_scheme() {
     let before = Timestamp::from_second(-1).unwrap();
     assert_eq!(
         signed(&vendors::STRIPE, &Outgoing::new(b"", before)),
-        Err(Unsigned::Time)
+        Err(SignError::Time)
     );
     assert_eq!(
         signed(&vendors::HUBSPOT, &Outgoing::new(b"", before)),
-        Err(Unsigned::Time)
+        Err(SignError::Time)
     );
     assert!(signed(&vendors::GITHUB, &Outgoing::new(b"", before)).is_ok());
     // However little of a second or of a millisecond a time is short of 1970.
@@ -420,7 +420,7 @@ fn a_time_before_1970_is_written_by_no_scheme() {
         for scheme in [&vendors::STRIPE, &vendors::HUBSPOT] {
             assert_eq!(
                 signed(scheme, &Outgoing::new(b"", before)),
-                Err(Unsigned::Time)
+                Err(SignError::Time)
             );
         }
     }
@@ -438,16 +438,16 @@ fn a_time_before_1970_is_written_by_no_scheme() {
 #[test]
 fn each_refusal_has_a_kind_and_a_sentence() {
     let all = [
-        Unsigned::Presented,
-        Unsigned::WrongKey,
-        Unsigned::UnusableKey,
-        Unsigned::Unaddressed,
-        Unsigned::NoId,
-        Unsigned::NoKeyId,
-        Unsigned::Time,
-        Unsigned::Encoding,
-        Unsigned::Label,
-        Unsigned::Unwritable,
+        SignError::Presented,
+        SignError::WrongKey,
+        SignError::UnusableKey,
+        SignError::Unaddressed,
+        SignError::NoId,
+        SignError::NoKeyId,
+        SignError::Time,
+        SignError::Encoding,
+        SignError::Label,
+        SignError::Unwritable,
     ];
     let mut kinds: Vec<&str> = all.iter().map(|unsigned| unsigned.kind()).collect();
     for unsigned in all {
@@ -469,7 +469,7 @@ fn a_key_the_signer_refuses_signs_nothing_and_a_shared_key_never_asks_it() {
         SendingKey::Private(&private, None),
         &outgoing,
     );
-    assert_eq!(answered(refused).unwrap(), Err(Unsigned::UnusableKey));
+    assert_eq!(answered(refused).unwrap(), Err(SignError::UnusableKey));
     assert!(answered(refusing.public(&private)).unwrap().is_err());
     let key = Key::new(Secret::new(SECRET));
     let shared = sign(
@@ -500,7 +500,7 @@ fn the_shared_signer_signs_a_shared_key_as_any_signer_does_and_nothing_else() {
         SendingKey::Private(&private, None),
         &outgoing,
     );
-    assert_eq!(answered(refused).unwrap(), Err(Unsigned::UnusableKey));
+    assert_eq!(answered(refused).unwrap(), Err(SignError::UnusableKey));
     let algorithm = lunarlight_crypto::Algorithm::Ed25519;
     let asked = SharedOnly.sign(algorithm, SigningKey::Private(&private), b"");
     assert_eq!(

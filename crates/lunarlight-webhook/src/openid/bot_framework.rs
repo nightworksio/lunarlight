@@ -37,7 +37,7 @@ use lunarlight_openid::{IdToken, Rules};
 use serde_json::Value;
 
 use super::bearer;
-use crate::refused::Refused;
+use crate::refused::VerifyError;
 
 /// The claim of a Bot Framework token that names the service the activity
 /// it came with is answered through.
@@ -100,7 +100,7 @@ impl Endorsement {
 
     /// Whether `key_id` names a key the set publishes for other channels
     /// alone: a token that names one, as [`Screened::key_id`] reads it, is
-    /// [`Refused::UnknownKey`] for the channel, and is not the sign to fetch
+    /// [`VerifyError::UnknownKey`] for the channel, and is not the sign to fetch
     /// the set again.
     ///
     /// [`Screened::key_id`]: lunarlight_openid::Screened::key_id
@@ -178,18 +178,18 @@ impl BotFramework {
     /// that are endorsed for the channel `channel`, such as `msteams`, by
     /// its id: those whose `endorsements` list names it. A token signed
     /// with a key endorsed for other channels alone names a key that is not
-    /// among them, and is [`Refused::UnknownKey`].
+    /// among them, and is [`VerifyError::UnknownKey`].
     ///
     /// The set is read as `lunarlight-crypto` reads one, within its
     /// [`Limits`]: a key it cannot read is passed over, and a token that
-    /// names one endorsed for the channel is [`Refused::UnusableKey`].
+    /// names one endorsed for the channel is [`VerifyError::UnusableKey`].
     ///
     /// # Errors
     ///
-    /// [`Refused::UnusableKey`] where `keys` passes the limits, is not a
+    /// [`VerifyError::UnusableKey`] where `keys` passes the limits, is not a
     /// JSON object with a list of `keys`, or names a key of an object in it
     /// twice.
-    pub fn endorsed(keys: &[u8], channel: &str) -> Result<JwkSet, Refused> {
+    pub fn endorsed(keys: &[u8], channel: &str) -> Result<JwkSet, VerifyError> {
         Self::endorsement(keys, channel).map(Endorsement::into_keys)
     }
 
@@ -203,19 +203,19 @@ impl BotFramework {
     /// # Errors
     ///
     /// As [`endorsed`](Self::endorsed).
-    pub fn endorsement(keys: &[u8], channel: &str) -> Result<Endorsement, Refused> {
+    pub fn endorsement(keys: &[u8], channel: &str) -> Result<Endorsement, VerifyError> {
         let limits = Limits::new();
         if keys.len() > limits.most_bytes() {
-            return Err(Refused::UnusableKey);
+            return Err(VerifyError::UnusableKey);
         }
         let Ok(Value::Object(mut set)) = unique_bounded(keys, Mark::Refused) else {
-            return Err(Refused::UnusableKey);
+            return Err(VerifyError::UnusableKey);
         };
         let Some(Value::Array(listed)) = set.remove("keys") else {
-            return Err(Refused::UnusableKey);
+            return Err(VerifyError::UnusableKey);
         };
         if listed.len() > limits.most_keys() {
-            return Err(Refused::UnusableKey);
+            return Err(VerifyError::UnusableKey);
         }
         let (kept, others): (Vec<Value>, Vec<Value>) = listed.into_iter().partition(|key| {
             key.get(ENDORSEMENTS)
@@ -257,9 +257,9 @@ impl BotFramework {
     ///
     /// # Errors
     ///
-    /// [`Refused::Missing`] or [`Refused::Repeated`] where the delivery
+    /// [`VerifyError::Missing`] or [`VerifyError::Repeated`] where the delivery
     /// carries no `Authorization` or more than one,
-    /// [`Refused::Malformed`] where it carries no bearer token, and then as
+    /// [`VerifyError::Malformed`] where it carries no bearer token, and then as
     /// [`Rules::check`] refuses the token.
     pub fn verify(
         self,
@@ -268,7 +268,7 @@ impl BotFramework {
         app_id: &str,
         keys: &JwkSet,
         clock: &impl Clock,
-    ) -> impl Future<Output = Result<IdToken, Refused>> + Send {
+    ) -> impl Future<Output = Result<IdToken, VerifyError>> + Send {
         self.vouched(verifier, headers, app_id, keys, clock)
     }
 
@@ -281,7 +281,7 @@ impl BotFramework {
         app_id: &str,
         keys: &JwkSet,
         clock: &impl Clock,
-    ) -> Result<IdToken, Refused> {
+    ) -> Result<IdToken, VerifyError> {
         let token = bearer(headers)?;
         let rules = self.rules(app_id);
         Ok(rules.check(verifier, token.expose(), keys, clock).await?)

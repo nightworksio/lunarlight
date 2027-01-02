@@ -42,7 +42,7 @@ pub struct Refused {
     /// The crate's refusal, which explains it. None where PHP made the
     /// object with no constructor, which it never does of a final class of
     /// an extension.
-    refusal: Option<lunarlight_webhook::Refused>,
+    refusal: Option<lunarlight_webhook::VerifyError>,
 }
 
 #[php_impl]
@@ -97,7 +97,7 @@ impl Refusing for Refused {
         reason: Reason,
         what: Option<String>,
         timing: Option<Timing>,
-        refusal: lunarlight_webhook::Refused,
+        refusal: lunarlight_webhook::VerifyError,
     ) -> Self {
         Self {
             reason,

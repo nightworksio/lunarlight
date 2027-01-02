@@ -11,35 +11,35 @@
 //! over.
 //!
 //! The issuer's keys are the caller's to fetch and keep. They change every
-//! few weeks, so [`Refused::UnknownKey`] is the sign to fetch them again, and
+//! few weeks, so [`VerifyError::UnknownKey`] is the sign to fetch them again, and
 //! not more than once in a while: anyone can name a key that does not exist.
 //!
 //! The keys are a [`JwkSet`] of `crypto`, which passes over a key it cannot
 //! read, as RFC 7517 allows, so an issuer that publishes one of a new kind
 //! still has its others found; a token that names such a key is refused as
-//! [`Refused::UnusableKey`]. A token is read, its algorithm checked and its
+//! [`VerifyError::UnusableKey`]. A token is read, its algorithm checked and its
 //! key looked up by `crypto::jws`.
 //!
 //! A pushed token is signed with RS256, by an RSA key. Its modulus is from
 //! [`FEWEST_RSA_BITS`] to 8192 bits, counted without leading zero bytes, and
 //! its exponent at most 2^33 - 1. Every implementation refuses a key outside
-//! those bounds, as [`Refused::UnusableKey`], and a key of another type than
+//! those bounds, as [`VerifyError::UnusableKey`], and a key of another type than
 //! the algorithm the token names, or one that says it is for another
-//! algorithm or use, as [`Refused::UnfitKey`]. A header that marks a member
-//! as critical is [`Refused::Critical`]: each refusal of `crypto::jws` is
+//! algorithm or use, as [`VerifyError::UnfitKey`]. A header that marks a member
+//! as critical is [`VerifyError::Critical`]: each refusal of `crypto::jws` is
 //! one of its own here.
 //!
 //! A time a token says is a whole number of seconds from 1970, read by its
 //! value, so `1.0` and `1e9` are times and `-1` is not: a token issued
 //! before 1970 is one nobody issued. Each time that is not accepted is
-//! [`Refused::OutsideTolerance`] with the [`Timing`] that says which.
+//! [`VerifyError::OutsideTolerance`] with the [`Timing`] that says which.
 //!
 //! A signature is checked through the `Verifier` of `crypto` the caller
 //! hands over, which takes RSA keys from [`FEWEST_RSA_BITS`] up, as
 //! `RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS)` of
 //! `lunarlight-crypto-rustcrypto` does. A verifier that takes fewer bits
 //! takes no key here that would be refused, and one that takes more refuses
-//! the keys between as [`Refused::UnusableKey`].
+//! the keys between as [`VerifyError::UnusableKey`].
 
 use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::jws::{Compact, JwsError, claimed_instant};
@@ -53,7 +53,7 @@ use serde_json::Value;
 pub use bot_framework::{BOT_FRAMEWORK_LEEWAY, BotFramework, Endorsement, SERVICE_URL};
 
 use crate::delivery::one;
-use crate::refused::{Refused, Timing};
+use crate::refused::{Timing, VerifyError};
 use crate::verified::{ProofKind, Verified};
 
 #[cfg(feature = "id-token")]
@@ -104,17 +104,17 @@ impl<'a> Expected<'a> {
 /// The refusal of a token `crypto::jws` refused, its form named `what`:
 /// each of its refusals is one of its own here. A refusal `crypto` adds
 /// later is a token not in its form until it is named here.
-fn refused(error: JwsError, what: &str) -> Refused {
-    let malformed = || Refused::Malformed {
+fn refused(error: JwsError, what: &str) -> VerifyError {
+    let malformed = || VerifyError::Malformed {
         what: what.to_owned(),
     };
     match error {
-        JwsError::Algorithm => Refused::Algorithm,
-        JwsError::Critical => Refused::Critical,
-        JwsError::UnknownKey => Refused::UnknownKey,
-        JwsError::UnfitKey => Refused::UnfitKey,
-        JwsError::UnusableKey | JwsError::Chain(_) => Refused::UnusableKey,
-        JwsError::WrongSignature => Refused::WrongSignature,
+        JwsError::Algorithm => VerifyError::Algorithm,
+        JwsError::Critical => VerifyError::Critical,
+        JwsError::UnknownKey => VerifyError::UnknownKey,
+        JwsError::UnfitKey => VerifyError::UnfitKey,
+        JwsError::UnusableKey | JwsError::Chain(_) => VerifyError::UnusableKey,
+        JwsError::WrongSignature => VerifyError::WrongSignature,
         // `JwsError::Malformed`, and any refusal `crypto` adds.
         _ => malformed(),
     }
@@ -132,14 +132,14 @@ fn refused(error: JwsError, what: &str) -> Refused {
 /// # Errors
 ///
 /// Why the delivery is refused. A key the verifier refuses is
-/// [`Refused::UnusableKey`].
+/// [`VerifyError::UnusableKey`].
 pub fn verify(
     verifier: &impl Verifier,
     headers: &Headers,
     keys: &JwkSet,
     expected: &Expected<'_>,
     clock: &impl Clock,
-) -> impl Future<Output = Result<Verified, Refused>> + Send {
+) -> impl Future<Output = Result<Verified, VerifyError>> + Send {
     pushed(verifier, headers, keys, expected, clock)
 }
 
@@ -151,8 +151,8 @@ async fn pushed(
     keys: &JwkSet,
     expected: &Expected<'_>,
     clock: &impl Clock,
-) -> Result<Verified, Refused> {
-    let malformed = || Refused::Malformed {
+) -> Result<Verified, VerifyError> {
+    let malformed = || VerifyError::Malformed {
         what: HEADER.to_owned(),
     };
     let written = bearer(headers)?;
@@ -164,7 +164,7 @@ async fn pushed(
         .algorithm(&[ALGORITHM])
         .map_err(|error| refused(error, HEADER))?;
     if token.key_id().is_none() {
-        return Err(Refused::UnknownKey);
+        return Err(VerifyError::UnknownKey);
     }
     token
         .verify_among(verifier, keys, algorithm, FEWEST_RSA_BITS, FEWEST_RSA_BITS)
@@ -192,11 +192,11 @@ async fn pushed(
 ///
 /// # Errors
 ///
-/// [`Refused::Missing`] or [`Refused::Repeated`] where the delivery carries
-/// no `Authorization` or more than one, and [`Refused::Malformed`] where it
+/// [`VerifyError::Missing`] or [`VerifyError::Repeated`] where the delivery carries
+/// no `Authorization` or more than one, and [`VerifyError::Malformed`] where it
 /// carries no bearer token.
-pub fn bearer(headers: &Headers) -> Result<Secret<String>, Refused> {
-    let malformed = || Refused::Malformed {
+pub fn bearer(headers: &Headers) -> Result<Secret<String>, VerifyError> {
+    let malformed = || VerifyError::Malformed {
         what: HEADER.to_owned(),
     };
     let credentials = Authorization::parse(&one(headers, HEADER)?).ok_or_else(malformed)?;
@@ -204,23 +204,27 @@ pub fn bearer(headers: &Headers) -> Result<Secret<String>, Refused> {
 }
 
 /// Whether what the token says is what was expected.
-fn believed(claims: &Value, expected: &Expected<'_>, now: jiff::Timestamp) -> Result<(), Refused> {
+fn believed(
+    claims: &Value,
+    expected: &Expected<'_>,
+    now: jiff::Timestamp,
+) -> Result<(), VerifyError> {
     if !claims
         .get("iss")
         .and_then(Value::as_str)
         .is_some_and(|issuer| expected.issuers.contains(&issuer))
     {
-        return Err(Refused::WrongIssuer);
+        return Err(VerifyError::WrongIssuer);
     }
     if claims.get("aud").and_then(Value::as_str) != Some(expected.audience) {
-        return Err(Refused::WrongAudience);
+        return Err(VerifyError::WrongAudience);
     }
     if claims.get("email").and_then(Value::as_str) != Some(expected.email)
         || claims.get("email_verified") != Some(&Value::Bool(true))
     {
-        return Err(Refused::WrongAccount);
+        return Err(VerifyError::WrongAccount);
     }
-    let outside = |timing| Refused::OutsideTolerance { timing };
+    let outside = |timing| VerifyError::OutsideTolerance { timing };
     // The time the claim `name` says, which is `missing` where it is not there.
     let time = |name: &str, missing: Timing| {
         let claim = claims.get(name).ok_or(outside(missing))?;

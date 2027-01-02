@@ -23,7 +23,7 @@ use lunarlight_json::{Document, Limits, New, Options, parse_object};
 use lunarlight_openid::{IdToken, Rules};
 use lunarlight_secret::Secret;
 use lunarlight_webhook::openid::{BOT_FRAMEWORK_LEEWAY, BotFramework, SERVICE_URL, bearer};
-use lunarlight_webhook::{Refused, Scheme, Verified, vendors};
+use lunarlight_webhook::{Scheme, Verified, VerifyError, vendors};
 
 use crate::bot::Cloud;
 use crate::error::{Error, Kind};
@@ -628,7 +628,7 @@ impl Inbox {
         headers: &Headers,
         keys: &JwkSet,
         clock: &impl Clock,
-    ) -> Option<impl Future<Output = Result<IdToken, Refused>> + Send> {
+    ) -> Option<impl Future<Output = Result<IdToken, VerifyError>> + Send> {
         let Taking::Teams {
             app, cloud, issuer, ..
         } = &self.taking
@@ -920,7 +920,7 @@ async fn checked(
     headers: &Headers,
     keys: &JwkSet,
     clock: &impl Clock,
-) -> Result<IdToken, Refused> {
+) -> Result<IdToken, VerifyError> {
     let token = bearer(headers)?;
     Ok(rules.check(verifier, token.expose(), keys, clock).await?)
 }

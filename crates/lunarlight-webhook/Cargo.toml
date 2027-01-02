@@ -12,7 +12,7 @@ keywords = ["webhook", "signature", "hmac", "verification", "github"]
 categories = ["web-programming", "authentication", "cryptography"]
 
 [features]
-# `Refused` converts into a `lunarlight_problem::Problem`. Off by default, so
+# `VerifyError` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 # The sending side: a delivery signed under a scheme, as its vendor signs

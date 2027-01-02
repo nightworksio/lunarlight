@@ -426,7 +426,7 @@ mod tests {
     use lunarlight_testkit::{StoppedClock, answered};
 
     use super::*;
-    use crate::{Keys, Refused, Verified};
+    use crate::{Keys, Verified, VerifyError};
 
     fn verify(
         scheme: &Scheme<'_>,
@@ -434,7 +434,7 @@ mod tests {
         body: &[u8],
         keys: &Keys,
         now: Timestamp,
-    ) -> Result<Verified, Refused> {
+    ) -> Result<Verified, VerifyError> {
         let verifier = RustCrypto::verifying();
         let clock = StoppedClock::at(now);
         answered(crate::verify(
@@ -491,7 +491,7 @@ mod tests {
                 "x-forgejo-signature",
             ),
         ] {
-            let malformed = Some(Refused::Malformed {
+            let malformed = Some(VerifyError::Malformed {
                 what: read.to_owned(),
             });
             assert_eq!(refused(headers), malformed, "{headers:?}");

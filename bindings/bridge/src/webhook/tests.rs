@@ -185,7 +185,7 @@ fn a_refusal_says_what_it_is_about_and_the_issuers_keys_are_checked_alone() {
     let missing = verified(&request(&json!({ "vendor": "github" })), b"").unwrap_err();
     assert_eq!(missing.kind, "missing");
     assert!(missing.detail["what"].is_string());
-    let late = refusal(&Refused::Unidentified);
+    let late = refusal(&VerifyError::Unidentified);
     assert!(late.detail.is_empty());
     assert_eq!(check_jwks(br#"{ "keys": [] }"#), Ok(()));
     assert_eq!(check_jwks(b"[]").unwrap_err().kind, "unusable_key");
@@ -384,37 +384,37 @@ fn a_delivery_nothing_identifies_is_refused_before_the_store_is_asked() {
 fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
     let what = || "x-signature".to_owned();
     let every = [
-        ("missing", Refused::Missing { what: what() }),
-        ("repeated", Refused::Repeated { what: what() }),
-        ("malformed", Refused::Malformed { what: what() }),
-        ("wrong_signature", Refused::WrongSignature),
+        ("missing", VerifyError::Missing { what: what() }),
+        ("repeated", VerifyError::Repeated { what: what() }),
+        ("malformed", VerifyError::Malformed { what: what() }),
+        ("wrong_signature", VerifyError::WrongSignature),
         (
             "outside_tolerance",
-            Refused::OutsideTolerance {
+            VerifyError::OutsideTolerance {
                 timing: Timing::NotYet,
             },
         ),
-        ("replayed", Refused::Replayed),
-        ("unidentified", Refused::Unidentified),
+        ("replayed", VerifyError::Replayed),
+        ("unidentified", VerifyError::Unidentified),
         (
             "unkept",
-            Refused::Unkept {
+            VerifyError::Unkept {
                 reason: SeenError::new(what()),
             },
         ),
-        ("no_key", Refused::NoKey),
-        ("unusable_key", Refused::UnusableKey),
-        ("unknown_key", Refused::UnknownKey),
-        ("unaddressed", Refused::Unaddressed),
-        ("algorithm", Refused::Algorithm),
-        ("critical", Refused::Critical),
-        ("unfit_key", Refused::UnfitKey),
-        ("wrong_issuer", Refused::WrongIssuer),
-        ("wrong_audience", Refused::WrongAudience),
-        ("wrong_account", Refused::WrongAccount),
-        ("wrong_nonce", Refused::WrongNonce),
-        ("stale_sign_in", Refused::StaleSignIn),
-        ("wrong_claim", Refused::WrongClaim { what: what() }),
+        ("no_key", VerifyError::NoKey),
+        ("unusable_key", VerifyError::UnusableKey),
+        ("unknown_key", VerifyError::UnknownKey),
+        ("unaddressed", VerifyError::Unaddressed),
+        ("algorithm", VerifyError::Algorithm),
+        ("critical", VerifyError::Critical),
+        ("unfit_key", VerifyError::UnfitKey),
+        ("wrong_issuer", VerifyError::WrongIssuer),
+        ("wrong_audience", VerifyError::WrongAudience),
+        ("wrong_account", VerifyError::WrongAccount),
+        ("wrong_nonce", VerifyError::WrongNonce),
+        ("stale_sign_in", VerifyError::StaleSignIn),
+        ("wrong_claim", VerifyError::WrongClaim { what: what() }),
     ];
     let about = json!({ "what": what(), "timing": "not_yet" }).to_string();
     for (kind, engine) in every {
@@ -432,7 +432,7 @@ fn a_refusal_a_host_makes_names_what_it_is_given_and_no_more() {
     let expired = refused("outside_tolerance", "{}").unwrap();
     assert_eq!(
         expired,
-        refusal(&Refused::OutsideTolerance {
+        refusal(&VerifyError::OutsideTolerance {
             timing: Timing::Expired
         })
     );

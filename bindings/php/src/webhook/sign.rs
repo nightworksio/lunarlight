@@ -43,7 +43,7 @@ impl PrivateKey {
         // code says of it.
         lunarlight_crypto::PrivateKey::from_pem(&Secret::new(pem.to_owned()))
             .map(|key| Self { key, id })
-            .map_err(|_| unsigned(lunarlight_webhook::Unsigned::UnusableKey))
+            .map_err(|_| unsigned(lunarlight_webhook::SignError::UnusableKey))
     }
 
     /// The id the signature covers.
@@ -175,7 +175,7 @@ impl Signer {
 /// A refusal of a reason PHP has no case for is an `Error` that names its
 /// kind. The extension's cases are declared from the crate's own, so no
 /// build of its own crate makes one.
-fn unsigned(refusal: lunarlight_webhook::Unsigned) -> PhpException {
+fn unsigned(refusal: lunarlight_webhook::SignError) -> PhpException {
     let kind = refusal.kind();
     let reason = UnsignedReason::try_from(kind).ok();
     reason

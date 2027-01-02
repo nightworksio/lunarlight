@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 
-use crate::refused::Refused;
+use crate::refused::VerifyError;
 use crate::seen::{Seen, SeenError};
 
 /// What a vendor proved with a delivery.
@@ -140,13 +140,13 @@ impl Verified {
     /// Where the delivery was accepted before, where nothing says which
     /// delivery it is, and where the store does not answer: a delivery that
     /// may be a replay is not accepted.
-    pub async fn once(self, seen: &impl Seen, until: Timestamp) -> Result<Self, Refused> {
-        let id = self.id.as_deref().ok_or(Refused::Unidentified)?;
+    pub async fn once(self, seen: &impl Seen, until: Timestamp) -> Result<Self, VerifyError> {
+        let id = self.id.as_deref().ok_or(VerifyError::Unidentified)?;
         let until = self.until.map_or(until, |accepted| accepted.max(until));
         match seen.insert(id, until).await {
             Ok(true) => Ok(self),
-            Ok(false) => Err(Refused::Replayed),
-            Err(reason) => Err(Refused::Unkept { reason }),
+            Ok(false) => Err(VerifyError::Replayed),
+            Err(reason) => Err(VerifyError::Unkept { reason }),
         }
     }
 

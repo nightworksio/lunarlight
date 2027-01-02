@@ -3,7 +3,7 @@
 use http::StatusCode;
 use lunarlight_moth::{FeatureRefusal, Refusal};
 use lunarlight_said::Sentence;
-use lunarlight_webhook::Refused;
+use lunarlight_webhook::VerifyError;
 
 use crate::messages;
 
@@ -17,7 +17,7 @@ use crate::messages;
 /// it and in its own sentence, is in the application's log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unverified {
-    refused: Refused,
+    refused: VerifyError,
 }
 
 impl Unverified {
@@ -33,7 +33,7 @@ impl Unverified {
 
     /// Why, as `lunarlight-webhook` says it.
     #[must_use]
-    pub const fn refused(&self) -> &Refused {
+    pub const fn refused(&self) -> &VerifyError {
         &self.refused
     }
 
@@ -41,8 +41,8 @@ impl Unverified {
     #[must_use]
     pub const fn status(&self) -> StatusCode {
         match self.refused {
-            Refused::Unkept { .. } => StatusCode::SERVICE_UNAVAILABLE,
-            Refused::NoKey | Refused::UnusableKey | Refused::Unaddressed => {
+            VerifyError::Unkept { .. } => StatusCode::SERVICE_UNAVAILABLE,
+            VerifyError::NoKey | VerifyError::UnusableKey | VerifyError::Unaddressed => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
             _ => StatusCode::FORBIDDEN,
@@ -65,8 +65,8 @@ lunarlight_said::says!(Unverified => messages::refused_unverified());
 
 impl std::error::Error for Unverified {}
 
-impl From<Refused> for Unverified {
-    fn from(refused: Refused) -> Self {
+impl From<VerifyError> for Unverified {
+    fn from(refused: VerifyError) -> Self {
         Self { refused }
     }
 }

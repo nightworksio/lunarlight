@@ -38,7 +38,7 @@ fn clock() -> StoppedClock {
     StoppedClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap())
 }
 
-fn verified(cloud: BotFramework, headers: &Headers, keys: &JwkSet) -> Result<IdToken, Refused> {
+fn verified(cloud: BotFramework, headers: &Headers, keys: &JwkSet) -> Result<IdToken, VerifyError> {
     let verifier = RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS);
     answered(cloud.verify(&verifier, headers, APP, keys, &clock())).unwrap()
 }
@@ -148,7 +148,7 @@ fn a_delivery_carries_its_token_as_its_one_bearer_token() {
     for (headers, refused) in [
         (
             Headers::received([("Content-Type", "application/json")]),
-            Refused::Missing {
+            VerifyError::Missing {
                 what: "authorization".to_owned(),
             },
         ),
@@ -157,19 +157,19 @@ fn a_delivery_carries_its_token_as_its_one_bearer_token() {
                 ("Authorization", format!("Bearer {written}")),
                 ("Authorization", format!("Bearer {written}")),
             ]),
-            Refused::Repeated {
+            VerifyError::Repeated {
                 what: "authorization".to_owned(),
             },
         ),
         (
             Headers::received([("Authorization", "Basic YWxhZGRpbjpvcGVuc2VzYW1l")]),
-            Refused::Malformed {
+            VerifyError::Malformed {
                 what: "authorization".to_owned(),
             },
         ),
         (
             Headers::received([("Authorization", "Bearer abc.def")]),
-            Refused::Malformed {
+            VerifyError::Malformed {
                 what: "id_token".to_owned(),
             },
         ),
@@ -263,7 +263,7 @@ fn the_keys_passed_over_are_named_once_and_never_beside_one_endorsed() {
     assert_eq!(held, ids);
     assert_eq!(
         BotFramework::endorsement(b"[]", "msteams").unwrap_err(),
-        Refused::UnusableKey
+        VerifyError::UnusableKey
     );
 }
 
@@ -282,7 +282,7 @@ fn a_key_set_is_read_within_crypto_s_limits() {
     ] {
         assert_eq!(
             BotFramework::endorsed(refused, "msteams").unwrap_err(),
-            Refused::UnusableKey
+            VerifyError::UnusableKey
         );
     }
     let limits = Limits::new();
@@ -294,7 +294,7 @@ fn a_key_set_is_read_within_crypto_s_limits() {
     longest.push(b' ');
     assert_eq!(
         BotFramework::endorsed(&longest, "msteams").unwrap_err(),
-        Refused::UnusableKey
+        VerifyError::UnusableKey
     );
     // Every key counts towards the limits, endorsed or not.
     let keys = |count: usize| {
@@ -308,7 +308,7 @@ fn a_key_set_is_read_within_crypto_s_limits() {
             "msteams"
         )
         .unwrap_err(),
-        Refused::UnusableKey
+        VerifyError::UnusableKey
     );
 }
 
@@ -329,13 +329,13 @@ fn a_bearer_token_is_read_of_one_authorization_alone() {
         bearer(&headers).map(|token| token.expose().clone())
     };
     assert_eq!(read(&["bearer a.b.c "]).unwrap(), "a.b.c");
-    assert!(matches!(read(&[]), Err(Refused::Missing { .. })));
+    assert!(matches!(read(&[]), Err(VerifyError::Missing { .. })));
     assert!(matches!(
         read(&["Bearer a", "Bearer a"]),
-        Err(Refused::Repeated { .. })
+        Err(VerifyError::Repeated { .. })
     ));
     assert!(matches!(
         read(&["Basic YTpi"]),
-        Err(Refused::Malformed { .. })
+        Err(VerifyError::Malformed { .. })
     ));
 }

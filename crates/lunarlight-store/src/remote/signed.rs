@@ -8,7 +8,8 @@ use lunarlight_http::Headers;
 use lunarlight_secret::SecretText;
 use lunarlight_webhook::vendors::STANDARD_WEBHOOKS;
 use lunarlight_webhook::{
-    Key, Keys, Outgoing, Refused, Scheme, SendingKey, SharedOnly, Unsigned, Verified, sign, verify,
+    Key, Keys, Outgoing, Scheme, SendingKey, SharedOnly, SignError, Verified, VerifyError, sign,
+    verify,
 };
 
 use super::Bounds;
@@ -35,7 +36,7 @@ pub(super) async fn signed(
     id: &str,
     body: &[u8],
     at: Timestamp,
-) -> Result<Headers, Unsigned> {
+) -> Result<Headers, SignError> {
     let outgoing = Outgoing::new(body, at).id(id);
     let signed = sign(
         &SharedOnly,
@@ -64,7 +65,7 @@ pub(super) async fn checked(
     body: &[u8],
     keys: &Keys,
     clock: &impl Clock,
-) -> Result<Verified, Refused> {
+) -> Result<Verified, VerifyError> {
     let scheme = scheme(bounds);
     verify(verifier, &scheme, headers, body, keys, clock).await
 }

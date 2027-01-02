@@ -115,8 +115,8 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 /// A refusal of a reason or a time PHP has no case for is an `Error` that
 /// names its kind. The extension's cases are declared from the crate's own,
 /// so no build of its own crate makes one.
-fn refusal(refused: lunarlight_webhook::Refused) -> PhpException {
-    use lunarlight_webhook::Refused as Engine;
+fn refusal(refused: lunarlight_webhook::VerifyError) -> PhpException {
+    use lunarlight_webhook::VerifyError as Engine;
 
     let kind = refused.kind();
     let what = match &refused {
@@ -477,7 +477,7 @@ impl Jwks {
     pub fn read(json: BinarySlice<u8>) -> Result<Self, PhpException> {
         let json: &[u8] = json.into();
         let keys = JwkSet::read(json)
-            .map_err(|error| refusal(lunarlight_webhook::Refused::from(error)))?;
+            .map_err(|error| refusal(lunarlight_webhook::VerifyError::from(error)))?;
         Ok(Self {
             keys,
             text: Secret::new(json),
