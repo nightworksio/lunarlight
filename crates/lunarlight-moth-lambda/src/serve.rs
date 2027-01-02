@@ -63,7 +63,11 @@ const WAITED: Timeout = Timeout::seconds::<900>();
 ///
 /// It answers why it ended, which is always a failure: a program prints it
 /// and exits with a failure's status, and Lambda starts another process.
-pub fn serve<C, B, F, E>(vars: impl Fn(&str) -> Option<String>, policy: Policy, build: B) -> Ended
+pub fn serve<C, B, F, E>(
+    vars: impl Fn(&str) -> Option<String>,
+    policy: Policy,
+    build: B,
+) -> ServeError
 where
     C: Send + Sync + 'static,
     B: FnOnce(LambdaHost) -> F,
@@ -81,23 +85,23 @@ fn hosted<C, B, F, E>(
     vars: impl Fn(&str) -> Option<String>,
     policy: Policy,
     build: B,
-) -> Result<Ended, Ended>
+) -> Result<ServeError, ServeError>
 where
     C: Send + Sync + 'static,
     B: FnOnce(LambdaHost) -> F,
     F: Future<Output = Result<Lambda<C>, E>>,
     E: fmt::Display,
 {
-    let runtime = Runtime::from_vars(&vars).map_err(Ended::NotLambda)?;
+    let runtime = Runtime::from_vars(&vars).map_err(ServeError::NotLambda)?;
     let executor = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(Ended::NoRuntime)?;
+        .map_err(ServeError::NoRuntime)?;
     // The clients are built where tokio's runtime is, which their
     // connections are made on.
     let entered = executor.enter();
     let waiting = Policy::STANDARD.idle(WAITED).without_total();
-    let api = client(waiting.outward(Outward::InternalAllowed)).map_err(Ended::NoClient)?;
+    let api = client(waiting.outward(Outward::InternalAllowed)).map_err(ServeError::NoClient)?;
     let host = client(policy)
         .map_err(|error| Failure::new(UNSTARTED, error.to_string()))
         .and_then(|http| {
@@ -116,7 +120,7 @@ pub(crate) async fn served<A, H, K, R, C, B, F, E>(
     api: &A,
     host: Result<Host<H, K, R>, Failure>,
     build: B,
-) -> Ended
+) -> ServeError
 where
     A: Http,
     C: Send + Sync + 'static,
@@ -138,10 +142,10 @@ where
         Err(failure) => Err(failure),
     };
     match started {
-        Ok(lambda) => Ended::Stopped(invoked(runtime, api, lambda).await),
+        Ok(lambda) => ServeError::Stopped(invoked(runtime, api, lambda).await),
         Err(failure) => match unstarted(runtime, api, &failure).await {
-            Ok(_) => Ended::Unstarted(failure),
-            Err(stopped) => Ended::Stopped(stopped),
+            Ok(_) => ServeError::Unstarted(failure),
+            Err(stopped) => ServeError::Stopped(stopped),
         },
     }
 }
@@ -174,7 +178,7 @@ where
 /// Why a function's process ended.
 #[derive(Debug)]
 #[non_exhaustive]
-pub enum Ended {
+pub enum ServeError {
     /// It is not running as a Lambda function: the runtime API is not
     /// named, or is named as no host and port.
     NotLambda(RuntimeError),
@@ -189,7 +193,7 @@ pub enum Ended {
     Stopped(RunError),
 }
 
-impl Ended {
+impl ServeError {
     /// The kind of the reason, in `snake_case`: the name it has whatever
     /// its message is worded as.
     #[must_use]
@@ -204,7 +208,7 @@ impl Ended {
     }
 }
 
-impl fmt::Display for Ended {
+impl fmt::Display for ServeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotLambda(error) => write!(f, "this is no Lambda function: {error}"),
@@ -221,7 +225,7 @@ impl fmt::Display for Ended {
     }
 }
 
-impl std::error::Error for Ended {}
+impl std::error::Error for ServeError {}
 
 #[cfg(test)]
 mod tests;

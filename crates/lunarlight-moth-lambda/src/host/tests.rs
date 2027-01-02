@@ -30,7 +30,7 @@ fn vars(more: &[(&str, &str)]) -> BTreeMap<String, String> {
 fn hosted(
     vars: &BTreeMap<String, String>,
     http: &Arc<ScriptedHttp>,
-) -> Result<Host<Arc<ScriptedHttp>, StoppedClock, Undrawn>, Unset> {
+) -> Result<Host<Arc<ScriptedHttp>, StoppedClock, Undrawn>, NotALambda> {
     let vars = |name: &str| vars.get(name).cloned();
     Host::from_vars(vars, Arc::clone(http), clock(), Undrawn)
 }
@@ -98,7 +98,7 @@ fn a_variable_lambda_sets_that_is_missing_is_named() {
     for name in ["AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] {
         let mut set = vars(&[]);
         set.remove(name);
-        assert_eq!(hosted(&set, &http).unwrap_err(), Unset(name), "{name}");
+        assert_eq!(hosted(&set, &http).unwrap_err(), NotALambda(name), "{name}");
         set.insert(name.to_owned(), String::new());
         let unset = hosted(&set, &http).unwrap_err();
         assert_eq!(unset.variable(), name);
