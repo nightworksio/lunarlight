@@ -10,7 +10,7 @@
 //! [`client`] is all most applications take: one value that is a
 //! `lunarlight_socket` `Dialer` and `WebSockets`, every connection it
 //! makes held to a [`Policy`]. The halves it is made of are here as well,
-//! for an application that looks names up its own way: [`Native`], which
+//! for an application that looks names up its own way: [`TokioDialer`], which
 //! connects, and [`SystemResolver`]. [`Blocking`] is a WebSocket for a
 //! caller with no runtime of its own, each call blocking until it is done.
 //!
@@ -55,7 +55,7 @@
 //!   payload and received
 //!   as a sign of life; a close is echoed. Each frame sent is masked with a
 //!   key drawn for it, from this machine's source of random bytes or the
-//!   one it is [told to draw from](Native::drawing). The handshake checks
+//!   one it is [told to draw from](TokioDialer::drawing). The handshake checks
 //!   the server's answer to its key, takes a sub-protocol only where one
 //!   offered is chosen and no extension, and refuses a redirect with its
 //!   status. A send or a receive given up on halfway leaves the rest of its
@@ -101,7 +101,7 @@ mod wire;
 use lunarlight_egress::{Egress, Policy};
 
 pub use blocking::Blocking;
-pub use native::Native;
+pub use native::TokioDialer;
 pub use tunnels::{TunnelBounds, TunnelEnd, TunnelHow, TunnelNote, TunnelProxy};
 
 // What this crate's own signatures name of the crates below it, handed on
@@ -116,8 +116,8 @@ pub use lunarlight_native::{BuildError, SystemResolver};
 ///
 /// When the policy contradicts itself, or its roots, its identity or its
 /// proxy cannot be read, as [`BuildError`] says.
-pub fn client(policy: Policy) -> Result<Egress<Native, SystemResolver>, BuildError> {
-    let native = Native::new(&policy)?;
+pub fn client(policy: Policy) -> Result<Egress<TokioDialer, SystemResolver>, BuildError> {
+    let native = TokioDialer::new(&policy)?;
     let resolver = SystemResolver::within(policy.connect.get());
     Ok(Egress::new(native, resolver, policy))
 }

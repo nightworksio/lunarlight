@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use lunarlight_egress::{Outward, Policy, Timeout};
-use lunarlight_egress_tokio::Native;
+use lunarlight_egress_tokio::TokioDialer;
 use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets as _};
 use lunarlight_testkit::FakeRandom;
@@ -51,7 +51,7 @@ fn server(
     answer: impl FnOnce(&str) -> String + Send + 'static,
     pause: Duration,
     sends: Vec<u8>,
-) -> (Handshake, JoinHandle<Vec<Heard>>, Native) {
+) -> (Handshake, JoinHandle<Vec<Heard>>, TokioDialer) {
     serving(
         answer,
         |policy| policy,
@@ -84,13 +84,13 @@ fn serving<T, F>(
     answer: impl FnOnce(&str) -> String + Send + 'static,
     policy: impl FnOnce(Policy) -> Policy,
     then: impl FnOnce(TlsStream<TcpStream>) -> F + Send + 'static,
-) -> (Handshake, JoinHandle<T>, Native)
+) -> (Handshake, JoinHandle<T>, TokioDialer)
 where
     T: Send + 'static,
     F: Future<Output = T> + Send,
 {
     let served = served();
-    let native = Native::new(&policy(served.policy)).unwrap();
+    let native = TokioDialer::new(&policy(served.policy)).unwrap();
     let (listener, dial) = listening(true);
     let mut handshake = Handshake::new(format!("wss://{HOST}:{}/gateway", dial.port()));
     handshake.addresses = dial.addresses;
@@ -124,7 +124,7 @@ fn accepting(key: &str, more: &str) -> String {
     )
 }
 
-async fn opened(native: &Native, handshake: Handshake) -> Box<dyn DynWebSocket> {
+async fn opened(native: &TokioDialer, handshake: Handshake) -> Box<dyn DynWebSocket> {
     native.open(handshake).await.unwrap()
 }
 
@@ -384,7 +384,7 @@ async fn an_answer_that_is_neither_an_upgrade_nor_a_redirect_is_refused() {
 #[tokio::test]
 async fn a_url_whose_place_cannot_be_dialed_is_refused_before_anything_is_sent() {
     // A URL may name port 0, and nothing can be dialed there.
-    let native = Native::new(&Policy::STANDARD.outward(Outward::InternalAllowed)).unwrap();
+    let native = TokioDialer::new(&Policy::STANDARD.outward(Outward::InternalAllowed)).unwrap();
     let refused = native
         .open(Handshake::new("ws://localhost:0/"))
         .await
@@ -421,7 +421,7 @@ async fn a_socket_whose_connection_never_opened_is_unconnected() {
     // Accepted by the system, and never spoken to: TLS waits for an answer.
     let (listener, _) = listening(true);
     let port = listener.local_addr().unwrap().port();
-    let native = Native::new(&Policy {
+    let native = TokioDialer::new(&Policy {
         connect: Timeout::new(Duration::from_millis(200)).unwrap(),
         ..Policy::STANDARD.outward(Outward::InternalAllowed)
     })

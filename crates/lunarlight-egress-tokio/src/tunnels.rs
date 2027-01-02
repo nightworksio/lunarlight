@@ -28,7 +28,7 @@ use tokio::task::JoinSet;
 use tokio::time::{Instant, timeout};
 use zeroize::Zeroizing;
 
-use crate::native::Native;
+use crate::native::TokioDialer;
 use crate::wire::Wire;
 
 mod copied;
@@ -178,7 +178,7 @@ impl Default for TunnelBounds {
 pub struct TunnelProxy<R = SystemResolver> {
     egress: Egress<(), Arc<R>>,
     resolver: Arc<R>,
-    native: Native,
+    native: TokioDialer,
     tunnels: Tunnels,
     bounds: TunnelBounds,
     answer: Answer,
@@ -209,7 +209,7 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
     ///
     /// As [`new`](TunnelProxy::new).
     pub fn resolving(resolver: R, policy: Policy, tunnels: Tunnels) -> Result<Self, BuildError> {
-        let native = Native::new(&policy)?;
+        let native = TokioDialer::new(&policy)?;
         let resolver = Arc::new(resolver);
         Ok(Self {
             egress: Egress::new((), Arc::clone(&resolver), policy),

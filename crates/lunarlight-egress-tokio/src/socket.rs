@@ -19,7 +19,7 @@ use lunarlight_socket::{Dial, Handshake, Place, Received, Session, SocketError, 
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use zeroize::Zeroizing;
 
-use crate::native::Native;
+use crate::native::TokioDialer;
 use crate::wire::Wire;
 
 /// What RFC 6455 has a server join to the client's key before it hashes
@@ -113,7 +113,7 @@ fn unaccepted(answer: &Head, key: &str, handshake: &Handshake) -> Option<&'stati
 /// and held to the same addresses. `connected` is told once there is one, for
 /// whoever gives the opening up to tell what was never sent.
 pub(crate) async fn open(
-    native: &Native,
+    native: &TokioDialer,
     handshake: &Handshake,
     connected: &AtomicBool,
 ) -> Result<NativeSocket, SocketError> {

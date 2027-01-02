@@ -34,7 +34,7 @@ use crate::wire::Wire;
 /// with are drawn from this machine's own source of random bytes, unless
 /// it is told to [draw](Self::drawing) from another.
 #[derive(Clone)]
-pub struct Native {
+pub struct TokioDialer {
     connect: Duration,
     checks: bool,
     tls: TlsConnector,
@@ -45,7 +45,7 @@ pub struct Native {
     draws: Draws,
 }
 
-impl Native {
+impl TokioDialer {
     /// Connections as `policy` says, its proxy taken from the environment
     /// where it says so.
     ///
@@ -222,7 +222,7 @@ enum Target {
     Named(String, u16),
 }
 
-impl Dialer for Native {
+impl Dialer for TokioDialer {
     async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, SocketError> {
         // `Egress` asks this too, and a dial made without it is held to its
         // secrets' hosts all the same, as a handshake is.
@@ -237,7 +237,7 @@ impl Dialer for Native {
     }
 }
 
-impl WebSockets for Native {
+impl WebSockets for TokioDialer {
     async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         let connected = AtomicBool::new(false);
         let opening = socket::open(self, &handshake, &connected);
@@ -257,9 +257,9 @@ impl WebSockets for Native {
 }
 
 /// What it connects as, and nothing of the proxy's user.
-impl fmt::Debug for Native {
+impl fmt::Debug for TokioDialer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Native")
+        f.debug_struct("TokioDialer")
             .field("connect", &self.connect)
             .field("checks", &self.checks)
             .field("proxies", &self.proxies)
