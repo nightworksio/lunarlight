@@ -67,7 +67,7 @@ impl Default for SitemapError {
     fn default() -> Self {
         Self {
             reason: Reason::default(),
-            refusal: Error::new(Kind::TooLarge { limit: 0 }, "", 0),
+            refusal: Error::new(Kind::TooLarge { most: 0 }, "", 0),
         }
     }
 }
@@ -100,11 +100,11 @@ impl SitemapError {
     /// The limit passed: for `Reason::TooLarge`, `Reason::TooDeep` and
     /// `Reason::TooMany` alone.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
+    pub fn get_most(&self) -> Option<i64> {
         match self.refusal.reason() {
-            Kind::TooLarge { limit } | Kind::TooDeep { limit } | Kind::TooMany { limit } => {
-                Some(whole(limit))
-            }
+            Kind::TooLarge { most: limit }
+            | Kind::TooDeep { most: limit }
+            | Kind::TooMany { most: limit } => Some(whole(limit)),
             _ => None,
         }
     }
@@ -221,10 +221,10 @@ impl WriteError {
     /// The most entries or bytes of a sitemap: for `WriteReason::TooMany`
     /// and `WriteReason::TooLarge` alone.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
+    pub fn get_most(&self) -> Option<i64> {
         match self.refusal {
-            lunarlight_crawl::WriteError::TooMany { limit }
-            | lunarlight_crawl::WriteError::TooLarge { limit } => Some(whole(limit)),
+            lunarlight_crawl::WriteError::TooMany { most: limit }
+            | lunarlight_crawl::WriteError::TooLarge { most: limit } => Some(whole(limit)),
             _ => None,
         }
     }

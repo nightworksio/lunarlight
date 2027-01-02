@@ -46,19 +46,19 @@ pub(crate) fn write_unwritable(entry: impl Into<Whole>) -> Message<'static> {
 }
 
 /// A sitemap is a file in which a site lists the addresses of its pages, each an entry.
-pub(crate) fn write_too_many(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("a sitemap holds at most {limit} entries");
+pub(crate) fn write_too_many(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("a sitemap holds at most {most} entries");
     Message::new("crawl.write.too_many", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A sitemap is a file in which a site lists the addresses of its pages, each an entry.
-pub(crate) fn write_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("a sitemap is at most {limit} bytes");
+pub(crate) fn write_too_large(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("a sitemap is at most {most} bytes");
     Message::new("crawl.write.too_large", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A sitemap is a file in which a site lists the addresses of its pages, each an entry.

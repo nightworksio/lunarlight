@@ -113,7 +113,7 @@ fn what_is_no_sitemap_is_refused_by_what_it_is() {
     );
     assert_eq!(
         refused(deep.as_bytes(), limits),
-        Kind::TooDeep { limit: MOST_DEPTH }
+        Kind::TooDeep { most: MOST_DEPTH }
     );
     let shallow = format!(
         "<urlset><url>{}</url></urlset>",
@@ -130,13 +130,13 @@ fn a_sitemap_past_its_limits_is_refused_whole() {
     assert_eq!(
         error.reason(),
         Kind::TooLarge {
-            limit: text.len() - 1
+            most: text.len() - 1
         }
     );
     assert_eq!(error.at(), text.len() - 1);
     assert!(Sitemap::read(text.as_bytes(), Limits::new().sitemap_bytes(text.len())).is_ok());
     let error = Sitemap::read(text.as_bytes(), Limits::new().entries(1)).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooMany { limit: 1 });
+    assert_eq!(error.reason(), Kind::TooMany { most: 1 });
     assert_eq!(error.at(), text.find("<url><loc>/b").unwrap());
     assert_eq!(read(text).entries().len(), 2);
     // An entry with no address counts, and what is no entry does not.
@@ -269,9 +269,7 @@ fn a_sitemap_past_the_protocol_s_entries_is_not_written() {
         .collect();
     assert_eq!(
         Sitemap::urls(entries.clone()).write(),
-        Err(WriteError::TooMany {
-            limit: MOST_ENTRIES
-        })
+        Err(WriteError::TooMany { most: MOST_ENTRIES })
     );
     let mut fewer = entries;
     fewer.pop();
@@ -292,7 +290,7 @@ fn a_sitemap_of_the_protocol_s_bytes_exactly_is_written() {
     assert_eq!(
         sitemap(MOST_SITEMAP_BYTES - rest + 1),
         Err(WriteError::TooLarge {
-            limit: MOST_SITEMAP_BYTES
+            most: MOST_SITEMAP_BYTES
         })
     );
 }
@@ -306,7 +304,7 @@ fn a_sitemap_past_the_protocol_s_bytes_is_not_written() {
     assert_eq!(
         Sitemap::urls(entries).write(),
         Err(WriteError::TooLarge {
-            limit: MOST_SITEMAP_BYTES
+            most: MOST_SITEMAP_BYTES
         })
     );
 }
