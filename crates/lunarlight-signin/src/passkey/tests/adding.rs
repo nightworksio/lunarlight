@@ -50,7 +50,7 @@ impl Contacts for Whose {
     fn contact(
         &self,
         subject: &str,
-    ) -> impl Future<Output = Result<Option<Contact>, Unkept>> + Send {
+    ) -> impl Future<Output = Result<Option<Contact>, AccountsError>> + Send {
         ready(Ok(Some(format!("{subject}@example.org").into())))
     }
 }

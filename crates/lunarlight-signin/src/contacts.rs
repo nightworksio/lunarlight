@@ -3,7 +3,7 @@
 
 use lunarlight_locale::Tag;
 
-use crate::account::{Account, Accounts, Unkept, unkept};
+use crate::account::{Account, Accounts, AccountsError, unkept};
 use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::refused::SignInError;
@@ -92,9 +92,9 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`Unkept`] where what the application keeps them in did not
+        /// [`AccountsError`] where what the application keeps them in did not
         /// answer.
-        fn contact(&self, subject: &str) -> impl Future<Output = Result<Option<Contact>, Unkept>> + Send => contact_boxed;
+        fn contact(&self, subject: &str) -> impl Future<Output = Result<Option<Contact>, AccountsError>> + Send => contact_boxed;
     }
 
     /// [`Contacts`] as a trait object: every `Contacts` is one.
@@ -113,7 +113,7 @@ lunarlight_port::port! {
 pub struct AccountContacts<A>(pub A);
 
 impl<A: Accounts> Contacts for AccountContacts<A> {
-    async fn contact(&self, subject: &str) -> Result<Option<Contact>, Unkept> {
+    async fn contact(&self, subject: &str) -> Result<Option<Contact>, AccountsError> {
         let account = self.0.of(subject).await?;
         Ok(account.map(Account::contact))
     }
@@ -149,7 +149,7 @@ mod tests {
     fn contacts_handed_over_as_a_trait_object_or_owned_are_the_port() {
         /// Where `contacts` say Ada is, as a component generic over the port
         /// asks it.
-        fn asked(contacts: &impl Contacts) -> Result<Option<Contact>, Unkept> {
+        fn asked(contacts: &impl Contacts) -> Result<Option<Contact>, AccountsError> {
             run(contacts.contact("account-7"))
         }
         let ada = Arc::new(Reached(Ok(Some("ada@example.test"))));
@@ -160,7 +160,7 @@ mod tests {
         assert_eq!(asked(&erased), found);
         assert_eq!(asked(&boxed), found);
         assert_eq!(asked(&ada), found);
-        assert_eq!(asked(&Reached(Err(Unkept))), Err(Unkept));
+        assert_eq!(asked(&Reached(Err(AccountsError))), Err(AccountsError));
     }
 
     #[test]

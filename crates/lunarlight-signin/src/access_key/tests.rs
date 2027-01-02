@@ -3,7 +3,7 @@ use lunarlight_store::{FailedKind, StoreError};
 use lunarlight_testkit::{FakeRandom, KvCall};
 
 use super::*;
-use crate::account::Unkept;
+use crate::account::AccountsError;
 use crate::sealed::CookieKeys;
 use crate::session::IrrevocableSessions;
 use crate::testing::{
@@ -583,7 +583,7 @@ fn a_person_is_told_of_a_key_made_for_them_by_the_name_it_has() {
     // Where the person cannot be looked up no key is made, and one that is
     // refused is no news.
     let before = keys(&held, &[]);
-    let unanswered = telling(&access, &held, &Reached(Err(Unkept)), &told, asked);
+    let unanswered = telling(&access, &held, &Reached(Err(AccountsError)), &told, asked);
     assert_eq!(unanswered.unwrap_err(), SignInError::Accounts);
     let beyond = reading().scope("notes:delete");
     assert!(telling(&access, &held, &ada_at, &told, (&ada(), &beyond)).is_err());

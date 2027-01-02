@@ -898,7 +898,7 @@ fn a_person_with_an_account_is_reached_at_the_address_it_signs_in_by() {
     assert_eq!(run(contacts.contact("u0")), Ok(Some(ADA.into())));
     assert_eq!(run(contacts.contact("u1")), Ok(None));
     book.unread.store(true, SeqCst);
-    assert_eq!(run(contacts.contact("u0")), Err(Unkept));
+    assert_eq!(run(contacts.contact("u0")), Err(AccountsError));
 }
 
 /// The language of the notice `asked` puts in an outbox for a request whose

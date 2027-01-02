@@ -264,17 +264,17 @@ impl fmt::Debug for Notice {
 ///
 /// It holds nothing, as what failed may quote an address or a token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Unsent;
+pub struct NoticesError;
 
-impl fmt::Display for Unsent {
+impl fmt::Display for NoticesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("the notice was not sent")
     }
 }
 
-impl std::error::Error for Unsent {}
+impl std::error::Error for NoticesError {}
 
-impl Unsent {
+impl NoticesError {
     /// Its kind, in `snake_case`: `unsent`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -299,8 +299,8 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`Unsent`] where it could not be sent.
-        fn send(&self, notice: Notice) -> impl Future<Output = Result<(), Unsent>> + Send => send_boxed;
+        /// [`NoticesError`] where it could not be sent.
+        fn send(&self, notice: Notice) -> impl Future<Output = Result<(), NoticesError>> + Send => send_boxed;
     }
 
     /// [`Notices`] as a trait object: every `Notices` is one.

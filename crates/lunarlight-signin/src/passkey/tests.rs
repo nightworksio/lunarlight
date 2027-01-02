@@ -5,7 +5,7 @@ use lunarlight_testkit::FakeRandom;
 
 use super::*;
 use crate::Sessions;
-use crate::account::Unkept;
+use crate::account::AccountsError;
 use crate::testing::{Ports, Reached, Recorded, carrying, headers, overtaken, run, written};
 
 mod adding;
@@ -187,7 +187,7 @@ fn a_person_is_told_of_a_passkey_registered_for_them() {
     let browser = carrying(asked.cookie());
     let answer = registration();
     // One whose person cannot be looked up leaves the ceremony as it was.
-    let down = Reached(Err(Unkept));
+    let down = Reached(Err(AccountsError));
     let (refused, none) = told(&ports, &passkeys, &browser, &answer, &down);
     assert_eq!(refused.unwrap_err(), SignInError::Accounts);
     assert_eq!(none, Vec::<Notice>::new());

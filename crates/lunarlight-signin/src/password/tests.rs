@@ -8,8 +8,8 @@ use lunarlight_store::{Current, FailedKind, Pair, Stamped, StoreError, Versionst
 use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered as polled};
 
 use super::*;
-use crate::account::{DynAccounts, Unkept};
-use crate::notice::{DynNotices, Notices, Unsent};
+use crate::account::{AccountsError, DynAccounts};
+use crate::notice::{DynNotices, Notices, NoticesError};
 use crate::testing::{Ports, Recorded, failing_kv, keys, loaded, run};
 
 mod links;
@@ -105,35 +105,41 @@ impl Book {
     }
 
     /// What `read` answers of the accounts, unless reads fail.
-    fn read<T>(&self, read: impl FnOnce(&[Account]) -> T) -> Result<T, Unkept> {
+    fn read<T>(&self, read: impl FnOnce(&[Account]) -> T) -> Result<T, AccountsError> {
         if self.unread.load(SeqCst) {
-            return Err(Unkept);
+            return Err(AccountsError);
         }
         Ok(read(&self.accounts.lock().unwrap()))
     }
 
     /// What `write` answers of the accounts, unless writes fail.
-    fn write<T>(&self, write: impl FnOnce(&mut Vec<Account>) -> T) -> Result<T, Unkept> {
+    fn write<T>(&self, write: impl FnOnce(&mut Vec<Account>) -> T) -> Result<T, AccountsError> {
         if self.unwritten.load(SeqCst) {
-            return Err(Unkept);
+            return Err(AccountsError);
         }
         let written = write(&mut self.accounts.lock().unwrap());
         if self.unanswered.load(SeqCst) {
-            return Err(Unkept);
+            return Err(AccountsError);
         }
         Ok(written)
     }
 }
 
 impl Accounts for Book {
-    fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+    fn find(
+        &self,
+        address: &str,
+    ) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
         ready(self.read(|accounts| {
             let found = accounts.iter().find(|account| account.address == address);
             found.cloned()
         }))
     }
 
-    fn of(&self, subject: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+    fn of(
+        &self,
+        subject: &str,
+    ) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
         ready(self.read(|accounts| {
             let found = accounts.iter().find(|account| account.subject == subject);
             found.cloned()
@@ -144,7 +150,7 @@ impl Accounts for Book {
         &self,
         address: &str,
         hash: &Secret<String>,
-    ) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+    ) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send {
         ready(self.write(|accounts| {
             if accounts.iter().any(|account| account.address == address) {
                 return None;
@@ -159,7 +165,7 @@ impl Accounts for Book {
         &self,
         subject: &str,
         new: NewHash<'_>,
-    ) -> impl Future<Output = Result<bool, Unkept>> + Send {
+    ) -> impl Future<Output = Result<bool, AccountsError>> + Send {
         ready(self.write(|accounts| {
             let mut accounts = accounts.iter_mut();
             let found = accounts
@@ -173,7 +179,7 @@ impl Accounts for Book {
         }))
     }
 
-    fn verify(&self, subject: &str) -> impl Future<Output = Result<(), Unkept>> + Send {
+    fn verify(&self, subject: &str) -> impl Future<Output = Result<(), AccountsError>> + Send {
         ready(self.write(|accounts| {
             for account in accounts.iter_mut() {
                 if account.subject == subject {
@@ -229,13 +235,19 @@ impl<'t> Beside<'t> {
 }
 
 impl Accounts for Beside<'_> {
-    fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+    fn find(
+        &self,
+        address: &str,
+    ) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
         let found = self.book.find(address);
         self.counted(&self.reads);
         found
     }
 
-    fn of(&self, subject: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+    fn of(
+        &self,
+        subject: &str,
+    ) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
         self.book.of(subject)
     }
 
@@ -243,7 +255,7 @@ impl Accounts for Beside<'_> {
         &self,
         address: &str,
         hash: &Secret<String>,
-    ) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+    ) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send {
         self.book.add(address, hash)
     }
 
@@ -251,12 +263,12 @@ impl Accounts for Beside<'_> {
         &self,
         subject: &str,
         new: NewHash<'_>,
-    ) -> impl Future<Output = Result<bool, Unkept>> + Send {
+    ) -> impl Future<Output = Result<bool, AccountsError>> + Send {
         self.counted(&self.keeps);
         self.book.keep(subject, new)
     }
 
-    fn verify(&self, subject: &str) -> impl Future<Output = Result<(), Unkept>> + Send {
+    fn verify(&self, subject: &str) -> impl Future<Output = Result<(), AccountsError>> + Send {
         self.book.verify(subject)
     }
 }
@@ -671,8 +683,8 @@ fn accounts_that_do_not_answer_are_their_own_refusal() {
         Err(SignInError::Accounts)
     );
     assert_eq!(sender.sent(), Vec::<Notice>::new());
-    assert_eq!(Unkept.to_string(), "the accounts did not answer");
-    assert_eq!(Unkept.kind(), "unkept");
+    assert_eq!(AccountsError.to_string(), "the accounts did not answer");
+    assert_eq!(AccountsError.kind(), "unkept");
 }
 
 #[test]
@@ -713,8 +725,8 @@ fn a_notice_names_its_address_its_token_and_its_kind() {
     // The last is taken from what is held, and the rest stay.
     assert_eq!(sender.last().unwrap().kind(), "taken");
     assert_eq!(sender.sent().len(), 2);
-    assert_eq!(Unsent.to_string(), "the notice was not sent");
-    assert_eq!(Unsent.kind(), "unsent");
+    assert_eq!(NoticesError.to_string(), "the notice was not sent");
+    assert_eq!(NoticesError.kind(), "unsent");
 }
 
 #[test]
@@ -744,7 +756,7 @@ fn a_notice_shows_its_kind_its_address_and_its_token_as_a_token_shows_itself() {
 
 /// What `sender` answers when it is handed `notice`, as a component
 /// generic over the port hands it one.
-fn handed(sender: &impl Notices, notice: &Notice) -> Result<(), Unsent> {
+fn handed(sender: &impl Notices, notice: &Notice) -> Result<(), NoticesError> {
     polled(sender.send(notice.clone())).unwrap()
 }
 
@@ -803,7 +815,7 @@ fn a_sender_that_fails_changes_no_answer_and_was_handed_the_notice() {
     assert_eq!(kinds, ["verify", "taken", "reset"]);
     // The port itself says what happened, for a sender that wraps it.
     let notice = Notice::Taken { to: ADA.into() };
-    assert_eq!(run(sender.send(notice.clone())), Err(Unsent));
+    assert_eq!(run(sender.send(notice.clone())), Err(NoticesError));
     assert_eq!(sender.last(), Some(notice.clone()));
     assert_eq!(run(Recorded::new().send(notice)), Ok(()));
     // What it was handed opens what it was made for all the same.

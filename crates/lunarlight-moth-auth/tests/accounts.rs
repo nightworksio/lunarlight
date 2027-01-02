@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod guide {
     use lunarlight_secret::Secret;
-    use lunarlight_signin::{Account, Accounts, NewHash, Unkept};
+    use lunarlight_signin::{Account, Accounts, AccountsError, NewHash};
     use lunarlight_sql::{Database, SqlError};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::conformance::{accounts_conformance, first_password};
@@ -37,22 +37,22 @@ mod guide {
     }
 
     /// The id a subject is the text of.
-    fn id(subject: &str) -> Result<i64, Unkept> {
-        subject.parse().map_err(|_| Unkept)
+    fn id(subject: &str) -> Result<i64, AccountsError> {
+        subject.parse().map_err(|_| AccountsError)
     }
 
     /// A fault of the database, whose reason the application logs.
-    fn unkept(_: SqlError) -> Unkept {
-        Unkept
+    fn unkept(_: SqlError) -> AccountsError {
+        AccountsError
     }
 
     impl Accounts for Table {
-        async fn find(&self, address: &str) -> Result<Option<Account>, Unkept> {
+        async fn find(&self, address: &str) -> Result<Option<Account>, AccountsError> {
             let row = self.0.optional(FIND, (address,)).await;
             Ok(row.map_err(unkept)?.map(account))
         }
 
-        async fn of(&self, subject: &str) -> Result<Option<Account>, Unkept> {
+        async fn of(&self, subject: &str) -> Result<Option<Account>, AccountsError> {
             let row = self.0.optional(OF, (id(subject)?,)).await;
             Ok(row.map_err(unkept)?.map(account))
         }
@@ -61,20 +61,20 @@ mod guide {
             &self,
             address: &str,
             hash: &Secret<String>,
-        ) -> Result<Option<String>, Unkept> {
+        ) -> Result<Option<String>, AccountsError> {
             let made = self.0.optional::<(i64,)>(ADD, (address, hash.expose()));
             let made = made.await.map_err(unkept)?;
             Ok(made.map(|(id,)| id.to_string()))
         }
 
-        async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, Unkept> {
+        async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, AccountsError> {
             let was = new.was().map(Secret::expose);
             let params = (new.hash().expose(), id(subject)?, was);
             let changed = self.0.change(KEEP, params).await.map_err(unkept)?;
             Ok(changed == 1)
         }
 
-        async fn verify(&self, subject: &str) -> Result<(), Unkept> {
+        async fn verify(&self, subject: &str) -> Result<(), AccountsError> {
             let changed = self.0.change(VERIFY, (id(subject)?,)).await;
             changed.map(|_| ()).map_err(unkept)
         }

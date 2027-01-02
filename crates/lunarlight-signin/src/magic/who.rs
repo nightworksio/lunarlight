@@ -6,7 +6,7 @@
 //! and is told the subject a session is begun for, or that nobody signs
 //! in by the address.
 
-use crate::account::Unkept;
+use crate::account::AccountsError;
 
 lunarlight_port::port! {
     /// Who may sign in by an address: the port
@@ -35,9 +35,9 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`Unkept`] where what the application keeps them in did not
+        /// [`AccountsError`] where what the application keeps them in did not
         /// answer.
-        fn subject(&self, address: &str) -> impl Future<Output = Result<Option<String>, Unkept>> + Send => subject_boxed;
+        fn subject(&self, address: &str) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send => subject_boxed;
     }
 
     /// [`Addresses`] as a trait object: every `Addresses` is one.

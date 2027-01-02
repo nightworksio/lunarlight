@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use lunarlight_secret::Secret;
 use lunarlight_signin::{
-    Account, Accounts, Addresses, Contact, Contacts, NewHash, Notice, Notices, Unkept, Unsent,
+    Account, Accounts, AccountsError, Addresses, Contact, Contacts, NewHash, Notice, Notices,
+    NoticesError,
 };
 
 use crate::awaited::awaited;
@@ -29,9 +30,9 @@ struct Book {
 
 impl Book {
     /// It, unless it was told to fail this once.
-    fn answering(&mut self) -> Result<&mut Vec<Account>, Unkept> {
+    fn answering(&mut self) -> Result<&mut Vec<Account>, AccountsError> {
         if std::mem::take(&mut self.fails) {
-            return Err(Unkept);
+            return Err(AccountsError);
         }
         Ok(&mut self.accounts)
     }
@@ -43,7 +44,7 @@ impl Book {
         &mut self,
         subject: &str,
         changed: impl FnOnce(&Account) -> Option<Account>,
-    ) -> Result<bool, Unkept> {
+    ) -> Result<bool, AccountsError> {
         let accounts = self.answering()?;
         let found = accounts
             .iter_mut()
@@ -76,13 +77,17 @@ impl FakeAccounts {
         self.held.lock().accounts.clone()
     }
 
-    fn first(&self, is: impl Fn(&Account) -> bool) -> Result<Option<Account>, Unkept> {
+    fn first(&self, is: impl Fn(&Account) -> bool) -> Result<Option<Account>, AccountsError> {
         let mut held = self.held.lock();
         let accounts = held.answering()?;
         Ok(accounts.iter().find(|account| is(account)).cloned())
     }
 
-    fn add_now(&self, address: &str, hash: &Secret<String>) -> Result<Option<String>, Unkept> {
+    fn add_now(
+        &self,
+        address: &str,
+        hash: &Secret<String>,
+    ) -> Result<Option<String>, AccountsError> {
         let mut held = self.held.lock();
         let accounts = held.answering()?;
         if accounts.iter().any(|one| one.address() == address) {
@@ -95,19 +100,23 @@ impl FakeAccounts {
 }
 
 impl Accounts for FakeAccounts {
-    async fn find(&self, address: &str) -> Result<Option<Account>, Unkept> {
+    async fn find(&self, address: &str) -> Result<Option<Account>, AccountsError> {
         awaited(|| self.first(|account| account.address() == address)).await
     }
 
-    async fn of(&self, subject: &str) -> Result<Option<Account>, Unkept> {
+    async fn of(&self, subject: &str) -> Result<Option<Account>, AccountsError> {
         awaited(|| self.first(|account| account.subject() == subject)).await
     }
 
-    async fn add(&self, address: &str, hash: &Secret<String>) -> Result<Option<String>, Unkept> {
+    async fn add(
+        &self,
+        address: &str,
+        hash: &Secret<String>,
+    ) -> Result<Option<String>, AccountsError> {
         awaited(|| self.add_now(address, hash)).await
     }
 
-    async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, Unkept> {
+    async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, AccountsError> {
         let kept = |account: &Account| {
             let judged = account.hash() == new.was();
             judged.then(|| account.clone().password(new.hash().clone()))
@@ -115,7 +124,7 @@ impl Accounts for FakeAccounts {
         awaited(|| self.held.lock().change(subject, kept)).await
     }
 
-    async fn verify(&self, subject: &str) -> Result<(), Unkept> {
+    async fn verify(&self, subject: &str) -> Result<(), AccountsError> {
         let verified = |account: &Account| Some(account.clone().verified(true));
         let changed = awaited(|| self.held.lock().change(subject, verified)).await;
         changed.map(|_| ())
@@ -146,9 +155,9 @@ impl<T> Default for Known<T> {
 
 impl<T: Clone> Known<T> {
     /// What is named by `text`, unless it was told to fail this once.
-    fn found(&mut self, text: &str) -> Result<Option<T>, Unkept> {
+    fn found(&mut self, text: &str) -> Result<Option<T>, AccountsError> {
         if std::mem::take(&mut self.fails) {
-            return Err(Unkept);
+            return Err(AccountsError);
         }
         Ok(self.named.get(text).cloned())
     }
@@ -168,7 +177,7 @@ impl FakeAddresses {
 }
 
 impl Addresses for FakeAddresses {
-    async fn subject(&self, address: &str) -> Result<Option<String>, Unkept> {
+    async fn subject(&self, address: &str) -> Result<Option<String>, AccountsError> {
         awaited(|| self.held.lock().found(address)).await
     }
 }
@@ -195,7 +204,7 @@ impl FakeContacts {
 }
 
 impl Contacts for FakeContacts {
-    async fn contact(&self, subject: &str) -> Result<Option<Contact>, Unkept> {
+    async fn contact(&self, subject: &str) -> Result<Option<Contact>, AccountsError> {
         awaited(|| self.held.lock().found(subject)).await
     }
 }
@@ -234,11 +243,11 @@ impl FakeNotices {
         self.held.lock().notices.pop()
     }
 
-    fn send_now(&self, notice: Notice) -> Result<(), Unsent> {
+    fn send_now(&self, notice: Notice) -> Result<(), NoticesError> {
         let mut held = self.held.lock();
         held.notices.push(notice);
         if std::mem::take(&mut held.fails) {
-            Err(Unsent)
+            Err(NoticesError)
         } else {
             Ok(())
         }
@@ -246,7 +255,7 @@ impl FakeNotices {
 }
 
 impl Notices for FakeNotices {
-    async fn send(&self, notice: Notice) -> Result<(), Unsent> {
+    async fn send(&self, notice: Notice) -> Result<(), NoticesError> {
         awaited(|| self.send_now(notice)).await
     }
 }
@@ -314,13 +323,13 @@ mod tests {
     fn the_accounts_fail_once_and_change_nothing() {
         let accounts = FakeAccounts::default();
         accounts.fail_next();
-        assert_eq!(finished(accounts.add("a", &hash("h"))), Err(Unkept));
+        assert_eq!(finished(accounts.add("a", &hash("h"))), Err(AccountsError));
         assert_eq!(accounts.all(), Vec::<Account>::new());
         accounts.hold(Account::new("ada", "a"));
         accounts.fail_next();
-        assert_eq!(finished(accounts.verify("ada")), Err(Unkept));
+        assert_eq!(finished(accounts.verify("ada")), Err(AccountsError));
         accounts.fail_next();
-        assert_eq!(finished(accounts.find("a")), Err(Unkept));
+        assert_eq!(finished(accounts.find("a")), Err(AccountsError));
         let found = finished(accounts.find("a"));
         assert_eq!(found, Ok(Some(Account::new("ada", "a"))));
     }
@@ -330,7 +339,10 @@ mod tests {
         let addresses = FakeAddresses::default();
         addresses.admit("ada@example.test", "ada");
         addresses.fail_next();
-        assert_eq!(finished(addresses.subject("ada@example.test")), Err(Unkept));
+        assert_eq!(
+            finished(addresses.subject("ada@example.test")),
+            Err(AccountsError)
+        );
         assert_eq!(
             finished(addresses.subject("ada@example.test")),
             Ok(Some("ada".to_owned()))
@@ -343,7 +355,7 @@ mod tests {
         let contacts = FakeContacts::default();
         contacts.reach("ada", "ada@example.test");
         contacts.fail_next();
-        assert_eq!(finished(contacts.contact("ada")), Err(Unkept));
+        assert_eq!(finished(contacts.contact("ada")), Err(AccountsError));
         let found = Ok(Some(Contact::new("ada@example.test")));
         assert_eq!(finished(contacts.contact("ada")), found);
         assert_eq!(finished(contacts.contact("bo")), Ok(None));
@@ -354,7 +366,7 @@ mod tests {
         let notices = FakeNotices::default();
         assert_eq!(finished(notices.send(taken("a"))), Ok(()));
         notices.fail_next();
-        assert_eq!(finished(notices.send(taken("b"))), Err(Unsent));
+        assert_eq!(finished(notices.send(taken("b"))), Err(NoticesError));
         assert_eq!(finished(notices.send(taken("c"))), Ok(()));
         assert_eq!(notices.sent(), [taken("a"), taken("b"), taken("c")]);
         assert_eq!(notices.take_last(), Some(taken("c")));

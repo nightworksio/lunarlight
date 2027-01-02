@@ -11,7 +11,7 @@ use lunarlight_testkit::{
 use lunarlight_token::Hash;
 
 use super::*;
-use crate::account::Unkept;
+use crate::account::AccountsError;
 use crate::testing::{
     NOW, Ports, Recorded, carrying, counted_kv, failing_kv, key, keys, kinds, loaded, run,
 };
@@ -51,10 +51,14 @@ impl Addresses for Listed {
     fn subject(
         &self,
         address: &str,
-    ) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+    ) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send {
         let known = self.known.iter().find(|(known, _)| *known == address);
         let found = known.map(|(_, subject)| subject.clone());
-        ready(if self.down { Err(Unkept) } else { Ok(found) })
+        ready(if self.down {
+            Err(AccountsError)
+        } else {
+            Ok(found)
+        })
     }
 }
 
@@ -722,7 +726,7 @@ fn nothing_shows_a_link_or_its_token() {
 fn who_signs_in_handed_over_as_a_trait_object_or_owned_is_the_port() {
     /// Whom `who` says signs in by `address`, as a component generic
     /// over the port asks it.
-    fn asked_of(who: &impl Addresses, address: &str) -> Result<Option<String>, Unkept> {
+    fn asked_of(who: &impl Addresses, address: &str) -> Result<Option<String>, AccountsError> {
         polled(who.subject(address)).unwrap()
     }
     let who = Arc::new(listed());
@@ -739,5 +743,5 @@ fn who_signs_in_handed_over_as_a_trait_object_or_owned_is_the_port() {
         down: true,
         ..listed()
     };
-    assert_eq!(asked_of(&down, ADA), Err(Unkept));
+    assert_eq!(asked_of(&down, ADA), Err(AccountsError));
 }

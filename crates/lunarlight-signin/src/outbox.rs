@@ -55,7 +55,7 @@ const AT_ONCE: usize = 8;
 /// ```
 /// use std::sync::atomic::{AtomicU32, Ordering};
 ///
-/// use lunarlight_signin::{Notice, Notices, Outbox, Unsent};
+/// use lunarlight_signin::{Notice, Notices, NoticesError, Outbox};
 ///
 /// static SENT: AtomicU32 = AtomicU32::new(0);
 ///
@@ -63,7 +63,7 @@ const AT_ONCE: usize = 8;
 /// struct Mailed;
 ///
 /// impl Notices for Mailed {
-///     async fn send(&self, _: Notice) -> Result<(), Unsent> {
+///     async fn send(&self, _: Notice) -> Result<(), NoticesError> {
 ///         SENT.fetch_add(1, Ordering::Relaxed);
 ///         Ok(())
 ///     }
