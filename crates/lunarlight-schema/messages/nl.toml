@@ -40,17 +40,17 @@ source = "5a863623a47514ba"
 
 [kind.too_large]
 message = "het schema of de tekst gaat voorbij zijn grens van {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "a96841e5e6e26080"
 
 [kind.too_deep]
 message = "het schema of de tekst is dieper genest dan zijn grens van {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "10e2de6ff0bac4fc"
 
 [kind.too_much]
 message = "de controle doet meer werk dan zijn grens van {$limit :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "67b42c8ec874e829"
 
 [kind.unmodelled]
@@ -70,12 +70,12 @@ source = "3592df582a48ef09"
 
 [place.schema_byte]
 message = "{$what}, in {$document :lunarlight:quoted} op regel {$line :integer useGrouping=never} bij byte {$byte :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "a4d1d8180e3fad8a"
 
 [place.value_byte]
 message = "{$what}, in de gecontroleerde waarde op regel {$line :integer useGrouping=never} bij byte {$byte :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "73b3c2a2bd54fdb7"
 
 [place.value]
