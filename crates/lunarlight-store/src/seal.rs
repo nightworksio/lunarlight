@@ -26,7 +26,9 @@
 
 use std::fmt;
 
-use lunarlight_crypto::{CryptoError, Sealer, Sealing, SharedKey};
+use lunarlight_crypto::{
+    CryptoError, NONCE_LENGTH, SEALED_SALT_LENGTH, Sealer, Sealing, SharedKey, TAG_LENGTH,
+};
 use lunarlight_secret::Secret;
 
 use crate::current::Current;
@@ -35,6 +37,10 @@ use crate::fleeting::Fleeting;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::page::{Cursor, Page, PageSize};
 use crate::together::{Together, Write};
+
+/// How many bytes a sealed value is longer than the value: its salt, its nonce
+/// and its tag.
+const AROUND: usize = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
 
 /// A [`Kv`] that keeps every value sealed in the store beneath it.
 ///
@@ -219,10 +225,13 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
         self.kv.keeps(key)
     }
 
-    /// The store beneath says it, and holds the sealed value to it: what
-    /// the seal adds to a value counts against it.
+    /// The store beneath's, less what the seal adds to a value, which that
+    /// store holds as well; and none where that store names none.
     fn most_value(&self) -> usize {
-        self.kv.most_value()
+        match self.kv.most_value() {
+            usize::MAX => usize::MAX,
+            most => most.saturating_sub(AROUND),
+        }
     }
 
     /// A key is deleted without its value being opened, so one that does

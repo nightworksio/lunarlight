@@ -88,15 +88,54 @@ mod sealed {
         assert_eq!(done(kv_conformance().run(&sealed(&kv))), Ok(()));
         assert!(sealed(&kv).one_wins());
         assert!(!sealed(&FakeKv::unproven()).one_wins());
-        // The bounds are the store's beneath, which holds the sealed value.
-        let over = |kv| Sealed::new(kv, FakeCrypto::new(), shared(7), PURPOSE);
-        assert_eq!(over(lunarlight_store::MemoryKv::holding(7)).most_value(), 7);
         let random = lunarlight_testkit::FakeRandom::seeded(7);
         let pieced = lunarlight_store::Pieced::new(&kv, random, 16, 4).unwrap();
         assert_eq!(
             Sealed::new(&pieced, FakeCrypto::new(), shared(7), PURPOSE).most_key(),
             pieced.most_key()
         );
+    }
+
+    /// A store that names no largest value.
+    struct Unbounded;
+
+    impl Kv for Unbounded {
+        async fn get(&self, _: &[String]) -> Result<Option<Stamped>, StoreError> {
+            Ok(None)
+        }
+
+        async fn set_if(
+            &self,
+            _: &[String],
+            _: Vec<u8>,
+            _: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            Ok(None)
+        }
+
+        async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, StoreError> {
+            Ok(false)
+        }
+
+        async fn list(&self, _: &[String]) -> Result<Vec<Pair>, StoreError> {
+            Ok(Vec::new())
+        }
+    }
+
+    #[test]
+    fn the_largest_value_is_the_largest_the_store_beneath_holds_sealed() {
+        let around = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
+        let kv = FakeKv::keeping(around + 7);
+        let store = sealed(&kv);
+        assert_eq!(store.most_value(), 7);
+        let whole = done(store.set_if(&key(), vec![1; 7], None)).unwrap();
+        let over = done(store.set_if(&key(), vec![1; 8], whole)).unwrap_err();
+        assert_eq!(over.failed(), FailedKind::Refused);
+        // One that holds less than the seal adds holds no value, and one that
+        // names no bound has none here.
+        assert_eq!(sealed(&FakeKv::keeping(around - 1)).most_value(), 0);
+        let unbounded = Sealed::new(Unbounded, FakeCrypto::new(), shared(7), PURPOSE);
+        assert_eq!(unbounded.most_value(), usize::MAX);
     }
 
     #[test]
