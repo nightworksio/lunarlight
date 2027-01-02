@@ -41,8 +41,9 @@ def test_what_is_no_zone_or_no_time_is_refused() -> None:
         Zone.tzif(b"Europe/Amsterdam")
     with pytest.raises(ValueError, match="names no such zone"):
         Zone.named("Nowhere/At-All")
+    utc = Zone.named("UTC")
     with pytest.raises(ValueError, match="YYYY-MM-DDTHH:MM:SS"):
-        Zone.named("UTC").instant("noon")
+        utc.instant("noon")
 
 
 def test_a_moment_without_an_offset_is_no_instant() -> None:
@@ -60,5 +61,7 @@ def test_a_moment_without_an_offset_is_no_instant() -> None:
 
 
 def test_a_stretch_that_starts_before_the_year_1_is_refused() -> None:
+    utc = Zone.named("UTC")
+    first_night = datetime(1, 1, 1, 1, tzinfo=UTC)
     with pytest.raises(ValueError, match="before the year 1"):
-        Zone.named("UTC").quiet("22:00-07:00", [datetime(1, 1, 1, 1, tzinfo=UTC)])
+        utc.quiet("22:00-07:00", [first_night])
