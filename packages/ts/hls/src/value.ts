@@ -47,7 +47,7 @@ export class Value {
             const inside = written.slice(1, -1);
             return quotable(inside) ? new Value(inside, true) : undefined;
         }
-        return /^[^",\t\r\n ]+$/u.test(written) ? new Value(written, false) : undefined;
+        return /^[^",\t\r\n ]+$/.test(written) ? new Value(written, false) : undefined;
     }
 
     /** The value as written in an attribute list: its text, quoted where it was. */

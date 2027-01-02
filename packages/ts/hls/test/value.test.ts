@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { MOST_DIGITS, Value } from '../src/index.ts';
 import { walked } from './walked.ts';
+import { quick } from '../../tools/quick.ts';
 
 function value(written: string): Value {
     const read = Value.of(written);
@@ -129,4 +130,10 @@ test('a value never shows what it says', () => {
     expect(inspect(secret)).toBe('Value { quoted: true, length: 32 }');
     expect(JSON.stringify(secret)).toBe('{"quoted":true,"length":32}');
     expect(JSON.stringify(value('VOD'))).toBe('{"quoted":false,"length":3}');
+});
+
+test('a value of ten million characters is read without running out of stack', () => {
+    const text = '\u4e00'.repeat(quick(10_000_000, 100_000));
+    expect(Value.of(text)?.text === text).toBe(true);
+    expect(Value.of(`${text} `)).toBeUndefined();
 });
