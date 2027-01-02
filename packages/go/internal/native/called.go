@@ -1,9 +1,6 @@
 package native
 
-import (
-	"fmt"
-	"time"
-)
+import "fmt"
 
 // What a package asks of the engine is most often one call and the one
 // answer it writes. Each of these makes the call name with args, and hands
@@ -178,14 +175,4 @@ func Sized[T any](listed []T, count int) ([]T, error) {
 		return nil, fault(fmt.Sprintf("the engine answered %d where it was to answer %d", len(listed), count))
 	}
 	return listed, nil
-}
-
-// Instant is the instant the engine wrote as written, in RFC 3339: another
-// text is a fault.
-func Instant(written string) (time.Time, error) {
-	read, err := time.Parse(time.RFC3339Nano, written)
-	if err != nil {
-		return time.Time{}, fault("the engine wrote an instant that is not RFC 3339")
-	}
-	return read, nil
 }

@@ -6,7 +6,6 @@ import (
 	"math"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/tetratelabs/wazero/api"
 
@@ -316,16 +315,6 @@ func TestAListIsAsLongAsItIsToBeOrAFault(t *testing.T) {
 		if held, err := Sized(listed, count); !errors.Is(err, lunarlight.ErrFault) || held != nil {
 			t.Errorf("a list of two is taken for one of %d as %v: %v", count, held, err)
 		}
-	}
-}
-
-func TestAnInstantIsReadToTheNanosecondOrIsAFault(t *testing.T) {
-	want := time.Date(2026, 12, 14, 9, 0, 0, 1, time.UTC)
-	if read, err := Instant("2026-12-14T09:00:00.000000001Z"); err != nil || !read.Equal(want) {
-		t.Errorf("an instant is read as %v: %v", read, err)
-	}
-	if read, err := Instant("2026-12-14"); !errors.Is(err, lunarlight.ErrFault) || !read.IsZero() {
-		t.Errorf("a day is read as the instant %v: %v", read, err)
 	}
 }
 

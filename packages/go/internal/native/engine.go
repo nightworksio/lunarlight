@@ -86,6 +86,9 @@ const (
 	slotStr = slotSize + word
 	// slotNumber is a usize the host lends by its address.
 	slotNumber = slotStr + sizeStr
+	// slotInstant is the milliseconds of an instant, eight bytes, which start
+	// at a multiple of eight: a word is left before them.
+	slotInstant = slotNumber + 2*word
 )
 
 // Status is what a call of the library comes to.
