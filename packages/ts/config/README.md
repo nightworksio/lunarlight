@@ -130,7 +130,7 @@ as `php_expression`.
   `Limits` bound the bytes of UTF-8 and the lines of a file, a mebibyte and
   a hundred thousand by default, and hold what a YAML file is read within.
 - A `ConfigError` names its reason, `kind`, by the word every language uses:
-  `too_large`, `too_many_lines` or `too_deep` with the `limit` passed, for a
+  `too_large`, `too_many_lines` or `too_deep` with the `most` passed, for a
   file of any format past its bytes, its lines or its depth, which
   `isBound()` tells from a fault, `line_break`,
   `key`, `path`, `no_path`, `mismatch` and `key_exists`, for a path that

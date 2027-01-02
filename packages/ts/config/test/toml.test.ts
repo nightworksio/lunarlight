@@ -93,9 +93,14 @@ describe('a refusal of the TOML', () => {
 
     test('carries the bound a file passed', () => {
         const error = thrown(() => get('toml', 'a = 1\n', ['a'], new Limits().bytes(5)));
-        expect([error.reason, error.kind, error.at, error.line, error.column, error.limit]).toEqual(
-            ['too_large', 'too_large', 5, 1, 6, 5],
-        );
+        expect([error.reason, error.kind, error.at, error.line, error.column, error.most]).toEqual([
+            'too_large',
+            'too_large',
+            5,
+            1,
+            6,
+            5,
+        ]);
         expect(error.isBound()).toBe(true);
         expect(error.message).toBe('line 1, column 6: the file is longer than 5 bytes');
         expect([error.fix, error.path]).toEqual([undefined, undefined]);
@@ -103,13 +108,13 @@ describe('a refusal of the TOML', () => {
         const lines = thrown(() =>
             set('toml', 'a = 1\nb = 2\n', ['a'], '3', new Limits().lines(1)),
         );
-        expect([lines.kind, lines.at, lines.limit]).toEqual(['too_many_lines', 6, 1]);
+        expect([lines.kind, lines.at, lines.most]).toEqual(['too_many_lines', 6, 1]);
     });
 
     test('with no place names its setting before what it says', () => {
         const refused = new TomlError('no_path', undefined, ['a', 'b']);
         const error = ConfigError.fromToml(refused);
-        expect([error.at, error.line, error.column, error.limit, error.fix]).toEqual([
+        expect([error.at, error.line, error.column, error.most, error.fix]).toEqual([
             undefined,
             undefined,
             undefined,

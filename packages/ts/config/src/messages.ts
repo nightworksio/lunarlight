@@ -6,25 +6,25 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** The file holds settings, as an application or a person writes them. */
-export function kindTooManyLines(limit: number | bigint): said.Message {
+export function kindTooManyLines(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('config.kind.too_many_lines', `the file has more than ${limit} line`, given);
+    if (String(most) === '1') {
+        return new said.Message('config.kind.too_many_lines', `the file has more than ${most} line`, given);
     }
-    return new said.Message('config.kind.too_many_lines', `the file has more than ${limit} lines`, given);
+    return new said.Message('config.kind.too_many_lines', `the file has more than ${most} lines`, given);
 }
 
 /** The file holds settings, as an application or a person writes them, some within others. A level is one setting within another. */
-export function kindTooDeep(limit: number | bigint): said.Message {
+export function kindTooDeep(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('config.kind.too_deep', `the file is nested more than ${limit} level deep`, given);
+    if (String(most) === '1') {
+        return new said.Message('config.kind.too_deep', `the file is nested more than ${most} level deep`, given);
     }
-    return new said.Message('config.kind.too_deep', `the file is nested more than ${limit} levels deep`, given);
+    return new said.Message('config.kind.too_deep', `the file is nested more than ${most} levels deep`, given);
 }
 
 /** The file holds settings, as an application or a person writes them. */
