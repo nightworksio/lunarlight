@@ -6,7 +6,7 @@ use super::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Kind {
     Trailing,
-    TooDeep { limit: usize },
+    TooDeep { most: usize },
 }
 
 impl Reason for Kind {
@@ -24,7 +24,7 @@ impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Trailing => f.write_str("something follows the value"),
-            Self::TooDeep { limit } => write!(f, "the text nests deeper than {limit}"),
+            Self::TooDeep { most } => write!(f, "the text nests deeper than {most}"),
         }
     }
 }
@@ -49,15 +49,15 @@ impl fmt::Display for Any {
 
 #[test]
 fn a_refusal_says_its_kind_its_byte_and_its_line() {
-    let refusal = Refusal::new(Kind::TooDeep { limit: 2 }, "a\nb\rc", 4);
-    assert_eq!(refusal.reason(), Kind::TooDeep { limit: 2 });
+    let refusal = Refusal::new(Kind::TooDeep { most: 2 }, "a\nb\rc", 4);
+    assert_eq!(refusal.reason(), Kind::TooDeep { most: 2 });
     assert_eq!(refusal.kind(), "too_deep");
     assert_eq!((refusal.at(), refusal.line()), (4, 2));
     assert_eq!(refusal.place(), Place::new("a\nb\rc", Ends::Newline, 4));
     assert_eq!(refusal.to_string(), "line 2: the text nests deeper than 2");
     assert_eq!(
         format!("{refusal:?}"),
-        "Error { kind: TooDeep { limit: 2 }, at: 4, line: 2 }"
+        "Error { kind: TooDeep { most: 2 }, at: 4, line: 2 }"
     );
 }
 
