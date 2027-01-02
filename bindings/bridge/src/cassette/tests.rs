@@ -102,6 +102,7 @@ fn why_no_connection_was_made_is_in_the_detail_where_the_cassette_says() {
         let detail = refused.detail.get("unconnected");
         assert_eq!(detail.and_then(Value::as_str), told);
     }
+    replay.finish().unwrap();
 }
 
 #[test]
