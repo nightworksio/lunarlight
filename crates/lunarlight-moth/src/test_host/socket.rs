@@ -40,7 +40,9 @@ use crate::upgrade::{Accepted, close};
 ///     })
 /// }
 ///
-/// let host = answered(TestHost::start(App::new(()).socket("/echo", echo)?))??;
+/// // It says nothing of whoever opens it, so a page of any site may.
+/// let app = App::new(()).any_origin().socket("/echo", echo)?;
+/// let host = answered(TestHost::start(app))??;
 /// let mut socket = host.get("/echo").upgrading().answer()?.socket()?;
 /// answered(socket.send(SecretText::plain("hi")))??;
 /// assert_eq!(answered(socket.receive())??, Received::Text("hi".to_owned()));
