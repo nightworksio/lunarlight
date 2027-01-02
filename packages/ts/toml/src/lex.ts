@@ -146,12 +146,12 @@ function inLine(unit: number): boolean {
 
 /** Whether `unit` is a control character no TOML string or comment holds as it is. */
 function isControl(unit: number): boolean {
-    return control(String.fromCharCode(unit));
+    return control(String.fromCodePoint(unit));
 }
 
 /** Whether `unit` may be in a bare value: a boolean's, a number's or a date's. */
 function bareValue(unit: number): boolean {
-    return /[\w+.:-]/u.test(String.fromCharCode(unit));
+    return /[\w+.:-]/u.test(String.fromCodePoint(unit));
 }
 
 /** A control character no TOML string or comment holds as it is: any but the tab, and DEL. */
@@ -163,8 +163,8 @@ const CODES: Readonly<Record<string, number>> = { x: 2, u: 4, U: 8 };
 /** The reading of a file's whole structure, which refuses what a TOML reader refuses. */
 export const STRICT: Mode = {
     loneReturn: false,
-    keyStarts: (unit) => bareKey(String.fromCharCode(unit)),
-    inKey: (unit) => bareKey(String.fromCharCode(unit)),
+    keyStarts: (unit) => bareKey(String.fromCodePoint(unit)),
+    inKey: (unit) => bareKey(String.fromCodePoint(unit)),
     quoted: (cursor, quote) => (quote === QUOTE ? cursor.basic() : cursor.literal()),
     comment: (cursor) => {
         cursor.comment();
@@ -213,7 +213,7 @@ export class Cursor {
     /** The unit `ahead` of the cursor as a character, or none past the end. */
     char(ahead = 0): string {
         const unit = this.unit(ahead);
-        return unit === undefined ? '' : String.fromCharCode(unit);
+        return unit === undefined ? '' : String.fromCodePoint(unit);
     }
 
     /** The text from `from` up to `to`. */
