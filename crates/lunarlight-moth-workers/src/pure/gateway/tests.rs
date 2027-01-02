@@ -198,6 +198,7 @@ fn a_serving_keeps_each_place_and_the_last_as_the_bot_stops_it() {
     let closed = format!("CLOSE {RESUMING_CLOSE}");
     assert_eq!(sockets.transcript().last(), Some(&closed));
     assert!(live.lapsed(clock.now(), STALE));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -224,6 +225,7 @@ fn a_serving_another_took_the_place_of_stops_and_keeps_nothing() {
     assert_eq!(sockets.transcript().last(), Some(&closed));
     // The serving that took its place runs on.
     assert!(!live.lapsed(clock.now(), STALE));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -251,6 +253,7 @@ fn a_session_that_stops_forgets_its_place() {
     );
     assert_eq!(keep.kept(), [Some(KEPT.to_owned()), None]);
     assert!(live.lapsed(clock.now(), STALE));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -276,6 +279,7 @@ fn a_current_serving_hands_its_bot_each_loss_and_unreadable_frame_and_an_outdone
         &limit(&clock, &timer),
     ));
     let error = served.unwrap().unwrap_err();
+    assert_eq!(sockets.finish(), Ok(()));
 
     let limit = limit(&clock, &timer);
     let current = Watched {
@@ -325,6 +329,7 @@ fn a_session_that_stops_after_another_took_its_place_forgets_nothing() {
         !live.lapsed(clock.now(), STALE),
         "the serving that took its place runs on"
     );
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 mod stuck;
