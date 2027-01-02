@@ -101,7 +101,7 @@ impl Kit {
         mut suffix: impl FnMut() -> u64,
     ) -> std::io::Result<Self> {
         let mut name = first.to_owned();
-        let mut tries = 0;
+        let mut tries = 0_u32;
         let directory = loop {
             let directory = under.join(&name);
             match private(&directory) {
