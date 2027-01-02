@@ -1,4 +1,11 @@
+//go:build !race
+
 package secret_test
+
+// How long a text takes is asked where no race detector watches: one makes each
+// byte read cost many times what it does, and by how much is a matter of what
+// else the machine does. The vector repeated/pieces has the same texts read
+// under it.
 
 import (
 	"strings"
@@ -13,42 +20,20 @@ import (
 // longest, and in many times it once for each piece.
 const long = 200_000
 
-// longest is the longest one text may take, where its time is not held to
-// that of a shorter one.
-const longest = 5 * time.Second
+// longest is the longest one text may take.
+const longest = 2 * time.Second
 
-// alone is the longest one text may take where no race detector watches. A
-// stranger's text that is read once may not cost seconds either.
-const alone = 2 * time.Second
-
-// growth is the most times longer a text four times as long may take, as it
-// does where every line is counted and every race is looked for: one read
-// again for each piece takes sixteen times as long.
-const growth = 10
-
-// readIn is how long a text of piece, many times over behind as much of front
-// and each size bytes long, takes to read in every way a text is read.
-func readIn(front, piece string, size int) time.Duration {
-	text := strings.Repeat(front, size) + strings.Repeat(piece, size/len(piece))
+// readOnce fails where a text of piece, many times over behind as much of front
+// and each long, is read again for each: it is read in every way a text is.
+func readOnce(t *testing.T, front, piece string) {
+	t.Helper()
+	text := strings.Repeat(front, long) + strings.Repeat(piece, long/len(piece))
 	start := time.Now()
 	_ = secret.Withheld(text)
 	_ = secret.WithheldText(text)
 	_ = secret.TextOf(secret.Plain("https://a/" + text)).WithoutCredentials()
 	_ = secret.PathWithoutCredentials(text)
-	return time.Since(start)
-}
-
-// readOnce fails where a text of piece behind front is read again for each.
-func readOnce(t *testing.T, front, piece string) {
-	t.Helper()
-	took := readIn(front, piece, long)
-	if !raced {
-		if took > alone {
-			t.Errorf("%q behind %q took %s", piece, front, took)
-		}
-		return
-	}
-	if took > longest && took > growth*readIn(front, piece, long/4) {
+	if took := time.Since(start); took > longest {
 		t.Errorf("%q behind %q took %s", piece, front, took)
 	}
 }
