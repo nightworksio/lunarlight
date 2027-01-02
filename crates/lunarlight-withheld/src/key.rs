@@ -20,7 +20,7 @@ pub const KEY_LENGTH: usize = 20;
 /// The most characters of a piece that says nothing of what it stands in: `Q4`,
 /// `v2` and `3D` are in titles, and a key is cut as short. The words of a name
 /// are as long on the average at the least.
-pub const SHORT: usize = 3;
+pub const MOST_SHORT_CHARS: usize = 3;
 
 /// The most digits of a number that ends words written together,
 /// `getUserById2`.
@@ -487,7 +487,7 @@ fn is_drawn<'r>(
         if hashed {
             continue;
         }
-        let long = piece.len() > SHORT;
+        let long = piece.len() > MOST_SHORT_CHARS;
         if is_words(piece) {
             worded |= long;
             continue;
@@ -568,7 +568,8 @@ fn is_words(piece: &str) -> bool {
         return false;
     }
     let words = segment_words(letters).count();
-    let joined = kinds.capital && kinds.small && letters.len() >= SHORT.saturating_mul(words);
+    let joined =
+        kinds.capital && kinds.small && letters.len() >= MOST_SHORT_CHARS.saturating_mul(words);
     joined && digits <= MOST_NUMBER || digits == 0 && words == 1
 }
 
