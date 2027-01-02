@@ -1,6 +1,7 @@
 //! Every test that makes a scripted fake ends it.
 //!
-//! testkit's `ScriptedHttp`, `ScriptedSql` and `ScriptedInfer`, and
+//! testkit's `ScriptedHttp`, `ScriptedSql`, `ScriptedInfer`,
+//! `ScriptedDialer`, `ScriptedStream` and `ScriptedWebSockets`, and
 //! cassette's `Replay`, refuse what they hold no answer to, and the code
 //! under test may well carry on after that: it tries again, falls back, or
 //! answers with an error the test does not look at. Only `finish` says that
@@ -8,6 +9,10 @@
 //! makes one to end it with `.finish()`, or to build it with
 //! `.strays_answered()`, which the HTTP fake offers to say that the test
 //! lets a stray be refused and looks at what comes of it.
+//!
+//! A `ScriptedWebSocket` has no `finish` of its own, as the
+//! `ScriptedWebSockets` that opens it ends it, so a test that makes one alone
+//! is not held: what opens it is.
 //!
 //! Test code is what [`scratch`](crate::scratch) reads as test code: every
 //! file of a package that is not shipped, and an item under `#[cfg(test)]`
@@ -38,7 +43,15 @@ use crate::twice;
 use crate::workspace::{ReadError, Workspace};
 
 /// The fakes that refuse what they were not scripted to answer.
-const FAKES: &[&str] = &["ScriptedHttp", "ScriptedSql", "ScriptedInfer", "Replay"];
+const FAKES: &[&str] = &[
+    "ScriptedHttp",
+    "ScriptedSql",
+    "ScriptedInfer",
+    "ScriptedDialer",
+    "ScriptedStream",
+    "ScriptedWebSockets",
+    "Replay",
+];
 
 /// The calls that end a fake: the one that says what strayed, and the one
 /// that lets it.
