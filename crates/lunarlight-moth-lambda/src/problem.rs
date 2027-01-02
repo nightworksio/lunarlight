@@ -143,6 +143,7 @@ mod tests {
             );
             assert!(problem.detail().is_some(), "{what}");
         }
+        http.finish().unwrap();
     }
 
     #[test]
