@@ -41,8 +41,10 @@ pub(crate) const WORK_WITHIN: Duration = Duration::from_mins(15);
 /// may go before an alarm takes it as gone. A driver that runs asks its
 /// timer for a wait each time it waits for a frame, to a deadline of a
 /// heartbeat at the latest, and a serving of Slack's says so each half
-/// minute of such a wait; one that has not since is stuck in work the
-/// platform cut off, or in the application's, and reads nothing.
+/// minute of such a wait. A frame that is there already is waited for by no
+/// one, so each that is read counts as well. A serving that did neither since
+/// is stuck in work the platform cut off, or in the application's, and reads
+/// nothing.
 pub(crate) const STALE: Duration = Duration::from_secs(60);
 
 /// The key the object keeps the place of its session under.
@@ -136,6 +138,15 @@ impl Live {
             self.until.store(until, Ordering::SeqCst);
         }
     }
+
+    /// The serving of `generation` read a frame by `now`, which takes nothing
+    /// off the wait it came in. One no longer current says nothing for the one
+    /// that is.
+    fn reads(&self, generation: u64, now: Timestamp) {
+        if self.current(generation) {
+            self.until.fetch_max(now.as_millisecond(), Ordering::SeqCst);
+        }
+    }
 }
 
 /// A timer that tells `live` of each wait the serving of `generation` asks it
@@ -223,6 +234,13 @@ impl<H, K: Keep, C: Clock, T: Timer> Watched<'_, H, K, C, T> {
         session.unwrap_or_else(PoisonError::into_inner).clone()
     }
 
+    /// Says that the serving got to an event, and so reads, where it is
+    /// current, and answers whether it is.
+    fn reads(&self) -> bool {
+        self.live.reads(self.generation, self.limit.clock.now());
+        self.live.current(self.generation)
+    }
+
     /// What the bot answers to `told`, or `otherwise` where it did not in the
     /// time a piece of work has.
     async fn bounded<O: Send>(&self, told: impl Future<Output = O> + Send, otherwise: O) -> O {
@@ -244,7 +262,7 @@ impl<H: discord::Handler, K: Keep, C: Clock, T: Timer> discord::Handler
     /// in time, from when the first serving was delivered it. Either way the
     /// serving that is current then keeps the place after it.
     async fn dispatched(&self, dispatch: Dispatch) -> Flow {
-        if !self.live.current(self.generation) {
+        if !self.reads() {
             return Flow::Stop;
         }
         let Limit {
@@ -289,21 +307,21 @@ impl<H: discord::Handler, K: Keep, C: Clock, T: Timer> discord::Handler
     }
 
     async fn lost(&self, cause: &Lost, wait: Duration) -> Flow {
-        if !self.live.current(self.generation) {
+        if !self.reads() {
             return Flow::Stop;
         }
         self.bounded(self.handler.lost(cause, wait), Flow::On).await
     }
 
     async fn unreadable(&self, error: &Error) -> Flow {
-        if !self.live.current(self.generation) {
+        if !self.reads() {
             return Flow::Stop;
         }
         self.bounded(self.handler.unreadable(error), Flow::On).await
     }
 
     async fn resumable(&self, resumable: &Resumable) {
-        if self.live.current(self.generation) {
+        if self.reads() {
             let id = resumable.session_id().clone();
             *self.session.lock().unwrap_or_else(PoisonError::into_inner) = Some(id);
             self.keep.keep(Some(written(resumable))).await;

@@ -76,7 +76,7 @@ async fn lapsed(object: &Object, live: &Live, every: Duration) -> Result<bool, F
 ///
 /// The session reads nothing while the bot works on a dispatch, so its beats
 /// stop and Discord closes the connection. **A dispatch that takes longer than
-/// some 100 seconds may come twice**: the serving is taken as cut off, and the
+/// a minute may come twice**: the serving is taken as cut off, and the
 /// next is delivered the dispatch again, beside the work that goes on. A third
 /// serving does not hand it over, and waits for the two. An object let go of
 /// in the midst of it knows nothing of this, and hands it over anew.

@@ -438,7 +438,7 @@ replays what it dispatched in between. Set the first alarm with
 `wake_never` to stop it coming round.
 
 The session reads nothing while your bot works on a dispatch, so **one that
-takes longer than some 100 seconds may come twice**. After fifteen minutes,
+takes longer than a minute may come twice**. After fifteen minutes,
 unless `work_within` says otherwise, the work is dropped, a line on the
 console says so, and the dispatch counts as handled. Hand longer work to a
 queue or a workflow.

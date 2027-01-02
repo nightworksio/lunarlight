@@ -176,14 +176,15 @@ impl<'a> Works<'a> {
 }
 
 /// The timer the driver of an app's session waits by, which says that the
-/// serving of `generation` runs while the driver waits for a frame, and only
-/// then.
+/// serving of `generation` runs while the driver waits for a frame, and as it
+/// read one, and only then.
 ///
 /// A wait may last as long as a connection does, so it is not taken at its
 /// word as a shorter one's is: each claims half a minute as it begins, and
 /// [`Serving::beats`] claims the next as long as it lasts. A driver that
 /// waits for the app, or for anything else, claims nothing, as it reads
-/// nothing meanwhile.
+/// nothing meanwhile. One whose next frame is there already never waits, so
+/// [`Serving`] claims as well each time it is handed what was read.
 pub(crate) struct Reads<C, T> {
     clock: C,
     timer: T,
@@ -346,6 +347,7 @@ impl<'a, H, M: Marks, C: Clock, T: Timer> Serving<'a, H, M, C, T> {
     /// dropped where it does not end in the time a piece of work has, or a
     /// later serving took the place of this one meanwhile.
     async fn heard(&self, told: impl Future<Output = Flow> + Send) -> Flow {
+        self.reads.claims();
         let over = first(self.outdone(), self.reads.timer.sleep(self.within));
         match first(told, over).await {
             Raced::One(flow) => flow,
@@ -373,6 +375,7 @@ impl<H: Handler, M: Marks, C: Clock, T: Timer> Handler for Serving<'_, H, M, C, 
     /// A serving no longer current still hands over what it was delivered,
     /// as its acknowledgement is the last Slack hears of it, and then stops.
     async fn envelope(&self, envelope: Envelope) -> Acknowledged {
+        self.reads.claims();
         self.room().await;
         if let Some(name) = name(&envelope)
             && !self.marks.first(&name).await
