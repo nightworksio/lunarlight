@@ -23,9 +23,13 @@ stands for where the clocks skip or repeat it.
 `cron` reads an expression into its fields, and `interval` fires every so
 many minutes, which no zone has a say in.
 
-An instant is RFC 3339 text, answered in UTC with `Z`. An expression, a
-window or an interval that is none raises `ScheduleError`, whose `kind`
-every language shares and whose `field` names the field it is about.
+An instant is a `datetime` with its offset from UTC, of which a part of a
+millisecond is cut toward the past, and is answered in UTC; one without an
+offset is refused.
+
+An expression, a window or an interval that is none raises `ScheduleError`,
+whose `kind` every language shares and whose `field` names the field it is
+about.
 
 Every answer is the engine's, the answer of the Rust crate and of every
 binding to the cases of `vectors/schedule/`.

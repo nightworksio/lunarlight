@@ -4,10 +4,12 @@ shows itself, and what a request written wrong is refused with."""
 from __future__ import annotations
 
 import struct
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from lunarlight.schedule import Gap, Zone
+from lunarlight.schedule import Gap, Zone, interval
 
 
 def two_hours_ahead() -> bytes:
@@ -24,8 +26,9 @@ def two_hours_ahead() -> bytes:
 
 def test_a_zone_is_read_from_its_file() -> None:
     zone = Zone.tzif(two_hours_ahead())
-    assert zone.fires("30 2 * * *", "2026-01-01T00:30:00Z", 2) == ["2026-01-02T00:30:00Z", "2026-01-03T00:30:00Z"]
-    assert zone.instant("2026-01-01T02:00:00", Gap.SHIFT) == "2026-01-01T00:00:00Z"
+    after = datetime(2026, 1, 1, 0, 30, tzinfo=UTC)
+    assert zone.fires("30 2 * * *", after, 2) == [after + timedelta(days=1), after + timedelta(days=2)]
+    assert zone.instant("2026-01-01T02:00:00", Gap.SHIFT) == datetime(2026, 1, 1, tzinfo=UTC)
     assert repr(zone) == "Zone(tzif)"
 
 
@@ -40,3 +43,22 @@ def test_what_is_no_zone_or_no_time_is_refused() -> None:
         Zone.named("Nowhere/At-All")
     with pytest.raises(ValueError, match="YYYY-MM-DDTHH:MM:SS"):
         Zone.named("UTC").instant("noon")
+
+
+def test_a_moment_without_an_offset_is_no_instant() -> None:
+    zone = Zone.named("UTC")
+    naive = datetime(2026, 1, 1)
+    asks: list[Callable[[], object]] = [
+        lambda: interval(5, naive, 1),
+        lambda: zone.fires("30 2 * * *", naive, 1),
+        lambda: zone.quiet("22:00-07:00", [naive]),
+        lambda: zone.weekly("Mon 22:00-07:00", [naive]),
+    ]
+    for ask in asks:
+        with pytest.raises(ValueError, match="no instant"):
+            ask()
+
+
+def test_a_stretch_that_starts_before_the_year_1_is_refused() -> None:
+    with pytest.raises(ValueError, match="before the year 1"):
+        Zone.named("UTC").quiet("22:00-07:00", [datetime(1, 1, 1, 1, tzinfo=UTC)])
