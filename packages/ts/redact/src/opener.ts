@@ -28,9 +28,39 @@ const isKeySign = anyOf(':=');
  * either case. Any other may be a secret: `password=<<<hunter2` hands one over.
  */
 export const DELIMITERS: readonly string[] = [
-    ...['doc', 'eod', 'eof', 'eol', 'eom', 'eos', 'eot', 'end', 'here', 'heredoc', 'nowdoc'],
-    ...['text', 'txt', 'sql', 'json', 'yaml', 'yml', 'xml', 'html', 'toml', 'ini', 'env', 'pem'],
-    ...['cert', 'key', 'file', 'data', 'body', 'content', 'config', 'input', 'string', 'message'],
+    'doc',
+    'eod',
+    'eof',
+    'eol',
+    'eom',
+    'eos',
+    'eot',
+    'end',
+    'here',
+    'heredoc',
+    'nowdoc',
+    'text',
+    'txt',
+    'sql',
+    'json',
+    'yaml',
+    'yml',
+    'xml',
+    'html',
+    'toml',
+    'ini',
+    'env',
+    'pem',
+    'cert',
+    'key',
+    'file',
+    'data',
+    'body',
+    'content',
+    'config',
+    'input',
+    'string',
+    'message',
     'script',
 ];
 
@@ -191,7 +221,8 @@ export function hereIn(line: Uint8Array, from: number, site: Site): Here | undef
     const quote = string?.quote;
     const start = string?.start ?? first + Number(has(line, '\\', first));
     const close = quote && closing(line, start, quote);
-    const end = quote ? line.length : run(line, isString ? isGivenBare : isBare, start);
+    const isOfWord = isString ? isGivenBare : isBare;
+    const end = quote ? line.length : run(line, isOfWord, start);
     const [stop, after] = close ?? [end, end];
     // What is glued to an empty string may be what is given.
     if (stop === start && !isCut(stop) && !(isString && quote)) {
@@ -220,7 +251,8 @@ export function hereIn(line: Uint8Array, from: number, site: Site): Here | undef
         return { ...inCommand, isUsual: false };
     }
     const isIndentedFar = sign === 0x7e || (!isGiven && site.isSpaced);
-    const ends = sign === undefined ? 'exact' : isIndentedFar ? 'blanks' : 'tabs';
+    const indented = isIndentedFar ? 'blanks' : 'tabs';
+    const ends = sign === undefined ? 'exact' : indented;
     return { ...inCommand, ends };
 }
 

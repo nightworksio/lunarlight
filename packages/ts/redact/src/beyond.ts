@@ -453,7 +453,11 @@ function reads(
         const isGlued = until.is === 'quote' && until.isGlued === true;
         // What is in a string that is glued to a value is read for keys, as it is where the line closes
         // it.
-        from = after === undefined ? view.length + 1 : isGlued ? 0 : after;
+        if (after === undefined) {
+            from = view.length + 1;
+        } else {
+            from = isGlued ? 0 : after;
+        }
         const rest =
             after !== undefined && until.is === 'quote' ? glue(line, after, key) : undefined;
         hide(isGlued && rest?.hidden !== undefined ? 0 : rest?.hidden, key);
@@ -852,7 +856,8 @@ function valueAt(
         // What does not read backticks as a string has the value go on to the blank, or in JSON to
         // the comma.
         const isWhole = isBacktick(quote.byte) && rest !== undefined && rest.hidden === undefined;
-        const stop = isWhole ? run(view, isYaml ? isOfItem : isLeft, closed[1]) : 0;
+        const isOfValue = isYaml ? isOfItem : isLeft;
+        const stop = isWhole ? run(view, isOfValue, closed[1]) : 0;
         const word: Range = [closed[1], back(view, isLast, stop, closed[1])];
         // A backslash in a string that is handed over may say more than one thing.
         const isEscaped = form === 'joined' && quote.level === 0 && isCut;

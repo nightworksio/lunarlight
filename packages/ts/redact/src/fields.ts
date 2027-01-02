@@ -130,7 +130,7 @@ const isClosing = anyOf(String.raw`\"']`);
 const isSign = anyOf('<-=:%\\');
 const isQuery = anyOf('?&');
 /** What a line is passed over by: no sign, and nothing that is asked of what is before one. */
-const isUnmarked = noneOf('<-=:%\\?&"\'');
+const isUnmarked = noneOf(String.raw`<-=:%\?&"'`);
 const isDouble = anyOf('"');
 const isSingle = anyOf("'");
 const isBeforeSingle = noneOf("'");
@@ -275,6 +275,18 @@ export function fieldsIn(
     let query = false;
     let double = false;
     let single = false;
+    /** What is said by the sign at `at`: of a flag, of an escape, or of the separator of a key. */
+    const readsAt = (at: number): readonly Read[] => {
+        if (has(line, '-', at)) {
+            return flags.read(at);
+        }
+        if (isEscapeSign(line[at])) {
+            return [{ found: [escaped(line, at, keys, references)] }];
+        }
+        const around = { ...place, last, takes };
+        const behind = { query, double, single, apostrophe };
+        return [separated(line, at, keys, references, around, behind)];
+    };
     for (
         let at = run(line, isUnmarked, 0);
         at !== line.length;
@@ -297,20 +309,7 @@ export function fieldsIn(
         if (at < answered && !ending.includes(at)) {
             continue;
         }
-        const reads = has(line, '-', at)
-            ? flags.read(at)
-            : isEscapeSign(byte)
-              ? [{ found: [escaped(line, at, keys, references)] }]
-              : [
-                    separated(
-                        line,
-                        at,
-                        keys,
-                        references,
-                        { ...place, last, takes },
-                        { query, double, single, apostrophe },
-                    ),
-                ];
+        const reads = readsAt(at);
         append(
             openers,
             reads.flatMap(({ opener }) => (opener ? [opener] : [])),
@@ -391,7 +390,8 @@ function separated(
     const hasBlank = from > separator;
     const spaced = closed < at || hasBlank;
     const written = writtenAs(end < closed && !isAssigned, hasColon, spaced, name, behind);
-    const form: Form = hasColon ? 'yaml' : hasBlank ? 'spaced' : 'joined';
+    const plain: Form = hasBlank ? 'spaced' : 'joined';
+    const form: Form = hasColon ? 'yaml' : plain;
     const indent = place.starts ? indentOf(line, start) : undefined;
     const header = hasColon && indent !== undefined && isHeader(line.subarray(from), place.ends);
     // With no blank before it, what looks like a tag begins the value, and may hold another key.
@@ -417,7 +417,12 @@ function separated(
     // command, or a password.
     const isCommand = first > from && place.takes(first);
     const opener: Opener = {
-        ...{ key, at: from, form, indent, header, tagged: tagged && !isCommand },
+        key,
+        at: from,
+        form,
+        indent,
+        header,
+        tagged: tagged && !isCommand,
         stop: stop && stop - from,
     };
     // Nothing is given here, or a note alone. What is below may be the value.

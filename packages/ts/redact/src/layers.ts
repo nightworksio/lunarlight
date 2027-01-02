@@ -570,7 +570,7 @@ function escape(text: string, at: number): Escaped {
 function written(text: string, at: number): Escaped {
     const digits = text.slice(at + 1, at + 3);
     const byte = digits.length === 2 ? hex(digits) : undefined;
-    return byte === undefined ? undefined : [String.fromCharCode(byte), 3];
+    return byte === undefined ? undefined : [String.fromCodePoint(byte), 3];
 }
 
 /** `&amp;` and `&#x2F;`, as XML and HTML write a character. */

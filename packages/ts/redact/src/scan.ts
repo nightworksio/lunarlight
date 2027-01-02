@@ -182,7 +182,23 @@ export interface Around {
  * where they may be either, and the signs of a shell and of C#.
  */
 export const PREFIXES: readonly string[] = [
-    ...['b', 'r', 'u', 'f', 'br', 'rb', 'fr', 'rf', 'u8', 'L', 'N', 'E', 'X', '$', '@', '$@', '@$'],
+    'b',
+    'r',
+    'u',
+    'f',
+    'br',
+    'rb',
+    'fr',
+    'rf',
+    'u8',
+    'L',
+    'N',
+    'E',
+    'X',
+    '$',
+    '@',
+    '$@',
+    '@$',
 ];
 
 /** How many bytes at `from` are before the quote of a string that begins there. */

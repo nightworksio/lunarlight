@@ -154,7 +154,7 @@ function reading(escapes: Escapes, line: Uint8Array): Reading | undefined {
             // It is read as it is, and so is what is between it and the next sign of an escape.
             const end = run(line, plain, at + 1);
             append(bytes, line.subarray(at, end));
-            for (; at !== end; at++) {
+            for (; at < end; at++) {
                 from.push([at, at + 1]);
             }
             continue;

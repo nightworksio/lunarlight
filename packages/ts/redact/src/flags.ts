@@ -193,7 +193,8 @@ export class Flags extends LineReader {
         }
         const here = hereIn(this.line, argument.at, this.#site);
         const value = here ? undefined : valueOf(argument);
-        const withheld = here ? withheldOf(this.line, here) : value ? [value] : [];
+        const given = value ? [value] : [];
+        const withheld = here ? withheldOf(this.line, here) : given;
         return {
             found: withheld.map((value) => ({ key, value })),
             opener: { key, at: argument.from, form: 'flag' },

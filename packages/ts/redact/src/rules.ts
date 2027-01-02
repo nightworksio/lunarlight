@@ -328,11 +328,8 @@ export class Rules {
         let isOver = false;
         for (let taken = 0; taken < MOST_HELD && left > 0; taken++) {
             const { start, word } = aboveHeld(text, floor, next, looked);
-            if (word === undefined) {
-                break;
-            }
-            const isFull = word.length >= FULL;
-            if (!(isFull || isNearest) || word.keeps) {
+            const isFull = word !== undefined && word.length >= FULL;
+            if (word === undefined || !(isFull || isNearest) || word.keeps) {
                 break;
             }
             const from = start + word.at;
@@ -350,7 +347,7 @@ export class Rules {
             next = start;
         }
         if (isOver) {
-            append(standIn, above.reverse());
+            append(standIn, above.toReversed());
         }
         return held;
     }
