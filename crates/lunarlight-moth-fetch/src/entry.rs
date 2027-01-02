@@ -11,14 +11,14 @@ use std::rc::Rc;
 use std::time::SystemTime;
 
 use js_sys::{Array, Object, Promise, Reflect};
+use lunarlight_apart::{apart, apart_in_object};
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress_fetch::FetchTimer;
 use lunarlight_log::{Line, Log as _};
 use lunarlight_moth::{Hold, StartError, Then, Wake, next_look, note_panics};
 use lunarlight_moth_fetch_handler::{
     Answered, Answering, Build, Carried, Console, Erased, Gate, Given, Over, Ports, Unserved,
-    Voice, answered, apart, apart_in_object, head_of, instant, millis, respond, span_millis, told,
-    woke,
+    Voice, answered, head_of, instant, millis, respond, span_millis, told, woke,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::future_to_promise;

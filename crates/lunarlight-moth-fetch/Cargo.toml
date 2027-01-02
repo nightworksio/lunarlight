@@ -37,6 +37,8 @@ lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 lunarlight-moth-fetch-handler.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+# A future of an event run by its own request.
+lunarlight-apart.workspace = true
 lunarlight-clock = { workspace = true, features = ["js"] }
 lunarlight-rand = { workspace = true, features = ["js"] }
 # The rules of which addresses are out on the internet, which the JavaScript
