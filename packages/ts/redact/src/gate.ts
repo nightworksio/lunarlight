@@ -24,14 +24,18 @@ const PASSED: unique symbol = Symbol('checked');
  * It reads a text as it is, and as these write one, each of them as many as {@link MOST_LAYERS} deep:
  *
  * - JSON, a URL, a form, and XML and HTML;
- * - Base64 in either alphabet and hexadecimal, broken in lines or not;
+ * - Base64 in either alphabet and hexadecimal, broken in lines or not, and the lines indented or not;
  * - quoted-printable, as a mail writes it;
  * - UTF-16 in either order, as PowerShell's `-EncodedCommand` holds it in Base64, where three of its
  *   characters in a row are of Latin.
  *
- * In each it looks for a secret broken over lines too, with or without blanks before and after each
- * break. Another encoding, such as Base32, is not read, and a secret it was not given it does not
- * find: it answers for the secrets it holds.
+ * In each it looks for a secret broken over lines too, at a blank of its own or within a word, with or
+ * without blanks before and after each break, and an escape may be broken so as well.
+ *
+ * Another encoding, such as Base32, is not read, and a secret it was not given it does not find: it
+ * answers for the secrets it holds. And whether a break is a fold or of what is written is settled
+ * once for a whole reading, for a choice at each would cost twice as much for each: where one text
+ * needs both, a secret in it may be missed.
  *
  * Nothing about it shows a secret: what it holds is in fields of its own, which no inspection and
  * no JSON reaches.
