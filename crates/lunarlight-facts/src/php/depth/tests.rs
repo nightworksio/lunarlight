@@ -1,5 +1,8 @@
 //! What each part of a source opens, and what it leaves open.
 
+use php_lexer::Lexer;
+
+use super::strings::fits;
 use super::*;
 
 /// The most that is open at once in `source`, which is PHP from its start.
