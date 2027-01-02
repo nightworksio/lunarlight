@@ -29,7 +29,7 @@ pub const MOST_OCCURRENCES: usize = 10_000;
 
 /// The most two offsets from UTC differ by, in seconds: each is within 26
 /// hours of it, as `jiff` holds them.
-const OFFSETS_APART: i64 = 187_198;
+const MOST_OFFSETS_APART: i64 = 187_198;
 
 /// The stretch of time occurrences are asked for, from `from` up to but not
 /// including `until`, and the zone a time with none is read in.
@@ -249,7 +249,7 @@ impl Length {
             Self::Nominal { days, seconds } => days
                 .saturating_mul(DAY)
                 .saturating_add(seconds)
-                .saturating_add(OFFSETS_APART),
+                .saturating_add(MOST_OFFSETS_APART),
         }
     }
 }
