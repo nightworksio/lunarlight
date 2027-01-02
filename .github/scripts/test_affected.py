@@ -1,6 +1,8 @@
 """What affected.py says a change reaches, and that the workflows' jobs ask it:
 python3 -m unittest discover .github/scripts"""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -397,6 +399,22 @@ class Outputs(unittest.TestCase):
             subprocess.run([sys.executable, str(HERE / "affected.py"), "v"], capture_output=True, check=True,
                            env={"PATH": "/usr/bin:/bin", "GITHUB_OUTPUT": file.name})
             self.assertIn("v-everything=true\n", file.read())
+
+
+class Run(unittest.TestCase):
+    def test_a_command_that_fails_is_heard_before_it_ends_the_script(self):
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said), self.assertRaises(SystemExit) as ended:
+            affected.run(sys.executable, "-c", "import sys; print('asked'); sys.exit('error[E0428]: defined twice')")
+        self.assertEqual(said.getvalue(), "asked\nerror[E0428]: defined twice\n")
+        self.assertRegex(str(ended.exception.code), r"^affected: `.+` exited with 1$")
+
+    def test_one_that_passes_answers_and_says_nothing(self):
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            answer = affected.run(sys.executable, "-c", "import sys; print(input()); print('warning', file=sys.stderr)",
+                                  given="a path")
+        self.assertEqual((answer, said.getvalue()), ("a path\n", ""))
 
 
 class Mutants(unittest.TestCase):

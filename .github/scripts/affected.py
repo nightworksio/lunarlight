@@ -390,7 +390,13 @@ def outputs(name: str, reach: Reach, root: pathlib.Path, hosts: set[str], core: 
 
 
 def run(*command: str, given: str | None = None) -> str:
-    return subprocess.run(command, input=given, capture_output=True, text=True, check=True, cwd=ROOT).stdout
+    """What `command` answers. One that fails ends this too, after all it said,
+    which for cargo is why the tree does not build."""
+    done = subprocess.run(command, input=given, capture_output=True, text=True, check=False, cwd=ROOT)
+    if done.returncode != 0:
+        print(done.stdout, done.stderr, sep="", end="", file=sys.stderr)
+        sys.exit(f"affected: `{' '.join(command)}` exited with {done.returncode}")
+    return done.stdout
 
 
 def arch(*arguments: str, given: str | None = None) -> str:
