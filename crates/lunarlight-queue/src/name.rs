@@ -30,14 +30,14 @@ impl QueueName {
     ///
     /// # Errors
     ///
-    /// [`Misnamed`] where it is empty, longer than [`MOST_NAME_BYTES`], or
+    /// [`QueueNameError`] where it is empty, longer than [`MOST_NAME_BYTES`], or
     /// holds a byte it may not, naming where.
-    pub fn new(name: &str) -> Result<Self, Misnamed> {
+    pub fn new(name: &str) -> Result<Self, QueueNameError> {
         let takes = |at: usize, byte: u8| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || (at > 0 && byte == b'-')
         };
         held(name, MOST_NAME_BYTES, takes)
-            .map_err(|refused| Misnamed::of(Named::Queue, refused))?;
+            .map_err(|refused| QueueNameError::of(Named::Queue, refused))?;
         Ok(Self(name.to_owned()))
     }
 
@@ -74,11 +74,11 @@ impl MessageId {
     ///
     /// # Errors
     ///
-    /// [`Misnamed`] where it is empty, longer than [`MOST_ID_BYTES`], or
+    /// [`QueueNameError`] where it is empty, longer than [`MOST_ID_BYTES`], or
     /// holds a byte that is not printable ASCII, naming where.
-    pub fn new(id: &str) -> Result<Self, Misnamed> {
+    pub fn new(id: &str) -> Result<Self, QueueNameError> {
         held(id, MOST_ID_BYTES, |_, byte| byte.is_ascii_graphic())
-            .map_err(|refused| Misnamed::of(Named::Message, refused))?;
+            .map_err(|refused| QueueNameError::of(Named::Message, refused))?;
         Ok(Self(id.to_owned()))
     }
 
@@ -128,13 +128,13 @@ enum Named {
 /// It never quotes what was refused, which may have been meant as
 /// something else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Misnamed {
+pub struct QueueNameError {
     of: Named,
     kind: HeldKind,
     at: usize,
 }
 
-impl Misnamed {
+impl QueueNameError {
     /// `of` refused as `named`'s [`held`] says why and where.
     fn of(of: Named, (kind, at): (HeldKind, usize)) -> Self {
         Self { of, kind, at }
@@ -161,7 +161,7 @@ impl Misnamed {
     }
 }
 
-impl Misnamed {
+impl QueueNameError {
     fn message(&self) -> Message<'static> {
         let name = match self.of {
             Named::Queue => messages::named_queue(),
@@ -177,9 +177,9 @@ impl Misnamed {
     }
 }
 
-lunarlight_said::says!(Misnamed);
+lunarlight_said::says!(QueueNameError);
 
-impl std::error::Error for Misnamed {}
+impl std::error::Error for QueueNameError {}
 
 #[cfg(test)]
 mod tests;

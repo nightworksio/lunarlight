@@ -256,10 +256,16 @@ fn a_queue_is_made_only_where_a_claim_lasts_and_one_consumer_wins() {
     let clock = StoppedClock::default();
     let short = Duration::from_micros(999);
     let none = KvQueue::new(FakeKv::default(), clock.clone(), short).unwrap_err();
-    assert_eq!((none, none.kind()), (Unkept::NoVisibility, "no_visibility"));
+    assert_eq!(
+        (none, none.kind()),
+        (KeptQueueError::NoVisibility, "no_visibility")
+    );
     assert_eq!(none.to_string(), NoVisibility.to_string());
     let unproven = KvQueue::new(FakeKv::unproven(), clock.clone(), HELD_FOR).unwrap_err();
-    assert_eq!((unproven, unproven.kind()), (Unkept::Unproven, "unproven"));
+    assert_eq!(
+        (unproven, unproven.kind()),
+        (KeptQueueError::Unproven, "unproven")
+    );
     assert!(unproven.to_string().contains("one of several writers"));
     assert_eq!(
         lunarlight_said::Says::said(&none).json(),

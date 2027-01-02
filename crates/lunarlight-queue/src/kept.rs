@@ -118,7 +118,7 @@ mod walk;
 mod written;
 
 use room::{UNCOUNTED, letter};
-pub use unkept::Unkept;
+pub use unkept::KeptQueueError;
 use walk::{Firsts, Walk};
 use written::{Due, Row, State, done_at, only_id};
 
@@ -270,13 +270,13 @@ impl<K: Kv + Current, C: Clock> KvQueue<K, C> {
     ///
     /// # Errors
     ///
-    /// [`Unkept::NoVisibility`] where `visibility` is less than a millisecond,
-    /// and [`Unkept::Unproven`] where the store does not say that one of
+    /// [`KeptQueueError::NoVisibility`] where `visibility` is less than a millisecond,
+    /// and [`KeptQueueError::Unproven`] where the store does not say that one of
     /// several writers wins, as [`Kv::one_wins`] tells: a program that can do
     /// without that promise makes its queue with [`shared`](Self::shared).
-    pub fn new(kv: K, clock: C, visibility: Duration) -> Result<Self, Unkept> {
+    pub fn new(kv: K, clock: C, visibility: Duration) -> Result<Self, KeptQueueError> {
         if !kv.one_wins() {
-            return Err(Unkept::Unproven);
+            return Err(KeptQueueError::Unproven);
         }
         Ok(Self::shared(kv, clock, visibility)?)
     }

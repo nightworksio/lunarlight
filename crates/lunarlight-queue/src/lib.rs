@@ -199,7 +199,7 @@
 //! in a table, [`KvQueue`] in a key-value store, for a host with no database,
 //! and [`MemoryQueue`] in the process's memory, for a program with neither,
 //! which loses what it holds as it stops. All of them keep the same promises
-//! but that one, and [`Unkept`] refuses a store that cannot say that one
+//! but that one, and [`KeptQueueError`] refuses a store that cannot say that one
 //! consumer at a time is handed a message.
 //!
 //! Nor does [`KvQueue::new`] take a store whose reads may be old, as a message
@@ -283,13 +283,13 @@ pub use backlog::{Backlog, Claim, DynBacklog, Polled};
 pub use claims::Claims;
 pub use consumer::{Consumer, Delivery, Handler, Handling, Received};
 pub use event::{Envelope, MOST_MESSAGE_BYTES};
-pub use kept::{KvQueue, MemoryQueue, Unkept};
+pub use kept::{KeptQueueError, KvQueue, MemoryQueue};
 pub use letters::{Letters, Shelf};
 pub use message::{
     DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, DEAD_REASON, DeadLetter, Message, UNREAD, Unfit,
     Unreadable,
 };
-pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, QueueName};
+pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, QueueName, QueueNameError};
 pub use once::{Forgotten, MOST_DAYS, Once};
 pub use queues::{Doubled, Queues, Unconsumed};
 pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKind};

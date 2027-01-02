@@ -4,7 +4,7 @@
 use std::fmt;
 
 use lunarlight_pace::Failure;
-use lunarlight_queue::{Aside, MessageId, Misnamed, QueueName};
+use lunarlight_queue::{Aside, MessageId, QueueName, QueueNameError};
 use lunarlight_secret::{Secret, SecretText};
 
 /// How the name of each subscriber's queue begins. No other queue of the
@@ -32,10 +32,10 @@ impl SubscriberId {
     ///
     /// # Errors
     ///
-    /// [`Misnamed`] where it is no name a queue may have, or longer than
+    /// [`QueueNameError`] where it is no name a queue may have, or longer than
     /// [`MOST_SUBSCRIBER_BYTES`], as each subscriber's deliveries wait in a
     /// queue named for it.
-    pub fn new(text: &str) -> Result<Self, Misnamed> {
+    pub fn new(text: &str) -> Result<Self, QueueNameError> {
         QueueName::new(text)?;
         Ok(Self {
             text: text.to_owned(),
