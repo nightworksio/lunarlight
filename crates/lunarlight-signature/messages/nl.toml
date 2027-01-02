@@ -190,12 +190,12 @@ source = "1692ee0f6513a0da"
 
 [forged.signature]
 message = "de handtekening is niet de handtekening van de sleutel over het bericht"
-state = "draft"
+state = "reviewed"
 source = "77fc956d3c7945d3"
 
 [forged.proof]
 message = "het bewijs is niet de handtekening van de sleutel over het document"
-state = "draft"
+state = "reviewed"
 source = "d7b297f6da5d2cf2"
 
 [digest.too_long]
