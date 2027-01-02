@@ -677,7 +677,7 @@ class Withholder:
         if found is None:
             # Only a path's query can hold a key here, and a line that loses
             # none is kept with its white space.
-            asked = (self._without_asked(word) != word for word in words_around(line, trimmed(self._marker)))
+            asked = map(self._without_key, words_around(line, trimmed(self._marker)))
             return self._withheld_within(line) if any(asked) else line
         name, separator, value = line[: found.start()], found.group(), line[found.end() :]
         # A name with nothing after it opens a block, and a value an earlier
@@ -922,24 +922,27 @@ class Withholder:
         return self.without_query(token) if found and "=" in query else None
 
     def _without_asked(self, token: str) -> str:
-        """One token with its query shown as far as no parameter says that it
-        is one: of an address as a fragment of it is, and of a path, as a log
-        writes a request, whole but for a key."""
+        """One token, with the query of an address or a path shown but for a key."""
         front, asked, rest = token.partition("?")
         if "://" in front:
             query, opens, fragment = rest.partition("#")
             return f"{front}{asked}{self._shown_behind(query)}{opens}{fragment}"
+        return self._without_key(token) or token
+
+    def _without_key(self, token: str) -> str | None:
+        """A path, as a log writes a request, with its query withheld, or nothing
+        where ``token`` is no path or its query asks no key."""
+        front, asked, rest = token.partition("?")
         query = _QUERY_ENDS.split(rest)[0]
         # A `\` past the last `/` makes source of it, and no path.
-        if front.rfind("/") <= front.rfind("\\") or not self._asks_a_key(_read(query)):
-            return token
-        return f"{front}{asked}{self._marker}{rest.removeprefix(query)}"
+        if front.rfind("/") > front.rfind("\\") and self._asks_a_key(_read(query)):
+            return f"{front}{asked}{self._marker}{rest.removeprefix(query)}"
+        return None
 
     def _asks_a_key(self, query: str) -> bool:
-        """Whether ``query``, of a path in prose and read by what it stands
-        for, holds a parameter whose name is secret, or is a key. A route in
-        it is none, as prose keeps a path."""
-        return self._paired(query) != query or (not query.startswith(("/", "!/")) and _reads_as_key(query))
+        """Whether ``query``, a path's and read, has a secret parameter or is a key."""
+        is_keyed = not query.startswith(("/", "!/")) and _reads_as_key(query)
+        return is_keyed or any(map(self._joined, re.split("[&;]", query)))
 
     def _without_tokens(self, text: str) -> str:
         """``text`` with each JWT in it as the marker."""
