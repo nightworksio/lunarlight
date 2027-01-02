@@ -17,7 +17,7 @@ use crate::origins::NotAnOrigin;
 use crate::outward::InwardError;
 use crate::pins::PinListFault;
 use crate::proxy::{NotAProxy, ProxyFault};
-use crate::resolver::Unresolved;
+use crate::resolver::ResolverError;
 use crate::tunnel::{TunnelError, looked_up};
 
 /// What to do about a refusal of the policy.
@@ -81,7 +81,7 @@ impl Explain for HostedError {
 
 /// A name that could not be looked up is not a name that stands for
 /// nothing: nobody could say where it leads, so the request stayed here.
-impl Explain for Unresolved {
+impl Explain for ResolverError {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -267,7 +267,7 @@ mod tests {
                 "Take the user out of the address, and send it in a header.",
             ),
             (
-                InwardError::Unresolved(Unresolved::new("no answer")),
+                InwardError::Unresolved(ResolverError::new("no answer")),
                 "The address may not be reached: its name could not be looked up: no answer.",
                 "Check the name, and that names can be looked up from here.",
             ),
@@ -366,7 +366,7 @@ mod tests {
 
     #[test]
     fn a_name_that_was_not_looked_up_keeps_the_resolver_s_account_as_detail() {
-        let problem = Unresolved::new("the resolver timed out").explain(INWARD);
+        let problem = ResolverError::new("the resolver timed out").explain(INWARD);
         assert_eq!(problem.code(), INWARD);
         assert_eq!(
             problem.what(),
@@ -569,7 +569,7 @@ mod tests {
         // stands for: each refusal for it is explained alike.
         let address = IpAddr::from([10, 0, 0, 7]);
         for refused in [
-            TunnelError::Inward(InwardError::Unresolved(Unresolved::new("ns1.corp"))),
+            TunnelError::Inward(InwardError::Unresolved(ResolverError::new("ns1.corp"))),
             TunnelError::Inward(InwardError::Nowhere),
             TunnelError::Inward(InwardError::Internal(address)),
             TunnelError::Inward(InwardError::Own(address)),

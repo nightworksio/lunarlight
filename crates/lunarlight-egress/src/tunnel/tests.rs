@@ -4,7 +4,7 @@ use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
-use crate::resolver::Unresolved;
+use crate::resolver::ResolverError;
 
 /// HTTPS's tunnels, for whoever asks.
 fn https() -> Tunnels {
@@ -367,7 +367,7 @@ fn each_refusal_has_its_kind_and_status() {
             400,
         ),
         (
-            TunnelError::Inward(InwardError::Unresolved(Unresolved::new("no answer"))),
+            TunnelError::Inward(InwardError::Unresolved(ResolverError::new("no answer"))),
             "unresolved",
             403,
         ),
@@ -483,7 +483,7 @@ fn every_refusal_for_what_a_host_stands_for_is_answered_alike() {
         TunnelError::Inward(InwardError::Internal(address)),
         TunnelError::Inward(InwardError::Own(address)),
         TunnelError::Inward(InwardError::Nowhere),
-        TunnelError::Inward(InwardError::Unresolved(Unresolved::new("no answer"))),
+        TunnelError::Inward(InwardError::Unresolved(ResolverError::new("no answer"))),
     ];
     let answer = alike[0].answer();
     let kinds: Vec<_> = alike.iter().map(TunnelError::kind).collect();
@@ -518,7 +518,7 @@ fn every_refusal_for_what_a_host_stands_for_is_answered_alike() {
 
 #[test]
 fn an_answer_never_says_what_the_resolver_said() {
-    let unresolved = Unresolved::new("no answer from 10.0.0.53 for api.corp.internal");
+    let unresolved = ResolverError::new("no answer from 10.0.0.53 for api.corp.internal");
     let refused = TunnelError::Inward(InwardError::Unresolved(unresolved));
     let answer = String::from_utf8(refused.answer()).unwrap();
     assert!(!answer.contains("10.0.0.53"), "{answer}");

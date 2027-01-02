@@ -16,7 +16,7 @@ use ext_php_rs::convert::IntoZval as _;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
-use lunarlight_egress::{Egress, Policy, Resolver, Unresolved, outward};
+use lunarlight_egress::{Egress, Policy, Resolver, ResolverError, outward};
 use lunarlight_socket::Dial;
 
 use super::Inward;
@@ -43,9 +43,9 @@ impl Resolver for Names {
     fn addresses(
         &self,
         host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         let found = looked_up(self.0, host);
-        std::future::ready(found.ok_or_else(|| Unresolved::new("the lookup answered nothing")))
+        std::future::ready(found.ok_or_else(|| ResolverError::new("the lookup answered nothing")))
     }
 }
 

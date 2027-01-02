@@ -136,7 +136,7 @@
 //!   [`DynResolver`] for the caller that needs it as a trait object.
 //!
 //! With the `problem` feature, which is off by default, an
-//! [`InwardError`](outward::InwardError), a tunnel's [`TunnelError`], an [`Unresolved`],
+//! [`InwardError`](outward::InwardError), a tunnel's [`TunnelError`], a [`ResolverError`],
 //! a [`NotAHost`], a [`NotAnOrigin`], a [`NotAProxy`], a [`NotAPinList`],
 //! and a [`LoginError`] each explain themselves as a
 //! `lunarlight_problem::Problem`, and `lunarlight-clock`'s `NoTimeout`, below
@@ -197,7 +197,7 @@ pub use pin::Pin;
 pub use pins::{NotAPinList, PinListFault};
 pub use policy::{Outward, Policy, Proxy, ProxyCredentials, Roots, SpecialUse};
 pub use proxy::{NotAProxy, ProxyAt, ProxyFault, environment_proxy};
-pub use resolver::{DynResolver, Resolver, Unresolved};
+pub use resolver::{DynResolver, Resolver, ResolverError};
 pub use tunnel::{OPENED, Tunnel, TunnelError, Tunnels};
 
 // What this crate's own signatures name of the crates below it, handed on

@@ -24,7 +24,7 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// When the lookup itself failed.
-        fn addresses(&self, host: &str) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send => addresses_boxed;
+        fn addresses(&self, host: &str) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send => addresses_boxed;
 
         /// Whether it looks names up at all, as every resolver does but the
         /// two of a host that connects by itself,
@@ -51,9 +51,9 @@ lunarlight_port::port! {
 /// nameserver's address with its login among it, so the account is kept as
 /// a [`Quoted`], with what reads as a credential taken out of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Unresolved(Quoted);
+pub struct ResolverError(Quoted);
 
-impl Unresolved {
+impl ResolverError {
     /// The name could not be looked up, for `why`.
     #[must_use]
     pub fn new(why: impl fmt::Display) -> Self {
@@ -75,15 +75,15 @@ impl Unresolved {
     }
 }
 
-impl Unresolved {
+impl ResolverError {
     fn message(&self) -> Message<'_> {
         messages::inward_unresolved(self.reason())
     }
 }
 
-lunarlight_said::says!(Unresolved);
+lunarlight_said::says!(ResolverError);
 
-impl std::error::Error for Unresolved {}
+impl std::error::Error for ResolverError {}
 
 #[cfg(test)]
 mod tests {
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn a_reason_is_kept_as_it_was_given() {
-        let unresolved = Unresolved::new(format_args!("no answer in {}s", 5));
+        let unresolved = ResolverError::new(format_args!("no answer in {}s", 5));
         assert_eq!(unresolved.reason(), "no answer in 5s");
         assert_eq!(unresolved.kind(), "unresolved");
         assert_eq!(
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn a_login_the_resolver_quotes_is_taken_out() {
-        let unresolved = Unresolved::new("dns://ada:hunter2@ns.example refused");
+        let unresolved = ResolverError::new("dns://ada:hunter2@ns.example refused");
         let said = format!("{unresolved} {unresolved:?} {}", unresolved.reason());
         assert!(!said.contains("hunter2"), "{said}");
         assert!(said.contains("[REDACTED"), "{said}");

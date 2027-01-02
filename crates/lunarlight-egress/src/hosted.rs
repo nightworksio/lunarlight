@@ -15,7 +15,7 @@ use lunarlight_said::{Message, Sentence};
 
 use crate::messages;
 use crate::policy::{Outward, Policy, Proxy, SpecialUse};
-use crate::resolver::{Resolver, Unresolved};
+use crate::resolver::{Resolver, ResolverError};
 
 /// The resolver of a host that has none to offer.
 ///
@@ -26,7 +26,10 @@ use crate::resolver::{Resolver, Unresolved};
 pub struct NoResolver;
 
 impl Resolver for NoResolver {
-    fn addresses(&self, _: &str) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    fn addresses(
+        &self,
+        _: &str,
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         ready(Ok(Vec::new()))
     }
 
@@ -73,7 +76,7 @@ impl<T: Sync> Resolver for Timed<T> {
     fn addresses(
         &self,
         host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         NoResolver.addresses(host)
     }
 

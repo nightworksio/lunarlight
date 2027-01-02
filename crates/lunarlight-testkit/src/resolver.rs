@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_egress::{Resolver, Unresolved};
+use lunarlight_egress::{Resolver, ResolverError};
 
 use crate::StoppedTimer;
 use crate::awaited::awaited;
@@ -23,7 +23,7 @@ use crate::when::When;
 #[derive(Debug, Default)]
 pub struct FakeResolver(Held<Names>);
 
-type Looked = Result<Vec<IpAddr>, Unresolved>;
+type Looked = Result<Vec<IpAddr>, ResolverError>;
 
 #[derive(Default)]
 struct Names {
@@ -47,7 +47,7 @@ impl FakeResolver {
     /// takes its turn as an answer does.
     #[must_use]
     pub fn failing(self, host: &str, why: &str) -> Self {
-        self.answering(host, Err(Unresolved::new(why)))
+        self.answering(host, Err(ResolverError::new(why)))
     }
 
     /// The resolver, where `host` stands for `addresses` once `timer` has
@@ -167,7 +167,7 @@ mod tests {
             .with("api.example", [[127, 0, 0, 1]]);
         let look = || finished(resolver.addresses("api.example"));
         assert_eq!(look(), Ok(vec![[192, 0, 2, 1].into()]));
-        assert_eq!(look(), Err(Unresolved::new("no server answered")));
+        assert_eq!(look(), Err(ResolverError::new("no server answered")));
         assert_eq!(look(), Ok(vec![[127, 0, 0, 1].into()]));
         assert_eq!(look(), Ok(vec![[127, 0, 0, 1].into()]));
     }

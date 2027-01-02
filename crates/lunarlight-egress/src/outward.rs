@@ -45,7 +45,7 @@ use crate::destination::{Destination, has_empty_label};
 use crate::messages;
 use crate::one_label::{OneLabel, one_label};
 use crate::policy::{Policy, SpecialUse};
-use crate::resolver::{Resolver, Unresolved};
+use crate::resolver::{Resolver, ResolverError};
 
 mod classes;
 mod literal;
@@ -68,7 +68,7 @@ pub enum InwardError {
     /// credential belongs in a header.
     Addressed,
     /// The resolver could not say what the name stands for.
-    Unresolved(Unresolved),
+    Unresolved(ResolverError),
     /// The name stands for no address, or for none the request is held to.
     Nowhere,
     /// The host stands for this address, which is not out on the internet.
