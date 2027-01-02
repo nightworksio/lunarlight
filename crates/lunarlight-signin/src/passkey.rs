@@ -52,6 +52,7 @@ const HANDLE: &str = "added passkey's user, who is not the one of the account's 
 /// check of a signature, and the clock.
 ///
 /// Its `Debug` shows none of them.
+#[non_exhaustive]
 pub struct PasskeyPorts<'p, A: ?Sized, K: ?Sized, V: ?Sized, C: ?Sized> {
     /// Where the person of an account is reached.
     pub contacts: &'p A,

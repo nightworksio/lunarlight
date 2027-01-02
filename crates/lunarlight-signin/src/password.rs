@@ -86,6 +86,7 @@ const KEPT: &str = "account's kept password";
 /// limits are kept in, the source of salts and tokens, and the clock.
 ///
 /// Its `Debug` shows none of them.
+#[non_exhaustive]
 pub struct PasswordPorts<'p, A: ?Sized, K: ?Sized, R: ?Sized, C: ?Sized> {
     /// The application's accounts.
     pub accounts: &'p A,
