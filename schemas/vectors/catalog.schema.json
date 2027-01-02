@@ -5,11 +5,11 @@
       "$ref": "../vector.schema.json"
     }
   ],
-  "description": "A vector of `vectors/catalog/`, in the format of `../vector.schema.json`. Its kind is told by the directories its path begins with, as the table in `vectors/README.md` names them; a runner refuses any other. What `input` and `expect.ok` hold is written in the head of `crates/lunarlight-catalog/tests/vectors.rs`. This file is written from that table by `cargo run -p lunarlight-arch -- vector-schema catalog`.",
+  "description": "A vector of `vectors/catalog/`, in the format of `../vector.schema.json`. Its kind is told by the directories its path begins with, as the table in `vectors/README.md` names them; a runner refuses any other. What `input` and `expect.ok` hold is written in `vectors/catalog/README.md`. This file is written from that table by `cargo run -p lunarlight-arch -- vector-schema catalog`.",
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:check/|translation/|lasting/|source/|agreed/)"
+      "pattern": "^(?:check/|dropped/|render/|lasting/|agreed/|translation/|source/)"
     },
     "component": {
       "const": "catalog"
