@@ -13,7 +13,7 @@ categories = ["network-programming", "security", "asynchronous"]
 
 [features]
 # `BuildError`, `lunarlight-native`'s, converts into a
-# `lunarlight_problem::Problem`, and so does `egress`'s `Inward`. Off by
+# `lunarlight_problem::Problem`, and so does `egress`'s `InwardError`. Off by
 # default, so that taking this crate never brings in the error model.
 problem = ["lunarlight-native/problem", "lunarlight-egress/problem"]
 
