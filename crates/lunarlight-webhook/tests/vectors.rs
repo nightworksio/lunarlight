@@ -133,8 +133,8 @@ mod runner {
                 Some("jwt") => Rules::jwt(issuer, audience),
                 Some(other) => panic!("{other} is no profile"),
             };
-            rules = issuers.fold(rules, Rules::with_issuer);
-            rules = audiences.fold(rules, Rules::with_audience);
+            rules = issuers.fold(rules, Rules::issuer);
+            rules = audiences.fold(rules, Rules::audience);
             let seconds = |name: &str| given[name].as_u64().map(Duration::from_secs);
             if let Some(leeway) = seconds("leeway") {
                 rules = rules.leeway(leeway);

@@ -113,8 +113,8 @@ impl Rules {
         } else {
             lunarlight_openid::Rules::new(issuer, audience)
         };
-        rules = issuers.fold(rules, lunarlight_openid::Rules::with_issuer);
-        rules = audiences.fold(rules, lunarlight_openid::Rules::with_audience);
+        rules = issuers.fold(rules, lunarlight_openid::Rules::issuer);
+        rules = audiences.fold(rules, lunarlight_openid::Rules::audience);
         if let Some(party) = party {
             rules = rules.party(party);
         }

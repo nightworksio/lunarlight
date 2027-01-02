@@ -115,7 +115,7 @@ impl Rules {
     /// [`ALGORITHMS`], held to its times give or take a minute.
     ///
     /// The issuer is compared as it is written, so an issuer that writes
-    /// itself two ways is given both, with [`Rules::with_issuer`].
+    /// itself two ways is given both, with [`Rules::issuer`].
     #[must_use]
     pub fn new(issuer: impl Into<String>, audience: impl Into<String>) -> Self {
         Self::of(Profile::IdToken, issuer.into(), audience.into())
@@ -156,7 +156,7 @@ impl Rules {
 
     /// Another name the issuer is known by.
     #[must_use]
-    pub fn with_issuer(mut self, issuer: impl Into<String>) -> Self {
+    pub fn issuer(mut self, issuer: impl Into<String>) -> Self {
         self.issuers.push(issuer.into());
         self
     }
@@ -166,7 +166,7 @@ impl Rules {
     /// A token for several audiences is accepted only where every one of
     /// them is accepted here, and it names the party it was issued to.
     #[must_use]
-    pub fn with_audience(mut self, audience: impl Into<String>) -> Self {
+    pub fn audience(mut self, audience: impl Into<String>) -> Self {
         self.audiences.push(audience.into());
         self
     }
