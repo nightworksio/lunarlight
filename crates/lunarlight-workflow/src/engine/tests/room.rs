@@ -66,7 +66,7 @@ fn an_input_that_leaves_no_room_starts_no_instance() {
         "{refused}"
     );
     let all = answered(shared.kv.list(&[])).unwrap().unwrap();
-    assert!(all.is_empty());
+    assert_eq!(all, []);
     assert_eq!(create("o-1", MOST - ROOM), Ok(Started::Created));
     // One started before is there, whatever its input is by now.
     assert_eq!(create("o-1", MOST), Ok(Started::Already));
@@ -148,7 +148,7 @@ fn an_instance_started_with_no_room_fails_once_and_keeps_why() {
     assert_eq!(ran.failed, 1);
     let (_, record) = failed(&shared, "o-1");
     assert!(record.failed.unwrap().ends_with("refused"));
-    assert!(record.input.is_empty());
+    assert_eq!(record.input, b"");
 }
 
 #[test]
