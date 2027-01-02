@@ -37,8 +37,9 @@ const PASSED: unique symbol = Symbol('checked');
  * once for a whole reading, for a choice at each would cost twice as much for each: where one text
  * needs both, a secret in it may be missed.
  *
- * A secret of fewer than six signs stands across the lines of a text by chance, so in one that is not
- * decoded each break is taken alike for it: as nothing, or as nothing with the blanks beside it.
+ * A secret of fewer than six signs stands across the lines of a text by chance. So in a text that is
+ * not decoded it is looked for with a break at a blank of its own, and within a word only with each
+ * break taken alike: that a text passes proves less for such a secret, as it may be there folded.
  *
  * Nothing about it shows a secret: what it holds is in fields of its own, which no inspection and
  * no JSON reaches.
@@ -63,6 +64,8 @@ export class Gate {
 
     /**
      * Whether `text` holds a secret, however it is written in it.
+     *
+     * That it holds none proves less for a secret of fewer than six signs, as {@link Gate} says.
      *
      * Its caller bounds the text: the time it takes grows with the length, and a text made for it has
      * up to some nine hundred times its bytes read, where an ordinary one has a few times. That is some

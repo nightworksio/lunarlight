@@ -310,11 +310,13 @@ test('a secret that repeats itself is looked for once at each sign', () => {
     read.mockRestore();
 });
 
-test('a short secret is looked for over the breaks of a text only where each is read alike', () => {
+test('a short secret is broken at its own blanks, or with each break read alike', () => {
     const found = (secret: string, text: string) =>
         new Layers([secret]).finds(new TextEncoder().encode(text));
     for (const [secret, text] of [
         ['to be', 'to \n\nbe'],
+        ['to be', 'to\n  be'],
+        ['日本 語日', 'a\n日本\n語日\nb'],
         ['theme', 'close the\n  menu'],
         ['to be', 'to%20\nbe'],
         ['to be', btoa('to\nbe')],
@@ -325,9 +327,9 @@ test('a short secret is looked for over the breaks of a text only where each is 
         expect(found(secret, text), text).toBe(true);
     }
     for (const [secret, text] of [
-        ['to be', 'to\nbe'],
-        ['to be', 'to\n  be'],
-        ['日本 語日', '日本\n語日'],
+        ['to be', 'to\nb\ne'],
+        ['to be', 'to \n  b\n e'],
+        ['日本 語日', '日本\n語\n日'],
     ] as const) {
         expect(found(secret, text), text).toBe(false);
     }
