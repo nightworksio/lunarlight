@@ -10,7 +10,6 @@
   },
   "expect": {
     "error": "bad_language",
-    "file": "nl_BE.toml",
-    "path": []
+    "file": "nl_BE.toml"
   }
 }

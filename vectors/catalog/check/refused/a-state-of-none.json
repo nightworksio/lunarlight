@@ -12,9 +12,6 @@
     "error": "unknown_word",
     "file": "nl.toml",
     "line": 3,
-    "path": [
-      "a",
-      "state"
-    ]
+    "path": "a.state"
   }
 }

@@ -11,9 +11,6 @@
     "error": "wrong_type",
     "file": "en.toml",
     "line": 4,
-    "path": [
-      "a",
-      "most"
-    ]
+    "path": "a.most"
   }
 }

@@ -11,9 +11,6 @@
     "error": "duplicate_key",
     "file": "en.toml",
     "line": 3,
-    "path": [
-      "a",
-      "note"
-    ]
+    "path": "a.note"
   }
 }

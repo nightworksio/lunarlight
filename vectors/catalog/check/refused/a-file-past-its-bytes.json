@@ -13,7 +13,6 @@
   "expect": {
     "error": "too_large",
     "file": "en.toml",
-    "line": 2,
-    "path": []
+    "line": 2
   }
 }

@@ -11,11 +11,6 @@
     "error": "wrong_type",
     "file": "en.toml",
     "line": 4,
-    "path": [
-      "a",
-      "arguments",
-      "n",
-      "most"
-    ]
+    "path": "a.arguments.n.most"
   }
 }
