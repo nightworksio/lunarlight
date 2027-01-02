@@ -130,7 +130,10 @@ fn a_stream_of_events_is_read_to_its_end() {
             }
         })
     };
-    let app = App::new(()).events("/counted", counted).unwrap();
+    let app = App::new(())
+        .any_origin()
+        .events("/counted", counted)
+        .unwrap();
     let host = answered(TestHost::start(app)).unwrap().unwrap();
     let answer = host.get("/counted").answer().unwrap();
     let wrote = "data: one\n\ndata: two\n\ndata: three\n\n";
@@ -148,7 +151,7 @@ fn a_stream_the_test_publishes_to_is_read_as_it_is_written() {
         publishers.lock().unwrap().push(publisher);
         std::future::ready(events)
     };
-    let app = App::new(()).events("/feed", feed).unwrap();
+    let app = App::new(()).any_origin().events("/feed", feed).unwrap();
     let host = answered(TestHost::start(app)).unwrap().unwrap();
     // It ends only once its publisher goes, which the test holds.
     let waits = host.get("/feed").answer();

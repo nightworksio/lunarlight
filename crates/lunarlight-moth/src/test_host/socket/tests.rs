@@ -40,7 +40,7 @@ fn host(heard: &Heard) -> TestHost<(), Held> {
             })
         }
     };
-    let app = App::new(()).socket("/echo", echo).unwrap();
+    let app = App::new(()).any_origin().socket("/echo", echo).unwrap();
     answered(TestHost::start(app)).unwrap().unwrap()
 }
 
@@ -151,7 +151,7 @@ fn work_is_told_that_its_client_is_done_or_is_gone() {
 #[test]
 fn work_that_ends_without_a_close_has_the_socket_closed_as_done() {
     let silent = |upgrade: Upgrade| async move { upgrade.on(|socket| async move { drop(socket) }) };
-    let app = App::new(()).socket("/silent", silent).unwrap();
+    let app = App::new(()).any_origin().socket("/silent", silent).unwrap();
     let host = answered(TestHost::start(app)).unwrap().unwrap();
     let answer = host.get("/silent").upgrading().answer().unwrap();
     let mut socket = answer.socket().unwrap();
