@@ -3,7 +3,7 @@
 // reads the answers is then tested without a build of the module. Its code is a second load of the
 // package, which no module is handed to, so it never answers through itself. Each request it is
 // handed is kept.
-import type { Holding } from '@nightworksio/lunarlight-handoff';
+import { type Holding, type Instant, dateOf, instantOf } from '@nightworksio/lunarlight-handoff';
 import { vi } from 'vitest';
 
 import { VERSION } from '../src/wasm.ts';
@@ -58,7 +58,7 @@ interface Totping {
     readonly secret: Place;
     readonly digits: number;
     readonly step?: number;
-    readonly now?: number;
+    readonly now?: Instant;
     readonly presented?: Place;
     readonly after?: number;
 }
@@ -119,9 +119,6 @@ function held(fields: Record<string, unknown>, field: string): Holding {
     };
 }
 
-/** The second `at` is, as the module writes it. */
-const second = (at: Date): number => at.getTime() / 1000;
-
 /** `key`, where there is one; the module's refusal of the request where there is none. */
 function some<T>(key: T | undefined): T {
     if (key === undefined) {
@@ -154,7 +151,7 @@ export function fake(version: string = VERSION): Fake {
                     subject?: string;
                     issuer?: string;
                     audience?: string;
-                    now: number;
+                    now: Instant;
                 };
                 const pem = signing.pem;
                 const key =
@@ -168,15 +165,15 @@ export function fake(version: string = VERSION): Fake {
                               PrivateKey.fromPem(new Secret(secrets[pem.secret] ?? '')),
                           );
                 const minted = await key.mint(
-                    new StoppedClock(new Date(now)),
+                    new StoppedClock(dateOf(now)),
                     { purpose, lasts, subject, issuer, audience },
                     from(random),
                 );
                 return {
                     token: minted.token.expose(),
                     hash: minted.hash.toString(),
-                    issued: second(minted.issued),
-                    expires: second(minted.expires),
+                    issued: instantOf(minted.issued),
+                    expires: instantOf(minted.expires),
                 };
             }, 'token'),
         tokenRead: (request, secrets) =>
@@ -190,7 +187,7 @@ export function fake(version: string = VERSION): Fake {
                     leeway: number;
                     issuer?: string;
                     audience?: string;
-                    now: number;
+                    now: Instant;
                     token: Place;
                 };
                 let held = own.Keys.none();
@@ -203,19 +200,19 @@ export function fake(version: string = VERSION): Fake {
                             : held.hmac(id, shared);
                 }
                 const claims = await held.read(
-                    new StoppedClock(new Date(now)),
+                    new StoppedClock(dateOf(now)),
                     secrets[token.secret] ?? '',
                     { purpose, leeway, issuer, audience },
                 );
                 return {
                     key_id: claims.keyId,
                     purpose: claims.purpose,
-                    issued: second(claims.issued),
-                    expires: second(claims.expires),
+                    issued: instantOf(claims.issued),
+                    expires: instantOf(claims.expires),
                     subject: claims.subject ?? null,
                     issuer: claims.issuer ?? null,
                     hash: claims.hash().toString(),
-                    until: second(claims.spend.until),
+                    until: instantOf(claims.spend.until),
                 };
             }),
         tokenRandom: (random) => {
@@ -291,7 +288,7 @@ export function fake(version: string = VERSION): Fake {
                 const totping = JSON.parse(request) as Totping;
                 asked.push(totping);
                 const held = await totp(totping, secrets).check(
-                    new StoppedClock(new Date(totping.now ?? 0)),
+                    new StoppedClock(dateOf(totping.now ?? { milliseconds: 0 })),
                     secrets[totping.presented?.secret ?? 0] ?? '',
                     totping.after,
                 );

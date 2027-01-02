@@ -8,17 +8,27 @@
 // module draws nothing of its own. A draw that fails hands nothing, and the module refuses as
 // `unrandom` at the step the package's own code would.
 
-import { HOST_RANDOM, type Random, wellFormed } from '@nightworksio/lunarlight-shared';
+import {
+    EARLIEST_TIMESTAMP_MILLIS,
+    HOST_RANDOM,
+    LATEST_TIMESTAMP_MILLIS,
+    type Random,
+    secondsOf,
+    wellFormed,
+} from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 import { type PrivateKey, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
 import {
     type Exports,
     type Holding,
+    type Instant,
     type RequireWasm,
     type UseWasm,
     type WhyNot,
+    dateOf,
     handoff,
+    instantOf,
     opened,
     settled,
     through,
@@ -27,7 +37,6 @@ import {
 import { JTI_BYTES, RANDOM_BYTES } from './bounds.ts';
 import { DRAWN_BYTES, MOST_DRAWS } from './code.ts';
 import { KINDS, type Kind, TokenError } from './error.ts';
-import { at } from './format.ts';
 import { Hash } from './hash.ts';
 import { Token } from './token.ts';
 import { base64url } from '@nightworksio/lunarlight-encoding';
@@ -163,10 +172,15 @@ function handable(text: string): string {
     return wellFormed(text) === text ? text : '';
 }
 
-/** The moment `clock` reads in milliseconds, one before 1970 where it reads no time. */
-function millis(clock: Clock): number {
-    const now = clock.now().getTime();
-    return Number.isFinite(now) ? now : -1000;
+/**
+ * The moment `clock` reads, as the module is handed one. A date past either end of what a timestamp
+ * of the Rust crate holds is that end, and one that is no time the last: a token is minted at
+ * neither end, and one read at the last has expired, as the package's own code answers.
+ */
+function told(clock: Clock): Instant {
+    const now = clock.now();
+    const at = Math.max(now.getTime(), EARLIEST_TIMESTAMP_MILLIS);
+    return instantOf(new Date(at <= LATEST_TIMESTAMP_MILLIS ? at : LATEST_TIMESTAMP_MILLIS));
 }
 
 /** Mints a token through the module, as `Signing.mint` says. @internal */
@@ -197,7 +211,7 @@ export async function minted(
         subject: mint.subject === undefined ? undefined : handable(mint.subject),
         issuer: mint.issuer === undefined ? undefined : handable(mint.issuer),
         audience: mint.audience === undefined ? undefined : handable(mint.audience),
-        now: millis(clock),
+        now: told(clock),
     };
     const jti = drawn(random, JTI_BYTES);
     // The token is read from beside the answer straight into its `Token`, and held nowhere else.
@@ -207,8 +221,8 @@ export async function minted(
     return {
         token: new Token(String(answer['token'])),
         hash: Hash.read(String(answer['hash'])),
-        issued: at(Number(answer['issued'])),
-        expires: at(Number(answer['expires'])),
+        issued: dateOf(answer['issued'] as Instant),
+        expires: dateOf(answer['expires'] as Instant),
     };
 }
 
@@ -216,12 +230,12 @@ export async function minted(
 export interface Read {
     readonly key_id: string;
     readonly purpose: string;
-    readonly issued: number;
-    readonly expires: number;
+    readonly issued: Instant;
+    readonly expires: Instant;
     readonly subject: string | null;
     readonly issuer: string | null;
     readonly hash: string;
-    readonly until: number;
+    readonly until: Instant;
 }
 
 /** Reads a token through the module, as `Keys.read` says. @internal */
@@ -248,7 +262,7 @@ export function read(
         leeway: expect.leeway,
         issuer: expect.issuer === undefined ? undefined : handable(expect.issuer),
         audience: expect.audience === undefined ? undefined : handable(expect.audience),
-        now: millis(clock),
+        now: told(clock),
         token: lent(presented, secrets),
     };
     return asking(asked, () => asked.tokenRead(JSON.stringify(request), secrets));
@@ -380,12 +394,14 @@ export async function totpChecked(
     after: number | undefined,
 ): Promise<number | undefined> {
     const secrets: string[] = [];
+    const now = clock.now();
     // `Totp.check` refused any `after` that is no whole number up to `MOST_TOTP_STEP` before
     // asking, so no step taken is left out of the request, which would take every code again:
     // only one never taken is, as JSON writes nothing of what is undefined.
     const request = {
         ...totping(secret, digits, secrets),
-        now: millis(clock),
+        // A clock that reads no moment there is has the module hold no code, as before 1970.
+        now: instantOf(secondsOf(now) === undefined ? new Date(-1000) : now),
         presented: lent(presented, secrets),
         after,
     };

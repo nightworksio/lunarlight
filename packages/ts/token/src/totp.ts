@@ -1,7 +1,7 @@
 // TOTP (RFC 6238): the six digits an authenticator app shows, worked out from a secret the app and
 // the application share and the time.
 
-import { type Bytes, lower, type Random, utf8 } from '@nightworksio/lunarlight-shared';
+import { type Bytes, lower, type Random, secondsOf, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { hmac } from '@nightworksio/lunarlight-crypto-rustcrypto';
@@ -87,10 +87,10 @@ export class Totp {
 
     /**
      * The step `at` falls in: its whole seconds since 1970 divided by `TOTP_STEP`. Refused as
-     * `bad_time` before 1970, or where `at` is no time.
+     * `bad_time` before 1970, or where `at` is no time the Rust crate's timestamps hold.
      */
     static stepOf(at: Date): number {
-        const step = stepAt(at.getTime());
+        const step = stepAt(at);
         if (step === undefined) {
             throw new TokenError('bad_time');
         }
@@ -179,7 +179,7 @@ export class Totp {
         if (module !== undefined) {
             return totpChecked(module, this.base32(), this.#digits, clock, presented, after);
         }
-        const now = stepAt(clock.now().getTime());
+        const now = stepAt(clock.now());
         if (now === undefined) {
             return undefined;
         }
@@ -231,11 +231,11 @@ function stepped(step: unknown): asserts step is number {
     }
 }
 
-/** The step of the moment `millis` since 1970, or nothing before 1970 or where it is no time. */
-function stepAt(millis: number): number | undefined {
+/** The step of the moment `at`, or nothing before 1970 or where no timestamp of the crate holds it. */
+function stepAt(at: Date): number | undefined {
     // A second is read as the crate reads one: its milliseconds cut toward zero.
-    const seconds = Math.trunc(millis / 1000);
-    if (Number.isNaN(seconds) || seconds < 0) {
+    const seconds = secondsOf(at);
+    if (seconds === undefined || seconds < 0) {
         return undefined;
     }
     return Math.floor(seconds / TOTP_STEP) + 0;

@@ -8,11 +8,25 @@ import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Fault } from '@nightworksio/lunarlight-handoff';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
+import {
+    EARLIEST_TIMESTAMP_MILLIS,
+    LATEST_TIMESTAMP_MILLIS,
+} from '@nightworksio/lunarlight-shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { counted, reaching } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
-import { Codes, Hash, Keys, Signing, Token, TokenError, useWasm, whyNot } from '../src/index.ts';
+import {
+    Codes,
+    Hash,
+    Keys,
+    Signing,
+    Token,
+    TokenError,
+    Totp,
+    useWasm,
+    whyNot,
+} from '../src/index.ts';
 import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
 import { handing } from './cases.ts';
@@ -194,6 +208,50 @@ test('what no token lasts and no clock reads is handed as what the module refuse
     expect(module.asked.slice(0, 3).map((asked) => (asked as { lasts: unknown }).lasts)).toEqual([
         0, 0, 0,
     ]);
+});
+
+test('a moment no timestamp of the crate holds is handed as one that answers as the own code does', async () => {
+    const signing = Signing.hmac('k1', KEY);
+    const keys = Keys.none().hmac('k1', KEY);
+    const totp = Totp.fromBase32('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+    const token = (await signing.mint(NOW, { purpose: 'invite', lasts: 60 })).token.expose();
+    const code = (await totp.code(1)).expose();
+    const answers = async () => {
+        const told: unknown[] = [];
+        for (const at of [Number.NaN, 8.64e15, LATEST_TIMESTAMP_MILLIS, -8.64e15]) {
+            const clock = { now: () => new Date(at) };
+            for (const call of [
+                () => signing.mint(clock, { purpose: 'invite', lasts: 60 }),
+                () => keys.read(clock, token, { purpose: 'invite' }),
+                () => totp.check(clock, code),
+            ]) {
+                told.push(await call().catch((error: unknown) => (error as TokenError).kind));
+            }
+        }
+        return told;
+    };
+    const own = await answers();
+    expect(own).toEqual(
+        ['expired', 'expired', 'expired', 'not_yet_valid'].flatMap((read) => [
+            'bad_time',
+            read,
+            undefined,
+        ]),
+    );
+    const module = fake();
+    expect(await useWasm(module)).toBe(true);
+    expect(await answers()).toEqual(own);
+    const last = { milliseconds: LATEST_TIMESTAMP_MILLIS };
+    const first = { milliseconds: EARLIEST_TIMESTAMP_MILLIS };
+    const none = { milliseconds: -1000 };
+    expect(module.asked.map((asked) => (asked as { now: unknown }).now)).toEqual(
+        [
+            [last, last, none],
+            [last, last, none],
+            [last, last, last],
+            [first, first, none],
+        ].flat(),
+    );
 });
 
 test('a text with half a character is handed as one the module refuses by its name', async () => {

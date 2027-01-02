@@ -3,6 +3,7 @@
 import { secondInDate, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, Compact, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
+import { dateOf } from '@nightworksio/lunarlight-handoff';
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
@@ -176,11 +177,11 @@ export class Keys {
             return new Claims(
                 answer.key_id,
                 answer.purpose,
-                at(answer.issued),
-                at(answer.expires),
+                dateOf(answer.issued),
+                dateOf(answer.expires),
                 answer.subject ?? undefined,
                 answer.issuer ?? undefined,
-                { hash: Hash.read(answer.hash), until: at(answer.until) },
+                { hash: Hash.read(answer.hash), until: dateOf(answer.until) },
             );
         }
         const { purpose, issuer, audience } = expect;
