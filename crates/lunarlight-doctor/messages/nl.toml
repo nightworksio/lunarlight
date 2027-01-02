@@ -9,7 +9,7 @@ state = "reviewed"
 source = "7ea4cc537a684e18"
 
 [left_out]
-message = "Weggelaten om in {$limit :integer useGrouping=never} bytes te passen: {$left :integer useGrouping=never} van {$total :integer useGrouping=never} controles."
+message = "Weggelaten om in {$most :integer useGrouping=never} bytes te passen: {$left :integer useGrouping=never} van {$total :integer useGrouping=never} controles."
 state = "reviewed"
 source = "901745cc81d526b8"
 

@@ -21,8 +21,8 @@ arguments.skipped = { kind = "whole", shown = "public" }
 
 [left_out]
 note = "A report written within a number of bytes leaves out the checks that do not fit."
-message = "Left out to fit in {$limit :integer useGrouping=never} bytes: {$left :integer useGrouping=never} of {$total :integer useGrouping=never} checks."
-arguments.limit = { kind = "whole", shown = "public" }
+message = "Left out to fit in {$most :integer useGrouping=never} bytes: {$left :integer useGrouping=never} of {$total :integer useGrouping=never} checks."
+arguments.most = { kind = "whole", shown = "public" }
 arguments.left = { kind = "whole", shown = "public" }
 arguments.total = { kind = "whole", shown = "public" }
 
