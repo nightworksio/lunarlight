@@ -23,7 +23,8 @@
 // Every check reads the time through the clock it is handed, a function
 // that answers the instant it is, which it asks once, before the engine
 // is: the host's clock where it is handed none, so a test or a queue
-// judges a delivery at the time it chooses.
+// judges a delivery at the time it chooses. What it tells is cut down to the
+// millisecond, and until when a delivery is remembered is cut up to it.
 //
 // A key is held as a [secret.Secret], so nothing prints it.
 package webhook

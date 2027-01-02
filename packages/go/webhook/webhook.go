@@ -215,21 +215,6 @@ func unsigned(err error) error {
 	return &UnsignedError{refusal: native.Refused(said)}
 }
 
-// instant is moment as the engine reads one, RFC 3339 to the nanosecond.
-func instant(moment time.Time) string {
-	return moment.Format(time.RFC3339Nano)
-}
-
-// told is the instant clock tells, as the engine reads one, and the
-// instant the host's clock tells where clock is nil. Every check calls it
-// once, so that one check judges every time it holds by one instant.
-func told(clock func() time.Time) string {
-	if clock == nil {
-		return instant(time.Now())
-	}
-	return instant(clock())
-}
-
 // HeadersOf is the headers of an http.Header, each value of a name in its
 // order and the names in the order of their text: an http.Header keeps no
 // order between names, which no scheme reads.
@@ -389,17 +374,17 @@ type Verified struct {
 
 // proof is what proved a delivery, as the engine writes it.
 type proof struct {
-	Scheme string     `json:"scheme"`
-	Proof  string     `json:"proof"`
-	ID     *string    `json:"id"`
-	Until  *time.Time `json:"until"`
-	Key    *string    `json:"key"`
-	Digest *string    `json:"digest"`
+	Scheme string          `json:"scheme"`
+	Proof  string          `json:"proof"`
+	ID     *string         `json:"id"`
+	Until  *native.Instant `json:"until"`
+	Key    *string         `json:"key"`
+	Digest *string         `json:"digest"`
 }
 
 // of is the delivery handle holds, with what proved it.
 func (p proof) of(handle *native.Handle) *Verified {
-	return &Verified{handle: handle, scheme: p.Scheme, proof: p.Proof, id: p.ID, until: p.Until, key: p.Key, digest: p.Digest}
+	return &Verified{handle: handle, scheme: p.Scheme, proof: p.Proof, id: p.ID, until: native.TimeOf(p.Until), key: p.Key, digest: p.Digest}
 }
 
 // verified is the delivery the engine's function name makes of args, with
@@ -464,9 +449,9 @@ func (v *Verified) Digest() (string, bool) {
 func (v *Verified) Close() { v.handle.Close() }
 
 // Once is the delivery, unless seen, asked in ctx, was told of it before.
-// It is remembered until until, and never for less long than its signed
-// time is accepted. What it answers holds the same delivery as v: closing
-// either closes both.
+// It is remembered until until, to the end of its millisecond, and never for
+// less long than its signed time is accepted. What it answers holds the same
+// delivery as v: closing either closes both.
 //
 // It refuses, with a [*RefusedError], a delivery the store held as
 // [Replayed], one nothing says which delivery it is of as [Unidentified],
@@ -475,11 +460,11 @@ func (v *Verified) Close() { v.handle.Close() }
 func (v *Verified) Once(ctx context.Context, seen Seen, until time.Time) (*Verified, error) {
 	var failed error
 	type delivery struct {
-		ID    string    `json:"id"`
-		Until time.Time `json:"until"`
+		ID    string         `json:"id"`
+		Until native.Instant `json:"until"`
 	}
 	ask := native.Answering(func(asked delivery) (any, error) {
-		fresh, err := seen.Insert(ctx, asked.ID, asked.Until)
+		fresh, err := seen.Insert(ctx, asked.ID, asked.Until.Time())
 		if err != nil {
 			// What a store says of its failure is never quoted.
 			failed = err
@@ -488,7 +473,7 @@ func (v *Verified) Once(ctx context.Context, seen Seen, until time.Time) (*Verif
 		return map[string]bool{"ok": fresh}, nil
 	})
 	once, err := native.Run(ctx, component, func(f *native.Frame) (proof, error) {
-		return native.JSONAsking[proof](f, ask, "lunarlight_verified_once", f.Handle(v.handle), f.Text(instant(until)))
+		return native.JSONAsking[proof](f, ask, "lunarlight_verified_once", f.Handle(v.handle), f.Instant(native.InstantUntil(until)))
 	})
 	if err != nil {
 		return nil, refused(err, failed)
@@ -593,7 +578,7 @@ func Verify(ctx context.Context, delivery Delivery) (*Verified, error) {
 	for _, key := range delivery.Keys {
 		keys = append(keys, key.signing(&secrets))
 	}
-	request := map[string]any{"headers": written(delivery.Headers, &secrets), "keys": keys, "now": told(delivery.Clock)}
+	request := map[string]any{"headers": written(delivery.Headers, &secrets), "keys": keys, "now": native.InstantTold(delivery.Clock)}
 	if delivery.Vendor != "" {
 		request["vendor"] = delivery.Vendor
 	}
@@ -624,7 +609,8 @@ func Verify(ctx context.Context, delivery Delivery) (*Verified, error) {
 // Signing is what [Sign] signs: a delivery of Body at At, as the scheme of
 // Vendor or Scheme signs one, with Key. ID is the delivery's own, for a
 // scheme that signs one, and Method and URL what it is sent to, for a
-// scheme that signs them; each is left out where it is empty.
+// scheme that signs them; each is left out where it is empty. At is read to
+// the millisecond, cut down.
 type Signing struct {
 	Body   []byte
 	Key    Signer
@@ -662,7 +648,7 @@ func Sign(ctx context.Context, signing Signing) ([]lunarlight.Header, error) {
 		return nil, lunarlight.NewError(lunarlight.Request, "a delivery is signed with a key", nil)
 	}
 	var secrets []secret.Secret
-	request := map[string]any{"key": signing.Key.signing(&secrets), "at": instant(signing.At)}
+	request := map[string]any{"key": signing.Key.signing(&secrets), "at": native.InstantAt(signing.At)}
 	for name, value := range map[string]string{"vendor": signing.Vendor, "id": signing.ID, "method": signing.Method, "url": signing.URL} {
 		if value != "" {
 			request[name] = value

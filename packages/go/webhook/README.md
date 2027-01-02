@@ -29,7 +29,8 @@ was checked with. Hold what you read to that digest, and to your own key.
 Every check reads the time through its clock, a `func() time.Time`: the
 `Clock` of a `Delivery`, a `PushedToken` or an `Activity`. It is asked
 once, and it is the host's clock where it is nil, so a test or a queue
-judges a delivery at the time it chooses.
+judges a delivery at the time it chooses. What it tells is cut down to the
+millisecond, and until when a delivery is remembered is cut up to it.
 
 - `Verified.Once` accepts it once, asking your `Seen` store whether it has
   seen it, in one step, and `Verified.Release` asks it to forget one whose

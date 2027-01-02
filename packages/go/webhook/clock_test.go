@@ -1,6 +1,7 @@
 package webhook_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -114,4 +115,36 @@ func TestEveryCheckOfATokenAsksItsClockOnce(t *testing.T) {
 		})
 		return err
 	})
+}
+
+// dated is a store that takes each delivery, and keeps until when it was to
+// remember the last.
+type dated struct {
+	keeping
+	until time.Time
+}
+
+// Insert keeps until.
+func (d *dated) Insert(_ context.Context, _ string, until time.Time) (bool, error) {
+	d.until = until
+	return true, nil
+}
+
+// A delivery forgotten a part of a millisecond early would be taken again.
+func TestADeliveryIsRememberedToTheEndOfItsMillisecond(t *testing.T) {
+	verified, err := webhook.Verify(t.Context(), signedDelivery(t, at, stopped(at)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer verified.Close()
+	for until, want := range map[time.Time]time.Time{
+		at.Add(day):                 at.Add(day),
+		at.Add(day + 1):             at.Add(day + time.Millisecond),
+		at.AddDate(1_000_000, 0, 0): time.UnixMilli(253_402_207_200_999),
+	} {
+		store := &dated{}
+		if _, err := verified.Once(t.Context(), store, until); err != nil || !store.until.Equal(want) {
+			t.Errorf("a delivery kept until %v is remembered until %v: %v", until, store.until, err)
+		}
+	}
 }

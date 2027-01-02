@@ -45,7 +45,7 @@ func VerifyToken(ctx context.Context, token PushedToken) (*Verified, error) {
 		"jwks":     keys(token.JWKS),
 		"audience": token.Audience,
 		"email":    token.Email,
-		"now":      told(token.Clock),
+		"now":      native.InstantTold(token.Clock),
 	}
 	if token.Issuers != nil {
 		request["issuers"] = token.Issuers
@@ -119,7 +119,7 @@ func CheckBotFramework(ctx context.Context, activity Activity) (*openid.IDToken,
 		"jwks":    keys(activity.JWKS),
 		"app_id":  activity.AppID,
 		"channel": activity.Channel,
-		"now":     told(activity.Clock),
+		"now":     native.InstantTold(activity.Clock),
 	}
 	if activity.Cloud != "" {
 		request["cloud"] = activity.Cloud
