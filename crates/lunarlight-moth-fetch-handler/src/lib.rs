@@ -179,5 +179,3 @@ pub use crate::voice::{Console, Voice};
 pub use crate::written::{
     Answered, Carried, Over, Pipe, Piping, answered, head_of, init, respond, transform, woke,
 };
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_apart::{apart, apart_in_object};
