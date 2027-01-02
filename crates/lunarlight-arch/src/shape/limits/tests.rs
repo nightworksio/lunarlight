@@ -133,7 +133,7 @@ fn the_rule_runs_over_every_component() {
     let scratch = Scratch::new("limits");
     scratch.write(
         "crates/core/src/lib.rs",
-        "#![deny(clippy::arithmetic_side_effects)]\npub struct Limits {\n    pub bytes: usize,\n}\nimpl Default for Limits {\n    fn default() -> Self { Self::new() }\n}\nimpl Limits {\n    pub const fn new() -> Self { Self { bytes: 1 } }\n}\n",
+        "#![deny(clippy::arithmetic_side_effects)]\n#[non_exhaustive] pub struct Limits {\n    pub bytes: usize,\n}\nimpl Default for Limits {\n    fn default() -> Self { Self::new() }\n}\nimpl Limits {\n    pub const fn new() -> Self { Self { bytes: 1 } }\n}\n",
     );
     let found = shape_findings(&TABLE, &scratch.workspace(vec![scratch.package("core")]))
         .expect("every file is read");

@@ -97,8 +97,8 @@ pub enum Rule {
     /// A setter named `with_…` on a type that does not answer what it sets,
     /// held by [`crate::shape`].
     Setters,
-    /// A public struct with a public field that may not gain another, held
-    /// by [`crate::shape`].
+    /// A public struct with a named public field that may not gain another,
+    /// held by [`crate::shape`].
     Records,
     /// A public error of a core crate that does not convert into a
     /// `Problem`, or a `problem` feature that is not shaped as every other

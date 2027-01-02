@@ -37,7 +37,7 @@ fn an_error_of_several_kinds_is_named_an_error() {
         error("enum", "ReadError"),
         error("enum", "Refused"),
         error("struct", "NotAHost"),
-        "pub enum Kind {}\n".to_owned(),
+        "#[non_exhaustive]\npub enum Kind {}\nimpl Kind {\n    pub fn name(self) -> &'static str { \"a\" }\n}\n".to_owned(),
         "enum Hidden {}\nimpl std::error::Error for Hidden {}\n".to_owned(),
     ]
     .concat();

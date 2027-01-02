@@ -304,9 +304,11 @@ after the thing, `issuer(…)`, in Rust. A type that answers the thing by
 that name too names its setters `with_…`, as an event of a calendar does.
 In PHP and TypeScript each is `with…`, as the custom is there.
 
-A public struct with a public field is `#[non_exhaustive]`, so a field may
-be added to it. The ones others write out are listed in the architecture
-test, and a field added to one of them is a breaking change.
+A public struct with a named public field is `#[non_exhaustive]`, so a
+field may be added to it. The ones others write out are listed in the
+architecture test, and a field added to one of them is a breaking change.
+A struct of unnamed fields, `Json(pub T)`, is taken apart by its pattern
+and gains none, so it is not marked.
 
 One convention is kept by review, with no rule
 of its own: a reader of bytes checks its length bound before it decodes,

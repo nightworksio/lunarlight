@@ -67,11 +67,8 @@ crates/lunarlight-toml/tests/vectors.rs:runner::steps
 # times have the same names in every language and not the same words: a
 # delivery was signed too long ago or has expired where a token has
 # expired, and a language may use another pronoun of each (`apart` in
-# webhook's catalog.toml). Each maps the refusals of `crypto::jws` to its
-# own. webhook names openid only behind `id-token`, so that a receiver of
-# vendors' deliveries carries none of it.
-crates/lunarlight-openid/src/lib.rs:refused
-crates/lunarlight-webhook/src/openid.rs:refused
+# webhook's catalog.toml). webhook names openid only behind `id-token`, so
+# that a receiver of vendors' deliveries carries none of it.
 crates/lunarlight-openid/src/refused.rs:Timing::name
 crates/lunarlight-webhook/src/refused.rs:Timing::name
 crates/lunarlight-openid/src/refused.rs:Timing::message

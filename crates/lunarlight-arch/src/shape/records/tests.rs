@@ -10,6 +10,8 @@ fn a_record_may_gain_a_field() {
         struct Hidden { pub at: usize }\n\
         pub struct Pair { pub at: usize }\n\
         pub struct Empty;\n\
+        pub struct Json<T>(pub T);\n\
+        pub struct Held<F>(pub F) where F: Fn() -> u8;\n\
         pub enum Kind { At }\n";
     let found: Vec<String> = findings(&read("src/lib.rs", text), &["Pair"])
         .iter()
@@ -18,7 +20,7 @@ fn a_record_may_gain_a_field() {
     assert_eq!(
         found,
         [
-            "src/lib.rs:1: `Open` has a public field and is not `#[non_exhaustive]`, so a field added to it breaks its readers; mark it, or keep its fields private"
+            "src/lib.rs:1: `Open` has a named public field and is not `#[non_exhaustive]`, so a field added to it breaks its readers; mark it, or keep its fields private"
         ]
     );
 }
