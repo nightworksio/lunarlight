@@ -17,7 +17,7 @@ async fn keeping() -> (u16, Arc<AtomicUsize>) {
                 let mut seen = Vec::new();
                 while stream.read_buf(&mut seen).await.unwrap_or(0) > 0 {
                     while let Some(end) = seen.windows(4).position(|four| four == b"\r\n\r\n") {
-                        seen.drain(..end + 4);
+                        seen.drain(..end.saturating_add(4));
                         let kept = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
                         stream.write_all(kept.as_bytes()).await.unwrap();
                     }
