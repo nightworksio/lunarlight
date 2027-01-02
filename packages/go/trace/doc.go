@@ -22,5 +22,7 @@
 // an export show the host alone, and the address and each header that
 // holds a secret leave an export as a secret.Secret. Each reads the time
 // from its clock and draws a span's ids from its source of random bytes,
-// both the host's where none is given.
+// both the host's where none is given. The clock is read to the millisecond,
+// cut down, and a span ends as many nanoseconds after it began as its clock
+// counted.
 package trace

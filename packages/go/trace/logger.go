@@ -46,9 +46,9 @@ func (l *Logger) Emit(ctx context.Context, severity Severity, body string, withi
 	if within != nil {
 		emitted["context"] = within.handed()
 	}
-	now := millis(l.clock())
+	now := native.InstantAt(l.clock())
 	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
-		_, err := f.Call("lunarlight_trace_logger_emit", f.Handle(l.handle), f.JSON(emitted), f.F64(now))
+		_, err := f.Call("lunarlight_trace_logger_emit", f.Handle(l.handle), f.JSON(emitted), f.Instant(now))
 		return struct{}{}, err
 	})
 	return raised(err)

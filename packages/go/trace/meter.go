@@ -25,9 +25,9 @@ func NewMeter(ctx context.Context, service string, redactor *redact.Redactor, te
 	described := options.described(service)
 	described["temporality"] = string(temporality)
 	clock := options.clock()
-	now := millis(clock())
+	now := native.InstantAt(clock())
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		return f.Made("lunarlight_trace_meter_new", "lunarlight_trace_meter_free", f.JSON(described), f.Handle(native.Redactor(redactor)), f.F64(now))
+		return f.Made("lunarlight_trace_meter_new", "lunarlight_trace_meter_free", f.JSON(described), f.Handle(native.Redactor(redactor)), f.Instant(now))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -80,9 +80,9 @@ func (m *Meter) Histogram(ctx context.Context, name, description, unit string, b
 // Take is every metric as it stands now, written as the request that sends
 // it to endpoint: nil where there is no point to send.
 func (m *Meter) Take(ctx context.Context, endpoint *Endpoint) (*Export, error) {
-	now := millis(m.clock())
+	now := native.InstantAt(m.clock())
 	return taken(ctx, "lunarlight_trace_meter_take", m.handle, func(f *native.Frame) []native.Arg {
-		return []native.Arg{f.Handle(endpoint.held()), f.F64(now)}
+		return []native.Arg{f.Handle(endpoint.held()), f.Instant(now)}
 	})
 }
 
@@ -108,9 +108,9 @@ func (m *Meter) Counts(ctx context.Context) (Counts, error) {
 // Prometheus is every metric as Prometheus' text, counted from when the
 // meter started.
 func (m *Meter) Prometheus(ctx context.Context) (string, error) {
-	now := millis(m.clock())
+	now := native.InstantAt(m.clock())
 	written, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
-		return f.TextOf("lunarlight_trace_meter_prometheus", f.Handle(m.handle), f.F64(now))
+		return f.TextOf("lunarlight_trace_meter_prometheus", f.Handle(m.handle), f.Instant(now))
 	})
 	return written, raised(err)
 }
@@ -136,7 +136,7 @@ func (c *Counter) Name() string { return c.name }
 func (c *Counter) Add(ctx context.Context, value uint64, attributes ...Attribute) error {
 	written := writtenAttributes(attributes)
 	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
-		_, err := f.Call("lunarlight_trace_counter_add", f.Handle(c.handle), native.Arg{value}, f.JSON(written))
+		_, err := f.Call("lunarlight_trace_counter_add", f.Handle(c.handle), f.U64(value), f.JSON(written))
 		return struct{}{}, err
 	})
 	return raised(err)

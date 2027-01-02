@@ -61,6 +61,10 @@ as a `secret.Secret`. Each reads the time from its clock and draws a
 span's ids from its source of random bytes, both the host's where
 `Options` names none.
 
+The clock is read to the millisecond, cut down. A span ends as many
+nanoseconds after it began as its clock counted, so one shorter than a
+millisecond keeps its length.
+
 An endpoint whose address or header is a secret bound to other hosts than
 the collector's is a `*MisdirectedError`, and unwraps to the
 `*secret.Misdirected` that names the secret and the host.

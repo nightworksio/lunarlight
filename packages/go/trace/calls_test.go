@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -251,5 +253,41 @@ func TestAContextIsCarriedOnInItsHeaders(t *testing.T) {
 	}
 	if carried, err := (trace.SpanContext{}).Carried(t.Context()); err == nil || carried != nil {
 		t.Errorf("a context of no trace is carried on in %v", carried)
+	}
+}
+
+// A span shorter than a millisecond keeps its length, and a clock that went
+// back counted none.
+func TestASpanEndsAsLongAfterItBeganAsItsClockCounted(t *testing.T) {
+	endpoint := sending(t)
+	defer endpoint.Close()
+	began := time.Unix(1_800_000_000, 1_200_000)
+	for lasted, ended := range map[time.Duration]string{
+		0: "1800000000001000000", 300: "1800000000001000300", 2 * time.Second: "1800000002001000000", -time.Hour: "1800000000001000000",
+	} {
+		at := &clock{at: began}
+		tracer, err := trace.NewTracer(t.Context(), "notes", endpoint, redactor(), trace.Options{Clock: at.now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		span, err := tracer.Begin(t.Context(), "sweep", trace.Internal, nil)
+		if err != nil || span == nil {
+			t.Fatalf("no span was begun: %v", err)
+		}
+		at.at = began.Add(lasted)
+		if err := span.End(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		export, err := tracer.Take(t.Context())
+		if err != nil || export == nil {
+			t.Fatalf("nothing was taken: %v", err)
+		}
+		sent := string(export.Body())
+		for name, want := range map[string]string{"startTimeUnixNano": "1800000000001000000", "endTimeUnixNano": ended} {
+			if !strings.Contains(sent, `"`+name+`":"`+want+`"`) {
+				t.Errorf("a span that lasted %v is not sent with the %s %s: %s", lasted, name, want, sent)
+			}
+		}
+		tracer.Close()
 	}
 }

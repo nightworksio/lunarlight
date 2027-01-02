@@ -72,8 +72,9 @@ type Scope struct {
 // left out its default: the Resource's attributes beside the service's
 // name, the Limits, the Scope, whether a tracer begins a trace of its own
 // for every request, Restarting, which is a tracer's alone, the Clock the
-// time is read from, the host's where it is nil, and the source of Random
-// bytes a span's ids are drawn from, the host's where it is nil.
+// time is read from, to the millisecond, cut down, the host's where it is nil,
+// and the source of Random bytes a span's ids are drawn from, the host's where
+// it is nil.
 type Options struct {
 	Resource   []Attribute
 	Limits     Limits
@@ -110,12 +111,6 @@ func (o Options) clock() func() time.Time {
 	return o.Clock
 }
 
-// millis is moment as the engine is told the time: the milliseconds since
-// the Unix epoch, to the microsecond.
-func millis(moment time.Time) float64 {
-	return float64(moment.UnixMicro()) / 1000
-}
-
 // Counts is what came of what was kept so far: ended and kept, dropped as
 // the queue was full, not begun as there were no random bytes, taken by
 // the collector, rejected by it, and failed.
@@ -149,7 +144,7 @@ func pending(ctx context.Context, function string, handle *native.Handle) (int, 
 // engine's function named answers.
 func due(ctx context.Context, function string, handle *native.Handle, now time.Time) (bool, error) {
 	return native.Run(ctx, component, func(f *native.Frame) (bool, error) {
-		return f.BoolOf(function, f.Handle(handle), f.F64(millis(now)))
+		return f.BoolOf(function, f.Handle(handle), f.Instant(native.InstantAt(now)))
 	})
 }
 
@@ -266,9 +261,9 @@ func (t *Tracer) Begin(ctx context.Context, name string, kind Kind, parent *Span
 	if _, err := io.ReadFull(t.random, drawn); err != nil {
 		drawn = nil
 	}
-	now := millis(t.clock())
+	began := t.clock()
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
-		return f.Made("lunarlight_trace_tracer_begin", "lunarlight_trace_span_free", f.Handle(t.handle), f.JSON(begun), f.Bytes(drawn), f.F64(now))
+		return f.Made("lunarlight_trace_tracer_begin", "lunarlight_trace_span_free", f.Handle(t.handle), f.JSON(begun), f.Bytes(drawn), f.Instant(native.InstantAt(began)))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -276,7 +271,7 @@ func (t *Tracer) Begin(ctx context.Context, name string, kind Kind, parent *Span
 	if handle == nil {
 		return nil, nil
 	}
-	return &Span{handle: handle, clock: t.clock}, nil
+	return &Span{handle: handle, clock: t.clock, began: began}, nil
 }
 
 // CarriedOn is the context of the trace a request carries on, its headers
@@ -344,6 +339,7 @@ func (t *Tracer) String() string { return "Tracer" }
 type Span struct {
 	handle *native.Handle
 	clock  func() time.Time
+	began  time.Time
 }
 
 // Close frees the span now, rather than when it is no longer reached.
@@ -388,9 +384,13 @@ func (s *Span) SetStatus(ctx context.Context, status Status) error {
 
 // End ends it now, keeping it to be sent where its trace is sampled. It is
 // ended once: what it is told after is not kept.
+//
+// It begins at the millisecond the clock told, cut down, and ends as many
+// nanoseconds later as the clock counted since, so a span shorter than a
+// millisecond keeps its length. A clock that went back counted none.
 func (s *Span) End(ctx context.Context) error {
-	now := millis(s.clock())
-	return s.told(ctx, "lunarlight_trace_span_end", func(f *native.Frame) native.Arg { return f.F64(now) })
+	lasted := max(s.clock().Sub(s.began), 0)
+	return s.told(ctx, "lunarlight_trace_span_end_ns", func(f *native.Frame) native.Arg { return f.U64(uint64(lasted)) })
 }
 
 // told tells the span, by the engine's function named, what lent lends.
