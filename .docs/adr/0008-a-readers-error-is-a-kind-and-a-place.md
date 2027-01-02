@@ -33,7 +33,8 @@ one has to be the same in Rust, PHP and TypeScript.
    offset.
 
 4. **A limit that was passed says which limit, and what it was set to,**
-   not how far the text went past it.
+   not how far the text went past it. The bound is the field `most`, as a
+   `Limits` answers it from `most_<bound>()`.
 
 ## Alternatives
 
