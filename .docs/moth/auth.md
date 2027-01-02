@@ -145,7 +145,10 @@ D1, and lays out their table as the application starts:
 <!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
 
 ```rust
-fn signing(env: &Env, db: &Arc<D1Sql>) -> Result<(Bearers, Sessions, SessionKv), Box<dyn Error>> {
+fn signing(
+    env: &Env,
+    db: &Arc<D1Sql>,
+) -> Result<(Bearers, Sessions, SessionKv), Box<dyn Error>> {
     let key = SharedKey::from_text(&env.secret("TOKEN_KEY")?)?;
     let bearers = Bearers::new(Keys::new().hmac("ops-1", key)?, "operator");
     let lasting = Duration::from_secs(env.var("SESSION_SECONDS")?.parse()?);

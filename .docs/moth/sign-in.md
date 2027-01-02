@@ -55,7 +55,10 @@ that a unique key refuses. Over a list in memory, as a test keeps them:
 <!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
-fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
+fn find(
+    &self,
+    address: &str,
+) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
     ready(self.read(|accounts| {
         let found = accounts.iter().find(|account| account.address == address);
         found.cloned()
