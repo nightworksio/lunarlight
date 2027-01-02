@@ -104,6 +104,15 @@ fn a_ports_error_is_named_an_error() {
 }
 
 #[test]
+fn a_trait_of_another_macro_is_no_port() {
+    let declares = |by: &str| {
+        let text = format!("{by} {{ pub trait Kv {{ fn get(&self) -> Result<(), Unkept>; }} }}");
+        ported("core", &text).len()
+    };
+    assert_eq!(["port!", "mock!", "mod port"].map(declares), [1, 0, 0]);
+}
+
+#[test]
 fn a_port_that_answers_no_error_is_listed() {
     let text = "port! { pub trait Before { fn ask(&self) -> Result<(), Answered>; } }\n";
     assert_eq!(ported("moth", text), Vec::<String>::new());
