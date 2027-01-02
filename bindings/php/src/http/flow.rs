@@ -17,7 +17,7 @@ use ext_php_rs::builders::FunctionBuilder;
 use ext_php_rs::convert::{FromZval, IntoZval as _};
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ClassRef, ZendCallable, ZendHashTable, ZendObject, Zval};
+use ext_php_rs::types::{ClassRef, ZendHashTable, ZendObject, Zval};
 
 use super::{HttpError, Request, Response, SessionError, held, held_by};
 use crate::refusal::Refusal as _;
@@ -240,7 +240,7 @@ pub(crate) fn run<F>(
 where
     F: lunarlight_http::Flow<Output = Zval, Error = Fault>,
 {
-    let send = ZendCallable::new(send)
+    let send = calling::callable(send)
         .map_err(|_| failure::type_error("a callable that sends a Request was expected"))?;
     told()?;
     let mut request = flow.start();

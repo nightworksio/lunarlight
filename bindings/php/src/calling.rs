@@ -1,5 +1,6 @@
-//! The one way into PHP's code: a callable called, an object's method, or a
-//! class asked for by its name, which an autoloader may have to load.
+//! The one way into PHP's code: a callable called, an object's method, a
+//! class asked for by its name or named by a callable, which an autoloader
+//! may have to load, or the properties of an object PHP makes as it is read.
 //!
 //! A fatal error of PHP's jumps out of the code it is met in, to where the
 //! engine last said it would catch one, and runs no destructor of the frames
@@ -17,12 +18,25 @@ use std::panic::AssertUnwindSafe;
 
 use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::error::Result;
+#[cfg(calling_properties)]
+use ext_php_rs::types::ZendHashTable;
 #[cfg(calling_method)]
 use ext_php_rs::types::ZendObject;
 use ext_php_rs::types::{ZendCallable, Zval};
 #[cfg(calling_class)]
 use ext_php_rs::zend::ClassEntry;
 use ext_php_rs::zend::{ExecutorGlobals, try_catch};
+
+#[cfg(any(debug_assertions, calling_callable))]
+/// `value`, to be called. Where it names a class, as `'Some::method'` does,
+/// PHP asks an autoloader for the one it has not loaded.
+///
+/// # Errors
+///
+/// That it is no callable.
+pub(crate) fn callable(value: &Zval) -> Result<ZendCallable<'_>> {
+    guarded(|| ZendCallable::new(value))
+}
 
 /// What `callable` answers for `arguments`.
 ///
@@ -46,6 +60,17 @@ pub(crate) fn method(
     arguments: Vec<&dyn IntoZvalDyn>,
 ) -> Result<Zval> {
     guarded(|| object.try_call_method(name, arguments))
+}
+
+#[cfg(calling_properties)]
+/// The properties of `object`, which PHP has to make first where it is a lazy
+/// one, by code of the application's.
+///
+/// # Errors
+///
+/// That it has none to be read.
+pub(crate) fn properties(object: &ZendObject) -> Result<&ZendHashTable> {
+    guarded(|| object.get_properties())
 }
 
 #[cfg(calling_class)]

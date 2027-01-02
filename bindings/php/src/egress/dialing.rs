@@ -55,7 +55,7 @@ impl Resolver for Names {
 fn looked_up(at: At, host: &str) -> Option<Vec<IpAddr>> {
     let held = at.lent::<Handed>()?;
     let callable = match &held.lookup {
-        Some(lookup) => ZendCallable::new(lookup),
+        Some(lookup) => calling::callable(lookup),
         None => ZendCallable::try_from_name(LOOKUP),
     };
     let answered = calling::call(&callable.ok()?, vec![&host]);
@@ -99,7 +99,7 @@ pub(super) fn dialing(
     lookup: Option<&Zval>,
 ) -> Result<Dial, PhpException> {
     let lookup = lookup.filter(|lookup| !lookup.is_null());
-    if lookup.is_some_and(|lookup| ZendCallable::new(lookup).is_err()) {
+    if lookup.is_some_and(|lookup| calling::callable(lookup).is_err()) {
         return Err(failure::type_error(
             "a callable that looks a name up was expected",
         ));

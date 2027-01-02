@@ -18,7 +18,7 @@ use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::{ClassFlags, DataType, MethodFlags};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendCallable, ZendClassObject, ZendHashTable, ZendObject, Zval};
+use ext_php_rs::types::{ZendClassObject, ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::{ExecuteData, ExecutorGlobals, ce};
 use lunarlight_locale::Tag;
 use lunarlight_messageformat::{
@@ -160,7 +160,7 @@ fn kind(name: &str) -> Result<FunctionErrorKind, PhpException> {
 ///
 /// A `TypeError` where it is neither a `MessageFunction` nor a callable.
 pub(super) fn of(function: &Zval) -> Result<Zval, PhpException> {
-    if selector(function).is_some() || function.is_callable() {
+    if selector(function).is_some() || calling::callable(function).is_ok() {
         Ok(function.shallow_clone())
     } else {
         Err(type_error("a function is a MessageFunction or a callable"))
@@ -247,7 +247,7 @@ impl<'a> Hosted<'a> {
         asked.insert("variable", variable)?;
         let answered = match selector(self.function) {
             Some(object) => calling::method(object, "format", vec![&asked]),
-            None => ZendCallable::new(self.function)
+            None => calling::callable(self.function)
                 .and_then(|callable| calling::call(&callable, vec![&asked])),
         };
         match called(answered)? {

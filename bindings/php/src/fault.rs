@@ -49,6 +49,12 @@
 //! exit code 137, and nothing is dropped: the system takes back all the
 //! process held.
 //!
+//! A fiber of the application's that is suspended within a call of the
+//! extension's as another meets a fatal error is never run to its end: PHP
+//! marks every object as one it is done with, the fiber among them. What the
+//! extension's frames in it hold then stays in the process, unwiped, and
+//! nothing here is told of it. After an `exit` such a fiber is ended.
+//!
 //! Such an end of the request, and an `exit`, come back from PHP's code as
 //! an exception pending that is no `Throwable`, and so does the end of a
 //! fiber that is let go of. `ended` unwinds the extension's frames for it

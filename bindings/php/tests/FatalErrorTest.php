@@ -38,6 +38,9 @@ final class FatalErrorTest extends TestCase
     /** What a fault says, the bridge's `Failure::FAULT_SAID`. */
     private const string FAULT = 'the library broke off where it panicked';
 
+    /** The code of the algorithm a provider's key is asked for. */
+    private const string ALGORITHM = 'Lunarlight\Crypto\Algorithm::fromJws("EdDSA")';
+
     /** @return array<string, array{string}> */
     public static function functions(): array
     {
@@ -111,6 +114,76 @@ final class FatalErrorTest extends TestCase
         self::assertSame('', $answered);
     }
 
+    /** @return array<string, array{string}> */
+    public static function asked(): array
+    {
+        $engine = 'new class implements Random\Engine { public function generate(): string { exit(3); } }';
+        $seen = 'new class implements Lunarlight\Webhook\Seen {'
+            . ' public function insert(string $id, DateTimeImmutable $until): bool { exit(3); }'
+            . ' public function release(string $id): void {} }';
+
+        return [
+            'a sender' => [self::keys() . '->key(static fn() => exit(3), ' . self::ALGORITHM . ', "one");'],
+            'a store' => [
+                'new Lunarlight\Webhook\Verifier(Lunarlight\Webhook\Vendor::Shopify, "key")->verify(['
+                . ' "X-Shopify-Hmac-Sha256" => base64_encode(hash_hmac("sha256", "body", "key", true)),'
+                . ' "X-Shopify-Webhook-Id" => "b54557e4"], "body")'
+                . "->once({$seen}, new DateTimeImmutable('2026-01-01T00:00:00Z'));",
+            ],
+            'a randomizer' => [
+                'new Lunarlight\Crypto\SharedKey("k")->seal(new Lunarlight\Crypto\Sealing("p"), "v",'
+                . " new Random\Randomizer({$engine}));",
+            ],
+        ];
+    }
+
+    #[DataProvider('asked')]
+    public function testAnExitIsNoExceptionWhatIsAskedThrew(string $code): void
+    {
+        [$answered] = Alone::ran(
+            "try { {$code} } catch (Throwable \$thrown) { echo 'caught ', \$thrown->getMessage(); } echo 'went on';",
+            3,
+        );
+
+        self::assertSame('', $answered);
+    }
+
+    /** A flush that an exit ends is in the counts the request's end reads. */
+    public function testWhatASenderThatExitsWasHandedIsCountedAsFailed(): void
+    {
+        [$answered] = Alone::ran(
+            '$tracer = new Lunarlight\Trace\Tracer("notes", Lunarlight\Trace\Endpoint::json('
+            . 'new Lunarlight\Secret\Secret("https://collector.example/v1/traces")), new Lunarlight\Redact\Redactor());'
+            . ' $tracer->begin("one")?->end();'
+            . ' register_shutdown_function(static function () use ($tracer): void {'
+            . ' echo $tracer->counts()["failed"]; });'
+            . ' $tracer->flush(static fn() => exit(3)); echo "went on";',
+            3,
+        );
+
+        self::assertSame('1', $answered);
+    }
+
+    /** An autoloader PHP asks for the class a callable names is code of the application's too. */
+    #[DataProvider('functions')]
+    public function testAnErrorInAnAutoloaderDropsWhatIsHeld(string $function): void
+    {
+        $answered = self::ended(self::autoloading(self::FATAL) . " {$function}('Missing::run');");
+
+        self::assertStringContainsString(self::SAID, $answered);
+        self::assertStringEndsWith('|dropped 1|' . self::FAULT, $answered);
+    }
+
+    public function testAnExitInAnAutoloaderEndsTheRequest(): void
+    {
+        $code = self::autoloading('exit(3);')
+            . ' try { ' . self::keys() . "->key('Missing::run', " . self::ALGORITHM . ', "one"); }'
+            . ' catch (Throwable) { echo "caught"; } echo "went on";';
+        [$answered] = Alone::ran($code, 3);
+
+        self::assertSame('', $answered);
+    }
+
     public function testTheEndOfAFiberIsNoExceptionALookupThrew(): void
     {
         $judged = self::judged('static function (): array { Fiber::suspend(); return []; }');
@@ -146,6 +219,21 @@ final class FatalErrorTest extends TestCase
         self::assertStringContainsString('Access type for interface method Unmade::unmade()', $fatal);
         self::assertSame(1, substr_count($fatal, 'Fatal error'));
         self::assertSame($before, $after);
+    }
+
+    /** The code of an autoloader that runs `$code`. */
+    private static function autoloading(string $code): string
+    {
+        return "spl_autoload_register(static function (): void { {$code} });";
+    }
+
+    /** The code of a provider's keys, which a sender is asked for. */
+    private static function keys(): string
+    {
+        $document = '{"issuer": "https://id.example", "jwks_uri": "https://id.example/keys"}';
+
+        return 'new Lunarlight\OAuth\ProviderKeys(Lunarlight\OAuth\Metadata::read('
+            . "new Lunarlight\Http\Response(200, null, '{$document}'), 'https://id.example'))";
     }
 
     /** The code that judges a dial whose name `$lookup` looks up. */

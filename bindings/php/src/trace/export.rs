@@ -486,7 +486,7 @@ pub(super) fn sent(
     take: &mut dyn FnMut() -> Result<Option<Export>, PhpException>,
     send: &Zval,
 ) -> Result<usize, PhpException> {
-    let send = ext_php_rs::types::ZendCallable::new(send)
+    let send = calling::callable(send)
         .map_err(|_| failure::type_error("a callable that sends an Export was expected"))?;
     let mut taken_in_all = 0_usize;
     for _ in 0..rounds {

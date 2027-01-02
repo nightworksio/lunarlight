@@ -268,9 +268,13 @@ ends the request after the call, so what the extension held is dropped. Past
 the hard limit PHP ends the whole process, with the exit code 137. Unless it
 is set, that limit is twice `memory_limit`, and at most 1 GiB above it.
 
-A PHP without that setting jumps straight out. What the extension held for
-that call then stays in the process's memory, unwiped, until the worker
-ends. A worker that handles secrets is best ended after so many requests,
+A PHP without that setting jumps straight out, and what the extension held for
+that call stays in the process's memory, unwiped, until the worker ends. So
+does what a call holds in a fiber that is suspended as the request meets a
+fatal error, whichever PHP it is: PHP never ends such a fiber. An `exit`
+ends it, and what it held is dropped.
+
+A worker that handles secrets is best ended after so many requests,
 as `pm.max_requests` ends one.
 
 ## Objects compare by identity
