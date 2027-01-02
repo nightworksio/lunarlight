@@ -7,8 +7,8 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use serde_json::{Map, Value};
 
 use super::value::scalar;
-use crate::failure;
 use crate::thrown::made_by_factories;
+use crate::{calling, failure};
 
 /// How many lists and objects deep a value is read: as deep as a JSON
 /// reader reads a document, so a value is compared only where it could be
@@ -132,7 +132,7 @@ fn json(value: &Zval, depth: usize) -> Result<Value, PhpException> {
         }
         (Some(array), _) => array,
         (None, Some(object)) if object.get_class_name().is_ok_and(|name| name == "stdClass") => {
-            object.get_properties().map_err(PhpException::from)?
+            calling::properties(object).map_err(PhpException::from)?
         }
         _ => return Err(unread()),
     };

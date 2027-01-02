@@ -13,7 +13,7 @@ use std::task::Poll;
 use ext_php_rs::convert::IntoZval as _;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendCallable, ZendClassObject, Zval};
+use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use jiff::Timestamp;
 use lunarlight_http::{Http as _, UnansweredKind};
@@ -111,7 +111,7 @@ impl Asking {
     fn asked(&self, request: lunarlight_http::Request) -> Result<(Went, Answer), PhpException> {
         let reads = request.reads();
         let handed = Request(Some(request)).into_zval(false)?;
-        let client = ZendCallable::new(&self.client)?;
+        let client = calling::callable(&self.client)?;
         let answered = calling::call(&client, vec![&handed]);
         let unanswered = ExecutorGlobals::get()
             .exception()
@@ -182,7 +182,7 @@ impl Recorder {
         naming: bool,
         clock: Option<&Zval>,
     ) -> Result<Self, PhpException> {
-        if !client.is_callable() {
+        if calling::callable(client).is_err() {
             return Err(failure::type_error("a client is a callable"));
         }
         let clock = clock.filter(|clock| !clock.is_null());

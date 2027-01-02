@@ -9,7 +9,7 @@ use std::panic::AssertUnwindSafe;
 use ext_php_rs::args::Arg;
 use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
 use ext_php_rs::flags::DataType;
-use ext_php_rs::types::{ZendCallable, ZendStr, Zval};
+use ext_php_rs::types::{ZendStr, Zval};
 use ext_php_rs::zend::{BailoutGuard, ExecuteData, run_handler};
 
 use super::caught;
@@ -80,7 +80,7 @@ fn holding(call: &mut ExecuteData) {
     let mut callable = Arg::new("callable", DataType::Callable);
     let parsed = call.parser().arg(&mut callable).parse().is_ok();
     let callable = callable.zval().filter(|_| parsed);
-    let callable = callable.and_then(|callable| ZendCallable::new(callable).ok());
+    let callable = callable.and_then(|callable| calling::callable(callable).ok());
     let _ = callable.map(|callable| calling::call(&callable, vec![]));
 }
 

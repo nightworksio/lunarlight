@@ -16,7 +16,7 @@ use std::cell::RefCell;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::convert::IntoZval as _;
 use ext_php_rs::exception::PhpException;
-use ext_php_rs::types::{ZendCallable, ZendObject, Zval};
+use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_http::{HttpError, UnansweredKind};
 
@@ -68,7 +68,7 @@ fn answered(at: At, request: lunarlight_http::Request) -> Option<lunarlight_http
     // it runs may check a token of its own.
     let held = at.lent::<Handed>();
     let held = held.filter(|held| held.failed.borrow().is_none())?;
-    let callable = ZendCallable::new(&held.send).ok()?;
+    let callable = calling::callable(&held.send).ok()?;
     let reads = request.reads();
     let handed = Request(Some(request)).into_zval(false).ok()?;
     let answered = calling::call(&callable, vec![&handed]);
@@ -101,7 +101,7 @@ pub(super) fn sending<T, E>(
     work: impl FnOnce(&Sent) -> Result<T, E>,
     thrown: impl FnOnce(E, Option<Zval>) -> PhpException,
 ) -> Result<T, PhpException> {
-    if ZendCallable::new(send).is_err() {
+    if calling::callable(send).is_err() {
         return Err(failure::type_error(
             "a callable that sends a Request was expected",
         ));

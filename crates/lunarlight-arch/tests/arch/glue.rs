@@ -744,8 +744,16 @@ fn the_alias_is_named_where_it_is_a_word_of_its_own() {
 const CALLING: &str = "bindings/php/src/calling.rs";
 
 /// What calls PHP's code, as ext-php-rs names it: a class asked for by its
-/// name is one an autoloader may load.
-const CALLS: [&str; 3] = [".try_call", "::try_call", "::try_find("];
+/// name, or named by a callable, is one an autoloader may load, and the
+/// properties of a lazy object are made by code of the application's.
+const CALLS: [&str; 6] = [
+    ".try_call",
+    "::try_call",
+    "::try_find(",
+    "ZendCallable::new",
+    ".is_callable(",
+    ".get_properties(",
+];
 
 /// Every line of `found`, files and their text, that calls PHP's code by
 /// one of [`CALLS`] outside [`CALLING`], by its file and line.
@@ -786,6 +794,11 @@ fn a_call_outside_the_guard_is_named_by_its_line() {
                 .to_owned(),
         ),
         (
+            "bindings/php/src/asked.rs".to_owned(),
+            "ZendCallable::new(value)\nvalue.is_callable()\nobject.get_properties()\ncalling::callable(value)\n"
+                .to_owned(),
+        ),
+        (
             "bindings/php/src/passed.rs".to_owned(),
             "call.and_then(ZendCallable::try_call)\ncalling::call(&callable, vec![])\n".to_owned(),
         ),
@@ -796,6 +809,9 @@ fn a_call_outside_the_guard_is_named_by_its_line() {
         [
             format!("bindings/php/src/called.rs:2: {advice}"),
             format!("bindings/php/src/called.rs:3: {advice}"),
+            format!("bindings/php/src/asked.rs:1: {advice}"),
+            format!("bindings/php/src/asked.rs:2: {advice}"),
+            format!("bindings/php/src/asked.rs:3: {advice}"),
             format!("bindings/php/src/passed.rs:1: {advice}"),
         ]
     );

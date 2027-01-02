@@ -124,7 +124,7 @@ impl<'a> Walk<'a> {
         if let Some(object) = value.object()
             && object.get_class_name().is_ok_and(|name| name == "stdClass")
         {
-            let fields = object.get_properties().map_err(PhpException::from)?;
+            let fields = calling::properties(object).map_err(PhpException::from)?;
             let fields = self.fields(fields, depth.saturating_add(1))?;
             return object_of(&fields);
         }

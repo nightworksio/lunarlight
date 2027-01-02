@@ -29,7 +29,7 @@ impl<'a> Asked<'a> {
     ///
     /// A `TypeError` that says `refused` where it is no callable.
     pub(crate) fn of(callable: &'a Zval, refused: &str) -> Result<Self, PhpException> {
-        let callable = ZendCallable::new(callable).map_err(|_| failure::type_error(refused))?;
+        let callable = calling::callable(callable).map_err(|_| failure::type_error(refused))?;
         Ok(Self {
             callable,
             failed: RefCell::new(None),
