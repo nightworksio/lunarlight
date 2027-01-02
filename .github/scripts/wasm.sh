@@ -76,7 +76,7 @@ for target in wasm32-wasip1 wasm32-wasip2; do
   (
     under="${target//-/_}"
     export "CC_${under}=${wasi_cc}" "AR_${under}=${wasi_ar}"
-    RUSTFLAGS="-D warnings" cargo clippy --locked --target "$target" \
+    RUSTFLAGS="-D warnings" cargo clippy --locked --keep-going --target "$target" \
       -p lunarlight-crypto-native --all-features
     build --target "$target" -p lunarlight-crypto-native
   )
@@ -84,7 +84,7 @@ done
 # On wasm32-unknown-unknown neither library is built and the crate carries
 # neither implementation, which is held to build without a warning too.
 echo "wasm: wasm32-unknown-unknown, lunarlight-crypto-native with neither library"
-RUSTFLAGS="-D warnings" cargo clippy --locked --target wasm32-unknown-unknown \
+RUSTFLAGS="-D warnings" cargo clippy --locked --keep-going --target wasm32-unknown-unknown \
   -p lunarlight-crypto-native --all-features
 
 # A `js` feature is what a core crate is on wasm32-unknown-unknown beside a

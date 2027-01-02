@@ -147,19 +147,19 @@ jobs:
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       # A crate builds without its optional features, and the code behind
       # them is held to the same lints.
-      - run: .github/scripts/over.sh cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: .github/scripts/over.sh cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
       - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
-        run: .github/scripts/over.sh cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+        run: .github/scripts/over.sh cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings
       # markdown reads HTML without its parser, the build its `html` feature
       # promises, so its tests build that way too. alone.sh builds no test.
       - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
-        run: .github/scripts/over.sh --if lunarlight-markdown cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
+        run: .github/scripts/over.sh --if lunarlight-markdown cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked --keep-going -- -D warnings
       # Every fuzz target builds, on the host and the stable toolchain, so a
       # change to a crate's API that breaks one fails the push it is in, and
       # not the night or main's run of fuzz.yml after it. It builds into the
       # target this job restored, to take what it can of its work.
       - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
-        run: cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked
+        run: cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked --keep-going
       - &save
         uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
@@ -283,7 +283,7 @@ jobs:
       test: |
         .github/scripts/over.sh cargo nextest run --workspace --all-features --locked --profile ci
         # nextest runs no doctest, and a `compile_fail` one is a rule only the compiler holds.
-        .github/scripts/over.sh cargo test --doc --workspace --all-features --locked
+        .github/scripts/over.sh cargo test --doc --workspace --all-features --locked --no-fail-fast
         # The architecture tests again by name, so a filter that ever left them out of the suite fails here.
         cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
         # ext-lunarlight turns serde_json's `preserve_order` on in a build that takes it with the crates, and
@@ -559,7 +559,7 @@ jobs:
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: clippy
-      - run: .github/scripts/over.sh cargo doc --workspace --no-deps --all-features --locked
+      - run: .github/scripts/over.sh cargo doc --workspace --no-deps --all-features --locked --keep-going
 
   # The benchmarks that hold a bound, nightly and when started by hand: a time
   # measured on a shared runner is no gate of a change. lunarlight-facts'
@@ -616,9 +616,9 @@ jobs:
         with:
           kind: mutants
           target: ""
-      - run: .github/scripts/over.sh cargo check --workspace --all-targets --locked
+      - run: .github/scripts/over.sh cargo check --workspace --all-targets --locked --keep-going
       - if: ${{ !cancelled() && (env.KEEP_GOING == 'true' || success()) }}
-        run: .github/scripts/over.sh cargo test --workspace --all-features --locked
+        run: .github/scripts/over.sh cargo test --workspace --all-features --locked --no-fail-fast
 
   # Every core crate lunarlight-arch names, built without a warning for both wasm32
   # targets (SPEC 2.1), the glue whose tests run in Node, and the example page and a built app in Chrome.

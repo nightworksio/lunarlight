@@ -52,8 +52,8 @@ for crate in "${crates[@]}"; do
 done
 
 case "${1:-}" in
-  test) cargo test --locked "${named[@]}" --all-features ;;
-  clippy) cargo clippy --locked "${named[@]}" --all-features --all-targets -- -D warnings ;;
+  test) cargo test --locked "${named[@]}" --all-features --no-fail-fast ;;
+  clippy) cargo clippy --locked "${named[@]}" --all-features --keep-going --all-targets -- -D warnings ;;
   *)
     echo "usage: windows.sh test|clippy" >&2
     exit 2

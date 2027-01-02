@@ -101,8 +101,8 @@ step() {
     # The default features, which are every component, and all of them, so a
     # feature the default leaves out is read too.
     clippy)
-      try clippy cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings
-      try "clippy with every feature" cargo clippy "${manifest[@]}" --all-targets --all-features --locked -- -D warnings
+      try clippy cargo clippy "${manifest[@]}" --all-targets --locked --keep-going -- -D warnings
+      try "clippy with every feature" cargo clippy "${manifest[@]}" --all-targets --all-features --locked --keep-going -- -D warnings
       ;;
     deny) try deny inside cargo deny --locked check bans licenses sources ;;
     features) try features cargo hack clippy "${manifest[@]}" --each-feature --keep-going --all-targets --locked -- -D warnings ;;
