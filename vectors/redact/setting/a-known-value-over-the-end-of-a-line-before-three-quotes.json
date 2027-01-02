@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-before-three-quotes",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "pass:two\n'\"`\" more"
+  },
+  "expect": {
+    "ok": {
+      "text": "pass:[REDACTED][REDACTED]",
+      "report": {
+        "key:pass": 1,
+        "known": 1
+      }
+    }
+  }
+}

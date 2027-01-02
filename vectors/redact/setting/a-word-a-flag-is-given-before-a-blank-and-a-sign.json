@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-a-flag-is-given-before-a-blank-and-a-sign",
+  "input": {
+    "text": "--token hunter2 = more"
+  },
+  "expect": {
+    "ok": {
+      "text": "--token [REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-command-goes-on-after-the-word-of-a-here-document-of-php",
+  "input": {
+    "text": "token: <<<EOT\nhunter2\nEOT`more b\nnext"
+  },
+  "expect": {
+    "ok": {
+      "text": "token: <<<EOT\n[REDACTED]\nEOT`more b\nnext",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

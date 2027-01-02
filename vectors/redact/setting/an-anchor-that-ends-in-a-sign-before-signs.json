@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/an-anchor-that-ends-in-a-sign-before-signs",
+  "input": {
+    "text": "token: &token: ==more"
+  },
+  "expect": {
+    "ok": {
+      "text": "token: &token: ==more",
+      "report": {}
+    }
+  }
+}

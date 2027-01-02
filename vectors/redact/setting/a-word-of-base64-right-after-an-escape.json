@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-of-base64-right-after-an-escape",
+  "input": {
+    "text": "token=b\\nA=="
+  },
+  "expect": {
+    "ok": {
+      "text": "token=[REDACTED]\\nA==",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

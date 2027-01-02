@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-blank-line-below-a-backslash-ends-nothing",
+  "input": {
+    "text": "token=\\\n\nhunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=\\\n\n[REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

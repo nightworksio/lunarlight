@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-of-what-a-flag-is-given",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "--token two\na'b'ctwo\nd. e"
+  },
+  "expect": {
+    "ok": {
+      "text": "--token [REDACTED][REDACTED][REDACTED][REDACTED] e",
+      "report": {
+        "key:token": 3,
+        "known": 1
+      }
+    }
+  }
+}

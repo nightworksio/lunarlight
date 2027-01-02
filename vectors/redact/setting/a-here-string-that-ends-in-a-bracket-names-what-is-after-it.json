@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-string-that-ends-in-a-bracket-names-what-is-after-it",
+  "input": {
+    "text": "token=<<<token={ 'hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=<<<[REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

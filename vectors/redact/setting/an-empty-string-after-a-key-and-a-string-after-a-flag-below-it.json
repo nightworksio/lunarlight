@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-empty-string-after-a-key-and-a-string-after-a-flag-below-it",
+  "input": {
+    "text": "TOKEN:''\"\nmysql -pi\"\nq"
+  },
+  "expect": {
+    "ok": {
+      "text": "TOKEN:''\"\nmysql -p[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

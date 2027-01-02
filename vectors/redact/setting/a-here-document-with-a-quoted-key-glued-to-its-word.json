@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-with-a-quoted-key-glued-to-its-word",
+  "input": {
+    "text": "password = <<EOT\"token\": hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "password = <<[REDACTED][REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

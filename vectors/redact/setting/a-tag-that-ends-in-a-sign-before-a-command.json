@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-tag-that-ends-in-a-sign-before-a-command",
+  "input": {
+    "text": "token: !token=$( [\t!"
+  },
+  "expect": {
+    "ok": {
+      "text": "token: !token=[REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

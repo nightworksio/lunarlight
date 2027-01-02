@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-of-a-string-that-closes-before-a-command",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "token=[REDACTED]\"two\nb\"$(more) password=`c` d"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=[REDACTED][REDACTED][REDACTED]",
+      "report": {
+        "key:token": 2
+      }
+    }
+  }
+}

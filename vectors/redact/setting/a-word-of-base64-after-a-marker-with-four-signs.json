@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-of-base64-after-a-marker-with-four-signs",
+  "input": {
+    "text": "--token [REDACTED].QUJD==== hunter2 more"
+  },
+  "expect": {
+    "ok": {
+      "text": "--token [REDACTED][REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-of-a-string-with-a-command-below",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\nb"
+        }
+      ]
+    },
+    "text": "token=\"a\"two\nb` more"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=\"[REDACTED]\"[REDACTED]",
+      "report": {
+        "key:token": 1,
+        "known": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-with-a-key-glued-to-its-word-after-a-flag",
+  "input": {
+    "text": "--token <<EOTpassword= hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "--token <<[REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

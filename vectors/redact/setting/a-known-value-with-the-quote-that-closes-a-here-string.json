@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-with-the-quote-that-closes-a-here-string",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "b\""
+        }
+      ]
+    },
+    "text": "token=<<<\"none b\" c d"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=<<<[REDACTED][REDACTED]",
+      "report": {
+        "key:token": 2
+      }
+    }
+  }
+}

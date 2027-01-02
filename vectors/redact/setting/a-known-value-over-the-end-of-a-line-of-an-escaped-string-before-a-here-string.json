@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-of-an-escaped-string-before-a-here-string",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "apikey:n\\\"two\n\"two\npassword:<<<`\n\tn"
+  },
+  "expect": {
+    "ok": {
+      "text": "apikey:[REDACTED][REDACTED][REDACTED]:<<<[REDACTED]\n\t[REDACTED]",
+      "report": {
+        "key:api_key": 4,
+        "key:password": 1
+      }
+    }
+  }
+}

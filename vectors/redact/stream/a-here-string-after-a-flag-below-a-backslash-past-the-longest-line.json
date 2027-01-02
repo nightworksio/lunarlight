@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/a-here-string-after-a-flag-below-a-backslash-past-the-longest-line",
+  "input": {
+    "pieces": [
+      "token:\\\nl -p ",
+      "<<<bgiventwo\n!"
+    ],
+    "longest_line": 16
+  },
+  "expect": {
+    "ok": {
+      "text": "token:\\\n[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:token": 1,
+        "overlong": 1
+      }
+    }
+  }
+}

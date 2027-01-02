@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/a-list-below-a-header-and-a-blank-line-is-none",
+  "input": {
+    "text": "password:|\n\n- - more"
+  },
+  "expect": {
+    "ok": {
+      "text": "password:|\n\n- - more",
+      "report": {}
+    }
+  }
+}

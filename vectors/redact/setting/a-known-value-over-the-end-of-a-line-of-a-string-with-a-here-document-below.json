@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-of-a-string-with-a-here-document-below",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "token=[REDACTED]'two\npass:<<X\n\\"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=[REDACTED][REDACTED][REDACTED]\n[REDACTED]",
+      "report": {
+        "key:token": 3
+      }
+    }
+  }
+}
