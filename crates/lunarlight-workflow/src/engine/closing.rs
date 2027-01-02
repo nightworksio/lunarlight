@@ -3,7 +3,9 @@
 
 use lunarlight_clock::Clock;
 use lunarlight_rand::Random;
-use lunarlight_store::{Current, Kv, PageSize, StoreError, Together, Versionstamp, Write};
+use lunarlight_store::{
+    Current, FailedKind, Kv, PageSize, StoreError, Together, Versionstamp, Write,
+};
 
 use super::index::entry;
 use super::{Engine, Kept, Mark, key};
@@ -20,9 +22,13 @@ where
     R: Random + Send + 'static,
 {
     /// Closes the instance `id` of `workflow`, whose record `kept` was read at
-    /// `versionstamp`: writes `value`, what its run came to, at `to`, lets its
-    /// record go, and its entry after, and answers whether it did. `false`
-    /// where another runner wrote the record since.
+    /// `versionstamp`: writes the first of `values` the store takes, each what
+    /// its run came to and the shorter the later, at `to`, lets its record go,
+    /// and its entry after, and answers whether it did. `false` where another
+    /// runner wrote the record since.
+    ///
+    /// A store that names no largest value refuses one that is too large, and
+    /// an end that is not written has the instance run again at each pass.
     ///
     /// The two are one write where the store makes them together. Where it
     /// does not, what the run came to is written first: a runner that stops
@@ -35,33 +41,42 @@ where
         kept: &Kept,
         versionstamp: Versionstamp,
         to: &[String],
-        value: Vec<u8>,
+        values: &[Vec<u8>],
     ) -> Result<bool, Stop> {
         let at = key(workflow, "instances", id);
-        let writes = vec![
-            Write::Set {
-                key: to.to_vec(),
-                value: value.clone(),
-                expected: None,
-            },
-            Write::Delete {
-                key: at.clone(),
-                expected: versionstamp.clone(),
-            },
-        ];
-        let made = Together::made(&*self.kv, writes).await;
-        let closed = if let Some(closed) = made.map_err(Stop::unreached)? {
-            closed
-        } else {
-            let written = self.kv.set_if(to, value, None).await;
-            let written = written.map_err(Stop::unreached)?;
-            self.moved(&at, versionstamp, &kept.start, to, written)
-                .await?
-        };
-        if closed {
-            self.reindexed(Some(&entry(workflow, id, kept)), None).await;
+        let mut refused = None;
+        for value in values {
+            let writes = vec![
+                Write::Set {
+                    key: to.to_vec(),
+                    value: value.clone(),
+                    expected: None,
+                },
+                Write::Delete {
+                    key: at.clone(),
+                    expected: versionstamp.clone(),
+                },
+            ];
+            let made = Together::made(&*self.kv, writes).await;
+            let closed = if let Some(closed) = made.map_err(Stop::unreached)? {
+                closed
+            } else {
+                let written = match self.kv.set_if(to, value.clone(), None).await {
+                    Err(error) if error.failed() == FailedKind::Refused => {
+                        refused = Some(error);
+                        continue;
+                    }
+                    written => written.map_err(Stop::unreached)?,
+                };
+                self.moved(&at, versionstamp, &kept.start, to, written)
+                    .await?
+            };
+            if closed {
+                self.reindexed(Some(&entry(workflow, id, kept)), None).await;
+            }
+            return Ok(closed);
         }
-        Ok(closed)
+        Err(refused.map_or_else(Stop::lost, Stop::unreached))
     }
 
     /// Deletes the open record at `at`, read at `versionstamp` and of the

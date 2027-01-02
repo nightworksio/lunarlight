@@ -1,5 +1,10 @@
 //! A store whose largest value is near an instance's: an input that leaves no
-//! room, a reason cut to what is left, and an instance started with none.
+//! room, a reason cut to what is left, and an instance started with none; and
+//! a store that refuses a record and names no bound.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use lunarlight_testkit::{KvCall, MeddledKv};
 
 use super::*;
 
@@ -89,20 +94,7 @@ fn a_step_whose_value_is_more_than_the_store_holds_is_done_once_and_fails_its_in
         let (shared, log) = (small(), Log::default());
         let engine = shared.engine("a");
         started(&engine, "o-1");
-        let works = Arc::clone(&log);
-        let body = move |steps: Steps, _: String| {
-            let works = Arc::clone(&works);
-            async move {
-                let work = move |_: Attempt| {
-                    works.lock().unwrap().push("worked".to_owned());
-                    std::future::ready(Ok::<_, Failure>("x".repeat(length)))
-                };
-                steps.run("charge", TRIES, work).await.map(drop)
-            }
-        };
-        let workflows = Workflows::new()
-            .with(Workflow::new(Flow::new(name()), body))
-            .unwrap();
+        let workflows = answering(&log, length);
         for _ in 0..3 {
             answered(engine.run_due(&workflows)).unwrap().unwrap();
             shared.clock.advance(Duration::from_hours(1));
@@ -172,4 +164,157 @@ fn a_reason_goes_from_its_end_and_an_input_only_where_no_reason_leaves_it_room()
     assert_eq!(read(whole - 1), ("caf".to_owned(), input.clone()));
     assert_eq!(read(whole - 5), (String::new(), input));
     assert_eq!(read(whole - 6), ("caf\u{e9}".to_owned(), Vec::new()));
+}
+
+/// A store that refuses what its store beneath does, and names no bound.
+struct Unnamed(Arc<FakeKv>);
+
+impl Current for Unnamed {}
+
+impl Kv for Unnamed {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.0.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.0.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<lunarlight_store::Pair>, StoreError> {
+        self.0.list(prefix).await
+    }
+}
+
+/// The engine `a` over `store` and the clock of `shared`.
+fn over<K: Kv + Current + Send + 'static>(
+    shared: &Shared,
+    store: K,
+) -> Engine<K, StoppedClock, FakeRandom> {
+    Engine::new(
+        store,
+        shared.clock.clone(),
+        FakeRandom::seeded(1),
+        "a",
+        LEASE,
+    )
+    .unwrap()
+}
+
+/// The store of `shared`, which refuses the first `times` writes of a key whose
+/// third part is `part`.
+fn refusing(shared: &Shared, part: &'static str, times: usize) -> MeddledKv<'static, Arc<FakeKv>> {
+    let asked = AtomicUsize::new(0);
+    MeddledKv::over(Arc::clone(&shared.kv)).before(move |_, call, key| {
+        let of_it = call == KvCall::SetIf && key.get(2).is_some_and(|one| one == part);
+        if of_it && asked.fetch_add(1, Ordering::Relaxed) < times {
+            return Err(StoreError::refused("not this"));
+        }
+        Ok(())
+    })
+}
+
+/// A workflow of one step that writes `worked` in `log` and answers `length`
+/// characters.
+fn answering(log: &Log, length: usize) -> Workflows {
+    let works = Arc::clone(log);
+    let body = move |steps: Steps, _: String| {
+        let works = Arc::clone(&works);
+        async move {
+            let work = move |_: Attempt| {
+                works.lock().unwrap().push("worked".to_owned());
+                std::future::ready(Ok::<_, Failure>("x".repeat(length)))
+            };
+            steps.run("charge", TRIES, work).await.map(drop)
+        }
+    };
+    Workflows::new()
+        .with(Workflow::new(Flow::new(name()), body))
+        .unwrap()
+}
+
+/// Why the instance `o-1` failed once `engine` made three passes of a workflow
+/// whose step answers `length` characters, and was worked on once.
+fn failed_of<K: Kv + Current + Send + 'static>(
+    shared: &Shared,
+    engine: &Engine<K, StoppedClock, FakeRandom>,
+    length: usize,
+) -> String {
+    let log = Log::default();
+    started(&shared.engine("b"), "o-1");
+    let workflows = answering(&log, length);
+    for _ in 0..3 {
+        answered(engine.run_due(&workflows)).unwrap().unwrap();
+        shared.clock.advance(Duration::from_hours(1));
+    }
+    assert_eq!(*log.lock().unwrap(), ["worked"]);
+    let Some(Status::Failed(reason)) = status(&shared.engine("b"), "o-1") else {
+        panic!("the instance failed");
+    };
+    reason.as_str().to_owned()
+}
+
+#[test]
+fn a_step_whose_record_is_refused_is_done_once_where_the_store_names_no_bound() {
+    let shared = small();
+    let engine = over(&shared, Unnamed(Arc::clone(&shared.kv)));
+    let reason = failed_of(&shared, &engine, MOST);
+    let said = "what it came to is 2001 bytes, which its store refused: ";
+    assert!(reason.contains(said), "{reason}");
+}
+
+#[test]
+fn a_step_of_which_the_store_takes_no_record_fails_its_instance_in_the_same_run() {
+    let shared = small();
+    let engine = over(&shared, refusing(&shared, "steps", usize::MAX));
+    let reason = failed_of(&shared, &engine, 1);
+    let said = "what the step `charge-1/1` came to could not be recorded: ";
+    assert!(reason.contains(said), "{reason}");
+}
+
+#[test]
+fn a_failure_that_is_refused_is_kept_without_its_input_and_then_without_its_reason() {
+    for (times, said) in [(1, true), (2, false)] {
+        let shared = small();
+        let engine = over(&shared, refusing(&shared, "failed", times));
+        started(&shared.engine("b"), "o-1");
+        let workflows = at_once(|| Err(Stop::failed("the card expired")));
+        let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
+        assert_eq!(ran.failed, 1, "{times}");
+        let (_, record) = failed(&shared, "o-1");
+        assert!(record.input.is_empty(), "{times}");
+        let reason = record.failed.unwrap();
+        assert_eq!(reason.contains("the card expired"), said, "{reason}");
+        assert_eq!(reason.is_empty(), !said, "{reason}");
+    }
+}
+
+#[test]
+fn an_end_whose_mark_is_refused_is_marked_without_the_steps_it_names() {
+    for (times, came) in [(0, true), (1, true), (2, false)] {
+        let shared = small();
+        started(&shared.engine("b"), "o-1");
+        let record = kept_at(&shared.kv, &key("orders", "instances", "o-1")).unwrap();
+        let start = Kept::read(&record.value).unwrap().start;
+        let mut step = steps("orders", "o-1", &start);
+        step.push("older-1/1".to_owned());
+        let put = shared.kv.set_if(&step, b"d".to_vec(), None);
+        assert!(answered(put).unwrap().unwrap().is_some());
+        let engine = over(&shared, refusing(&shared, "done", times));
+        let workflows = at_once(|| Ok(()));
+        let ran = answered(engine.run_due(&workflows)).unwrap();
+        assert_eq!(ran.is_ok(), came, "{times}");
+        let marked = kept_at(&shared.kv, &key("orders", "done", "o-1"));
+        let marked = marked.map(|kept| String::from_utf8(kept.value).unwrap());
+        let wanted = [Some(format!("{start}\nolder-1")), Some(start), None];
+        assert_eq!(marked, wanted[times], "{times}");
+    }
 }

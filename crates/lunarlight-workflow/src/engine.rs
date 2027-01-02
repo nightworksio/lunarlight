@@ -190,6 +190,19 @@ impl Kept {
         )
     }
 
+    /// The records of one that failed, the first the store takes to be kept:
+    /// the one of at most `most` bytes, and for a store that refuses it, as one
+    /// does that names no largest value, its reason without its input, and then
+    /// neither.
+    fn failures(&self, most: usize) -> [Vec<u8>; 3] {
+        let reason = self.failed.as_deref().unwrap_or_default();
+        [
+            self.fitted(most),
+            self.saying(reason, &[]),
+            self.saying("", &[]),
+        ]
+    }
+
     /// The record, with `reason` as why it failed and `input` as its input.
     fn saying(&self, reason: &str, input: &[u8]) -> Vec<u8> {
         let state = match (&self.failed, self.unread) {
@@ -660,12 +673,14 @@ where
         let recorded = self.kv.keys(&steps).await;
         let unasked = unasked(&recorded.map_err(Stop::unreached)?, asked);
         let done = key(name, "done", id);
-        let mark = mark(&kept.start, &unasked);
+        // The steps' names are told here and now as well, and the end alone is
+        // what the mark is to keep.
+        let marks = [mark(&kept.start, &unasked), mark(&kept.start, &[])];
         // Before the record goes, so that a runner that stops before the steps
         // went leaves a note of them to the next pass.
         let noted = self.leaving(name, id, &kept.start).await;
         noted.map_err(Stop::unreached)?;
-        let closed = self.closed(name, id, kept, versionstamp, &done, mark);
+        let closed = self.closed(name, id, kept, versionstamp, &done, &marks);
         if !closed.await? {
             return Ok(Came::Elsewhere);
         }
@@ -717,8 +732,8 @@ where
                 let failed = Some(stopped.to_string());
                 let kept = Kept { failed, ..kept };
                 let to = key(name, "failed", id);
-                let record = kept.fitted(self.kv.most_value());
-                let closed = self.closed(name, id, &kept, versionstamp, &to, record);
+                let records = kept.failures(self.kv.most_value());
+                let closed = self.closed(name, id, &kept, versionstamp, &to, &records);
                 Ok(if closed.await? {
                     Came::Failed
                 } else {
