@@ -91,7 +91,7 @@ export interface Engines {
     readonly openidScreen?: (request: string, secrets: string[]) => string;
     readonly checkBotFramework?: (request: string, secrets: string[]) => IdToken;
     readonly botFrameworkEndorsement?: (jwks: string, channel: string) => string;
-    readonly once?: (verified: Verified, until: string) => Question | undefined;
+    readonly once?: (verified: Verified, until: number) => Question | undefined;
 }
 
 /** The engines whose vectors the module answers. */
@@ -131,6 +131,19 @@ function present<T>(exported: T | undefined): T {
         throw new TypeError('the module was built without this engine');
     }
     return exported;
+}
+
+/**
+ * The milliseconds since 1970 of the time a vector writes in RFC 3339, cut down to whole ones, as a
+ * `Date` reads it.
+ */
+function millis(written: unknown): number {
+    return new Date(text(written)).getTime();
+}
+
+/** The time a vector writes in RFC 3339, as JSON hands an instant to the module. */
+function instant(written: unknown): { readonly milliseconds: number } {
+    return { milliseconds: millis(written) };
 }
 
 function json(answer: string): unknown {
@@ -230,7 +243,7 @@ function secretOf(given: unknown): {
     return {
         value: text(value),
         name: optional(name),
-        expires: expires === undefined ? undefined : new Date(text(expires)).getTime(),
+        expires: expires === undefined ? undefined : millis(expires),
     };
 }
 
@@ -319,7 +332,7 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
             }
             case 'keep_until': {
                 const { value, name } = secretOf(held);
-                learned.keepUntil(value, name, new Date(text(fields(held)['expires'])).getTime());
+                learned.keepUntil(value, name, millis(fields(held)['expires']));
                 return null;
             }
             case 'sent': {
@@ -342,6 +355,11 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
             case 'at':
                 if (clock === undefined) {
                     throw new TypeError('a clock is set where there is none');
+                }
+                if (held === null) {
+                    // Past the last instant there is, and read once.
+                    clock.at = new Date(8_640_000_000_000_000);
+                    return learned.crowded() ?? null;
                 }
                 clock.at = new Date(text(held));
                 return null;
@@ -487,23 +505,27 @@ function webhook(engines: Engines, input: Fields): unknown {
     if (id_token !== undefined) {
         verified = presented(idToken(engines, fields(id_token), now, secrets));
     } else if (bot_framework !== undefined) {
-        const request = JSON.stringify({ ...fields(bot_framework), headers, now });
+        const request = JSON.stringify({
+            ...fields(bot_framework),
+            headers,
+            now: instant(now),
+        });
         verified = presented(present(engines.checkBotFramework)(request, secrets));
     } else if (openid === undefined) {
         const bytes =
             body === undefined ? decoded(text(body_base64)) : new TextEncoder().encode(text(body));
         const keys = rest['keys'] === undefined ? undefined : keyed(rest['keys'], secrets);
-        const request = JSON.stringify({ ...rest, headers, keys, now });
+        const request = JSON.stringify({ ...rest, headers, keys, now: instant(now) });
         verified = present(engines.verify)(request, bytes, secrets);
     } else {
-        const request = JSON.stringify({ headers, now, ...fields(openid) });
+        const request = JSON.stringify({ headers, now: instant(now), ...fields(openid) });
         verified = present(engines.verifyToken)(request, secrets);
     }
     if (seen === undefined) {
         return proven(verified);
     }
     const held = list(seen);
-    let question = present(engines.once)(verified, text(now));
+    let question = present(engines.once)(verified, millis(now));
     while (question !== undefined) {
         const { id } = json(question.asks()) as { readonly id: unknown };
         question = question.answer(JSON.stringify({ ok: !held.includes(id) }));
@@ -531,9 +553,9 @@ function idToken(engines: Engines, given: Fields, now: unknown, secrets: string[
         }
     }
     if (screen === true) {
-        present(engines.openidScreen)(JSON.stringify({ ...rules, now }), secrets);
+        present(engines.openidScreen)(JSON.stringify({ ...rules, now: instant(now) }), secrets);
     }
-    const request = JSON.stringify({ ...rules, jwks, now });
+    const request = JSON.stringify({ ...rules, jwks, now: instant(now) });
     return present(engines.openidCheck)(request, secrets);
 }
 
