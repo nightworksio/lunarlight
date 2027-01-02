@@ -134,6 +134,9 @@ test('a value never shows what it says', () => {
 
 test('a value of ten million characters is read without running out of stack', () => {
     const text = '\u4e00'.repeat(quick(10_000_000, 100_000));
-    expect(Value.of(text)?.text === text).toBe(true);
+    // Held to its length and to what is beside the run, so that a failure prints neither text.
+    const read = Value.of(text)?.text;
+    expect(read).toHaveLength(text.length);
+    expect(read?.replaceAll('\u4e00', '')).toBe('');
     expect(Value.of(`${text} `)).toBeUndefined();
 });
