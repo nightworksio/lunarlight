@@ -32,7 +32,7 @@
 //! phrase half of whose words are hyphenated is class names
 //! (`sign-in required`).
 //!
-//! Only the first [`READ`] bytes of a text are read, and each reader
+//! Only the first [`MOST_READ`] bytes of a text are read, and each reader
 //! passes over them a fixed number of times, so a hostile text costs no
 //! more than its length. No regular expression engine is used.
 //!
@@ -70,7 +70,7 @@ mod tests;
 /// A label, a sentence or a token is far shorter, and what a longer text
 /// is shows in its first part. The bound is what keeps the cost of a
 /// hostile text in proportion to this number and not to its length.
-pub const READ: usize = 16 * 1024;
+pub const MOST_READ: usize = 16 * 1024;
 
 /// What a text is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -282,7 +282,7 @@ impl Default for Thresholds {
 /// 14. [`Kind::Other`].
 ///
 /// White space around the text is not part of it, and only its first
-/// [`READ`] bytes are read.
+/// [`MOST_READ`] bytes are read.
 ///
 /// ```
 /// use lunarlight_prose::{Kind, PatternKind, Style, Thresholds, kind};
@@ -330,13 +330,13 @@ pub fn kind(text: &str, thresholds: &Thresholds) -> Kind {
     }
 }
 
-/// The first [`READ`] bytes of `text`, without the character the bound
+/// The first [`MOST_READ`] bytes of `text`, without the character the bound
 /// falls inside of.
 ///
 /// A character is four bytes at most, so it ends at the bound or within the
 /// three bytes before it, and the longest cut that is a text is the answer.
 fn head(text: &str) -> &str {
-    let bound = text.len().min(READ);
+    let bound = text.len().min(MOST_READ);
     (0..=3)
         .find_map(|back| text.get(..bound.saturating_sub(back)))
         .unwrap_or_default()

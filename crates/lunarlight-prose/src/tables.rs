@@ -10,13 +10,13 @@ use serde_json::json;
 use crate::address::OPAQUE_SCHEMES;
 use crate::classes::CLASS_MARKS;
 use crate::mime::MIME_TYPES;
-use crate::number::UNIT_LETTERS;
-use crate::path::{EXTENSION, PATH_MARKS};
+use crate::number::MOST_UNIT_LETTERS;
+use crate::path::{MOST_EXTENSION, PATH_MARKS};
 use crate::pattern::{
     ICU_CORE, ICU_LETTERS, PHP_CORE, PHP_LETTERS, PRINTF_CONVERSIONS, STRFTIME_CONVERSIONS,
 };
 use crate::regex::{REGEX_FLAGS, REGEX_META, REGEX_SIGNALS};
-use crate::{Kind, PatternKind, READ, Style, Thresholds};
+use crate::{Kind, MOST_READ, PatternKind, Style, Thresholds};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -42,7 +42,7 @@ fn the_tables_are_the_constants() {
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "CLASS_MARKS": CLASS_MARKS,
-            "EXTENSION": EXTENSION,
+            "MOST_EXTENSION": MOST_EXTENSION,
             "ICU_CORE": ICU_CORE,
             "ICU_LETTERS": ICU_LETTERS,
             "KINDS": kinds.map(Kind::name),
@@ -53,7 +53,7 @@ fn the_tables_are_the_constants() {
             "PHP_CORE": PHP_CORE,
             "PHP_LETTERS": PHP_LETTERS,
             "PRINTF_CONVERSIONS": PRINTF_CONVERSIONS,
-            "READ": READ,
+            "MOST_READ": MOST_READ,
             "REGEX_FLAGS": REGEX_FLAGS,
             "REGEX_META": REGEX_META,
             "REGEX_SIGNALS": REGEX_SIGNALS,
@@ -64,7 +64,7 @@ fn the_tables_are_the_constants() {
                 "least_letters": thresholds.least_letters,
                 "least_words": thresholds.least_words,
             },
-            "UNIT_LETTERS": UNIT_LETTERS,
+            "MOST_UNIT_LETTERS": MOST_UNIT_LETTERS,
         }))
         .unwrap();
 }

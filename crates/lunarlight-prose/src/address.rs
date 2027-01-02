@@ -59,11 +59,11 @@ pub(crate) fn is_url(text: &str) -> bool {
 }
 
 /// The most bytes of the part before the `@`, as RFC 5321 bounds it.
-const LOCAL: usize = 64;
+const MOST_LOCAL: usize = 64;
 
 /// The most bytes of a domain, and of one label of it, as DNS bounds them.
-const DOMAIN: usize = 253;
-const LABEL: usize = 63;
+const MOST_DOMAIN: usize = 253;
+const MOST_LABEL: usize = 63;
 
 /// Whether `text` is an email address as most are written: RFC 5322's
 /// `addr-spec` with a dot-atom before the `@` and a domain name after it.
@@ -82,7 +82,7 @@ pub(crate) fn is_email(text: &str) -> bool {
 /// Whether `local` is a dot-atom of ASCII, as every component reads one:
 /// atoms of letters, digits and marks, with one dot between each two.
 fn is_local(local: &str) -> bool {
-    local.len() <= LOCAL && dot_atom(local, Characters::Ascii)
+    local.len() <= MOST_LOCAL && dot_atom(local, Characters::Ascii)
 }
 
 /// Whether `domain` is a name of two labels or more whose last holds a
@@ -92,13 +92,13 @@ fn is_domain(domain: &str) -> bool {
         .rsplit('.')
         .next()
         .is_some_and(|last| last.bytes().any(|byte| byte.is_ascii_alphabetic()));
-    domain.len() <= DOMAIN && domain.contains('.') && named && domain.split('.').all(is_label)
+    domain.len() <= MOST_DOMAIN && domain.contains('.') && named && domain.split('.').all(is_label)
 }
 
 /// Whether `label` is letters, digits and hyphens, with no hyphen at
 /// either end.
 fn is_label(label: &str) -> bool {
-    (1..=LABEL).contains(&label.len())
+    (1..=MOST_LABEL).contains(&label.len())
         && !label.starts_with('-')
         && !label.ends_with('-')
         && label

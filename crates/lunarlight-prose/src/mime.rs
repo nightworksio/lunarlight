@@ -20,7 +20,7 @@ pub(crate) const MIME_TYPES: [&str; 11] = [
 ];
 
 /// The most characters of a subtype, as RFC 6838 bounds a name.
-const NAME: usize = 127;
+const MOST_SUBTYPE: usize = 127;
 
 /// The marks RFC 6838 takes in a name beside letters and digits.
 const NAME_MARKS: &[u8] = b"!#$&-^_.+";
@@ -54,7 +54,7 @@ fn is_name(cursor: &mut Cursor<'_>) -> bool {
         .is_some_and(|first| first.is_ascii_alphanumeric());
     let length =
         cursor.eat_while(|byte| byte.is_ascii_alphanumeric() || NAME_MARKS.contains(&byte));
-    starts && length <= NAME
+    starts && length <= MOST_SUBTYPE
 }
 
 /// Whether `byte` is a character of a token.
