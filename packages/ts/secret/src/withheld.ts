@@ -258,8 +258,8 @@ export class Withholder {
 
     /**
      * A value with a fragment of parameters withheld wholesale, as a query is: a sign-in hands its
-     * token back to a page after the `#`. Only in an address, and only where the fragment holds a
-     * parameter or a key, since `#top` and `#/settings` are a place on a page.
+     * token back to a page after the `#`. Only in an address, and whole only where the fragment
+     * holds a parameter or a key, since `#top` is a place on a page.
      */
     private withoutFragment(value: string): string {
         // A value without a `#` is as it was with its parameters withheld too.
@@ -267,7 +267,11 @@ export class Withholder {
         return address.includes('://') ? this.withoutParameters(value) : value;
     }
 
-    /** The value with what follows its `#` withheld where it holds a parameter or a key. */
+    /**
+     * The value with what follows its `#` withheld where it holds a parameter or a key, and read as
+     * a path where it opens as one: a page that is a whole application writes its routes there, as
+     * `#/reset-token/<token>` or `#!/reset-token/<token>`.
+     */
     private withoutParameters(value: string): string {
         const parted = cut(value, '#');
         if (parted === undefined) {
@@ -277,7 +281,15 @@ export class Withholder {
         const standing = read(fragment);
         const isCredential =
             standing.includes('=') || readsAsKey(standing) || this.holdsARun(standing);
-        return isCredential ? `${address}#${this.marker}` : value;
+        if (isCredential) {
+            return `${address}#${this.marker}`;
+        }
+        if (!/^!?\//u.test(standing)) {
+            return value;
+        }
+        // The `!` is no segment of the path.
+        const bang = fragment.startsWith('!') ? '!' : '';
+        return `${address}#${bang}${this.withoutKeys(fragment.slice(bang.length))}`;
     }
 
     /** The value with the login and the path keys of its addresses withheld. */

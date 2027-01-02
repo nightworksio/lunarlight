@@ -302,8 +302,8 @@ test('a path segment is a key where it holds letters and digits both, and in the
     for (const kept of [
         `https://host.example/${letters}`,
         `https://host.example/${digits}`,
-        // A slash in a fragment opens no path, where what follows the name would go.
-        'https://app.example/docs#/tokens/given',
+        // What opens with no slash is a place on a page.
+        'https://app.example/docs#tokens/given',
     ]) {
         expect(withoutCredentials(kept)).toBe(kept);
     }
@@ -313,6 +313,16 @@ test('a path segment is a key where it holds letters and digits both, and in the
     expect(withoutCredentials(`https://host.example/${letters}${digits}`)).toBe(
         'https://host.example/[REDACTED]',
     );
+});
+
+test.each([
+    ['#/tokens/given', '#/tokens/[REDACTED]'],
+    ['#!/tokens/given/edit', '#!/tokens/[REDACTED]/edit'],
+    ['#%2Ftokens%2Fgiven', '#%2Ftokens%2F[REDACTED]'],
+    ['#/settings', '#/settings'],
+    ['#!tokens/given', '#!tokens/given'],
+])('a fragment that opens with a slash is read as a path: %s', (given, shown) => {
+    expect(withoutCredentials(`https://app.example${given}`)).toBe(`https://app.example${shown}`);
 });
 
 test('a strict reading withholds more, and leaves its marker', () => {
