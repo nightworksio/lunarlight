@@ -120,6 +120,7 @@ test('JSON is read as its grammar writes it, and nothing else is', () => {
         '[x,1]',
         '{"a":1,}',
         '{"a" 1}',
+        '{a":1}',
         '{"a":}',
         '{a:1}',
         '{1:1}',

@@ -162,6 +162,7 @@ test('XML that is not well-formed is malformed', () => {
         // A character XML does not allow in it is refused before its dashes are.
         ['<a><!-- -- \u0001--></a>', 11],
         ['<a><!-- -- --></a>\u0001', 8],
+        ['<a><!-- -- -->\u0001</a>', 8],
         ['<a><?xml version="1.0"?></a>', 3],
         ['<!-- c --><?xml version="1.0"?><a/>', 10],
         [' <?xml version="1.0"?><a/>', 1],

@@ -53,9 +53,29 @@ test('work whose request is gone is cleared away by whoever waits, and no work a
     const [first, second] = [asking.ended(), asking.ended()];
     gone.fail(new Error('created by a request that has since ended'));
     expect(await first).toBeUndefined();
+    expect(asking.under).toBe(false);
     const anew = held();
     const again = asking.begin(() => anew.promise);
     expect(await second).toBeUndefined();
+    expect(asking.under).toBe(true);
+    anew.end(9);
+    expect(await again).toBe(9);
+    await begun;
+});
+
+test('whoever waits clears no work away that another began since', async () => {
+    const asking = new Asking<number>();
+    const gone = held();
+    const spied = vi.spyOn(gone.promise, 'finally').mockReturnValue(gone.promise);
+    const begun = rejected(asking.begin(() => gone.promise));
+    spied.mockRestore();
+    const anew = held();
+    const first = asking.ended();
+    // Begun as soon as the first has cleared the work away, and before the last is told.
+    const again = gone.promise.catch(() => asking.begin(() => anew.promise));
+    const last = asking.ended();
+    gone.fail(new Error('created by a request that has since ended'));
+    expect([await first, await last]).toEqual([undefined, undefined]);
     expect(asking.under).toBe(true);
     anew.end(9);
     expect(await again).toBe(9);
