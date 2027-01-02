@@ -585,7 +585,7 @@ fn keys_added_past_the_depth_are_refused_before_they_are_written() {
     let put_at = |text: &str, path: &[&str]| {
         put(text, path, Scalar::Integer(2), &options).map_err(|error| error.reason())
     };
-    let deep = Err(Kind::TooDeep { limit: 3 });
+    let deep = Err(Kind::TooDeep { most: 3 });
     assert_eq!(
         put_at("a: 1\n", &["b", "c", "d"]).as_deref(),
         Ok("a: 1\nb:\n  c:\n    d: 2\n")
@@ -601,9 +601,9 @@ fn keys_added_past_the_depth_are_refused_before_they_are_written() {
     let far = vec!["k"; 100_000];
     let limit = Options::new().limits.most_depth();
     let refused = put("a: 1\n", &far, Scalar::Null, &Options::new()).unwrap_err();
-    assert_eq!(refused.reason(), Kind::TooDeep { limit });
+    assert_eq!(refused.reason(), Kind::TooDeep { most: limit });
     let refused = put("", &far, Scalar::Null, &Options::new()).unwrap_err();
-    assert_eq!(refused.reason(), Kind::TooDeep { limit });
+    assert_eq!(refused.reason(), Kind::TooDeep { most: limit });
 }
 
 #[test]
@@ -678,7 +678,7 @@ fn keys_put_under_a_wide_indentation_stop_at_the_bytes() {
     // the second key's indentation holds it.
     assert_eq!(
         (refused.reason(), refused.at(), refused.line()),
-        (Kind::TooLarge { limit }, limit, 4)
+        (Kind::TooLarge { most: limit }, limit, 4)
     );
 }
 

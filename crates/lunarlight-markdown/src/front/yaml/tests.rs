@@ -84,11 +84,11 @@ fn a_refusal_markdown_has_a_name_for_is_named_by_it() {
     for (reason, named) in [
         (lunarlight_yaml::Kind::Syntax, Kind::FrontMatter),
         (
-            lunarlight_yaml::Kind::TooLarge { limit: 3 },
+            lunarlight_yaml::Kind::TooLarge { most: 3 },
             Kind::TooLarge { most: 3 },
         ),
         (
-            lunarlight_yaml::Kind::TooDeep { limit: 2 },
+            lunarlight_yaml::Kind::TooDeep { most: 2 },
             Kind::TooDeep { most: 2 },
         ),
         (lunarlight_yaml::Kind::Empty, Kind::NoField),
@@ -100,8 +100,8 @@ fn a_refusal_markdown_has_a_name_for_is_named_by_it() {
             Kind::Yaml(lunarlight_yaml::Kind::Shared),
         ),
         (
-            lunarlight_yaml::Kind::TooMany { limit: 1 },
-            Kind::Yaml(lunarlight_yaml::Kind::TooMany { limit: 1 }),
+            lunarlight_yaml::Kind::TooMany { most: 1 },
+            Kind::Yaml(lunarlight_yaml::Kind::TooMany { most: 1 }),
         ),
     ] {
         assert_eq!(kind(reason), named, "{reason:?}");
@@ -164,7 +164,7 @@ fn a_bound_only_what_would_be_written_passes_is_unwritable() {
     assert!(matches!(
         set(text, &["d"], "f", &narrow),
         Err((
-            Kind::Yaml(lunarlight_yaml::Kind::TooLong { limit: 43 }),
+            Kind::Yaml(lunarlight_yaml::Kind::TooLong { most: 43 }),
             Some(_)
         ))
     ));

@@ -97,8 +97,8 @@ pub(super) fn set(
 fn kind(reason: lunarlight_yaml::Kind) -> Kind {
     match reason {
         lunarlight_yaml::Kind::Syntax => Kind::FrontMatter,
-        lunarlight_yaml::Kind::TooLarge { limit } => Kind::TooLarge { most: limit },
-        lunarlight_yaml::Kind::TooDeep { limit } => Kind::TooDeep { most: limit },
+        lunarlight_yaml::Kind::TooLarge { most: limit } => Kind::TooLarge { most: limit },
+        lunarlight_yaml::Kind::TooDeep { most: limit } => Kind::TooDeep { most: limit },
         lunarlight_yaml::Kind::Empty
         | lunarlight_yaml::Kind::NoPath
         | lunarlight_yaml::Kind::Mismatch

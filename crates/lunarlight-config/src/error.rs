@@ -202,8 +202,8 @@ impl Kind {
     /// this crate's own.
     pub(crate) const fn yaml(kind: lunarlight_yaml::Kind) -> Self {
         match kind {
-            lunarlight_yaml::Kind::TooLarge { limit } => Self::TooLarge { most: limit },
-            lunarlight_yaml::Kind::TooDeep { limit } => Self::TooDeep { most: limit },
+            lunarlight_yaml::Kind::TooLarge { most: limit } => Self::TooLarge { most: limit },
+            lunarlight_yaml::Kind::TooDeep { most: limit } => Self::TooDeep { most: limit },
             other => Self::Yaml(other),
         }
     }
@@ -673,16 +673,16 @@ mod tests {
             ),
             (Kind::json(Json::Trailing), Kind::Json(Json::Trailing)),
             (
-                Kind::yaml(Yaml::TooLarge { limit }),
+                Kind::yaml(Yaml::TooLarge { most: limit }),
                 Kind::TooLarge { most: limit },
             ),
             (
-                Kind::yaml(Yaml::TooDeep { limit }),
+                Kind::yaml(Yaml::TooDeep { most: limit }),
                 Kind::TooDeep { most: limit },
             ),
             (
-                Kind::yaml(Yaml::TooMany { limit }),
-                Kind::Yaml(Yaml::TooMany { limit }),
+                Kind::yaml(Yaml::TooMany { most: limit }),
+                Kind::Yaml(Yaml::TooMany { most: limit }),
             ),
             (Kind::yaml(Yaml::NoPath), Kind::Yaml(Yaml::NoPath)),
             (
@@ -706,8 +706,8 @@ mod tests {
             Kind::TooLarge { most: limit },
             Kind::TooManyLines { most: limit },
             Kind::TooDeep { most: limit },
-            Kind::Yaml(Yaml::TooMany { limit }),
-            Kind::Yaml(Yaml::TooLong { limit }),
+            Kind::Yaml(Yaml::TooMany { most: limit }),
+            Kind::Yaml(Yaml::TooLong { most: limit }),
         ];
         assert!(bounds.iter().all(|kind| kind.is_bound()));
         let faults = [
