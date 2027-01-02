@@ -95,6 +95,7 @@ mod tests {
 
     #[test]
     fn a_function_that_does_not_serve_says_what_to_mend() {
+        let http = ScriptedHttp::default();
         for (problem, what, means, todo) in [
             (
                 Ended::NoRuntime(io::Error::other("why")).explain(HOST),
@@ -121,10 +122,7 @@ mod tests {
                 "Name the job in ASCII letters, digits, `.`, `-` and `_`, or shorten its name or the prefix.",
             ),
             (
-                sqs(ScriptedHttp::default())
-                    .prefixed("a b")
-                    .unwrap_err()
-                    .explain(HOST),
+                sqs(&http).prefixed("a b").unwrap_err().explain(HOST),
                 "A part of the queues' names is not one SQS takes.",
                 "No message is sent to a queue of that name.",
                 "Write it in ASCII letters, digits, `-` and `_`.",
