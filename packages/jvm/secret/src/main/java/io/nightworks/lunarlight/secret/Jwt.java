@@ -104,7 +104,8 @@ final class Jwt {
      */
     private static boolean glued(String text, int at) {
         int joints = 0;
-        for (int back = at - 1; back >= 0 && isBase64Url(text.charAt(back)); back--) {
+        int back = at;
+        while (--back >= 0 && isBase64Url(text.charAt(back))) {
             char one = text.charAt(back);
             if ((one == '_' || one == '-') && ++joints > MOST_GLUED) {
                 return false;
