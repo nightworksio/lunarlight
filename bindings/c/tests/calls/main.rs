@@ -100,6 +100,7 @@ fn nowhere(call: impl FnOnce(Option<&mut Out<LunarlightFailure>>) -> LunarlightS
 }
 
 /// The instant `milliseconds` after the Unix epoch.
+#[cfg(test)]
 #[cfg(feature = "redact")]
 fn at(milliseconds: i64) -> surface::Instant {
     surface::Instant::of(milliseconds).unwrap()
