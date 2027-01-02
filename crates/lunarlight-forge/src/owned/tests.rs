@@ -67,14 +67,14 @@ fn github_and_gitlab_ask_each_page_in_one_query() {
             "login": "group/sub", "first": 100, "after": null, "subgroups": false, "sort": null,
         }})
     );
-    let deep = shown(&first(group.repositories().with_subgroups())).1;
+    let deep = shown(&first(group.repositories().subgroups())).1;
     assert_eq!(deep["variables"]["subgroups"], true);
     // GitHub's owners hold no other owner, and its query names no subgroups.
-    let flat = shown(&first(organization.repositories().with_subgroups())).1;
+    let flat = shown(&first(organization.repositories().subgroups())).1;
     assert_eq!(flat["variables"].get("subgroups"), None);
     let forgejo = Api::codeberg().user("ana").unwrap();
     assert_eq!(
-        shown(&first(forgejo.repositories().with_subgroups())).0,
+        shown(&first(forgejo.repositories().subgroups())).0,
         "https://codeberg.org/api/v1/users/ana/repos?limit=50"
     );
 }

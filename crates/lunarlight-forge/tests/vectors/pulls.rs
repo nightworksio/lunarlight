@@ -281,13 +281,13 @@ fn queued(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
             let head = asked.head.as_deref().unwrap_or_default();
             repository
                 .enqueue(asked.number, head)
-                .map(|flow| acted(flow.with_node(&asked.node)))
+                .map(|flow| acted(flow.node(&asked.node)))
         }
         "dequeue_with_node" => {
             let asked: Noded = read(value);
             repository
                 .dequeue(asked.number)
-                .map(|flow| acted(flow.with_node(&asked.node)))
+                .map(|flow| acted(flow.node(&asked.node)))
         }
         "merge_trains" => {
             let Nothing {} = read(value);

@@ -341,7 +341,7 @@ fn owners(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
                     owner.repositories()
                 };
                 let held = if ordered.subgroups {
-                    held.with_subgroups()
+                    held.subgroups()
                 } else {
                     held
                 };

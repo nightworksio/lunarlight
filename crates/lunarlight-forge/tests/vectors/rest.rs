@@ -220,7 +220,7 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
             };
             let held = named_owner(repository, &named)?.repositories();
             let held = if holding.subgroups {
-                held.with_subgroups()
+                held.subgroups()
             } else {
                 held
             };
