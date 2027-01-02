@@ -35,8 +35,8 @@ the call.
    (`Frames`, by a client or by a server, each answering what `Arrived`)
    and written (`Frame::masked` and `Frame::unmasked` in PHP, `frame` and
    `unmasked` in TypeScript), the close codes (`Close::sendable` and
-   `Close::payload`, `sendable` and `closing`), and the errors `NotADial`,
-   `NotASocket` and `FrameError`, each of a kind named as in Rust. The
+   `Close::payload`, `sendable` and `closing`), and the errors `DialError`,
+   `PlaceError` and `FrameError`, each of a kind named as in Rust. The
    extension carries `Received`, what its socket answers, besides. What
    `egress` writes onto a dial or a handshake, the addresses it is held to,
    is not carried: no PHP or TypeScript code connects to them.
