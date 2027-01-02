@@ -83,10 +83,10 @@ struct Whole {
 const I64_LOW: i128 = -9_223_372_036_854_775_808;
 
 /// The most an `i64` holds.
-const I64_HIGH: i128 = 9_223_372_036_854_775_807;
+const MOST_I64: i128 = 9_223_372_036_854_775_807;
 
 /// The most a `u64` holds.
-const U64_HIGH: i128 = 18_446_744_073_709_551_615;
+const MOST_U64: i128 = 18_446_744_073_709_551_615;
 
 /// The whole numbers a member is. A schema says the bounds of each but
 /// those of 64 bits, whose far ends are past what every reader of JSON
@@ -124,7 +124,7 @@ static WHOLES: [Whole; 10] = [
         what: "an `i64`",
         format: None,
         low: I64_LOW,
-        high: I64_HIGH,
+        high: MOST_I64,
         lowest: false,
         highest: false,
     },
@@ -133,7 +133,7 @@ static WHOLES: [Whole; 10] = [
         what: "an `isize`",
         format: Some("int"),
         low: I64_LOW,
-        high: I64_HIGH,
+        high: MOST_I64,
         lowest: false,
         highest: false,
     },
@@ -169,7 +169,7 @@ static WHOLES: [Whole; 10] = [
         what: "a `u64`",
         format: Some("uint64"),
         low: 0,
-        high: U64_HIGH,
+        high: MOST_U64,
         lowest: true,
         highest: false,
     },
@@ -178,7 +178,7 @@ static WHOLES: [Whole; 10] = [
         what: "a `usize`",
         format: Some("uint"),
         low: 0,
-        high: U64_HIGH,
+        high: MOST_U64,
         lowest: true,
         highest: false,
     },
