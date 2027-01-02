@@ -3,7 +3,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{NoBrowser, PageError, messages};
+use crate::{OpenError, PageError, messages};
 
 impl Explain for PageError {
     fn explain(&self, code: Code) -> Problem {
@@ -24,7 +24,7 @@ impl Explain for PageError {
 }
 
 /// The page is served all the same, so each says how its person gets to it.
-impl Explain for NoBrowser {
+impl Explain for OpenError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Remote => messages::explained_browser_remote(),
@@ -83,19 +83,19 @@ mod tests {
     fn a_page_that_is_not_opened_says_how_its_person_gets_to_it() {
         for (error, todo) in [
             (
-                NoBrowser::Remote,
+                OpenError::Remote,
                 "Forward the page's port to the machine you sit at, and open the address there.",
             ),
             (
-                NoBrowser::NoDisplay,
+                OpenError::NoDisplay,
                 "Open the address in a browser that can reach this machine.",
             ),
             (
-                NoBrowser::NoOpener,
+                OpenError::NoOpener,
                 "Open the address in a browser yourself, or install one that opens pages for other \
                  programs.",
             ),
-            (NoBrowser::Failed, "Open the address in a browser yourself."),
+            (OpenError::Failed, "Open the address in a browser yourself."),
         ] {
             let problem = error.explain(PAGE);
             assert_eq!(problem.code(), PAGE);

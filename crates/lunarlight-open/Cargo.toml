@@ -12,7 +12,7 @@ keywords = ["open", "browser", "launch", "url", "desktop"]
 categories = ["os"]
 
 [features]
-# `NoBrowser` and `PageError` convert into a `lunarlight_problem::Problem`.
+# `OpenError` and `PageError` convert into a `lunarlight_problem::Problem`.
 # Off by default, so that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 
