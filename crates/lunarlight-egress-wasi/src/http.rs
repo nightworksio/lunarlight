@@ -22,7 +22,7 @@ use crate::asked::{Asked, nanoseconds};
 use crate::error::{unanswered, unconnected};
 
 /// The most of a body that is asked of the host at once: 64 KiB.
-const PART: u64 = 65_536;
+const MOST_PART: u64 = 65_536;
 
 /// [`Http`] and [`StreamedHttp`] over the `wasi:http` of the host this runs on.
 ///
@@ -280,7 +280,7 @@ impl Arriving {
                 return Err(Failed::timed_out(Policy::IDLE_PASSED));
             }
             self.deadline.wait_within(&self.ready, &quiet)?;
-            part = match self.stream.read(PART) {
+            part = match self.stream.read(MOST_PART) {
                 Ok(read) => read,
                 Err(StreamError::Closed) => return Ok(None),
                 Err(StreamError::LastOperationFailed(error)) => {
