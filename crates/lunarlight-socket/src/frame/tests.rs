@@ -211,10 +211,13 @@ fn a_frame_a_client_may_not_take_is_a_fault_as_soon_as_it_is_seen() {
 
 #[test]
 fn a_control_frame_of_125_bytes_and_a_message_of_126_are_taken() {
-    let ping = served(0x89, &[b'p'; CONTROL]);
+    let ping = served(0x89, &[b'p'; MOST_CONTROL_BYTES]);
     assert_eq!(
         read(&ping, MOST),
-        [Ok(Arrived::Ping(Zeroizing::new(vec![b'p'; CONTROL])))]
+        [Ok(Arrived::Ping(Zeroizing::new(vec![
+            b'p';
+            MOST_CONTROL_BYTES
+        ])))]
     );
     // The shortest length written in two bytes.
     let medium = served(0x82, &[7; 126]);
@@ -562,7 +565,7 @@ fn a_client_reads_what_a_server_wrote_unmasked() {
         assert_eq!(&*written, &served(0x82, &payload), "{length}");
         assert_eq!(read(&written, MOST), [Ok(Arrived::Binary(payload))]);
     }
-    assert_eq!(unmasked(Opcode::Pong, &[0; CONTROL + 1]), None);
+    assert_eq!(unmasked(Opcode::Pong, &[0; MOST_CONTROL_BYTES + 1]), None);
     assert_eq!(
         &*unmasked(Opcode::Close, &closing(1000)).unwrap(),
         &[0x88, 0x02, 0x03, 0xE8]
