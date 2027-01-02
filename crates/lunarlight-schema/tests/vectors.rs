@@ -50,7 +50,7 @@
 //!   of that type.
 //!
 //! An error is `{ "error": kind, "document"?, "at"?, "keyword"?, "line"?,
-//! "offset"?, "what"?, "limit"? }`, each place it names that is not empty:
+//! "offset"?, "what"?, "most"? }`, each place it names that is not empty:
 //! no `document` where it is about the value checked or the document named
 //! `""`, no `at` where it is about a document's own value, and no `keyword`
 //! where it is about a whole schema. A text the JSON reader refuses names
@@ -228,12 +228,12 @@ mod runner {
             written.insert("offset".to_owned(), json!(offset));
         }
         match error.reason() {
-            Kind::TooLarge { what, limit } | Kind::TooDeep { what, limit } => {
+            Kind::TooLarge { what, most: limit } | Kind::TooDeep { what, most: limit } => {
                 written.insert("what".to_owned(), json!(what.name()));
-                written.insert("limit".to_owned(), json!(limit));
+                written.insert("most".to_owned(), json!(limit));
             }
-            Kind::TooMuch { limit } => {
-                written.insert("limit".to_owned(), json!(limit));
+            Kind::TooMuch { most } => {
+                written.insert("most".to_owned(), json!(most));
             }
             _ => {}
         }

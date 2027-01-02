@@ -24,13 +24,13 @@ fn the_tables_are_the_constants() {
         Kind::Cycle,
         Kind::TooLarge {
             what: Bound::Bytes,
-            limit: 0,
+            most: 0,
         },
         Kind::TooDeep {
             what: Bound::Depth,
-            limit: 0,
+            most: 0,
         },
-        Kind::TooMuch { limit: 0 },
+        Kind::TooMuch { most: 0 },
         Kind::Unmodelled,
     ]
     .map(Kind::name);

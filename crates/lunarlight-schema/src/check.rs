@@ -192,7 +192,7 @@ impl Run<'_> {
         self.work = self.work.saturating_add(cost);
         if self.work > self.schema.limits.most_work() {
             let limit = self.schema.limits.most_work();
-            return Err(Error::unfinished(Kind::TooMuch { limit }));
+            return Err(Error::unfinished(Kind::TooMuch { most: limit }));
         }
         Ok(())
     }

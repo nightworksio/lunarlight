@@ -182,7 +182,7 @@ impl Limits {
     pub(crate) const fn too_deep(self) -> crate::Kind {
         crate::Kind::TooDeep {
             what: crate::Bound::Nesting,
-            limit: self.nesting,
+            most: self.nesting,
         }
     }
 

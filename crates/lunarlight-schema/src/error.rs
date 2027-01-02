@@ -96,7 +96,7 @@ pub enum Kind {
         /// Which of the limits it passed.
         what: Bound,
         /// What that limit is set to.
-        limit: usize,
+        most: usize,
     },
     /// A document nests deeper than its [`Depth`](Bound::Depth), or a check
     /// or a model applies more schemas within each other than its
@@ -105,12 +105,12 @@ pub enum Kind {
         /// Which of the limits it passed.
         what: Bound,
         /// What that limit is set to.
-        limit: usize,
+        most: usize,
     },
     /// A check, or reading a model, does more work than the limits take.
     TooMuch {
         /// The most work the limits take.
-        limit: u64,
+        most: u64,
     },
     /// A schema uses a keyword or a shape that has no place in a model of
     /// types: `not`, a condition, a pattern of property names, the
@@ -156,11 +156,11 @@ impl Kind {
         match kind {
             lunarlight_json::Kind::TooLarge { most: limit } => Self::TooLarge {
                 what: Bound::Bytes,
-                limit,
+                most: limit,
             },
             lunarlight_json::Kind::TooDeep { most: limit } => Self::TooDeep {
                 what: Bound::Depth,
-                limit,
+                most: limit,
             },
             other => Self::Json(other),
         }
@@ -179,9 +179,9 @@ impl Kind {
             Self::Unresolved => messages::kind_unresolved(),
             Self::Duplicate => messages::kind_duplicate(),
             Self::Cycle => messages::kind_cycle(),
-            Self::TooLarge { limit, .. } => messages::kind_too_large(limit),
-            Self::TooDeep { limit, .. } => messages::kind_too_deep(limit),
-            Self::TooMuch { limit } => messages::kind_too_much(limit),
+            Self::TooLarge { most, .. } => messages::kind_too_large(most),
+            Self::TooDeep { most, .. } => messages::kind_too_deep(most),
+            Self::TooMuch { most } => messages::kind_too_much(most),
             Self::Unmodelled => messages::kind_unmodelled(),
         }
     }
@@ -353,13 +353,13 @@ mod tests {
         Kind::Cycle,
         Kind::TooLarge {
             what: Bound::Schemas,
-            limit: 2,
+            most: 2,
         },
         Kind::TooDeep {
             what: Bound::Nesting,
-            limit: 3,
+            most: 3,
         },
-        Kind::TooMuch { limit: 4 },
+        Kind::TooMuch { most: 4 },
         Kind::Unmodelled,
     ];
 
@@ -437,11 +437,11 @@ mod tests {
             [
                 Kind::TooLarge {
                     what: Bound::Bytes,
-                    limit: 5
+                    most: 5
                 },
                 Kind::TooDeep {
                     what: Bound::Depth,
-                    limit: 6
+                    most: 6
                 },
                 Kind::Json(Json::Trailing),
             ]
@@ -504,12 +504,12 @@ mod tests {
             (
                 Kind::TooDeep {
                     what: Bound::Depth,
-                    limit: 1
+                    most: 1
                 },
                 Some(1)
             )
         );
-        let unfinished = Error::unfinished(Kind::TooMuch { limit: 9 });
+        let unfinished = Error::unfinished(Kind::TooMuch { most: 9 });
         assert_eq!(
             (
                 unfinished.document(),
@@ -552,7 +552,7 @@ mod tests {
                 "value_byte",
                 r#","line":1,"byte":1"#,
             ),
-            (Error::unfinished(Kind::TooMuch { limit: 9 }), "value", ""),
+            (Error::unfinished(Kind::TooMuch { most: 9 }), "value", ""),
         ] {
             let what = what(error.reason());
             assert_eq!(

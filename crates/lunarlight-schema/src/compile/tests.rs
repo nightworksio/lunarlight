@@ -158,7 +158,7 @@ fn a_document_that_is_not_json_is_named_with_its_line_and_byte() {
         (
             Kind::TooDeep {
                 what: Bound::Depth,
-                limit: 1
+                most: 1
             },
             Some(10)
         )
@@ -169,7 +169,7 @@ fn a_document_that_is_not_json_is_named_with_its_line_and_byte() {
         error.reason(),
         Kind::TooLarge {
             what: Bound::Bytes,
-            limit: 1
+            most: 1
         }
     );
 }

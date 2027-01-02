@@ -15,7 +15,7 @@ impl Budget {
     pub(super) fn spend(&mut self, cost: u64) -> Result<(), Error> {
         self.work = self.work.saturating_add(cost);
         if self.work > self.most {
-            return Err(Error::unfinished(Kind::TooMuch { limit: self.most }));
+            return Err(Error::unfinished(Kind::TooMuch { most: self.most }));
         }
         Ok(())
     }

@@ -207,7 +207,7 @@ impl Schema {
         if let Some((name, _)) = documents.get(limits.most_documents()) {
             let past = Kind::TooLarge {
                 what: Bound::Documents,
-                limit: limits.most_documents(),
+                most: limits.most_documents(),
             };
             return Err(Error::new(past, name, "", None));
         }
@@ -477,7 +477,7 @@ impl Reader<'_, '_, '_> {
                 Refused::Pattern => Kind::Pattern,
                 Refused::TooLarge => Kind::TooLarge {
                     what: Bound::Pattern,
-                    limit: self.index.limits().most_pattern(),
+                    most: self.index.limits().most_pattern(),
                 },
             };
             self.error(kind, key, name)
@@ -536,7 +536,7 @@ impl Reader<'_, '_, '_> {
                 if divisor.precision() > MOST_DIVISOR_DIGITS {
                     let past = Kind::TooLarge {
                         what: Bound::Digits,
-                        limit: MOST_DIVISOR_DIGITS,
+                        most: MOST_DIVISOR_DIGITS,
                     };
                     return Err(self.error(past, key, None));
                 }
