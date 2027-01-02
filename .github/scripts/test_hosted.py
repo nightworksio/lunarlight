@@ -108,7 +108,7 @@ class HostedSh(unittest.TestCase):
     def test_spin_runs_each_crate_by_itself_and_every_one(self):
         run, calls = self.ran("spin", FAILS="c-spin")
         self.assertEqual(run.returncode, 1)
-        self.assertEqual(calls, [f"nextest run --locked -p {crate} --run-ignored only [] []"
+        self.assertEqual(calls, [f"nextest run --locked --no-fail-fast -p {crate} --run-ignored only [] []"
                                  for crate in ("c-spin", "d-spin")])
 
     def test_a_host_with_no_crate_is_refused_and_so_is_none(self):

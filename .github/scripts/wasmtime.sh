@@ -37,4 +37,4 @@ fi
 echo "wasmtime: ${packages[*]}"
 # One test at a time: each builds a component of its own, and would spend the
 # time it has waiting for the lock of the build beside it.
-cargo nextest run --locked "${packages[@]}" --run-ignored only --test-threads 1 "$@"
+cargo nextest run --locked --no-fail-fast "${packages[@]}" --run-ignored only --test-threads 1 "$@"

@@ -40,4 +40,4 @@ packages+=(-p lunarlight-store-durable-object)
 while IFS= read -r crate; do
   packages+=(-p "$crate")
 done <<<"$crates"
-cargo nextest run --locked "${packages[@]}" --run-ignored only "$@"
+cargo nextest run --locked --no-fail-fast "${packages[@]}" --run-ignored only "$@"

@@ -35,6 +35,6 @@ mounted exfat 8m ExFAT
 mounted fat32 40m "MS-DOS FAT32"
 
 said="$(LUNARLIGHT_TEST_EXFAT="$made/exfat" LUNARLIGHT_TEST_FAT32="$made/fat32" \
-  cargo test --locked -p lunarlight-files-std -p lunarlight-claim-std --test disks -- --ignored | tee /dev/stderr)"
+  cargo test --locked --no-fail-fast -p lunarlight-files-std -p lunarlight-claim-std --test disks -- --ignored | tee /dev/stderr)"
 [[ "$(grep -c '^test disks::.* ok$' <<<"$said")" == 5 ]] ||
   { echo "disks: the five tests of the disks did not all run" >&2; exit 1; }

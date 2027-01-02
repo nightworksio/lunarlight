@@ -59,6 +59,6 @@ fi
 failed=0
 while IFS= read -r crate; do
   echo "hosted: ${host}, ${crate}"
-  cargo nextest run --locked -p "$crate" --run-ignored only </dev/null || failed=1
+  cargo nextest run --locked --no-fail-fast -p "$crate" --run-ignored only </dev/null || failed=1
 done <<<"$crates"
 exit "$failed"
