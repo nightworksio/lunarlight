@@ -31,6 +31,7 @@ pub struct Choice {
 
 /// A segment of a plain message.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Segment {
     /// The bytes it is written in, between two `|`.
     pub span: Span,

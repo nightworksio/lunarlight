@@ -8,6 +8,7 @@ use crate::Span;
 /// Something about a translation's placeholders that its source's do not
 /// say.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Mismatch {
     /// What it is.
     pub kind: MismatchKind,

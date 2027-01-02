@@ -98,6 +98,7 @@ impl From<Value> for Input {
 
 /// What a function is given.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Call<'c> {
     /// The locale of the message.
     pub locale: &'c Tag,

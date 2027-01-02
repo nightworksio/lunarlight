@@ -44,6 +44,7 @@ impl Mark {
 /// A tag of a text: `<b>`, `<a href="…">`, `</b>`, `<br/>` and i18next's
 /// `<1>`, `</1>` and `<1/>`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Tag {
     /// The bytes it is written in, its `<` and `>` among them.
     pub span: Span,
