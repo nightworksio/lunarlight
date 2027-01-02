@@ -565,7 +565,8 @@ export class Session {
             if (reason === LINK_DISABLED) {
                 return this.#stopped(new GatewayError('disabled'));
             }
-            if (socket === this.#live && socket.greeting === undefined) {
+            // One Slack greeted is the live one: the fresh one takes over once it is greeted.
+            if (socket.greeting === undefined) {
                 return this.#ending(at, link);
             }
             return [
