@@ -46,7 +46,7 @@ impl Statuses {
 
     /// The same, in the language `code` names, whether or not Mastodon lists
     /// it, as the caller wrote it: for a server that speaks Mastodon's API
-    /// and keeps a list of its own, as GoToSocial, Pleroma and Akkoma do.
+    /// and keeps a list of its own, as `GoToSocial`, Pleroma and Akkoma do.
     ///
     /// Nothing says whether the server knows the code. Mastodon itself puts
     /// another language on a status whose code it does not know, and says
