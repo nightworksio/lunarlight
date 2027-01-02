@@ -146,14 +146,6 @@ impl Layout {
                     written.push_str(&spell::scalar(value, None, false, quoting));
                 }
                 Piece::Open { mapping, empty } => {
-                    let inner = match level {
-                        None => column,
-                        Some(around) if around.mapping => {
-                            let past = if mapping { self.step } else { self.dash };
-                            around.column.saturating_add(past)
-                        }
-                        Some(around) => around.column.saturating_add(ITEM),
-                    };
                     if empty {
                         written.push_str(if mapping { " {}" } else { " []" });
                     } else if item {
@@ -162,7 +154,7 @@ impl Layout {
                     }
                     open.push(Level {
                         mapping,
-                        column: inner,
+                        column: level.map_or(column, |around| self.within(around, mapping)),
                     });
                 }
                 Piece::Close { .. } => {
@@ -171,6 +163,17 @@ impl Layout {
             }
         }
         written
+    }
+
+    /// Where the keys, or the items' `-`, of a collection that `around` holds
+    /// are, a `mapping` or a sequence.
+    const fn within(self, around: Level, mapping: bool) -> usize {
+        let past = match (around.mapping, mapping) {
+            (false, _) => ITEM,
+            (true, true) => self.step,
+            (true, false) => self.dash,
+        };
+        around.column.saturating_add(past)
     }
 }
 
