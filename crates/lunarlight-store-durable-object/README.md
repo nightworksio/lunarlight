@@ -3,15 +3,15 @@
 Layer 3, edges, runtime adapter: the SQL port over the storage of a Cloudflare
 Durable Object, in the object and from a Worker.
 
-`DurableObject` is a `Sql` over the SQLite
+`DurableObjectSql` is a `Sql` over the SQLite
 database an object has to itself, for the code that runs in the object.
 It keeps a row of up to 2 MB, `MOST_ROW`, which `most_bytes` says, so a
 key-value store over it keeps a value of that less the rest of its row.
 
-`Reached` is one over the same database, for a Worker: each transaction
+`ReachedSql` is one over the same database, for a Worker: each transaction
 makes a stub of the object and calls a method of its class, `METHOD`
 unless the Worker names another, which hands what it was given to
-`DurableObject::answer`.
+`DurableObjectSql::answer`.
 
 The object runs the statements in its storage, all or none, and what it
 answers, or why it did not, crosses back as it would have been answered
