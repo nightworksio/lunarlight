@@ -107,9 +107,10 @@ pub(crate) struct Recorder {
 impl Recorder {
     /// A recorder of the JSON `recording`, each secret its scrub names the
     /// one at its place in `values`, named as a scrub's are, dated by the
-    /// clock `now` reads: a function that answers the milliseconds since the
-    /// Unix epoch, read before each method that may need the time. One that
-    /// raises, or answers no number, dates what is recorded at no time.
+    /// clock `now` reads: a function that answers the whole milliseconds
+    /// since the Unix epoch, read before each method that may need the time.
+    /// One that raises, or answers no whole number or one the engine does not
+    /// hold, dates what is recorded at no time.
     #[new]
     fn new(
         recording: &str,

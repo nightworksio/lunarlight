@@ -5,10 +5,11 @@
 //! credential a request names, a key, a token or a header that carries one,
 //! is handed beside it in `secrets`.
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::webhook as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::{Result, answered, guarded_over};
+use crate::failure::{Result, answered, guarded, guarded_over};
 #[cfg(feature = "webhook-id-token")]
 use crate::openid::IdToken;
 use crate::secrets::{Lent, held, lent};
@@ -45,9 +46,9 @@ impl Verified {
 
     /// The delivery, unless the host's store was told of it before, which
     /// is asked through the question loop: the delivery, or a `Task`. It is
-    /// remembered until `until`, an instant in RFC 3339.
-    fn once(&self, py: Python<'_>, until: &str) -> Result<Py<PyAny>> {
-        let step = answered(|| self.0.once(until))?;
+    /// remembered until `until`, in milliseconds since the Unix epoch.
+    fn once(&self, py: Python<'_>, until: i64) -> Result<Py<PyAny>> {
+        let step = guarded(|| Instant::of(until).map(|until| self.0.once(until)))?;
         stepped(py, step, Asked::Accepted, accepted)
     }
 

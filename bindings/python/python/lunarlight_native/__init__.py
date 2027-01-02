@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
 from functools import wraps
 from types import TracebackType
 from typing import Any, Final, NamedTuple, TypeVar
@@ -29,9 +30,15 @@ __all__ = [
     "Refusal",
     "Refusing",
     "asked",
+    "asked_at",
     "carried",
     "error",
     "failed",
+    "instant",
+    "instant_read",
+    "instant_written",
+    "kept_until",
+    "moment_of",
     "require",
     "shown",
     "whole",
@@ -202,6 +209,66 @@ def require(component: str, version: str) -> None:
         raise ImportError(f"lunarlight-native {VERSION} is built without {component}")
     if found != version:
         raise ImportError(f"lunarlight-native carries {component} {found}, and this package is {version}")
+
+
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+_MILLISECOND: Final = timedelta(milliseconds=1)
+
+_LAST: Final = 253_402_207_200_999
+"""The last instant the engine holds, in milliseconds since the Unix epoch:
+a ``datetime`` holds some hours past it, and none before the first."""
+
+
+def instant(moment: datetime) -> datetime:
+    """``moment``, refused with a ``ValueError`` where it has no offset from
+    UTC, as every package reads an instant: which instant it is cannot be
+    told. A zone that names no offset for it leaves it as naive as no zone
+    does, so the offset is what is asked, not the zone. What is no
+    ``datetime`` is refused with a ``TypeError``."""
+    if not isinstance(moment, datetime):
+        raise TypeError("an instant is a datetime")
+    if moment.utcoffset() is None:
+        raise ValueError("a moment without a time zone is no instant")
+    return moment
+
+
+def asked_at(moment: datetime) -> int:
+    """The instant ``moment``, which something is asked at, such as the one a
+    clock tells, as the engine is handed one: in whole milliseconds since the
+    Unix epoch, a part of one cut toward the past, as in every language. One
+    past the last the engine holds is the engine's to refuse, as a
+    ``request``."""
+    return (instant(moment) - _EPOCH) // _MILLISECOND
+
+
+def kept_until(moment: datetime) -> int:
+    """The same of an instant something is kept until, such as the one a
+    secret expires at: a part of a millisecond is cut to the next one, so
+    that nothing is forgotten early, and one past the last the engine holds
+    is the last."""
+    return min(-((_EPOCH - instant(moment)) // _MILLISECOND), _LAST)
+
+
+def moment_of(milliseconds: int) -> datetime:
+    """The instant ``milliseconds`` after the Unix epoch, in UTC.
+
+    :raises ValueError: for one before the year 1, which the engine holds and
+        no ``datetime`` does.
+    """
+    try:
+        return _EPOCH + timedelta(milliseconds=milliseconds)
+    except OverflowError:
+        raise ValueError("an instant before the year 1 is none a datetime holds") from None
+
+
+def instant_written(moment: datetime) -> dict[str, int]:
+    """:func:`asked_at` as a request writes it in JSON."""
+    return {"milliseconds": asked_at(moment)}
+
+
+def instant_read(written: Mapping[str, int]) -> datetime:
+    """:func:`moment_of` an instant as an answer writes it in JSON."""
+    return moment_of(written["milliseconds"])
 
 
 _HALVES: Final = re.compile("[\ud800-\udfff]")

@@ -4,8 +4,12 @@
 //! attribute are JSON, as the bridge's module writes them; the collector's
 //! address and each of its headers are handed beside them as bytes, with
 //! their names and the hosts each is bound to, and held as the bridge's
-//! secret handles from there.
+//! secret handles from there. The time, `now`, is in whole milliseconds since
+//! the Unix epoch, and how long a span lasted in nanoseconds.
 
+use std::time::Duration;
+
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::trace as bridge;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
@@ -163,8 +167,11 @@ impl Tracer {
 
     /// A span, begun at `now` as the JSON `begun` says, its ids drawn from
     /// `random`; `None` where `random` holds too few bytes.
-    fn begin(&self, begun: &str, random: &[u8], now: f64) -> Result<Option<Span>> {
-        guarded(|| self.0.begin(begun, random, now).map(|span| span.map(Span)))
+    fn begin(&self, begun: &str, random: &[u8], now: i64) -> Result<Option<Span>> {
+        guarded(|| {
+            let span = self.0.begin(begun, random, Instant::of(now)?)?;
+            Ok(span.map(Span))
+        })
     }
 
     /// The context a request's JSON `headers` carry on, as JSON, or `null`.
@@ -183,8 +190,8 @@ impl Tracer {
     }
 
     /// Whether what is held is due to be sent at `now`.
-    fn due(&self, now: f64) -> Result<bool> {
-        answered(|| self.0.due(now))
+    fn due(&self, now: i64) -> Result<bool> {
+        guarded(|| Ok(self.0.due(Instant::of(now)?)))
     }
 
     /// The oldest spans held, written as the request that sends them.
@@ -235,9 +242,9 @@ impl Span {
         guarded(|| self.0.status(status))
     }
 
-    /// Ends it at `now`.
-    fn end(&self, now: f64) -> Result<()> {
-        answered(|| self.0.end(now))
+    /// Ends it `nanoseconds` after it was begun, by the clock it was begun by.
+    fn end(&self, nanoseconds: u64) -> Result<()> {
+        answered(|| self.0.end(Duration::from_nanos(nanoseconds)))
     }
 
     /// Its context, and whether it is recording.
@@ -255,8 +262,8 @@ impl Meter {
     /// The meter the JSON `described` configures, started at `now`, each
     /// text through `redactor`.
     #[new]
-    fn new(described: &str, redactor: &Redactor, now: f64) -> Result<Self> {
-        guarded(|| bridge::Meter::new(described, redactor.bridge(), now).map(Self))
+    fn new(described: &str, redactor: &Redactor, now: i64) -> Result<Self> {
+        guarded(|| bridge::Meter::new(described, redactor.bridge(), Instant::of(now)?).map(Self))
     }
 
     /// The counter `name`.
@@ -282,8 +289,8 @@ impl Meter {
 
     /// Every metric read at `now`, written as the request that sends it to
     /// `endpoint`.
-    fn take(&self, endpoint: &TraceEndpoint, now: f64) -> Result<Option<Export>> {
-        answered(|| self.0.take(&endpoint.0, now).map(Export))
+    fn take(&self, endpoint: &TraceEndpoint, now: i64) -> Result<Option<Export>> {
+        guarded(|| Ok(self.0.take(&endpoint.0, Instant::of(now)?).map(Export)))
     }
 
     /// How many of `records` points the collector took, by the JSON
@@ -298,8 +305,8 @@ impl Meter {
     }
 
     /// Every metric as Prometheus' text, read at `now`.
-    fn prometheus(&self, now: f64) -> Result<String> {
-        answered(|| self.0.prometheus(now))
+    fn prometheus(&self, now: i64) -> Result<String> {
+        guarded(|| Ok(self.0.prometheus(Instant::of(now)?)))
     }
 
     /// Its temporality, its instruments, and what came of what it sent.
@@ -356,8 +363,8 @@ impl Logger {
     }
 
     /// Writes the record the JSON `emitted` says at `now`.
-    fn emit(&self, emitted: &str, now: f64) -> Result<()> {
-        guarded(|| self.0.emit(emitted, now))
+    fn emit(&self, emitted: &str, now: i64) -> Result<()> {
+        guarded(|| self.0.emit(emitted, Instant::of(now)?))
     }
 
     /// What came of every record so far, as JSON.
@@ -371,8 +378,8 @@ impl Logger {
     }
 
     /// Whether what is held is due to be sent at `now`.
-    fn due(&self, now: f64) -> Result<bool> {
-        answered(|| self.0.due(now))
+    fn due(&self, now: i64) -> Result<bool> {
+        guarded(|| Ok(self.0.due(Instant::of(now)?)))
     }
 
     /// The oldest records held, written as the request that sends them.

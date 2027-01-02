@@ -42,9 +42,9 @@ impl IdToken {
     }
 
     /// The instant it stops being accepted, its expiry with the leeway, in
-    /// RFC 3339.
-    fn until(&self) -> Result<String> {
-        answered(|| self.0.until())
+    /// milliseconds since the Unix epoch.
+    fn until(&self) -> Result<i64> {
+        answered(|| self.0.until().milliseconds())
     }
 
     /// The token as a delivery presented under `openid`, which

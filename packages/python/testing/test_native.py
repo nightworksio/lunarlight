@@ -14,7 +14,7 @@ import pytest
 from lunarlight.redact import Redactor
 from lunarlight.secret import Secret
 from lunarlight.trace import Endpoint, Logger, Meter, Tracer
-from lunarlight_native import Failure, _native
+from lunarlight_native import Failure, _native, asked_at
 
 VALUE = "hunter2-sk-live-0123456789"
 EMPTY = '{"version":1,"exchanges":[]}'
@@ -34,7 +34,7 @@ def test_a_call_that_hands_no_secret_hands_none() -> None:
 
 
 def test_a_task_is_answered_once() -> None:
-    now = datetime(2027, 1, 15, 8, tzinfo=UTC).timestamp() * 1000.0
+    now = asked_at(datetime(2027, 1, 15, 8, tzinfo=UTC))
     task = _native.Recorder('{"scrub":{}}', [], None, lambda: now).send(REQUEST)
     assert isinstance(task, _native.Task)
     answer = json.dumps({"ok": {"status": 200, "headers": [], "body": {"text": "a"}}})
@@ -55,10 +55,10 @@ def test_nothing_of_trace_shows_the_credential_it_sends() -> None:
         meter.histogram("sizes"),
     ]
     held = [one._native for one in made]
-    span = held[1].begin('{"name":"work","kind":"internal","parent":null}', bytes(range(1, 25)), 0.0)
+    span = held[1].begin('{"name":"work","kind":"internal","parent":null}', bytes(range(1, 25)), 0)
     assert span is not None
     held.append(span)
-    span.end(1.0)
+    span.end(1)
     export = held[1].take()
     assert export is not None
     held.append(export)

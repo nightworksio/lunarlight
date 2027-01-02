@@ -137,7 +137,7 @@
 //! answered once.
 //!
 //! The clock of the values learned and of a recorder is a function the
-//! package hands over, which reads the milliseconds since the Unix epoch.
+//! package hands over, which answers whole milliseconds since the Unix epoch.
 //! The module reads it before each call that may need the time and tells
 //! the engine what it read, as the C ABI's host tells it: the engine reads
 //! the time under a lock, and a clock it called there could not call back

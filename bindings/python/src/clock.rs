@@ -1,6 +1,7 @@
-//! The host's clock: a function of Python's that answers the milliseconds
-//! since the Unix epoch, read before an engine is called and handed to it
-//! as the time it is told ([`Told`]), as the C ABI's host hands it.
+//! The host's clock: a function of Python's that answers the whole
+//! milliseconds since the Unix epoch, read before an engine is called and
+//! handed to it as the time it is told ([`Told`]), as the C ABI's host hands
+//! it.
 //!
 //! An engine reads the time under a lock of its own. Read here first, the
 //! clock runs while nothing of the engine is locked, so one that calls back
@@ -8,6 +9,7 @@
 //! by the engine under its lock, it would wait for that lock for good. The
 //! engine never calls into Python.
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::redact::Told;
 use pyo3::prelude::*;
 
@@ -34,15 +36,16 @@ impl Clock {
 
     /// Reads the clock and tells the engine the time, before it is called.
     ///
-    /// A clock that raises, or answers no number, tells `NaN`, the first
-    /// instant there is, at which no value is let go and a recording is
-    /// dated at no time. So does one that answers a time no timestamp holds,
-    /// whose refusal is passed over as what a clock raises is. This is the one
-    /// place a clock that fails is passed over: no package swallows what its
-    /// clock raises again.
+    /// A clock that raises, or answers no whole number, tells no time, at
+    /// which no value is let go and a recording is dated at no time. So does
+    /// one that answers a time the engine does not hold, whose refusal is
+    /// passed over as what a clock raises is. This is the one place a clock
+    /// that fails is passed over: no package swallows what its clock raises
+    /// again.
     pub(crate) fn read(&self, py: Python<'_>) {
         let read = self.now.bind(py).call0().ok();
-        let millis = read.and_then(|read| read.extract::<f64>().ok());
-        drop(self.told.set(millis.unwrap_or(f64::NAN)));
+        let milliseconds = read.and_then(|read| read.extract::<i64>().ok());
+        self.told
+            .set(milliseconds.and_then(|told| Instant::of(told).ok()));
     }
 }

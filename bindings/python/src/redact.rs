@@ -7,6 +7,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use lunarlight_bridge::Failure as Failed;
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::redact as bridge;
 use lunarlight_bridge::secret::Secret;
 use pyo3::prelude::*;
@@ -224,8 +225,8 @@ impl Learned {
         let told = clock
             .as_ref()
             .map_or_else(bridge::Told::new, |clock| clock.told().clone());
-        // A clock that is never told the time tells the first instant there
-        // is, at which no value is let go: the values are held for good.
+        // A clock that is never told the time tells none, at which no value is
+        // let go: the values are held for good.
         let held = py.detach(|| self.held.told(&told))?;
         *self.clock.lock().unwrap_or_else(PoisonError::into_inner) = clock.map(Arc::new);
         Ok(self.with(held))
@@ -244,6 +245,17 @@ impl Learned {
             clock.read(py);
         }
     }
+}
+
+/// `secret`, expiring `expires` milliseconds after the Unix epoch where it is
+/// given that.
+///
+/// # Errors
+///
+/// A `request` for an instant the engine does not hold.
+fn expiring(secret: Secret, expires: Option<i64>) -> Result<Secret, Failed> {
+    let expires = expires.map(Instant::of).transpose()?;
+    Ok(secret.with_expires_if(expires))
 }
 
 #[pymethods]
@@ -268,10 +280,10 @@ impl Learned {
     }
 
     /// The same, letting go of a value by the clock `now` reads: a function
-    /// that answers the milliseconds since the Unix epoch, read before each
-    /// method that may need the time. One that raises, or answers no
-    /// number, reads as `NaN`, the first instant there is, at which no value
-    /// is let go.
+    /// that answers the whole milliseconds since the Unix epoch, read before
+    /// each method that may need the time. One that raises, or answers no
+    /// whole number or one the engine does not hold, tells no time, at which
+    /// no value is let go.
     fn timed(&self, py: Python<'_>, now: Py<PyAny>) -> Result<Self> {
         guarded(|| self.timed_by(py, Some(Clock::new(now))))
     }
@@ -282,12 +294,12 @@ impl Learned {
     }
 
     /// The same, holding a value `seconds` past its expiry.
-    fn margin(&self, py: Python<'_>, seconds: f64) -> Result<Self> {
+    fn margin(&self, py: Python<'_>, seconds: u64) -> Result<Self> {
         guarded(|| py.detach(|| self.held.margin(seconds).map(|held| self.with(held))))
     }
 
     /// The same, holding a value that was only sent for `seconds`.
-    fn retained(&self, py: Python<'_>, seconds: f64) -> Result<Self> {
+    fn retained(&self, py: Python<'_>, seconds: u64) -> Result<Self> {
         guarded(|| py.detach(|| self.held.retained(seconds).map(|held| self.with(held))))
     }
 
@@ -310,9 +322,9 @@ impl Learned {
         py: Python<'_>,
         value: &[u8],
         name: Option<&str>,
-        expires: Option<f64>,
+        expires: Option<i64>,
     ) -> Result<()> {
-        let secret = Secret::new(value, name).with_expires_if(expires);
+        let secret = guarded(|| expiring(Secret::new(value, name), expires))?;
         self.read(py);
         guarded(|| py.detach(|| self.held.keep(&secret)))
     }
@@ -325,9 +337,10 @@ impl Learned {
         py: Python<'_>,
         value: &[u8],
         name: Option<&str>,
-        expires: f64,
+        expires: i64,
     ) -> Result<()> {
         let secret = Secret::new(value, name);
+        let expires = guarded(|| Instant::of(expires))?;
         self.read(py);
         guarded(|| py.detach(|| self.held.keep_until(&secret, expires)))
     }
@@ -345,14 +358,15 @@ impl Learned {
         text: &str,
         values: Vec<Lent>,
         names: Option<&Bound<'_, PyList>>,
-        expires: Vec<Option<f64>>,
+        expires: Vec<Option<i64>>,
     ) -> Result<()> {
         let secrets = named(values, names)?;
         let mut expires = expires.into_iter();
-        let secrets: Vec<Secret> = secrets
-            .into_iter()
-            .map(|secret| secret.with_expires_if(expires.next().flatten()))
-            .collect();
+        let secrets = guarded(|| {
+            let secrets = secrets.into_iter();
+            let each = secrets.map(|secret| expiring(secret, expires.next().flatten()));
+            each.collect::<Result<Vec<Secret>, Failed>>()
+        })?;
         self.read(py);
         guarded(|| py.detach(|| self.held.sent(text, &lent(&secrets))))
     }
