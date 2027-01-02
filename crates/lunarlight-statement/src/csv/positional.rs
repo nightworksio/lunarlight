@@ -18,6 +18,7 @@ use crate::text::{collapse, decode, stated};
 /// the export is known to have, and an amount is written exactly as the
 /// bank's software writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Positional<'a> {
     /// What separates the cells.
     pub delimiter: Delimiter,

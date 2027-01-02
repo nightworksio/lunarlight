@@ -15,6 +15,7 @@ use crate::money::{Currency, Money};
 
 /// The account a statement is of.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct Account {
     /// The account's number as the file writes it: an IBAN where the bank
     /// uses one, and a domestic number or the bank's own identifier where it
@@ -28,6 +29,7 @@ pub struct Account {
 
 /// The days a statement covers, both included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct Period {
     /// The first day.
     pub from: Date,
@@ -37,6 +39,7 @@ pub struct Period {
 
 /// What an account held at the start or the end of a statement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct Balance {
     /// What the account held. A negative amount is a debit balance.
     pub amount: Money,
@@ -56,6 +59,7 @@ pub enum Direction {
 
 /// The other side of an entry.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[non_exhaustive]
 pub struct Counterparty {
     /// Who it is, as the file names them.
     pub name: Option<String>,
@@ -75,6 +79,7 @@ impl Counterparty {
 
 /// One movement on the account.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct Entry {
     /// The day the bank booked it. This is the day a statement files a row
     /// on, and the day a CSV of the same account carries.
@@ -193,6 +198,7 @@ pub enum Remark {
 
 /// One statement of one account.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[non_exhaustive]
 pub struct Statement {
     /// The account, where the file names it. A PayPal export and some
     /// single-account CSV exports do not.
