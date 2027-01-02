@@ -108,13 +108,13 @@ namespace Lunarlight\Glob {
     final class Limits
     {
         /** The most bytes of a glob that are read, unless the limits say otherwise. */
-        public const int MOST_BYTES = 4096;
+        public const int BYTES = 4096;
 
         /** The largest product of two globs' lengths, each one more, that are compared. */
-        public const int MOST_PRODUCT = 16_785_409;
+        public const int PRODUCT = 16_785_409;
 
         /** The most bytes a named slot takes of a path. */
-        public const int MOST_SLOT = 255;
+        public const int SLOT = 255;
 
         /** The reader's own limits. */
         public function __construct()

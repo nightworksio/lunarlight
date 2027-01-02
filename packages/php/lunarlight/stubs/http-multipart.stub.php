@@ -24,19 +24,19 @@ namespace Lunarlight\Http {
     final class MultipartLimits
     {
         /** The most bytes of a body that are read where none are given. */
-        public const int MOST_BYTES = 33554432;
+        public const int BYTES = 33554432;
 
         /** The most parts that are read where none are given. */
-        public const int MOST_PARTS = 1000;
+        public const int PARTS = 1000;
 
         /** The most bytes of one part's headers that are read where none are given. */
-        public const int MOST_HEADER_BYTES = 8192;
+        public const int HEADER_BYTES = 8192;
 
         /** The most bytes of one part's content that are read where none are given. */
-        public const int MOST_PART_BYTES = 33554432;
+        public const int PART_BYTES = 33554432;
 
         /** The most bytes of a part's name that are read where none are given. */
-        public const int MOST_NAME_BYTES = 256;
+        public const int NAME_BYTES = 256;
 
         /** The most bytes of a body that are read. */
         public readonly int $mostBytes;

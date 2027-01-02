@@ -217,12 +217,12 @@ namespace Lunarlight\Gateway {
     final class Limits
     {
         /** The most bytes of a frame that are read unless the limits say otherwise. */
-        public const int MOST_BYTES = 4194304;
+        public const int BYTES = 4194304;
 
         /** How deep a frame is read unless the limits say otherwise. */
-        public const int MOST_DEPTH = 128;
+        public const int DEPTH = 128;
 
-        /** The session's own limits, each its `MOST_` constant. */
+        /** The session's own limits, each its constant. */
         public function __construct()
         {
         }

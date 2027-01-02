@@ -161,39 +161,39 @@ namespace Lunarlight\Ical {
     final class Limits
     {
         /** The most bytes of a file, that are read unless the limits say otherwise: 16 MiB. */
-        public const int MOST_BYTES = 16 << 20;
+        public const int BYTES = 16 << 20;
 
         /**
          * The most bytes of one line once its folds are joined, that are read unless the limits say
          * otherwise: 256 KiB.
          */
-        public const int MOST_LINE_BYTES = 256 << 10;
+        public const int LINE_BYTES = 256 << 10;
 
         /**
          * The most components, each calendar among them, that are read unless the limits say
          * otherwise.
          */
-        public const int MOST_COMPONENTS = 50_000;
+        public const int COMPONENTS = 50_000;
 
         /**
          * The most properties, `BEGIN` and `END` not counted, that are read unless the limits say
          * otherwise.
          */
-        public const int MOST_PROPERTIES = 200_000;
+        public const int PROPERTIES = 200_000;
 
         /**
          * The most parameter values, all the properties' together, that are read unless the limits
          * say otherwise.
          */
-        public const int MOST_PARAMS = 1_000_000;
+        public const int PARAMS = 1_000_000;
 
         /**
          * The most levels of components, a calendar being one, that are read unless the limits say
          * otherwise.
          */
-        public const int MOST_DEPTH = 8;
+        public const int DEPTH = 8;
 
-        /** The reader's own limits, each its `MOST_` constant. */
+        /** The reader's own limits, each its constant. */
         public function __construct()
         {
         }

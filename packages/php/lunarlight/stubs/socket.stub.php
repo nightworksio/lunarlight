@@ -308,12 +308,12 @@ namespace Lunarlight\Socket {
     /**
      * One whole frame, as a client or a server writes it. A client masks every frame it sends with
      * a key drawn afresh for it, and a server masks none (RFC 6455 §5.1). A control frame carries at
-     * most {@see Frame::CONTROL} bytes, so one longer is written as nothing.
+     * most {@see Frame::MOST_CONTROL_BYTES} bytes, so one longer is written as nothing.
      */
     final class Frame
     {
         /** The most bytes of a control frame's payload: a close, a ping and a pong carry no more. */
-        public const int CONTROL = 125;
+        public const int MOST_CONTROL_BYTES = 125;
 
         private function __construct()
         {
@@ -322,7 +322,7 @@ namespace Lunarlight\Socket {
         /**
          * `payload` as one whole frame a client sends, masked with `key`, four bytes drawn for it
          * alone, as `random_bytes(4)` draws them; or `null` for a control frame over
-         * {@see Frame::CONTROL} bytes.
+         * {@see Frame::MOST_CONTROL_BYTES} bytes.
          *
          * @throws ValueError where `key` is not four bytes
          */
@@ -336,7 +336,7 @@ namespace Lunarlight\Socket {
 
         /**
          * `payload` as one whole frame a server sends, which it masks with no key; or `null` for a
-         * control frame over {@see Frame::CONTROL} bytes.
+         * control frame over {@see Frame::MOST_CONTROL_BYTES} bytes.
          */
         public static function unmasked(Opcode $opcode, #[SensitiveParameter] string $payload): ?string
         {

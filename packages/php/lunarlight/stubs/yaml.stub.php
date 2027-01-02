@@ -194,10 +194,10 @@ namespace Lunarlight\Yaml {
     final class Limits
     {
         /** The most bytes of a text that are read, unless the limits say otherwise: 1 MiB. */
-        public const int MOST_BYTES = 1_048_576;
+        public const int BYTES = 1_048_576;
 
         /** The deepest sequences and mappings nest, unless the limits say otherwise. */
-        public const int MOST_DEPTH = 64;
+        public const int DEPTH = 64;
 
         /** The reader's own limits. */
         public function __construct()

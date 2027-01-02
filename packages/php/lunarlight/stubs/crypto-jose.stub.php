@@ -129,10 +129,10 @@ namespace Lunarlight\Crypto {
     final class Limits
     {
         /** The most bytes of JSON read, unless the limits say otherwise: 256 KiB. */
-        public const int MOST_BYTES = 262_144;
+        public const int BYTES = 262_144;
 
         /** The most keys in a set, those passed over among them, unless the limits say otherwise. */
-        public const int MOST_KEYS = 64;
+        public const int KEYS = 64;
 
         /** The reader's own limits. */
         public function __construct()

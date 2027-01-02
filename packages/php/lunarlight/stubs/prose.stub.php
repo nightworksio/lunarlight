@@ -16,13 +16,13 @@ namespace Lunarlight\Prose {
      * A tool that reads the texts of a program meets those written for a person, a label or a
      * sentence, and those written for a machine: a URL, a path, the name of a key, a list of class
      * names, a date pattern. The kinds are asked in one order and the first that fits is the answer.
-     * Only the first {@see Prose::READ} bytes of a text are read, and a piece of it that is not
+     * Only the first {@see Prose::MOST_READ} bytes of a text are read, and a piece of it that is not
      * UTF-8 is read as U+FFFD.
      */
     final class Prose
     {
         /** How many bytes of a text are read: 16 KiB. */
-        public const int READ = 16_384;
+        public const int MOST_READ = 16_384;
 
         /** The fewest letters of prose, where a caller sets none. */
         public const int LEAST_LETTERS = 2;

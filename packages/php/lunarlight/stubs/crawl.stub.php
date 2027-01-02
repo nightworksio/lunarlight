@@ -228,28 +228,28 @@ namespace Lunarlight\Crawl {
     final class Limits
     {
         /** The most bytes of a robots.txt that are read, unless the limits say otherwise. */
-        public const int MOST_BYTES = 512_000;
+        public const int BYTES = 512_000;
 
         /** The most rules of a robots.txt that are read, every group's together. */
-        public const int MOST_RULES = 10_000;
+        public const int RULES = 10_000;
 
         /** The most bytes of a rule's pattern, percent-encoded as it is matched. */
-        public const int MOST_RULE_BYTES = 2048;
+        public const int RULE_BYTES = 2048;
 
         /** The most wildcards of a rule. */
-        public const int MOST_WILDCARDS = 16;
+        public const int WILDCARDS = 16;
 
         /** The most bytes of a path asked about, percent-encoded as it is matched. */
-        public const int MOST_PATH_BYTES = 4096;
+        public const int PATH_BYTES = 4096;
 
         /** The most steps one question takes, every rule's together. */
-        public const int MOST_STEPS = 1_000_000;
+        public const int STEPS = 1_000_000;
 
         /** The most bytes of a sitemap, as the sitemap protocol has it. */
-        public const int MOST_SITEMAP_BYTES = 52_428_800;
+        public const int SITEMAP_BYTES = 52_428_800;
 
         /** The most entries of a sitemap, as the sitemap protocol has it. */
-        public const int MOST_ENTRIES = 50_000;
+        public const int ENTRIES = 50_000;
 
         /** The reader's own limits. */
         public function __construct()
@@ -538,6 +538,12 @@ namespace Lunarlight\Crawl {
      */
     final class Sitemap
     {
+        /** The most entries of a sitemap that is written, as the protocol has it. */
+        public const int MOST_ENTRIES = 50_000;
+
+        /** The most bytes of a sitemap that is written, as the protocol has it: 50 MiB. */
+        public const int MOST_SITEMAP_BYTES = 52_428_800;
+
         public readonly bool $isIndex;
 
         /** @var list<Entry> */

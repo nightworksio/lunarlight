@@ -235,12 +235,12 @@ namespace Lunarlight\Toml {
     final class Limits
     {
         /** The most bytes of a file that are read unless the limits say otherwise: 1 MiB. */
-        public const int MOST_BYTES = 1048576;
+        public const int BYTES = 1048576;
 
         /** The most lines of a file that are read unless the limits say otherwise. */
-        public const int MOST_LINES = 100000;
+        public const int LINES = 100000;
 
-        /** The reader's own limits, each its `MOST_` constant. */
+        /** The reader's own limits, each its constant. */
         public function __construct()
         {
         }

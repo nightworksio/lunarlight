@@ -106,13 +106,13 @@ namespace Lunarlight\Cbor {
     final class Limits
     {
         /** 64 KiB of bytes. */
-        public const int MOST_BYTES = 64 * 1024;
+        public const int BYTES = 64 * 1024;
 
         /** 16 levels of maps and arrays, four times the four CTAP2 lets an authenticator write. */
-        public const int MOST_DEPTH = 16;
+        public const int DEPTH = 16;
 
         /** 4096 items, each key and each value of a map one. */
-        public const int MOST_ITEMS = 4096;
+        public const int ITEMS = 4096;
 
         /** @throws ValueError where a bound is below zero */
         public function __construct(?int $bytes = null, ?int $depth = null, ?int $items = null)
