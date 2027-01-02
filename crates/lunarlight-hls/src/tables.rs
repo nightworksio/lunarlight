@@ -37,9 +37,9 @@ const fn group(group: Group) -> &'static str {
 #[test]
 fn the_tables_are_the_constants() {
     let kinds = every!(Kind:
-        TooLarge { limit: 0 },
-        TooManyLines { limit: 0 },
-        TooExpanded { limit: 0 },
+        TooLarge { most: 0 },
+        TooManyLines { most: 0 },
+        TooExpanded { most: 0 },
         Encoding,
         ByteOrderMark,
         ControlCharacter,

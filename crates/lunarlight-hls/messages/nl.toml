@@ -1,29 +1,29 @@
 [kind.too_large]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de afspeellijst is langer dan {$limit :integer useGrouping=never} byte}}
-* {{de afspeellijst is langer dan {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de afspeellijst is langer dan {$most :integer useGrouping=never} byte}}
+* {{de afspeellijst is langer dan {$most :integer useGrouping=never} bytes}}
 """
 state = "reviewed"
 source = "cbd307e600713bd0"
 
 [kind.too_many_lines]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de afspeellijst heeft meer dan {$limit :integer useGrouping=never} regel}}
-* {{de afspeellijst heeft meer dan {$limit :integer useGrouping=never} regels}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de afspeellijst heeft meer dan {$most :integer useGrouping=never} regel}}
+* {{de afspeellijst heeft meer dan {$most :integer useGrouping=never} regels}}
 """
 state = "reviewed"
 source = "4dffd85ff207e3c7"
 
 [kind.too_expanded]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de variabelen van de afspeellijst voegen er meer dan {$limit :integer useGrouping=never} byte aan toe}}
-* {{de variabelen van de afspeellijst voegen er meer dan {$limit :integer useGrouping=never} bytes aan toe}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de variabelen van de afspeellijst voegen er meer dan {$most :integer useGrouping=never} byte aan toe}}
+* {{de variabelen van de afspeellijst voegen er meer dan {$most :integer useGrouping=never} bytes aan toe}}
 """
 state = "reviewed"
 source = "a71c66e3ae7b3505"

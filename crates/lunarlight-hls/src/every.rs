@@ -233,7 +233,11 @@ impl Finder<'_, '_> {
     fn counted(&self, line: usize, at: usize) -> Result<(), Error> {
         let limit = self.options.limits.most_lines();
         if line.saturating_add(self.beside) > limit {
-            return Err(Error::new(Kind::TooManyLines { limit }, self.text, at));
+            return Err(Error::new(
+                Kind::TooManyLines { most: limit },
+                self.text,
+                at,
+            ));
         }
         Ok(())
     }
@@ -360,7 +364,7 @@ impl Finder<'_, '_> {
             Err(Unreplaced::Undefined(_)) => Ok(written.to_owned()),
             Err(Unreplaced::Expanded) => {
                 let limit = self.options.limits.most_expanded();
-                Err(Error::new(Kind::TooExpanded { limit }, self.text, at))
+                Err(Error::new(Kind::TooExpanded { most: limit }, self.text, at))
             }
         }
     }
