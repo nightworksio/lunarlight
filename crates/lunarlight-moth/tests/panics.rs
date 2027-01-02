@@ -63,6 +63,16 @@ mod tests {
         App::new(()).redactor(redactor)
     }
 
+    /// An application that keeps in `logger` the one its handler is given.
+    fn logging(logger: &Arc<Mutex<Option<Logger>>>) -> App<()> {
+        let held = Arc::clone(logger);
+        let app = App::new(()).get("/", move |logger: Logger| {
+            *held.lock().unwrap() = Some(logger);
+            async {}
+        });
+        app.unwrap()
+    }
+
     /// A part of an application no host runs.
     struct Tapes;
 
@@ -165,12 +175,7 @@ mod tests {
         // The rules of the last sixteen that stopped are read, and of no other. What
         // still logs through one has it run.
         let logger = Arc::new(Mutex::new(None::<Logger>));
-        let held = Arc::clone(&logger);
-        let working = App::new(()).get("/", move |logger: Logger| {
-            *held.lock().unwrap() = Some(logger);
-            async {}
-        });
-        let (working, at_working) = (working.unwrap(), Kept::default());
+        let (working, at_working) = (logging(&logger), Kept::default());
         working.note_panics(at_working.write());
         let request = http::Request::get("/").body(Vec::new()).unwrap();
         answered(working.answer(request)).unwrap();
