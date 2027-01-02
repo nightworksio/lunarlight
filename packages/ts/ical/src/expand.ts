@@ -201,7 +201,7 @@ export class Held {
 type Length = { readonly days: number; readonly seconds: number } | { readonly exact: number };
 
 /** The most two offsets from UTC differ by, in seconds: each is within 26 hours of it, as `jiff` holds them. */
-const OFFSETS_APART = 187_198;
+const MOST_OFFSETS_APART = 187_198;
 
 /**
  * The most seconds a length may take. A length of days ends on the wall clock that many days on,
@@ -211,7 +211,9 @@ function longest(length: Length): number {
     if ('exact' in length) {
         return length.exact;
     }
-    return length.days === 0 ? length.seconds : length.days * DAY + length.seconds + OFFSETS_APART;
+    return length.days === 0
+        ? length.seconds
+        : length.days * DAY + length.seconds + MOST_OFFSETS_APART;
 }
 
 /** A length as `duration` writes it, either way. */
