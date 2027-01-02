@@ -23,7 +23,7 @@ pub const MOST_READ: usize = 8 * 1024;
 /// RFC 5321 §4.5.3.2.5 times each part of the message the client sends
 /// apart, so a large message on a slow link is not given up on for its
 /// size, and a stalled one is.
-pub const BLOCK: usize = 64 * 1024;
+pub const MOST_BLOCK_BYTES: usize = 64 * 1024;
 
 /// How long a client waits at each stage of a session, as RFC 5321
 /// §4.5.3.2 asks.
@@ -113,7 +113,7 @@ impl Waits {
     }
 
     /// The same, waiting `wait` for each part of the message, of at most
-    /// [`BLOCK`] bytes, to be written.
+    /// [`MOST_BLOCK_BYTES`] bytes, to be written.
     #[must_use]
     pub const fn block(self, wait: Duration) -> Self {
         Self {
@@ -490,7 +490,7 @@ impl<C: Clock + ?Sized, T: Timer + ?Sized> Line<'_, C, T> {
     }
 }
 
-/// `data` in blocks of at most [`BLOCK`] bytes, each ending where a line
+/// `data` in blocks of at most [`MOST_BLOCK_BYTES`] bytes, each ending where a line
 /// does. A line is at most 1000 bytes with its CRLF, so a block holds at
 /// least one; a line longer than a block is a block of its own.
 fn blocks(data: &str) -> Vec<&str> {
@@ -499,7 +499,7 @@ fn blocks(data: &str) -> Vec<&str> {
     let mut end = 0_usize;
     for line in data.split_inclusive("\r\n") {
         let next = end.saturating_add(line.len());
-        if next.saturating_sub(start) > BLOCK && end > start {
+        if next.saturating_sub(start) > MOST_BLOCK_BYTES && end > start {
             blocks.extend(data.get(start..end));
             start = end;
         }

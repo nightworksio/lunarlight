@@ -629,7 +629,7 @@ fn a_message_is_written_a_block_at_a_time_each_within_its_wait() {
     assert!(
         parts
             .iter()
-            .all(|block| block.len() <= BLOCK && block.ends_with("\r\n"))
+            .all(|block| block.len() <= MOST_BLOCK_BYTES && block.ends_with("\r\n"))
     );
     assert_eq!(parts.concat(), data);
     let mut stream = ScriptedStream::default().answers(GREETING);
@@ -659,7 +659,7 @@ fn a_message_is_written_a_block_at_a_time_each_within_its_wait() {
 fn a_block_is_cut_where_a_line_ends_and_a_line_longer_than_one_stands_alone() {
     assert_eq!(blocks(""), Vec::<&str>::new());
     assert_eq!(blocks(".\r\n"), [".\r\n"]);
-    let long = "y".repeat(BLOCK + 1);
+    let long = "y".repeat(MOST_BLOCK_BYTES + 1);
     let data = format!("a\r\n{long}\r\nb\r\n");
     assert_eq!(
         blocks(&data),
@@ -669,10 +669,10 @@ fn a_block_is_cut_where_a_line_ends_and_a_line_longer_than_one_stands_alone() {
             "b\r\n".to_owned()
         ]
     );
-    let exact = format!("{}\r\n", "z".repeat(BLOCK - 2));
+    let exact = format!("{}\r\n", "z".repeat(MOST_BLOCK_BYTES - 2));
     assert_eq!(blocks(&format!("{exact}.\r\n")), [exact.as_str(), ".\r\n"]);
     // Lines that fill a block to its last byte are one block.
-    let filling = format!("a\r\n{}\r\n", "z".repeat(BLOCK - 5));
+    let filling = format!("a\r\n{}\r\n", "z".repeat(MOST_BLOCK_BYTES - 5));
     assert_eq!(
         blocks(&format!("{filling}.\r\n")),
         [filling.as_str(), ".\r\n"]
@@ -686,7 +686,7 @@ fn a_block_is_cut_where_a_line_ends_and_a_line_longer_than_one_stands_alone() {
 #[test]
 fn a_read_takes_8_kib_at_most_and_a_block_64() {
     assert_eq!(MOST_READ, 8_192);
-    assert_eq!(BLOCK, 65_536);
+    assert_eq!(MOST_BLOCK_BYTES, 65_536);
 }
 
 #[test]

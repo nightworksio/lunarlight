@@ -156,7 +156,7 @@ pub use attachment::{
 };
 pub use auth::{Auth, Mechanism};
 pub use body::{MOST_QUOTED_LINE, quoted_printable};
-pub use deliver::{BLOCK, MOST_READ, Waits, deliver};
+pub use deliver::{MOST_BLOCK_BYTES, MOST_READ, Waits, deliver};
 pub use dialogue::{Dialogue, MOST_LINE, Opening, QUIT, Step, stuffed};
 pub use error::{Error, Kind, Stage};
 pub use header::{
