@@ -2,7 +2,7 @@
 //! the test, as its client, at the other.
 
 use std::fmt;
-use std::future::{Future, poll_fn};
+use std::future::{Future, poll_fn, ready};
 use std::task::{Context, Poll};
 
 use lunarlight_http::UnansweredKind;
@@ -231,20 +231,23 @@ impl Drop for Lent {
 }
 
 impl WebSocket for Lent {
-    async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
-        self.0.put(Received::Text(text.expose().to_string()))
+    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send {
+        ready(self.0.put(Received::Text(text.expose().to_string())))
     }
 
-    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
-        self.0.put(Received::Binary(bytes))
+    fn send_binary(
+        &mut self,
+        bytes: Vec<u8>,
+    ) -> impl Future<Output = Result<(), SocketError>> + Send {
+        ready(self.0.put(Received::Binary(bytes)))
     }
 
     fn receive(&mut self) -> impl Future<Output = Result<Received, SocketError>> + Send {
         poll_fn(move |context| self.0.poll_received(context))
     }
 
-    async fn ping(&mut self) -> Result<bool, SocketError> {
-        self.0.put(Received::Heard).map(|()| true)
+    fn ping(&mut self) -> impl Future<Output = Result<bool, SocketError>> + Send {
+        ready(self.0.put(Received::Heard).map(|()| true))
     }
 
     async fn close(&mut self, code: u16) {
