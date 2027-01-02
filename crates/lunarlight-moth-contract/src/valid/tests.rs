@@ -467,7 +467,7 @@ fn an_application_whose_route_reads_a_type_of_a_format_no_one_knows_does_not_sta
 }
 
 /// How many times the schema of [`Counted`] was read.
-static READ: AtomicUsize = AtomicUsize::new(0);
+static SCHEMA_READ: AtomicUsize = AtomicUsize::new(0);
 
 /// A type that counts each reading of its schema.
 #[derive(Deserialize)]
@@ -478,7 +478,7 @@ impl Typed for Counted {
     const SCHEMA: &str = r#"{"type": "object"}"#;
 
     fn uses(_: &mut Types) {
-        READ.fetch_add(1, Ordering::SeqCst);
+        SCHEMA_READ.fetch_add(1, Ordering::SeqCst);
     }
 }
 
@@ -488,12 +488,12 @@ fn a_type_s_schema_is_read_once_for_each_route_that_reads_it() {
         "read"
     }
     let app = App::new(()).post("/notes", counted).unwrap();
-    assert_eq!(READ.load(Ordering::SeqCst), 1);
+    assert_eq!(SCHEMA_READ.load(Ordering::SeqCst), 1);
     for _ in 0..2 {
         assert_eq!(posted(&app, "{}"), (200, "read".to_owned()));
         assert_eq!(posted(&app, "[]").0, 422);
     }
-    assert_eq!(READ.load(Ordering::SeqCst), 1);
+    assert_eq!(SCHEMA_READ.load(Ordering::SeqCst), 1);
 }
 
 /// A failure of the keyword `keyword` at `at` of a schema.
