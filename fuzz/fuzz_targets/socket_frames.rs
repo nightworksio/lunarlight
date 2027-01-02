@@ -11,7 +11,9 @@
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_socket::frame::{Arrived, CONTROL, Fault, Frames, Opcode, closing, frame};
+use lunarlight_socket::frame::{
+    Arrived, Fault, Frames, MOST_CONTROL_BYTES, Opcode, closing, frame,
+};
 
 #[derive(Debug, Arbitrary)]
 struct Input {
@@ -53,7 +55,7 @@ fn fed(most: usize, chunks: &[&[u8]]) -> Vec<Result<Arrived, Fault>> {
                 match &next {
                     Ok(Arrived::Text(text)) => assert!(text.len() <= most),
                     Ok(Arrived::Binary(bytes)) => assert!(bytes.len() <= most),
-                    Ok(Arrived::Ping(bytes)) => assert!(bytes.len() <= CONTROL),
+                    Ok(Arrived::Ping(bytes)) => assert!(bytes.len() <= MOST_CONTROL_BYTES),
                     Ok(Arrived::Close(_)) | Err(_) => ended = true,
                     Ok(_) => {}
                 }

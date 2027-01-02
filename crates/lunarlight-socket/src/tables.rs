@@ -7,13 +7,13 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::Handshake;
-use crate::frame::CONTROL;
+use crate::frame::MOST_CONTROL_BYTES;
 
 #[test]
 fn the_tables_are_the_constants() {
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
-            "CONTROL": CONTROL,
+            "MOST_CONTROL_BYTES": MOST_CONTROL_BYTES,
             "MESSAGE": Handshake::MESSAGE,
         }))
         .unwrap();

@@ -30,11 +30,11 @@ use crate::messages;
 
 /// The most bytes of a control frame's payload (RFC 6455 §5.5): a close, a
 /// ping and a pong carry no more.
-pub const CONTROL: usize = 125;
+pub const MOST_CONTROL_BYTES: usize = 125;
 
 /// The most bytes of a frame's head: two, eight of length, and the four of
 /// the key a client masks its frame with, which a server's frame has not.
-const HEAD: usize = 14;
+const MOST_HEAD_BYTES: usize = 14;
 
 /// How many bytes received are held at once before they are framed.
 const INBOX: usize = 16 << 10;
@@ -122,7 +122,7 @@ pub fn closing(code: u16) -> Vec<u8> {
 /// §5.3), which is four bytes no one could have foretold, drawn afresh for
 /// each frame.
 ///
-/// Nothing where a control frame's payload is longer than [`CONTROL`].
+/// Nothing where a control frame's payload is longer than [`MOST_CONTROL_BYTES`].
 #[must_use]
 pub fn frame(opcode: Opcode, payload: &[u8], key: [u8; 4]) -> Option<Zeroizing<Vec<u8>>> {
     fits(opcode, payload).then(|| framed(opcode, payload, Some(key)))
@@ -131,26 +131,26 @@ pub fn frame(opcode: Opcode, payload: &[u8], key: [u8; 4]) -> Option<Zeroizing<V
 /// `payload` as one whole frame a server sends, which it masks with no key
 /// (RFC 6455 §5.1).
 ///
-/// Nothing where a control frame's payload is longer than [`CONTROL`].
+/// Nothing where a control frame's payload is longer than [`MOST_CONTROL_BYTES`].
 #[must_use]
 pub fn unmasked(opcode: Opcode, payload: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
     fits(opcode, payload).then(|| framed(opcode, payload, None))
 }
 
 /// Whether a frame of `opcode` may carry `payload`: a control frame carries no
-/// more than [`CONTROL`].
+/// more than [`MOST_CONTROL_BYTES`].
 const fn fits(opcode: Opcode, payload: &[u8]) -> bool {
-    !opcode.controls() || payload.len() <= CONTROL
+    !opcode.controls() || payload.len() <= MOST_CONTROL_BYTES
 }
 
 /// `payload` as one whole frame, masked with `key` where there is one, its
 /// length written in as few bytes as hold it. A control frame's payload is its
-/// caller's to hold to [`CONTROL`]: an answer carries no more than what it
+/// caller's to hold to [`MOST_CONTROL_BYTES`]: an answer carries no more than what it
 /// answers did.
 pub(crate) fn framed(opcode: Opcode, payload: &[u8], key: Option<[u8; 4]>) -> Zeroizing<Vec<u8>> {
     let length = payload.len();
     let masked = if key.is_some() { MASKED } else { 0 };
-    let mut framed = Zeroizing::new(Vec::with_capacity(length.saturating_add(HEAD)));
+    let mut framed = Zeroizing::new(Vec::with_capacity(length.saturating_add(MOST_HEAD_BYTES)));
     framed.push(opcode.ending());
     // The second byte is the mask bit and a length code below it, which
     // adding the two sets as one.
@@ -238,7 +238,7 @@ pub enum Broken {
     Opcode,
     /// It is a control frame, and says that more of it follows.
     Fragmented,
-    /// It is a control frame of more than [`CONTROL`] bytes.
+    /// It is a control frame of more than [`MOST_CONTROL_BYTES`] bytes.
     LongControl,
     /// It begins a message where another goes on.
     Unfinished,
@@ -393,7 +393,7 @@ pub struct Frames {
     start: usize,
     end: usize,
     /// The head being read, wiped as it is dropped half read.
-    head: Zeroizing<[u8; HEAD]>,
+    head: Zeroizing<[u8; MOST_HEAD_BYTES]>,
     heard: usize,
     frame: Option<Frame>,
     message: Zeroizing<Vec<u8>>,
@@ -427,13 +427,13 @@ impl Frames {
             inbox: Zeroizing::new(vec![0; INBOX].into_boxed_slice()),
             start: 0,
             end: 0,
-            head: Zeroizing::new([0; HEAD]),
+            head: Zeroizing::new([0; MOST_HEAD_BYTES]),
             heard: 0,
             frame: None,
             message: Zeroizing::new(Vec::new()),
             text: None,
             checked: 0,
-            control: Zeroizing::new(Vec::with_capacity(CONTROL)),
+            control: Zeroizing::new(Vec::with_capacity(MOST_CONTROL_BYTES)),
             most,
             over: false,
             from_client,
@@ -558,7 +558,7 @@ impl Frames {
             }
             let read = self.inbox.get(start..end).unwrap_or_default();
             if opcode.controls() {
-                held(&mut self.control, read, CONTROL);
+                held(&mut self.control, read, MOST_CONTROL_BYTES);
             } else {
                 held(&mut self.message, read, self.most);
                 if self.text == Some(true) {
@@ -629,7 +629,7 @@ impl Frames {
         self.frame = Some(Frame {
             opcode,
             fin,
-            // Within `most`, or within `CONTROL`, so within a `usize`.
+            // Within `most`, or within `MOST_CONTROL_BYTES`, so within a `usize`.
             left: usize::try_from(length).unwrap_or(usize::MAX),
             key,
             read: 0,
@@ -681,7 +681,9 @@ impl Frames {
             bits => match Opcode::of(bits) {
                 None => refused(Broken::Opcode),
                 Some(opcode) if opcode.controls() && !fin => refused(Broken::Fragmented),
-                Some(opcode) if opcode.controls() && usize::from(second & 0x7F) > CONTROL => {
+                Some(opcode)
+                    if opcode.controls() && usize::from(second & 0x7F) > MOST_CONTROL_BYTES =>
+                {
                     refused(Broken::LongControl)
                 }
                 Some(opcode) if !opcode.controls() && self.text.is_some() => {
