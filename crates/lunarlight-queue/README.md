@@ -200,7 +200,7 @@ Where it has none, the program keeps its own, a `Backlog`: `SqlQueue`
 in a table, `KvQueue` in a key-value store, for a host with no database,
 and `MemoryQueue` in the process's memory, for a program with neither,
 which loses what it holds as it stops. All of them keep the same promises
-but that one, and `Unkept` refuses a store that cannot say that one
+but that one, and `KeptQueueError` refuses a store that cannot say that one
 consumer at a time is handed a message.
 
 Nor does `KvQueue::new` take a store whose reads may be old, as a message
