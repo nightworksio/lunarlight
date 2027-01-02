@@ -51,4 +51,6 @@ test('months of their last day alone are counted without being looked at', () =>
     expect(last).toBe(checked('FREQ=MONTHLY;BYMONTHDAY=1;COUNT=362'));
     // The start's month, and those the window holds.
     expect(last).toBeLessThan(200);
+    // More than the days of one month, so each that is looked at is counted.
+    expect(last).toBeGreaterThan(31);
 });

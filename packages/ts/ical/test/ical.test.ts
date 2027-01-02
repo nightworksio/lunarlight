@@ -728,4 +728,6 @@ test('a line of many parameter values is read by place, and never copied for eac
     expect(property?.params().map((param) => param.values().length)).toEqual([many + 1, many + 1]);
     // A few times the line: to cut its front off for each value would copy it thousands of times.
     expect(copied).toBeLessThan(10 * line.length);
+    // Each value is taken from the line once, so the copies are seen.
+    expect(copied).toBeGreaterThanOrEqual(2 * many);
 });

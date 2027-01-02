@@ -43,4 +43,6 @@ test('repeats of seconds before the window are counted past, not walked', () => 
     expect(fired).toEqual([8_607_600, 8_607_601]);
     // Three days of seconds walked past would be compared hundreds of thousands of times.
     expect(compared.times).toBeLessThan(100);
+    // Each that fired was compared.
+    expect(compared.times).toBeGreaterThanOrEqual(fired.length);
 });
