@@ -327,7 +327,10 @@ fn a_request_takes_each_secret_by_its_place_and_a_method_http_sends() {
 
 /// A recorder that records by a clock standing at the start of 2027.
 fn recorder(recording: &Value, secrets: &[&Secret]) -> Recorder {
-    Recorder::new(&recording.to_string(), secrets, || 1_798_761_600_000.0).unwrap()
+    Recorder::new(&recording.to_string(), secrets, || {
+        Instant::of(1_798_761_600_000).ok()
+    })
+    .unwrap()
 }
 
 #[test]
@@ -377,7 +380,7 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
 
 #[test]
 fn a_clock_that_tells_no_time_leaves_the_recording_undated() {
-    let recorder = Recorder::new("{}", &[], || f64::NAN).unwrap();
+    let recorder = Recorder::new("{}", &[], || None).unwrap();
     let task = asked(recorder.send(&sent("https://api.example/"), &[]));
     done(task.answer(r#"{ "ok": { "status": 204, "body": null } }"#)).unwrap();
     let held = parsed(&recorder.cassette().unwrap().exchanges());
@@ -474,8 +477,8 @@ fn a_request_no_client_sends_is_refused_before_the_host_is_asked() {
 
 #[test]
 fn a_recorder_refuses_rules_it_cannot_read() {
-    let wrong = Recorder::new(r#"{ "scrubs": {} }"#, &[], || 0.0).unwrap_err();
+    let wrong = Recorder::new(r#"{ "scrubs": {} }"#, &[], || None).unwrap_err();
     assert_eq!(wrong.kind, "request");
-    let unhanded = Recorder::new(r#"{ "scrub": { "knowing": [0] } }"#, &[], || 0.0);
+    let unhanded = Recorder::new(r#"{ "scrub": { "knowing": [0] } }"#, &[], || None);
     assert_eq!(unhanded.unwrap_err().kind, "request");
 }

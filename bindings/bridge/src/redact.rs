@@ -70,6 +70,7 @@
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use lunarlight_redact::{
     Builder, Checksum, LearnedBuilder, MOST_DEPTH, MarkerKey, Report, RuleError, Shape,
@@ -78,11 +79,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use self::keys::{GivenKeys, keys};
-use self::timed::{counted, seconds};
+use self::timed::counted;
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::object::read_object;
-use crate::secret::{Secret, Written, expiry, handed, text, whole};
+use crate::secret::{Secret, Written, handed, text, whole};
 
 /// What stands in place of what is removed, unless the rules name another:
 /// the marker of `lunarlight-secret`, as the engine's own default is.
@@ -800,15 +802,16 @@ impl Learned {
     }
 
     /// The same, letting go of a value by the host's clock, which `now`
-    /// reads: the milliseconds since the Unix epoch, as a host's date gives
-    /// them. A clock that cannot be read answers `NaN`. That, and a time no
-    /// timestamp holds, is the first instant there is, at which no value is
-    /// let go.
+    /// reads, or none where it cannot be read: that is the first instant
+    /// there is, at which no value is let go.
     ///
     /// # Errors
     ///
     /// A [`Failure`] of kind `request` where how they are held is settled.
-    pub fn timed(&self, now: impl Fn() -> f64 + Send + Sync + 'static) -> Result<Self, Failure> {
+    pub fn timed(
+        &self,
+        now: impl Fn() -> Option<Instant> + Send + Sync + 'static,
+    ) -> Result<Self, Failure> {
         self.set(|held| held.timed(Read(now)))
     }
 
@@ -827,22 +830,18 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `seconds` is no duration, one
-    /// below none among them, or how they are held is settled.
-    pub fn margin(&self, seconds: f64) -> Result<Self, Failure> {
-        let margin = self::seconds(seconds)?;
-        self.set(|held| held.margin(margin))
+    /// A [`Failure`] of kind `request` where how they are held is settled.
+    pub fn margin(&self, seconds: u64) -> Result<Self, Failure> {
+        self.set(|held| held.margin(Duration::from_secs(seconds)))
     }
 
     /// The same, holding a value that was only sent for `seconds`.
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `seconds` is no duration, one
-    /// below none among them, or how they are held is settled.
-    pub fn retained(&self, seconds: f64) -> Result<Self, Failure> {
-        let retained = self::seconds(seconds)?;
-        self.set(|held| held.retained(retained))
+    /// A [`Failure`] of kind `request` where how they are held is settled.
+    pub fn retained(&self, seconds: u64) -> Result<Self, Failure> {
+        self.set(|held| held.retained(Duration::from_secs(seconds)))
     }
 
     /// The same, taking `many` values for many.
@@ -879,16 +878,16 @@ impl Learned {
         Ok(())
     }
 
-    /// The secret `secret`, which expires `expires` milliseconds after the
-    /// Unix epoch, held until it can no longer be valid. An invalid date's
-    /// time, `NaN`, is held for as long as the process runs.
+    /// The secret `secret`, which expires at `expires`, held until it can no
+    /// longer be valid. One that expires at [`Instant::LAST`] is held for as
+    /// long as the process runs.
     ///
     /// # Errors
     ///
     /// A [`Failure`] of kind `request` where its value is not UTF-8.
-    pub fn keep_until(&self, secret: &Secret, expires: f64) -> Result<(), Failure> {
+    pub fn keep_until(&self, secret: &Secret, expires: Instant) -> Result<(), Failure> {
         let secret = secret.text()?;
-        self.learning().keep_until(&secret, expiry(expires));
+        self.learning().keep_until(&secret, expires.timestamp());
         Ok(())
     }
 

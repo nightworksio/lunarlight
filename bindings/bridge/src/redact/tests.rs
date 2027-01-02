@@ -534,10 +534,15 @@ fn a_value_is_spelled_by_the_name_of_its_spelling() {
     assert_eq!(spellings(&bytes, false).unwrap_err().kind, "request");
 }
 
+/// The instant `milliseconds` after the Unix epoch.
+fn at(milliseconds: i64) -> Instant {
+    Instant::of(milliseconds).unwrap()
+}
+
 #[test]
 fn a_spelling_goes_where_its_value_may_for_as_long_as_it_may() {
     let value = secret("a b", Some("PIN"))
-        .with_expires(1_800_000_000_000.0)
+        .with_expires(at(1_800_000_000_000))
         .bound_to(&["api.example.com"], false)
         .unwrap();
     let instant = value.expires().map(jiff::Timestamp::as_second);
@@ -641,7 +646,7 @@ fn what_a_learned_is_made_of_is_refused_by_its_kind_and_quoted_nowhere() {
     let unread = Secret::new(&[0xff, b'h'], None);
     let wrong = [
         learned.keep(&unread),
-        learned.keep_until(&unread, 0.0),
+        learned.keep_until(&unread, at(0)),
         learned.sent(r#"[{ "hidden": "hunter2" }]"#, &[]),
         learned.sent(r#"[{ "secret": "hunter2" }]"#, &[]),
         learned.sent(r#"[{ "secret": 0 }]"#, &[]),
@@ -655,55 +660,41 @@ fn what_a_learned_is_made_of_is_refused_by_its_kind_and_quoted_nowhere() {
 #[test]
 fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
     let told = Told::new();
-    assert!(told.now().is_nan());
+    assert_eq!(told.now(), None);
     let learned = Learned::new("{}", 4, &[]).unwrap().told(&told).unwrap();
-    told.set(0.0).unwrap();
+    told.set(Some(at(0)));
     learned
-        .keep_until(&secret("hunter2", None), 60_000.0)
+        .keep_until(&secret("hunter2", None), at(60_000))
         .unwrap();
     let said = |learned: &Learned| learned.redactor().unwrap().text("hunter2");
     assert!(said(&learned).contains("[REDACTED]"));
     // Held ten minutes past its expiry by default, and no longer.
-    told.set(660_000.0).unwrap();
+    told.set(Some(at(660_000)));
     assert!(said(&learned).contains("[REDACTED]"));
-    told.set(660_001.0).unwrap();
+    told.set(Some(at(660_001)));
     assert!(said(&learned).contains("hunter2"), "it expired");
     // Held past its expiry by the margin, and read through a function.
     let margined = Learned::new("{}", 4, &[])
         .unwrap()
-        .timed(|| 61_000.0)
+        .timed(|| Some(at(61_000)))
         .unwrap()
-        .margin(10.0)
+        .margin(10)
         .unwrap()
-        .retained(1.0)
+        .retained(1)
         .unwrap();
     margined
-        .keep_until(&secret("hunter2", None), 60_000.0)
+        .keep_until(&secret("hunter2", None), at(60_000))
         .unwrap();
     assert!(said(&margined).contains("[REDACTED]"));
     // A clock that cannot be read lets nothing go.
-    let unread = Learned::new("{}", 4, &[])
-        .unwrap()
-        .timed(|| f64::NAN)
-        .unwrap();
-    unread.keep_until(&secret("hunter2", None), -1.0).unwrap();
+    let unread = Learned::new("{}", 4, &[]).unwrap().timed(|| None).unwrap();
+    unread.keep_until(&secret("hunter2", None), at(-1)).unwrap();
     assert!(said(&unread).contains("[REDACTED]"));
-    assert_eq!(
-        Learned::new("{}", 1, &[])
-            .unwrap()
-            .margin(f64::NAN)
-            .unwrap_err()
-            .kind,
-        "request"
-    );
-    assert_eq!(
-        Learned::new("{}", 1, &[])
-            .unwrap()
-            .retained(1e300)
-            .unwrap_err()
-            .kind,
-        "request"
-    );
+    // No length is past what a value is held for.
+    let held = Learned::new("{}", 1, &[]).unwrap();
+    held.margin(u64::MAX).unwrap().retained(u64::MAX).unwrap();
+    held.keep_until(&secret("hunter2", None), at(0)).unwrap();
+    assert!(said(&held).contains("[REDACTED]"));
 }
 
 /// How values are held is set for every handle of them, and settled by the
@@ -715,7 +706,7 @@ fn how_values_are_held_is_set_on_every_handle_before_the_first_and_refused_after
     let held = secret("hunter2", None);
     let settles: [fn(&Learned, &Secret); 6] = [
         |learned, held| learned.keep(held).unwrap(),
-        |learned, held| learned.keep_until(held, 0.0).unwrap(),
+        |learned, held| learned.keep_until(held, at(0)).unwrap(),
         |learned, held| learned.sent(r#"[{ "secret": 0 }]"#, &[held]).unwrap(),
         |learned, _| assert_eq!(learned.crowded(), None),
         |learned, _| drop(learned.redactor().unwrap()),
@@ -731,10 +722,10 @@ fn how_values_are_held_is_set_on_every_handle_before_the_first_and_refused_after
         settle(&other, &held);
         assert_eq!((learned.many(), other.many()), (8, 8));
         for refused in [
-            learned.timed(|| 0.0),
+            learned.timed(|| Some(at(0))),
             learned.told(&Told::new()),
-            learned.margin(1.0),
-            learned.retained(1.0),
+            learned.margin(1),
+            learned.retained(1),
             learned.crowded_past(1),
             learned.spelled(),
         ] {
@@ -778,17 +769,17 @@ fn a_poisoned_stage_is_taken_all_the_same() {
 fn a_secret_that_carries_its_expiry_is_held_a_margin_past_it_kept_or_sent() {
     let told = Told::new();
     let learned = Learned::new("{}", 4, &[]).unwrap().told(&told).unwrap();
-    told.set(0.0).unwrap();
+    told.set(Some(at(0)));
     learned
-        .keep(&secret("hunter2", Some("KEPT")).with_expires(60_000.0))
+        .keep(&secret("hunter2", Some("KEPT")).with_expires(at(60_000)))
         .unwrap();
-    let minted = secret("swordfish", None).with_expires(60_000.0);
+    let minted = secret("swordfish", None).with_expires(at(60_000));
     let sent = r#"[{ "plain": "Bearer " }, { "secret": 0 }]"#;
     learned.sent(sent, &[&minted]).unwrap();
     let said = |learned: &Learned| learned.redactor().unwrap().text("hunter2 swordfish");
-    told.set(660_000.0).unwrap();
+    told.set(Some(at(660_000)));
     assert!(said(&learned).contains(r#""text":"[REDACTED] [REDACTED]""#));
-    told.set(660_001.0).unwrap();
+    told.set(Some(at(660_001)));
     assert!(
         said(&learned).contains(r#""text":"hunter2 swordfish""#),
         "both expired"
@@ -799,19 +790,19 @@ fn a_secret_that_carries_its_expiry_is_held_a_margin_past_it_kept_or_sent() {
             .with_expires_if(None)
             .same(&secret("hunter2", None))
     );
-    assert!(minted.same(&secret("swordfish", None).with_expires_if(Some(60_000.0))));
-    // An expiry that cannot be read is the last instant there is.
-    let unread = secret("hunter2", None).with_expires(f64::NAN);
-    learned.keep(&unread).unwrap();
-    told.set(253_402_207_200_999.0).unwrap();
+    assert!(minted.same(&secret("swordfish", None).with_expires_if(Some(at(60_000)))));
+    // One that expires at the last instant there is never does.
+    let lasting = secret("hunter2", None).with_expires(Instant::LAST);
+    learned.keep(&lasting).unwrap();
+    told.set(Some(Instant::LAST));
     assert!(said(&learned).contains("[REDACTED]"));
     assert!(
-        !unread.same(&secret("hunter2", None)),
+        !lasting.same(&secret("hunter2", None)),
         "the expiry is a part of it"
     );
     assert_eq!(
-        unread.text().unwrap().expires(),
-        Some(Timestamp::MAX),
+        lasting.text().unwrap().expires(),
+        Some(Instant::LAST.timestamp()),
         "and crosses into a text"
     );
 }

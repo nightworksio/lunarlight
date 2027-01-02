@@ -7,12 +7,12 @@
 
 #![cfg(feature = "redact")]
 
-use crate::surface::Failure;
 use crate::surface::redact::{
     Alike, Gate, Learned, Redactor, Stream, Told, holds, is_reference, spellings,
 };
 use crate::surface::secret::Secret;
-use jiff::Timestamp;
+use crate::surface::{Failure, Instant};
+use crate::time;
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde::Deserialize;
@@ -92,7 +92,7 @@ fn held(given: &Value) -> Secret {
 fn carried(given: &Value) -> Secret {
     let secret = held(given);
     match given.get("expires") {
-        Some(expires) => secret.with_expires(millis(expires)),
+        Some(expires) => secret.with_expires(time::instant(expires)),
         None => secret,
     }
 }
@@ -106,14 +106,6 @@ fn lent(secrets: &[Secret]) -> Vec<&Secret> {
 fn redactor(input: &Value) -> Result<Redactor, Failure> {
     let (rules, secrets) = rules(input);
     Redactor::new(&rules, &lent(&secrets))
-}
-
-/// The milliseconds since the Unix epoch of the instant `text` writes, as
-/// a host's date gives them.
-fn millis(text: &Value) -> f64 {
-    let at: Timestamp = text.as_str().unwrap().parse().unwrap();
-    let seconds = f64::from(u32::try_from(at.as_second()).unwrap());
-    seconds * 1000.0 + f64::from(at.subsec_millisecond())
 }
 
 /// What a gate of the secrets `input` gives answers.
@@ -157,9 +149,9 @@ fn compared(given: &Value) -> Result<Value, Failure> {
     Ok(json!({ "difference": deep(&difference) }))
 }
 
-/// The host's clock, in milliseconds after the Unix epoch.
-fn system_millis() -> f64 {
-    SystemClock.now().as_duration().as_secs_f64() * 1000.0
+/// The time the host's clock tells.
+fn system() -> Instant {
+    Instant::of(SystemClock.now().as_millisecond()).unwrap()
 }
 
 /// The answer of each step to values learned as `input` says.
@@ -172,22 +164,27 @@ fn learning(input: &Value) -> Result<Value, Failure> {
     if let Some(now) = given.get("timed") {
         // A `timed` of `system` is told the host's clock, as each
         // language's values are by default.
-        told.set(if now.as_str() == Some("system") {
-            system_millis()
+        told.set(Some(if now.as_str() == Some("system") {
+            system()
         } else {
-            millis(now)
-        })?;
+            time::instant(now)
+        }));
         learned = learned.told(&told)?;
     }
     if let Some(many) = given.get("many") {
         learned = learned.crowded_past(u32::try_from(many.as_u64().unwrap()).unwrap())?;
     }
-    let seconds = |given: &Value| f64::from(i32::try_from(given.as_i64().unwrap()).unwrap());
+    // No binding can hand over a length below none, so each refuses one itself.
+    let seconds = |given: &Value| {
+        given
+            .as_u64()
+            .ok_or_else(|| Failure::new(Failure::REQUEST, "a length of time is below none"))
+    };
     if let Some(margin) = given.get("margin") {
-        learned = learned.margin(seconds(margin))?;
+        learned = learned.margin(seconds(margin)?)?;
     }
     if let Some(retained) = given.get("retained") {
-        learned = learned.retained(seconds(retained))?;
+        learned = learned.retained(seconds(retained)?)?;
     }
     if given["spelled"].as_bool() == Some(true) {
         learned = learned.spelled()?;
@@ -201,7 +198,7 @@ fn learning(input: &Value) -> Result<Value, Failure> {
                 Value::Null
             }
             "keep_until" => {
-                learned.keep_until(&held(given), millis(&given["expires"]))?;
+                learned.keep_until(&held(given), time::instant(&given["expires"]))?;
                 Value::Null
             }
             "sent" => {
@@ -218,13 +215,8 @@ fn learning(input: &Value) -> Result<Value, Failure> {
                 Value::Null
             }
             "at" => {
-                if given.is_null() {
-                    // A time no clock tells is refused, and is then none told.
-                    assert_eq!(told.set(1e15).unwrap_err().kind, "request");
-                    assert_eq!(learned.crowded(), None);
-                } else {
-                    told.set(millis(given))?;
-                }
+                // A time past those an instant holds is none a host can tell.
+                told.set((!given.is_null()).then(|| time::instant(given)));
                 Value::Null
             }
             "crowded" => json!(learned.crowded()),

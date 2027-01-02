@@ -28,7 +28,7 @@
 //! A secret is bytes, as a key that is no text is; its name, which is shown
 //! wherever its value would be, is text. A text that holds a secret takes
 //! one whose value is UTF-8. When it expires, where it carries that, is no
-//! secret, and crosses as a host's date gives it.
+//! secret, and crosses as an [`Instant`].
 //!
 //! The hosts a secret is bound to are no secret either, and [`hosts`] and
 //! [`host`] read them as text: a binding whose secrets are values of its
@@ -45,7 +45,8 @@
 
 use std::fmt;
 
-use jiff::{SignedDuration, Timestamp};
+#[cfg(all(test, feature = "redact"))]
+use jiff::Timestamp;
 
 #[cfg(any(
     feature = "doctor",
@@ -57,6 +58,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::failure::{self, Failure};
+use crate::instant::Instant;
 
 /// A secret's value, with the name its configuration gives it where it has
 /// one. Its `Debug` writes what its redaction does, and nothing of its
@@ -89,20 +91,20 @@ impl Secret {
         Self(lunarlight_secret::Secret::named_if(name, value))
     }
 
-    /// The same secret, which expires `expires` milliseconds after the
-    /// Unix epoch, as a host's date gives them. An invalid date's time,
-    /// `NaN`, is the last instant there is: a secret is not taken for one
-    /// that stopped being good by a date that cannot be read.
+    /// The same secret, which expires at `expires`. A host cuts a date of its
+    /// own up to the millisecond, and one past the last instant there is to
+    /// that, [`Instant::LAST`], which never comes: a secret is not taken for
+    /// one that stopped being good before it does.
     #[must_use]
-    pub fn with_expires(self, expires: f64) -> Self {
-        Self(self.0.with_expires(expiry(expires)))
+    pub fn with_expires(self, expires: Instant) -> Self {
+        Self(self.0.with_expires(expires.timestamp()))
     }
 
     /// The same secret, which expires as [`Secret::with_expires`] reads
     /// `expires` where it is given one, and as it is where it is not: how
     /// a host that may leave the expiry out hands one over.
     #[must_use]
-    pub fn with_expires_if(self, expires: Option<f64>) -> Self {
+    pub fn with_expires_if(self, expires: Option<Instant>) -> Self {
         match expires {
             Some(expires) => self.with_expires(expires),
             None => self,
@@ -322,29 +324,6 @@ impl From<Secret> for lunarlight_secret::Secret<Vec<u8>> {
     fn from(secret: Secret) -> Self {
         secret.0
     }
-}
-
-/// The instant `millis` milliseconds after the Unix epoch, as a host's
-/// date gives it, or none where a timestamp holds no such instant: before
-/// the first there is, past the last, or an invalid date's `NaN`.
-#[must_use]
-pub(crate) fn instant(millis: f64) -> Option<Timestamp> {
-    SignedDuration::try_from_secs_f64(millis / 1000.0)
-        .ok()
-        .and_then(|since| Timestamp::UNIX_EPOCH.checked_add(since).ok())
-}
-
-/// The instant `millis` names as an expiry: one before the first instant
-/// there is has passed, and one past the last never comes. `NaN` never comes
-/// either, as a secret is not taken for one that stopped being good by a
-/// date that cannot be read.
-#[must_use]
-pub(crate) fn expiry(millis: f64) -> Timestamp {
-    instant(millis).unwrap_or(if millis < 0.0 {
-        Timestamp::MIN
-    } else {
-        Timestamp::MAX
-    })
 }
 
 /// The redaction, as the secret's own `Debug` writes it.

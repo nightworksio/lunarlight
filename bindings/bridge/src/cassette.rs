@@ -69,6 +69,7 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, at_once, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::object::{Object, read_object};
 use crate::redact::{Read, Rules, built};
 use crate::secret::{Secret, Written, handed, text};
@@ -525,7 +526,7 @@ struct Recording {
 }
 
 /// The host's clock, as a recorder reads it.
-type Now = Box<dyn Fn() -> f64 + Send + Sync>;
+type Now = Box<dyn Fn() -> Option<Instant> + Send + Sync>;
 
 /// The engine's recorder, sending through the host's client.
 type Engine = lunarlight_cassette::Recorder<Sender, Read<Now>>;
@@ -687,8 +688,8 @@ impl Recorder {
     /// place in `secrets`; `timing` keeps how long each answer took, which
     /// is another time in every recording; and `naming` writes the name of
     /// each secret in a URL or a header, `[REDACTED:API_TOKEN]`, so a
-    /// replay tells one token from another. `now` reads the host's clock:
-    /// the milliseconds since the Unix epoch, as a host's date gives them.
+    /// replay tells one token from another. `now` reads the host's clock,
+    /// or none where it cannot be read.
     ///
     /// # Errors
     ///
@@ -697,7 +698,7 @@ impl Recorder {
     pub fn new(
         recording: &str,
         secrets: &[&Secret],
-        now: impl Fn() -> f64 + Send + Sync + 'static,
+        now: impl Fn() -> Option<Instant> + Send + Sync + 'static,
     ) -> Result<Self, Failure> {
         let given: Recording = read_object(recording)?;
         let host = Arc::new(Host::default());
