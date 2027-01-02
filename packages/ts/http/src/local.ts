@@ -53,7 +53,7 @@ export class NotHere extends Error {
 }
 
 /** The addresses a strict API answers to, as they are written. */
-const STRICT: readonly string[] = ['127.0.0.1', '[::1]'];
+const STRICT: ReadonlySet<string> = new Set(['127.0.0.1', '[::1]']);
 
 /** What a {@link Listening} holds. */
 interface Place {
@@ -232,9 +232,7 @@ export class Listening {
         if (named instanceof HostName) {
             return isLocalhost(named) || names.some((name) => name.same(named));
         }
-        return (
-            named !== undefined && (beyond || (strict ? STRICT.includes(host) : isLoopback(named)))
-        );
+        return named !== undefined && (beyond || (strict ? STRICT.has(host) : isLoopback(named)));
     }
 }
 

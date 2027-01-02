@@ -226,13 +226,9 @@ export class SecurityHeaders {
         const { csp, hsts, nosniff, referrer, framing, opener, resource, permissions, reporting } =
             this.#parts;
         const headers: (readonly [string, string])[] = [];
-        const held = framing === undefined ? csp : csp?.without('frame-ancestors');
-        const policy = [
-            held?.write(nonce) ?? '',
-            framing === undefined ? '' : listed('frame-ancestors', ancestors(framing)),
-        ].filter((part) => part !== '');
-        if (policy.length > 0) {
-            headers.push(['content-security-policy', policy.join('; ')]);
+        const policy = policyOf(csp, framing, nonce);
+        if (policy !== '') {
+            headers.push(['content-security-policy', policy]);
         }
         if (hsts !== undefined && encrypted) {
             const under = hsts.subdomains ? '; includeSubDomains' : '';
@@ -295,7 +291,21 @@ function allowlist(allowed: Allowed): string {
 
 /** `text`, printable ASCII, as a string of a structured field writes it. */
 function quoted(text: string): string {
-    return `"${text.replace(/["\\]/g, (character) => `\\${character}`)}"`;
+    return `"${text.replaceAll(/["\\]/g, String.raw`\$&`)}"`;
+}
+
+/** The policy `csp` writes, `nonce` in it, with who may frame a page as `framing` says where it does. */
+function policyOf(
+    csp: Csp | undefined,
+    framing: 'nobody' | 'own' | readonly HostName[] | undefined,
+    nonce: Nonce | undefined,
+): string {
+    if (framing === undefined) {
+        return csp?.write(nonce) ?? '';
+    }
+    const held = csp?.without('frame-ancestors').write(nonce) ?? '';
+    const framed = listed('frame-ancestors', ancestors(framing));
+    return [held, framed].filter((part) => part !== '').join('; ');
 }
 
 /** The pages that may frame a page, as the policy writes them. */
