@@ -53,7 +53,7 @@ fn held(answer: Result<HeldAnswer, Failure>) -> Shown {
 fn a_token_minted_read_and_hashed_answers_as_the_bridge_s() {
     let shared = shared();
     let (key, key_held) = (Secret::new(&shared, None), Held::new(&shared, None));
-    let minting = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 1800000000500 }"#;
+    let minting = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": { "milliseconds": 1800000000500 } }"#;
     for nonce in [[7; 16].as_slice(), &[]] {
         assert_eq!(
             shown(mint(minting, nonce, &[&key])),
@@ -63,7 +63,7 @@ fn a_token_minted_read_and_hashed_answers_as_the_bridge_s() {
     let minted = mint(minting, &[7; 16], &[&key]).unwrap();
     let value = minted.secrets()[0].expose();
     let (token, token_held) = (Secret::new(&value, None), Held::new(&value, None));
-    let reading = r#"{ "keys": [{ "id": "k1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": 1800000001000, "token": { "secret": 1 } }"#;
+    let reading = r#"{ "keys": [{ "id": "k1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": { "milliseconds": 1800000001000 }, "token": { "secret": 1 } }"#;
     for request in [reading, "{}"] {
         assert_eq!(
             read_token(request, &[&key, &token]),
@@ -130,7 +130,7 @@ fn a_totp_code_answers_as_the_bridge_s() {
     let code = totp_code(r#"{ "secret": { "secret": 0 }, "step": 1 }"#, &[&secret]).unwrap();
     let value = code.expose();
     let (presented, presented_held) = (Secret::new(&value, None), Held::new(&value, None));
-    let checking = r#"{ "secret": { "secret": 0 }, "now": 30000, "presented": { "secret": 1 } }"#;
+    let checking = r#"{ "secret": { "secret": 0 }, "now": { "milliseconds": 30000 }, "presented": { "secret": 1 } }"#;
     for request in [checking, "{}"] {
         assert_eq!(
             totp_check(request, &[&secret, &presented]),

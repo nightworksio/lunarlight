@@ -8,7 +8,7 @@ use lunarlight_c::schedule::{
     lunarlight_schedule_weekly, lunarlight_zone_free, lunarlight_zone_tzif,
 };
 
-use super::{Failure, Owned, called, text, text_or_none};
+use super::{Failure, Instant, Owned, called, text, text_or_none};
 
 /// A time zone.
 pub struct Zone(pub Owned<LunarlightZone>);
@@ -67,7 +67,7 @@ impl Zone {
         .map(text)
     }
 
-    pub fn instant(&self, placed: &str) -> Result<Option<String>, Failure> {
+    pub fn instant(&self, placed: &str) -> Result<Option<Instant>, Failure> {
         called(|out, failure| {
             // SAFETY: the text is lent for the call.
             unsafe {
@@ -80,7 +80,7 @@ impl Zone {
                 )
             }
         })
-        .map(text_or_none)
+        .map(|at| text_or_none(at).map(|at| serde_json::from_str(&at).unwrap()))
     }
 }
 

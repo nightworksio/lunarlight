@@ -4,6 +4,7 @@
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::trace::Logger;
 
 use super::{LunarlightTraceEndpoint, LunarlightTraceExport, settled, taken};
@@ -40,7 +41,8 @@ pub unsafe extern "C" fn lunarlight_trace_logger_new(
     })
 }
 
-/// Writes the record the JSON at `emitted` says at `now`.
+/// Writes the record the JSON at `emitted` says at `now`, in milliseconds
+/// after the Unix epoch.
 ///
 /// # Safety
 ///
@@ -50,11 +52,11 @@ pub unsafe extern "C" fn lunarlight_trace_logger_emit(
     logger: Option<&LunarlightLogger>,
     emitted: *const u8,
     emitted_len: usize,
-    now: f64,
+    now: i64,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, held[logger "the logger"], read[text(emitted, emitted_len)] => {
-        logger.0.emit(emitted, now)?;
+        logger.0.emit(emitted, Instant::of(now)?)?;
         Ok(LunarlightStatus::Done)
     })
 }
@@ -84,16 +86,17 @@ pub extern "C" fn lunarlight_trace_logger_pending(
     })
 }
 
-/// Whether what it holds is due to be sent at `now`.
+/// Whether what it holds is due to be sent at `now`, in milliseconds after
+/// the Unix epoch.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_trace_logger_due(
     logger: Option<&LunarlightLogger>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out] => {
-        Ok(told(out, held(logger, "the logger")?.0.due(now)))
+        Ok(told(out, held(logger, "the logger")?.0.due(Instant::of(now)?)))
     })
 }
 

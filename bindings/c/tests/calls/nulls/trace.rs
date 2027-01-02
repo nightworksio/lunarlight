@@ -79,7 +79,7 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_trace_tracer_begin(None, NOTHING, 0, NOTHING, 0, 0.0, None, failure) }
+        unsafe { lunarlight_trace_tracer_begin(None, NOTHING, 0, NOTHING, 0, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
@@ -87,7 +87,7 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
     });
     unplaced(|failure| lunarlight_trace_tracer_counts(None, None, failure));
     unplaced(|failure| lunarlight_trace_tracer_pending(None, None, failure));
-    unplaced(|failure| lunarlight_trace_tracer_due(None, 0.0, None, failure));
+    unplaced(|failure| lunarlight_trace_tracer_due(None, 0, None, failure));
     unplaced(|failure| lunarlight_trace_tracer_take(None, None, failure));
     unplaced(|failure| {
         // SAFETY: nothing is lent.
@@ -97,7 +97,7 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
     unplaced(|failure| lunarlight_trace_span_recording(None, None, failure));
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_trace_meter_new(NOTHING, 0, None, 0.0, None, failure) }
+        unsafe { lunarlight_trace_meter_new(NOTHING, 0, None, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
@@ -113,20 +113,20 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
             )
         }
     });
-    unplaced(|failure| lunarlight_trace_meter_take(None, None, 0.0, None, failure));
+    unplaced(|failure| lunarlight_trace_meter_take(None, None, 0, None, failure));
     unplaced(|failure| {
         // SAFETY: nothing is lent.
         unsafe { lunarlight_trace_meter_settle(None, 1, NOTHING, 0, NOTHING, 0, None, failure) }
     });
     unplaced(|failure| lunarlight_trace_meter_counts(None, None, failure));
-    unplaced(|failure| lunarlight_trace_meter_prometheus(None, 0.0, None, failure));
+    unplaced(|failure| lunarlight_trace_meter_prometheus(None, 0, None, failure));
     unplaced(|failure| {
         // SAFETY: nothing is lent.
         unsafe { lunarlight_trace_logger_new(NOTHING, 0, None, None, None, failure) }
     });
     unplaced(|failure| lunarlight_trace_logger_counts(None, None, failure));
     unplaced(|failure| lunarlight_trace_logger_pending(None, None, failure));
-    unplaced(|failure| lunarlight_trace_logger_due(None, 0.0, None, failure));
+    unplaced(|failure| lunarlight_trace_logger_due(None, 0, None, failure));
     unplaced(|failure| lunarlight_trace_logger_take(None, None, failure));
     unplaced(|failure| {
         // SAFETY: nothing is lent.
@@ -192,7 +192,7 @@ fn an_endpoint_an_export_a_tracer_and_a_span_refuse_a_null_handle() {
     });
     unheld("the tracer", |out, failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_trace_tracer_begin(None, NOTHING, 0, NOTHING, 0, 0.0, out, failure) }
+        unsafe { lunarlight_trace_tracer_begin(None, NOTHING, 0, NOTHING, 0, 0, out, failure) }
     });
     unheld("the tracer", |out, failure| {
         // SAFETY: the headers are lent for the call.
@@ -205,7 +205,7 @@ fn an_endpoint_an_export_a_tracer_and_a_span_refuse_a_null_handle() {
         lunarlight_trace_tracer_pending(None, out, failure)
     });
     unheld("the tracer", |out, failure| {
-        lunarlight_trace_tracer_due(None, 0.0, out, failure)
+        lunarlight_trace_tracer_due(None, 0, out, failure)
     });
     unheld("the tracer", |out, failure| {
         lunarlight_trace_tracer_take(None, out, failure)
@@ -242,7 +242,7 @@ fn a_meter_and_a_logger_refuse_a_null_handle() {
     unheld("the redactor", |out, failure| {
         // SAFETY: the configuration is lent for the call.
         unsafe {
-            lunarlight_trace_meter_new(described.as_ptr(), described.len(), None, 0.0, out, failure)
+            lunarlight_trace_meter_new(described.as_ptr(), described.len(), None, 0, out, failure)
         }
     });
     unheld("the meter", |out, failure| {
@@ -260,7 +260,7 @@ fn a_meter_and_a_logger_refuse_a_null_handle() {
         }
     });
     unheld("the meter", |out, failure| {
-        lunarlight_trace_meter_take(None, endpoint.0.lent(), 0.0, out, failure)
+        lunarlight_trace_meter_take(None, endpoint.0.lent(), 0, out, failure)
     });
     unheld("the meter", |out, failure| {
         // SAFETY: the answer is lent for the call.
@@ -281,7 +281,7 @@ fn a_meter_and_a_logger_refuse_a_null_handle() {
         lunarlight_trace_meter_counts(None, out, failure)
     });
     unheld("the meter", |out, failure| {
-        lunarlight_trace_meter_prometheus(None, 0.0, out, failure)
+        lunarlight_trace_meter_prometheus(None, 0, out, failure)
     });
     unheld("the endpoint", |out, failure| {
         // SAFETY: the configuration is lent for the call.
@@ -303,7 +303,7 @@ fn a_meter_and_a_logger_refuse_a_null_handle() {
         lunarlight_trace_logger_pending(None, out, failure)
     });
     unheld("the logger", |out, failure| {
-        lunarlight_trace_logger_due(None, 0.0, out, failure)
+        lunarlight_trace_logger_due(None, 0, out, failure)
     });
     unheld("the logger", |out, failure| {
         lunarlight_trace_logger_take(None, out, failure)
@@ -351,7 +351,7 @@ fn a_call_that_answers_nothing_refuses_a_null_handle_and_every_handle_frees_one(
         ),
         (
             "the span",
-            checked(|failure| lunarlight_trace_span_end(None, 0.0, failure)),
+            checked(|failure| lunarlight_trace_span_end(None, 0, failure)),
         ),
         (
             "the counter",
@@ -371,7 +371,7 @@ fn a_call_that_answers_nothing_refuses_a_null_handle_and_every_handle_frees_one(
             "the logger",
             checked(|failure| {
                 // SAFETY: nothing is lent.
-                unsafe { lunarlight_trace_logger_emit(None, NOTHING, 0, 0.0, failure) }
+                unsafe { lunarlight_trace_logger_emit(None, NOTHING, 0, 0, failure) }
             }),
         ),
     ] {

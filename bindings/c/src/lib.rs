@@ -94,6 +94,13 @@
 //! memory holds, such as a -1 without its sign, is refused; a text is UTF-8,
 //! and JSON is written as the bridge's module of the component says.
 //!
+//! An instant is an `int64_t` of milliseconds after the Unix epoch, and in
+//! JSON `{ "milliseconds": n }`; one before the year -9999 or past the year
+//! 9999 is refused. A length of time is a `uint64_t`, of the unit its name or
+//! its docs say. C turns a `double` into either without a word, so a function
+//! of the clock, of a value kept or of a secret's expiry has the unit in its
+//! name.
+//!
 //! A text that may be absent, such as a secret's name, is the exception:
 //! null is its absence, and a pointer that is not null with a length of 0
 //! is an empty text.

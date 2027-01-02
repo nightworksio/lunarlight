@@ -4,6 +4,7 @@
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::trace::{Counter, Histogram, Meter};
 
 use super::{LunarlightTraceEndpoint, LunarlightTraceExport, settled, taken};
@@ -28,8 +29,8 @@ pub struct LunarlightHistogram(Histogram, Broken);
 
 handle!(LunarlightHistogram(Histogram));
 
-/// The meter the JSON at `described` configures, started at `now`, each
-/// text through `redactor`.
+/// The meter the JSON at `described` configures, started at `now`, in
+/// milliseconds after the Unix epoch, each text through `redactor`.
 ///
 /// # Safety
 ///
@@ -39,12 +40,12 @@ pub unsafe extern "C" fn lunarlight_trace_meter_new(
     described: *const u8,
     described_len: usize,
     redactor: Option<&LunarlightRedactor>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightMeter>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], held[redactor "the redactor"], read[text(described, described_len)] => {
-        let meter = Meter::new(described, &redactor.0, now)?;
+        let meter = Meter::new(described, &redactor.0, Instant::of(now)?)?;
         Ok(handed(out, LunarlightMeter::of(meter)))
     })
 }
@@ -103,20 +104,20 @@ pub unsafe extern "C" fn lunarlight_trace_meter_histogram(
     })
 }
 
-/// Every metric read at `now`, as an export written to `out` that sends it
-/// to `endpoint`; or null written there where there is no point to send.
-/// Of a meter whose temporality is delta, reading starts the next
-/// interval.
+/// Every metric read at `now`, in milliseconds after the Unix epoch, as an
+/// export written to `out` that sends it to `endpoint`; or null written there
+/// where there is no point to send. Of a meter whose temporality is delta,
+/// reading starts the next interval.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_trace_meter_take(
     meter: Option<&LunarlightMeter>,
     endpoint: Option<&LunarlightTraceEndpoint>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightTraceExport>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], held[meter "the meter", endpoint "the endpoint"] => {
-        Ok(taken(out, meter.0.take(&endpoint.0, now)))
+        Ok(taken(out, meter.0.take(&endpoint.0, Instant::of(now)?)))
     })
 }
 
@@ -163,17 +164,17 @@ pub extern "C" fn lunarlight_trace_meter_counts(
     })
 }
 
-/// Every metric as Prometheus' text, read at `now`, counted from when the
-/// meter started.
+/// Every metric as Prometheus' text, read at `now`, in milliseconds after
+/// the Unix epoch, counted from when the meter started.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_trace_meter_prometheus(
     meter: Option<&LunarlightMeter>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out] => {
-        Ok(answered(out, held(meter, "the meter")?.0.prometheus(now)))
+        Ok(answered(out, held(meter, "the meter")?.0.prometheus(Instant::of(now)?)))
     })
 }
 

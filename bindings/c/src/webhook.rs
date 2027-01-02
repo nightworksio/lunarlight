@@ -24,6 +24,7 @@ pub mod sign;
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::webhook::{self, Verified};
 
 use crate::abi::{
@@ -129,23 +130,19 @@ pub extern "C" fn lunarlight_verified_proven(
 /// which the store is asked as a question: `DONE` with what was proven
 /// written to `out` as JSON, `{ "scheme", "proof", "id", "until", "key",
 /// "digest" }`, or `ASKS` with the task that waits for the store written to
-/// `task`. It is remembered until the instant in RFC 3339 at `until`. The
-/// delivery is lent and not given: `verified` is still the host's after,
-/// and is the delivery accepted.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function.
+/// `task`. It is remembered until `until`, in milliseconds after the Unix
+/// epoch. The delivery is lent and not given: `verified` is still the host's
+/// after, and is the delivery accepted.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_verified_once(
+pub extern "C" fn lunarlight_verified_once(
     verified: Option<&LunarlightVerified>,
-    until: *const u8,
-    until_len: usize,
+    until: i64,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out, task], held[verified "the delivery"], read[text(until, until_len)] => {
+    boundary!(failure, place[out, task], held[verified "the delivery"] => {
+        let until = Instant::of(until)?;
         task::stepped(out, task, || {
             verified.0.once(until).map(|kept| kept.proven())
         })

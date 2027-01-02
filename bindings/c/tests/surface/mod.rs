@@ -68,6 +68,8 @@ use std::mem::MaybeUninit;
 use std::{slice, str};
 
 pub use lunarlight_bridge::Failure;
+#[cfg(any(feature = "schedule", feature = "secret", feature = "webauthn"))]
+pub use lunarlight_bridge::Instant;
 use lunarlight_c::abi::{lunarlight_buffer_free, lunarlight_failure_free};
 use lunarlight_c::{LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr};
 

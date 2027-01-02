@@ -6,7 +6,7 @@ use lunarlight_c::secret::{
     LunarlightSecret, lunarlight_secret_bound, lunarlight_secret_bound_to,
     lunarlight_secret_expose, lunarlight_secret_free, lunarlight_secret_host,
     lunarlight_secret_hosts, lunarlight_secret_name, lunarlight_secret_new,
-    lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires,
+    lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires_ms,
 };
 
 use super::surface::{self, Failure, Owned, called};
@@ -67,30 +67,37 @@ fn two_secrets_are_the_same_where_their_names_and_values_are() {
     assert!(!same(&one, &made(b"hunter2", None)));
 }
 
-/// `secret`, which expires `expires` milliseconds after the Unix epoch.
-fn expiring(secret: &Owned<LunarlightSecret>, expires: f64) -> Owned<LunarlightSecret> {
-    let made =
-        called(|out, failure| lunarlight_secret_with_expires(secret.lent(), expires, out, failure));
+/// `secret`, which expires `milliseconds` after the Unix epoch.
+fn expiring(secret: &Owned<LunarlightSecret>, milliseconds: i64) -> Owned<LunarlightSecret> {
+    let made = called(|out, failure| {
+        lunarlight_secret_with_expires_ms(secret.lent(), milliseconds, out, failure)
+    });
     Owned::new(made.unwrap(), lunarlight_secret_free)
 }
 
 #[test]
 fn a_secret_that_carries_its_expiry_is_a_handle_of_its_own_and_shown_as_any() {
     let one = made(b"hunter2", Some("A"));
-    let expiring = expiring(&one, 60_000.0);
+    let expiring = expiring(&one, 60_000);
     assert_eq!(exposed(&expiring), b"hunter2");
     assert_eq!(redacted(&expiring), "[REDACTED:A]");
     assert!(!same(&one, &expiring), "the expiry is a part of it");
-    assert!(same(&expiring, &self::expiring(&one, 60_000.0)));
-    assert!(!same(&expiring, &self::expiring(&one, 60_001.0)));
+    assert!(same(&expiring, &self::expiring(&one, 60_000)));
+    assert!(!same(&expiring, &self::expiring(&one, 60_001)));
     assert_eq!(
         exposed(&one),
         b"hunter2",
         "the one it was made of is the host's"
     );
     let refused =
-        called(|out, failure| lunarlight_secret_with_expires(None, 0.0, out, failure)).map(drop);
+        called(|out, failure| lunarlight_secret_with_expires_ms(None, 0, out, failure)).map(drop);
     assert_eq!(said(&declined(refused)), ("request", "the secret is null"));
+    for past in [-377_705_023_201_001, 253_402_207_201_000] {
+        let refused = called(|out, failure| {
+            lunarlight_secret_with_expires_ms(one.lent(), past, out, failure)
+        });
+        assert_eq!(declined(refused.map(drop)).kind, "request");
+    }
 }
 
 /// The hosts `secret` is bound to, as JSON, where it is bound to any.

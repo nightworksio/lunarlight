@@ -7,10 +7,10 @@ use lunarlight_c::secret::{
     LunarlightSecret, LunarlightSecretList, lunarlight_secret_bound_to, lunarlight_secret_expose,
     lunarlight_secret_free, lunarlight_secret_hosts, lunarlight_secret_list_free,
     lunarlight_secret_list_len, lunarlight_secret_list_secret, lunarlight_secret_new,
-    lunarlight_secret_with_expires,
+    lunarlight_secret_with_expires_ms,
 };
 
-use super::{Failure, Owned, bytes, called, text};
+use super::{Failure, Instant, Owned, bytes, called, text};
 
 /// The hosts the JSON list `hosts` writes, each in the form it is matched
 /// in, as a JSON list, or the refusal of the entry that is no host.
@@ -49,9 +49,9 @@ impl Secret {
     }
 
     #[must_use]
-    pub fn with_expires(self, expires: f64) -> Self {
+    pub fn with_expires(self, expires: Instant) -> Self {
         let made = called(|out, failure| {
-            lunarlight_secret_with_expires(self.0.lent(), expires, out, failure)
+            lunarlight_secret_with_expires_ms(self.0.lent(), expires.milliseconds(), out, failure)
         });
         Self(Owned::new(made.unwrap(), lunarlight_secret_free))
     }

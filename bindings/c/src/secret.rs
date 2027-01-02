@@ -21,6 +21,7 @@
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::secret::{self, Secret};
 
 #[cfg(any(feature = "redact", feature = "session", feature = "token"))]
@@ -81,19 +82,19 @@ pub unsafe extern "C" fn lunarlight_secret_new(
     })
 }
 
-/// The same secret, which expires `expires` milliseconds after the Unix
-/// epoch, handed as a handle of its own: `secret` is still the host's
-/// after. An invalid date's time, `NaN`, is the last instant there is. When
-/// it expires is no secret: values learned hold such a secret until it can
-/// no longer be valid.
+/// The same secret, which expires `milliseconds` after the Unix epoch, handed
+/// as a handle of its own: `secret` is still the host's after. When it
+/// expires is no secret: values learned hold such a secret until it can no
+/// longer be valid.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_secret_with_expires(
+pub extern "C" fn lunarlight_secret_with_expires_ms(
     secret: Option<&LunarlightSecret>,
-    expires: f64,
+    milliseconds: i64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], held[secret "the secret"] => {
+        let expires = Instant::of(milliseconds)?;
         Ok(handed(
             out,
             LunarlightSecret::of(secret.0.clone().with_expires(expires)),

@@ -24,15 +24,9 @@ fn a_delivery_refuses_a_null_and_frees_one() {
     });
     unplaced(|failure| lunarlight_verified_proven(None, None, failure));
     let mut task = Out::uninit();
-    unplaced(|failure| {
-        // SAFETY: nothing is lent.
-        unsafe { lunarlight_verified_once(None, NOTHING, 0, None, Some(&mut task), failure) }
-    });
+    unplaced(|failure| lunarlight_verified_once(None, 0, None, Some(&mut task), failure));
     let mut out = Out::uninit();
-    unplaced(|failure| {
-        // SAFETY: nothing is lent.
-        unsafe { lunarlight_verified_once(None, NOTHING, 0, Some(&mut out), None, failure) }
-    });
+    unplaced(|failure| lunarlight_verified_once(None, 0, Some(&mut out), None, failure));
     let mut task = Out::uninit();
     unplaced(|failure| lunarlight_verified_release(None, None, Some(&mut task), failure));
     let mut out = Out::uninit();
@@ -53,8 +47,7 @@ fn a_delivery_refuses_a_null_and_frees_one() {
     });
     let mut task = Out::uninit();
     unheld("the delivery", |out, failure| {
-        // SAFETY: the instant is lent for the call.
-        unsafe { lunarlight_verified_once(None, b"x".as_ptr(), 1, out, Some(&mut task), failure) }
+        lunarlight_verified_once(None, 0, out, Some(&mut task), failure)
     });
     let mut task = Out::uninit();
     unheld("the delivery", |out, failure| {

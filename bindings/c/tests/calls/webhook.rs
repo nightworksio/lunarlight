@@ -21,12 +21,18 @@ use lunarlight_c::webhook::{
     lunarlight_verified_release, lunarlight_webhook_check_jwks, lunarlight_webhook_refused,
     lunarlight_webhook_timing, lunarlight_webhook_verify,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::surface::secret::Secret;
 use super::surface::webhook::{vendors, verify, verify_token};
-use super::surface::{self, Out, Step, called, checked};
+use super::surface::{self, Instant, Out, Step, called, checked};
 use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
+
+/// The instant a vector's `input` is checked at, as JSON hands one over.
+fn now(input: &Value) -> Value {
+    let at: jiff::Timestamp = input["now"].as_str().unwrap().parse().unwrap();
+    json!({ "milliseconds": at.as_millisecond() })
+}
 
 /// No secrets at all.
 const NONE: *const *const LunarlightSecret = ptr::null();
@@ -61,7 +67,7 @@ fn a_token_and_a_delivery_are_refused_as_the_bridge_refuses_them() {
         "jwks": { "keys": [] },
         "audience": "a",
         "email": "e",
-        "now": "2026-01-01T00:00:00Z",
+        "now": { "milliseconds": 1_767_225_600_000_i64 },
     })
     .to_string();
     let bearer = json!({
@@ -69,7 +75,7 @@ fn a_token_and_a_delivery_are_refused_as_the_bridge_refuses_them() {
         "jwks": { "keys": [] },
         "audience": "a",
         "email": "e",
-        "now": "2026-01-01T00:00:00Z",
+        "now": { "milliseconds": 1_767_225_600_000_i64 },
     })
     .to_string();
     let (token, held) = (Secret::new(b"a.b.c", None), Held::new(b"a.b.c", None));
@@ -111,12 +117,12 @@ fn a_delivery_accepted_once_answers_what_it_proves_and_stays_the_host_s() {
         "vendor": input["vendor"],
         "headers": input["headers"],
         "keys": [{ "secret": 0 }],
-        "now": input["now"],
+        "now": now(input),
     });
     let body = input["body"].as_str().unwrap();
     let key = Secret::new(key.as_bytes(), None);
     let verified = verify(&request.to_string(), body.as_bytes(), &[&key]).unwrap();
-    let Step::Asks(task) = verified.once("2027-01-15T08:05:00Z") else {
+    let Step::Asks(task) = verified.once(Instant::of(1_800_000_300_000).unwrap()) else {
         panic!("a delivery is accepted once by the host's store");
     };
     let Step::Done(accepted) = task.answer(r#"{ "ok": true }"#) else {
@@ -140,7 +146,7 @@ fn delivered(text: &str) -> (super::surface::webhook::Verified, bridge::Verified
         "vendor": input["vendor"],
         "headers": input["headers"],
         "keys": [{ "secret": 0 }],
-        "now": input["now"],
+        "now": now(input),
     })
     .to_string();
     let body = input["body"].as_str().unwrap().as_bytes();
@@ -250,10 +256,8 @@ fn a_delivery_that_is_not_there_is_refused() {
     let proven = called(|out, failure| lunarlight_verified_proven(None, out, failure));
     assert_eq!(said(&declined(proven)), ("request", "the delivery is null"));
     let mut task = Out::uninit();
-    let once = called(|out, failure| {
-        // SAFETY: the instant is lent for the call.
-        unsafe { lunarlight_verified_once(None, b"x".as_ptr(), 1, out, Some(&mut task), failure) }
-    });
+    let once =
+        called(|out, failure| lunarlight_verified_once(None, 0, out, Some(&mut task), failure));
     assert_eq!(said(&declined(once)), ("request", "the delivery is null"));
     lunarlight_verified_free(None);
 }
@@ -268,7 +272,7 @@ fn the_bot_framework_s_token_is_checked_as_the_bridge_checks_it() {
     let input = &vector["input"];
     let mut framed = input["bot_framework"].clone();
     framed["headers"] = input["headers"].clone();
-    framed["now"] = input["now"].clone();
+    framed["now"] = now(input);
     let request = framed.to_string();
     let token = check_bot_framework(&request, &[]).unwrap();
     let bridged = bridge::check_bot_framework(&request, &[]).unwrap();

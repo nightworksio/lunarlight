@@ -10,6 +10,7 @@
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::redact::{Gate, Learned, Told};
 
 use super::LunarlightRedactor;
@@ -153,11 +154,12 @@ pub extern "C" fn lunarlight_learned_told(
     })
 }
 
-/// The same values, holding a value `seconds` past its expiry.
+/// The same values, holding a value `seconds`, a whole number of them, past
+/// its expiry.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_learned_margin(
+pub extern "C" fn lunarlight_learned_margin_seconds(
     learned: Option<&LunarlightLearned>,
-    seconds: f64,
+    seconds: u64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
@@ -169,11 +171,12 @@ pub extern "C" fn lunarlight_learned_margin(
     })
 }
 
-/// The same values, holding a value that was only sent for `seconds`.
+/// The same values, holding a value that was only sent for `seconds`, a
+/// whole number of them.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_learned_retained(
+pub extern "C" fn lunarlight_learned_retained_seconds(
     learned: Option<&LunarlightLearned>,
-    seconds: f64,
+    seconds: u64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
@@ -229,19 +232,20 @@ pub extern "C" fn lunarlight_learned_keep(
 }
 
 /// Holds the secret `secret`, by its name, until it can no longer be
-/// valid: it expires `expires` milliseconds after the Unix epoch. The
-/// handle is lent and not given: it is still the host's after.
+/// valid: it expires `milliseconds` after the Unix epoch. The handle is lent
+/// and not given: it is still the host's after.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_learned_keep_until(
+pub extern "C" fn lunarlight_learned_keep_until_ms(
     learned: Option<&LunarlightLearned>,
     secret: Option<&LunarlightSecret>,
-    expires: f64,
+    milliseconds: i64,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, held[learned "the learned handle"] => {
+        let secret = held(secret, "the secret")?;
         learned
             .0
-            .keep_until(&held(secret, "the secret")?.0, expires)?;
+            .keep_until(&secret.0, Instant::of(milliseconds)?)?;
         Ok(LunarlightStatus::Done)
     })
 }
@@ -344,32 +348,52 @@ pub extern "C" fn lunarlight_told_new(
     })
 }
 
-/// Tells `told` the time, `millis` milliseconds after the Unix epoch, or that
-/// there is none to tell, `NaN`. A time before the year -9999 or past the year
-/// 9999 is refused, and `told` then tells none, at which no value is let go.
+/// Tells `told` the time, `milliseconds` after the Unix epoch. A time before
+/// the year -9999 or past the year 9999 is refused, and `told` then tells
+/// none, at which no value is let go.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_told_set(
+pub extern "C" fn lunarlight_told_set_ms(
     told: Option<&LunarlightTold>,
-    millis: f64,
+    milliseconds: i64,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        held(told, "the clock")?.0.set(millis)?;
+        let told = &held(told, "the clock")?.0;
+        // Told none first, so that none is told where this one is refused.
+        told.set(None);
+        told.set(Some(Instant::of(milliseconds)?));
         Ok(LunarlightStatus::Done)
     })
 }
 
-/// The time `told` was told last, in milliseconds after the Unix epoch, or
-/// `NaN` where it was told none.
+/// Tells `told` that there is no time to tell, as a host does whose clock
+/// cannot be read: no value is let go until it is told one.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_told_now(
+pub extern "C" fn lunarlight_told_set_none(
     told: Option<&LunarlightTold>,
-    out: Option<&mut MaybeUninit<f64>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    boundary!(failure, place[out] => {
+    called(failure, || {
+        held(told, "the clock")?.0.set(None);
+        Ok(LunarlightStatus::Done)
+    })
+}
+
+/// Whether `told` was told a time last, written to `is_told`, and that time
+/// in milliseconds after the Unix epoch, written to `milliseconds`, which is
+/// 0 where it was told none.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_told_now_ms(
+    told: Option<&LunarlightTold>,
+    is_told: Option<&mut MaybeUninit<bool>>,
+    milliseconds: Option<&mut MaybeUninit<i64>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[is_told, milliseconds] => {
         let now = held(told, "the clock")?.0.now();
-        Ok(self::told(out, now))
+        is_told.write(now.is_some());
+        milliseconds.write(now.map_or(0, Instant::milliseconds));
+        Ok(LunarlightStatus::Done)
     })
 }
 

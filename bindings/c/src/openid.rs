@@ -179,16 +179,17 @@ pub extern "C" fn lunarlight_id_token_id(
     })
 }
 
-/// The instant it stops being accepted, in RFC 3339: a host that takes it once
-/// keeps its id until then.
+/// The instant it stops being accepted, in milliseconds after the Unix epoch:
+/// a host that takes it once keeps its id until then.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_id_token_until(
     token: Option<&LunarlightIdToken>,
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    out: Option<&mut MaybeUninit<i64>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out] => {
-        Ok(answered(out, held(token, "the token")?.0.until()))
+        let until = held(token, "the token")?.0.until();
+        Ok(told(out, until.milliseconds()))
     })
 }
 

@@ -1330,10 +1330,10 @@ enum LunarlightStatus lunarlight_id_token_id(const struct LunarlightIdToken *tok
                                              struct LunarlightBuffer *out,
                                              struct LunarlightFailure *failure);
 
-// The instant it stops being accepted, in RFC 3339: a host that takes it once
-// keeps its id until then.
+// The instant it stops being accepted, in milliseconds after the Unix epoch:
+// a host that takes it once keeps its id until then.
 enum LunarlightStatus lunarlight_id_token_until(const struct LunarlightIdToken *token,
-                                                struct LunarlightBuffer *out,
+                                                int64_t *out,
                                                 struct LunarlightFailure *failure);
 
 // The token as a delivery, which `lunarlight_verified_once` accepts once.
@@ -1690,17 +1690,19 @@ enum LunarlightStatus lunarlight_learned_told(const struct LunarlightLearned *le
                                               struct LunarlightLearned **out,
                                               struct LunarlightFailure *failure);
 
-// The same values, holding a value `seconds` past its expiry.
-enum LunarlightStatus lunarlight_learned_margin(const struct LunarlightLearned *learned,
-                                                double seconds,
-                                                struct LunarlightLearned **out,
-                                                struct LunarlightFailure *failure);
+// The same values, holding a value `seconds`, a whole number of them, past
+// its expiry.
+enum LunarlightStatus lunarlight_learned_margin_seconds(const struct LunarlightLearned *learned,
+                                                        uint64_t seconds,
+                                                        struct LunarlightLearned **out,
+                                                        struct LunarlightFailure *failure);
 
-// The same values, holding a value that was only sent for `seconds`.
-enum LunarlightStatus lunarlight_learned_retained(const struct LunarlightLearned *learned,
-                                                  double seconds,
-                                                  struct LunarlightLearned **out,
-                                                  struct LunarlightFailure *failure);
+// The same values, holding a value that was only sent for `seconds`, a
+// whole number of them.
+enum LunarlightStatus lunarlight_learned_retained_seconds(const struct LunarlightLearned *learned,
+                                                          uint64_t seconds,
+                                                          struct LunarlightLearned **out,
+                                                          struct LunarlightFailure *failure);
 
 // The same values, taking `many` values for many.
 enum LunarlightStatus lunarlight_learned_crowded_past(const struct LunarlightLearned *learned,
@@ -1721,12 +1723,12 @@ enum LunarlightStatus lunarlight_learned_keep(const struct LunarlightLearned *le
                                               struct LunarlightFailure *failure);
 
 // Holds the secret `secret`, by its name, until it can no longer be
-// valid: it expires `expires` milliseconds after the Unix epoch. The
-// handle is lent and not given: it is still the host's after.
-enum LunarlightStatus lunarlight_learned_keep_until(const struct LunarlightLearned *learned,
-                                                    const struct LunarlightSecret *secret,
-                                                    double expires,
-                                                    struct LunarlightFailure *failure);
+// valid: it expires `milliseconds` after the Unix epoch. The handle is lent
+// and not given: it is still the host's after.
+enum LunarlightStatus lunarlight_learned_keep_until_ms(const struct LunarlightLearned *learned,
+                                                       const struct LunarlightSecret *secret,
+                                                       int64_t milliseconds,
+                                                       struct LunarlightFailure *failure);
 
 // Holds every secret of the text the JSON at `text` writes until it can no
 // longer be valid: plain, or a list of `{ "plain": text }` and
@@ -1778,18 +1780,25 @@ void lunarlight_learned_free(struct LunarlightLearned *_learned);
 enum LunarlightStatus lunarlight_told_new(struct LunarlightTold **out,
                                           struct LunarlightFailure *failure);
 
-// Tells `told` the time, `millis` milliseconds after the Unix epoch, or that
-// there is none to tell, `NaN`. A time before the year -9999 or past the year
-// 9999 is refused, and `told` then tells none, at which no value is let go.
-enum LunarlightStatus lunarlight_told_set(const struct LunarlightTold *told,
-                                          double millis,
-                                          struct LunarlightFailure *failure);
+// Tells `told` the time, `milliseconds` after the Unix epoch. A time before
+// the year -9999 or past the year 9999 is refused, and `told` then tells
+// none, at which no value is let go.
+enum LunarlightStatus lunarlight_told_set_ms(const struct LunarlightTold *told,
+                                             int64_t milliseconds,
+                                             struct LunarlightFailure *failure);
 
-// The time `told` was told last, in milliseconds after the Unix epoch, or
-// `NaN` where it was told none.
-enum LunarlightStatus lunarlight_told_now(const struct LunarlightTold *told,
-                                          double *out,
-                                          struct LunarlightFailure *failure);
+// Tells `told` that there is no time to tell, as a host does whose clock
+// cannot be read: no value is let go until it is told one.
+enum LunarlightStatus lunarlight_told_set_none(const struct LunarlightTold *told,
+                                               struct LunarlightFailure *failure);
+
+// Whether `told` was told a time last, written to `is_told`, and that time
+// in milliseconds after the Unix epoch, written to `milliseconds`, which is
+// 0 where it was told none.
+enum LunarlightStatus lunarlight_told_now_ms(const struct LunarlightTold *told,
+                                             bool *is_told,
+                                             int64_t *milliseconds,
+                                             struct LunarlightFailure *failure);
 
 // Frees `_told`, this handle of the clock. A null `_told` is nothing to free.
 // The handle is dropped as the call ends, which frees it.
@@ -1880,9 +1889,9 @@ enum LunarlightStatus lunarlight_schedule_weekly(const struct LunarlightZone *zo
                                                  struct LunarlightBuffer *out,
                                                  struct LunarlightFailure *failure);
 
-// The instant a time on the zone's wall clock stands for, which the JSON at
-// `placed` writes, `{ "wall", "gap" }`, or the buffer that holds nothing
-// past the last instant there is.
+// The instant a time on the zone's wall clock stands for, as JSON, which the
+// JSON at `placed` writes, `{ "wall", "gap" }`, or the buffer that holds
+// nothing past the last instant there is.
 //
 // # Safety
 //
@@ -1907,15 +1916,14 @@ enum LunarlightStatus lunarlight_secret_new(const uint8_t *value,
                                             struct LunarlightSecret **out,
                                             struct LunarlightFailure *failure);
 
-// The same secret, which expires `expires` milliseconds after the Unix
-// epoch, handed as a handle of its own: `secret` is still the host's
-// after. An invalid date's time, `NaN`, is the last instant there is. When
-// it expires is no secret: values learned hold such a secret until it can
-// no longer be valid.
-enum LunarlightStatus lunarlight_secret_with_expires(const struct LunarlightSecret *secret,
-                                                     double expires,
-                                                     struct LunarlightSecret **out,
-                                                     struct LunarlightFailure *failure);
+// The same secret, which expires `milliseconds` after the Unix epoch, handed
+// as a handle of its own: `secret` is still the host's after. When it
+// expires is no secret: values learned hold such a secret until it can no
+// longer be valid.
+enum LunarlightStatus lunarlight_secret_with_expires_ms(const struct LunarlightSecret *secret,
+                                                        int64_t milliseconds,
+                                                        struct LunarlightSecret **out,
+                                                        struct LunarlightFailure *failure);
 
 // The same secret, sent only to the hosts the JSON list of texts at `hosts`
 // writes, over plain `http` too where `plain`, handed as a handle of its
@@ -2406,9 +2414,10 @@ enum LunarlightStatus lunarlight_trace_tracer_new(const uint8_t *described,
                                                   struct LunarlightTracer **out,
                                                   struct LunarlightFailure *failure);
 
-// A span, begun at `now` as the JSON at `begun` says, its ids drawn from
-// the bytes at `random`, written to `out`; or null written there where
-// `random` holds too few bytes, which the tracer counts as `undrawn`.
+// A span, begun at `now`, in milliseconds after the Unix epoch, as the JSON
+// at `begun` says, its ids drawn from the bytes at `random`, written to
+// `out`; or null written there where `random` holds too few bytes, which the
+// tracer counts as `undrawn`.
 //
 // # Safety
 //
@@ -2418,7 +2427,7 @@ enum LunarlightStatus lunarlight_trace_tracer_begin(const struct LunarlightTrace
                                                     size_t begun_len,
                                                     const uint8_t *random,
                                                     size_t random_len,
-                                                    double now,
+                                                    int64_t now,
                                                     struct LunarlightSpan **out,
                                                     struct LunarlightFailure *failure);
 
@@ -2446,9 +2455,10 @@ enum LunarlightStatus lunarlight_trace_tracer_pending(const struct LunarlightTra
                                                       size_t *out,
                                                       struct LunarlightFailure *failure);
 
-// Whether what it holds is due to be sent at `now`.
+// Whether what it holds is due to be sent at `now`, in milliseconds after
+// the Unix epoch.
 enum LunarlightStatus lunarlight_trace_tracer_due(const struct LunarlightTracer *tracer,
-                                                  double now,
+                                                  int64_t now,
                                                   bool *out,
                                                   struct LunarlightFailure *failure);
 
@@ -2524,10 +2534,11 @@ enum LunarlightStatus lunarlight_trace_span_status(const struct LunarlightSpan *
                                                    size_t status_len,
                                                    struct LunarlightFailure *failure);
 
-// Ends it at `now`, keeping it to be sent where its trace is sampled. It
-// is ended once: what is told it after is not kept.
+// Ends it `nanoseconds` after it was begun, by the clock it was begun by,
+// keeping it to be sent where its trace is sampled. It is ended once: what
+// is told it after is not kept.
 enum LunarlightStatus lunarlight_trace_span_end(const struct LunarlightSpan *span,
-                                                double now,
+                                                uint64_t nanoseconds,
                                                 struct LunarlightFailure *failure);
 
 // Frees `_span`. One that has not ended is not kept. A null `_span` is
@@ -2548,7 +2559,8 @@ enum LunarlightStatus lunarlight_trace_logger_new(const uint8_t *described,
                                                   struct LunarlightLogger **out,
                                                   struct LunarlightFailure *failure);
 
-// Writes the record the JSON at `emitted` says at `now`.
+// Writes the record the JSON at `emitted` says at `now`, in milliseconds
+// after the Unix epoch.
 //
 // # Safety
 //
@@ -2556,7 +2568,7 @@ enum LunarlightStatus lunarlight_trace_logger_new(const uint8_t *described,
 enum LunarlightStatus lunarlight_trace_logger_emit(const struct LunarlightLogger *logger,
                                                    const uint8_t *emitted,
                                                    size_t emitted_len,
-                                                   double now,
+                                                   int64_t now,
                                                    struct LunarlightFailure *failure);
 
 // What came of every record so far, as `lunarlight_trace_tracer_counts`
@@ -2570,9 +2582,10 @@ enum LunarlightStatus lunarlight_trace_logger_pending(const struct LunarlightLog
                                                       size_t *out,
                                                       struct LunarlightFailure *failure);
 
-// Whether what it holds is due to be sent at `now`.
+// Whether what it holds is due to be sent at `now`, in milliseconds after
+// the Unix epoch.
 enum LunarlightStatus lunarlight_trace_logger_due(const struct LunarlightLogger *logger,
-                                                  double now,
+                                                  int64_t now,
                                                   bool *out,
                                                   struct LunarlightFailure *failure);
 
@@ -2602,8 +2615,8 @@ enum LunarlightStatus lunarlight_trace_logger_settle(const struct LunarlightLogg
 // The handle is dropped as the call ends, which frees it.
 void lunarlight_trace_logger_free(struct LunarlightLogger *_logger);
 
-// The meter the JSON at `described` configures, started at `now`, each
-// text through `redactor`.
+// The meter the JSON at `described` configures, started at `now`, in
+// milliseconds after the Unix epoch, each text through `redactor`.
 //
 // # Safety
 //
@@ -2611,7 +2624,7 @@ void lunarlight_trace_logger_free(struct LunarlightLogger *_logger);
 enum LunarlightStatus lunarlight_trace_meter_new(const uint8_t *described,
                                                  size_t described_len,
                                                  const struct LunarlightRedactor *redactor,
-                                                 double now,
+                                                 int64_t now,
                                                  struct LunarlightMeter **out,
                                                  struct LunarlightFailure *failure);
 
@@ -2653,13 +2666,13 @@ enum LunarlightStatus lunarlight_trace_meter_histogram(const struct LunarlightMe
                                                        struct LunarlightHistogram **out,
                                                        struct LunarlightFailure *failure);
 
-// Every metric read at `now`, as an export written to `out` that sends it
-// to `endpoint`; or null written there where there is no point to send.
-// Of a meter whose temporality is delta, reading starts the next
-// interval.
+// Every metric read at `now`, in milliseconds after the Unix epoch, as an
+// export written to `out` that sends it to `endpoint`; or null written there
+// where there is no point to send. Of a meter whose temporality is delta,
+// reading starts the next interval.
 enum LunarlightStatus lunarlight_trace_meter_take(const struct LunarlightMeter *meter,
                                                   const struct LunarlightTraceEndpoint *endpoint,
-                                                  double now,
+                                                  int64_t now,
                                                   struct LunarlightTraceExport **out,
                                                   struct LunarlightFailure *failure);
 
@@ -2684,10 +2697,10 @@ enum LunarlightStatus lunarlight_trace_meter_counts(const struct LunarlightMeter
                                                     struct LunarlightBuffer *out,
                                                     struct LunarlightFailure *failure);
 
-// Every metric as Prometheus' text, read at `now`, counted from when the
-// meter started.
+// Every metric as Prometheus' text, read at `now`, in milliseconds after
+// the Unix epoch, counted from when the meter started.
 enum LunarlightStatus lunarlight_trace_meter_prometheus(const struct LunarlightMeter *meter,
-                                                        double now,
+                                                        int64_t now,
                                                         struct LunarlightBuffer *out,
                                                         struct LunarlightFailure *failure);
 
@@ -2870,16 +2883,11 @@ enum LunarlightStatus lunarlight_verified_proven(const struct LunarlightVerified
 // which the store is asked as a question: `DONE` with what was proven
 // written to `out` as JSON, `{ "scheme", "proof", "id", "until", "key",
 // "digest" }`, or `ASKS` with the task that waits for the store written to
-// `task`. It is remembered until the instant in RFC 3339 at `until`. The
-// delivery is lent and not given: `verified` is still the host's after,
-// and is the delivery accepted.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function.
+// `task`. It is remembered until `until`, in milliseconds after the Unix
+// epoch. The delivery is lent and not given: `verified` is still the host's
+// after, and is the delivery accepted.
 enum LunarlightStatus lunarlight_verified_once(const struct LunarlightVerified *verified,
-                                               const uint8_t *until,
-                                               size_t until_len,
+                                               int64_t until,
                                                struct LunarlightBuffer *out,
                                                struct LunarlightTask **task,
                                                struct LunarlightFailure *failure);

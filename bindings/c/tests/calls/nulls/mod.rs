@@ -120,7 +120,7 @@ fn a_secret_refuses_a_null_and_frees_one() {
         lunarlight_secret_bound, lunarlight_secret_bound_to, lunarlight_secret_expose,
         lunarlight_secret_free, lunarlight_secret_list_free, lunarlight_secret_list_len,
         lunarlight_secret_list_secret, lunarlight_secret_name, lunarlight_secret_new,
-        lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires,
+        lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires_ms,
     };
 
     use super::surface::secret::Secret;
@@ -130,7 +130,7 @@ fn a_secret_refuses_a_null_and_frees_one() {
         unsafe { lunarlight_secret_new(b"x".as_ptr(), 1, NOTHING, 0, None, failure) }
     });
     let secret = Secret::new(b"hunter2", None);
-    unplaced(|failure| lunarlight_secret_with_expires(secret.0.lent(), 1.0, None, failure));
+    unplaced(|failure| lunarlight_secret_with_expires_ms(secret.0.lent(), 1.0, None, failure));
     unplaced(|failure| {
         // SAFETY: the list is lent for the call.
         unsafe {
@@ -147,7 +147,7 @@ fn a_secret_refuses_a_null_and_frees_one() {
     unplaced(|failure| lunarlight_secret_redacted(secret.0.lent(), None, failure));
     unplaced(|failure| lunarlight_secret_same(secret.0.lent(), secret.0.lent(), None, failure));
     unheld("the secret", |out, failure| {
-        lunarlight_secret_with_expires(None, 1.0, out, failure)
+        lunarlight_secret_with_expires_ms(None, 1.0, out, failure)
     });
     unheld("the secret", |out, failure| {
         lunarlight_secret_name(None, out, failure)

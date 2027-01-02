@@ -8,8 +8,9 @@ use lunarlight_bridge::redact as bridge;
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_c::redact::learned::{
     lunarlight_gate_check, lunarlight_learned_crowded, lunarlight_learned_keep,
-    lunarlight_learned_many, lunarlight_learned_new, lunarlight_learned_told, lunarlight_told_now,
-    lunarlight_told_set,
+    lunarlight_learned_keep_until_ms, lunarlight_learned_many, lunarlight_learned_new,
+    lunarlight_learned_told, lunarlight_told_now_ms, lunarlight_told_set_ms,
+    lunarlight_told_set_none,
 };
 use lunarlight_c::redact::{
     lunarlight_alike_new, lunarlight_redact_check_shape, lunarlight_redact_refused,
@@ -27,8 +28,8 @@ use super::surface::redact::{
     Alike, Gate, Learned, Redactor, Told, holds, is_reference, spellings,
 };
 use super::surface::secret::Secret;
-use super::surface::{self, Owned, called, checked};
-use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
+use super::surface::{self, Instant, Owned, called, checked};
+use super::{NOT_UTF8, NOWHERE, answered, at, declined, nowhere, said};
 
 /// No secrets at all.
 const NONE: *const *const LunarlightSecret = ptr::null();
@@ -318,19 +319,23 @@ fn values_held_alike_are_compared_by_their_shape() {
 #[test]
 fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out() {
     let told = Told::new();
-    told.set(1_000.0).unwrap();
-    assert_eq!(told.now().to_bits(), 1_000.0_f64.to_bits());
+    assert_eq!(told.now(), None);
+    told.set(Some(at(1_000)));
+    assert_eq!(told.now(), Some(at(1_000)));
+    told.set(None);
+    assert_eq!(told.now(), None);
+    told.set(Some(at(1_000)));
     let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4, &[])
         .unwrap()
         .told(&told)
         .unwrap()
-        .margin(1.0)
+        .margin(1)
         .unwrap()
-        .retained(60.0)
+        .retained(60)
         .unwrap();
     learned.keep(&Secret::new(b"hunter2", Some("DB"))).unwrap();
     learned
-        .keep_until(&Secret::new(b"swordfish", None), 2.0)
+        .keep_until(&Secret::new(b"swordfish", None), at(2))
         .unwrap();
     let minted = Secret::new(b"tok_abcdef", None);
     learned
@@ -344,23 +349,23 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
     )
     .unwrap();
     assert_eq!(said["text"], "[GONE] [GONE] [GONE]");
-    told.set(10_000.0).unwrap();
+    told.set(Some(at(10_000)));
     let said: Value = serde_json::from_str(&learned.redactor().unwrap().text("swordfish")).unwrap();
     assert_eq!(
         said["text"], "swordfish",
         "a value kept until a time is let go after it"
     );
     // A secret that carries its expiry, kept or sent, is held a margin past it.
-    let expiring = Secret::new(b"hunter3", None).with_expires(10_000.0);
+    let expiring = Secret::new(b"hunter3", None).with_expires(at(10_000));
     learned.keep(&expiring).unwrap();
-    let minted = Secret::new(b"tok_ghijkl", None).with_expires(10_000.0);
+    let minted = Secret::new(b"tok_ghijkl", None).with_expires(at(10_000));
     learned.sent(r#"[{ "secret": 0 }]"#, &[&minted]).unwrap();
     let text = |learned: &Learned| -> Value {
         serde_json::from_str(&learned.redactor().unwrap().text("hunter3 tok_ghijkl")).unwrap()
     };
-    told.set(11_000.0).unwrap();
+    told.set(Some(at(11_000)));
     assert_eq!(text(&learned)["text"], "[GONE] [GONE]");
-    told.set(11_001.0).unwrap();
+    told.set(Some(at(11_001)));
     assert_eq!(text(&learned)["text"], "hunter3 tok_ghijkl");
     let gate = learned.gate().unwrap();
     assert!(gate.finds(b"a tok_abcdef") && !gate.finds(b"abc"));
@@ -417,12 +422,12 @@ fn how_values_are_held_is_refused_once_one_is_learned() {
     let learned = Learned::new("{}", 4, &[]).unwrap();
     // How many are many is asked of how they are held, and settles nothing.
     assert_eq!(learned.many(), 4096);
-    let learned = learned.margin(1.0).unwrap();
+    let learned = learned.margin(1).unwrap();
     learned.keep(&Secret::new(b"hunter2", None)).unwrap();
     for refused in [
         learned.told(&Told::new()).err(),
-        learned.margin(1.0).err(),
-        learned.retained(1.0).err(),
+        learned.margin(1).err(),
+        learned.retained(1).err(),
         learned.crowded_past(1).err(),
         learned.spelled().err(),
     ] {
@@ -481,20 +486,22 @@ fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
         ("request", "the shortest value is 0")
     );
     let learned = Learned::new("{}", 4, &[]).unwrap();
-    for refused in [
-        learned.margin(f64::NAN).err(),
-        learned.margin(-1.0).err(),
-        learned.retained(f64::NAN).err(),
-        learned.retained(-1.0).err(),
-        Told::new().set(1e15).err(),
-        learned.crowded_past(0).err(),
-    ] {
-        assert_eq!(refused.unwrap().kind, "request");
-    }
+    assert_eq!(learned.crowded_past(0).err().unwrap().kind, "request");
     let unreadable = Secret::new(b"\xff", None);
     assert_eq!(learned.keep(&unreadable).unwrap_err().kind, "request");
     let hunter = Secret::new(b"hunter2", None);
-    learned.keep_until(&hunter, f64::NAN).unwrap();
+    learned.keep_until(&hunter, Instant::LAST).unwrap();
+    for past in [-377_705_023_201_001, 253_402_207_201_000, i64::MIN] {
+        let told = Told::new();
+        told.set(Some(at(0)));
+        let set = checked(|failure| lunarlight_told_set_ms(told.0.lent(), past, failure));
+        assert_eq!(declined(set).kind, "request");
+        assert_eq!(told.now(), None, "a time that is refused is none told");
+        let kept = checked(|failure| {
+            lunarlight_learned_keep_until_ms(learned.0.lent(), hunter.0.lent(), past, failure)
+        });
+        assert_eq!(declined(kept).kind, "request");
+    }
     assert_eq!(learned.sent("{", &[]).unwrap_err().kind, "request");
     let unhanded = r#"[{ "secret": 0 }]"#;
     assert_eq!(learned.sent(unhanded, &[]).unwrap_err().kind, "request");
@@ -528,9 +535,13 @@ fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
         said(&declined(unmade)),
         ("request", "the text is not UTF-8")
     );
-    let set = checked(|failure| lunarlight_told_set(None, 1.0, failure));
+    let set = checked(|failure| lunarlight_told_set_ms(None, 1, failure));
     assert_eq!(said(&declined(set)), ("request", "the clock is null"));
-    let now = called(|out, failure| lunarlight_told_now(None, out, failure));
+    let set = checked(|failure| lunarlight_told_set_none(None, failure));
+    assert_eq!(said(&declined(set)), ("request", "the clock is null"));
+    let mut milliseconds = surface::Out::uninit();
+    let now =
+        called(|out, failure| lunarlight_told_now_ms(None, out, Some(&mut milliseconds), failure));
     assert_eq!(said(&declined(now)), ("request", "the clock is null"));
     let checked_gate = called(|out, failure| {
         // SAFETY: the text is lent for the call.

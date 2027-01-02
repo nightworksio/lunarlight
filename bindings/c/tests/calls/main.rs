@@ -99,6 +99,12 @@ fn nowhere(call: impl FnOnce(Option<&mut Out<LunarlightFailure>>) -> LunarlightS
     surface::checked(call).unwrap_err()
 }
 
+/// The instant `milliseconds` after the Unix epoch.
+#[cfg(feature = "redact")]
+fn at(milliseconds: i64) -> surface::Instant {
+    surface::Instant::of(milliseconds).unwrap()
+}
+
 /// The message of a failure of a call whose answer has nowhere to go.
 #[cfg(test)]
 const NOWHERE: &str = "the pointer the answer is written to is null";

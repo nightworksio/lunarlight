@@ -21,7 +21,7 @@ use super::surface::cassette::{Cassette, Recorder, Replay};
 use super::surface::redact::Told;
 use super::surface::secret::Secret;
 use super::surface::task::Task;
-use super::surface::{Failure, Out, Step, called, checked};
+use super::surface::{Failure, Instant, Out, Step, called, checked};
 use super::{NOT_UTF8, NOWHERE, declined, nowhere, said};
 
 /// A token, which a cassette never holds.
@@ -147,7 +147,7 @@ fn a_replay_answers_and_says_what_strayed_as_the_bridge_s() {
 #[test]
 fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
     let told = Told::new();
-    told.set(1_798_761_600_000.0).unwrap();
+    told.set(Instant::of(1_798_761_600_000).ok());
     let recorder = Recorder::new(r#"{ "naming": true }"#, &[], &told).unwrap();
     let token = Secret::new(TOKEN, Some("API_TOKEN"));
     let signed = json!({

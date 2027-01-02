@@ -45,7 +45,7 @@ fn each_call_answers_as_the_bridge_s() {
     for request in [r#"{ "presented": { "secret": 0 } }"#, "{}"] {
         assert_eq!(key(request, &[&id]), bridge::key(request, &[&held]));
     }
-    let judged = r#"{ "created": 0, "seen": 10, "now": 20, "idle": 5 }"#;
+    let judged = r#"{ "created": { "milliseconds": 0 }, "seen": { "milliseconds": 10000 }, "now": { "milliseconds": 20000 }, "idle": 5 }"#;
     for request in [judged, "{}"] {
         assert_eq!(standing(request), bridge::standing(request));
     }

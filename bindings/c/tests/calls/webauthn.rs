@@ -23,7 +23,7 @@ const CONFIGURATION: &str =
 /// `fields` of a request, beside the configuration and the time.
 fn asked(fields: &str) -> String {
     format!(
-        r#"{{"configuration":{},"now":1800000000000{fields}}}"#,
+        r#"{{"configuration":{},"now":{{"milliseconds":1800000000000}}{fields}}}"#,
         serde_json::to_string(CONFIGURATION).unwrap()
     )
 }

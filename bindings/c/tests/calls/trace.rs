@@ -3,10 +3,19 @@
 //! address and headers, lent as secret handles, which no answer writes
 //! out and an export hands back as handles of their own.
 
+use std::time::Duration;
+
 use lunarlight_bridge::redact::Redactor as Redacting;
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_bridge::trace as bridge;
-use lunarlight_c::trace::{LUNARLIGHT_TRACE_MOST_DRAWN, lunarlight_trace_export_secret};
+use lunarlight_c::trace::logger::{lunarlight_trace_logger_due, lunarlight_trace_logger_emit};
+use lunarlight_c::trace::meter::{
+    lunarlight_trace_meter_new, lunarlight_trace_meter_prometheus, lunarlight_trace_meter_take,
+};
+use lunarlight_c::trace::{
+    LUNARLIGHT_TRACE_MOST_DRAWN, lunarlight_trace_export_secret, lunarlight_trace_tracer_begin,
+    lunarlight_trace_tracer_due,
+};
 use serde_json::{Value, json};
 
 use super::surface::redact::Redactor;
@@ -14,8 +23,8 @@ use super::surface::secret::Secret;
 use super::surface::trace::{
     Endpoint, Logger, Meter, Tracer, carried, received, traceparent, tracestate,
 };
-use super::surface::{self, called};
-use super::{NOT_UTF8, UNREAD, declined, said};
+use super::surface::{self, called, checked};
+use super::{NOT_UTF8, UNREAD, at, declined, said};
 
 const TOKEN: &str = "hunter2-token";
 const PARENT: &str = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
@@ -107,11 +116,11 @@ fn an_endpoint_shows_its_host_alone_and_hands_its_secrets_back_as_handles() {
         .begin(
             r#"{ "name": "GET /notes", "kind": "server", "parent": null }"#,
             &RANDOM,
-            1.0,
+            at(1),
         )
         .unwrap()
         .unwrap();
-    span.end(2.0);
+    span.end(Duration::from_millis(1));
     let export = tracer.take().unwrap();
     assert_eq!(export.signal(), "traces");
     assert_eq!(export.records(), 1);
@@ -172,19 +181,24 @@ fn a_tracer_answers_as_the_bridge_s() {
         "parent": { "traceparent": PARENT },
     })
     .to_string();
-    assert!(tracer.begin(&begun, &RANDOM[..2], 1.0).unwrap().is_none());
-    assert!(bridged.begin(&begun, &RANDOM[..2], 1.0).unwrap().is_none());
+    assert!(tracer.begin(&begun, &RANDOM[..2], at(1)).unwrap().is_none());
+    assert!(
+        bridged
+            .begin(&begun, &RANDOM[..2], at(1))
+            .unwrap()
+            .is_none()
+    );
     for refused in [
         r#"{ "name": "a", "kind": "sideways", "parent": null }"#,
         "[]",
     ] {
         assert_eq!(
-            tracer.begin(refused, &RANDOM, 1.0).err(),
-            bridged.begin(refused, &RANDOM, 1.0).err()
+            tracer.begin(refused, &RANDOM, at(1)).err(),
+            bridged.begin(refused, &RANDOM, at(1)).err()
         );
     }
-    let span = tracer.begin(&begun, &RANDOM, 1.0).unwrap().unwrap();
-    let held = bridged.begin(&begun, &RANDOM, 1.0).unwrap().unwrap();
+    let span = tracer.begin(&begun, &RANDOM, at(1)).unwrap().unwrap();
+    let held = bridged.begin(&begun, &RANDOM, at(1)).unwrap().unwrap();
     assert_eq!(span.context(), held.context());
     assert!(span.is_recording());
     span.name("GET /notes/{id}");
@@ -195,8 +209,8 @@ fn a_tracer_answers_as_the_bridge_s() {
     let status = r#"{ "error": "gone" }"#;
     assert_eq!(span.status(status), held.status(status));
     assert_eq!(span.status(r#""maybe""#), held.status(r#""maybe""#));
-    span.end(2.0);
-    held.end(2.0);
+    span.end(Duration::from_millis(1));
+    held.end(Duration::from_millis(1));
     assert!(!span.is_recording());
 
     let headers = json!([["traceparent", PARENT]]).to_string();
@@ -205,7 +219,7 @@ fn a_tracer_answers_as_the_bridge_s() {
     }
     assert_eq!(tracer.counts(), bridged.counts());
     assert_eq!(tracer.pending(), bridged.pending());
-    assert_eq!(tracer.due(2.0), bridged.due(2.0));
+    assert_eq!(tracer.due(at(2)), bridged.due(at(2)));
     let (export, exported) = (tracer.take().unwrap(), bridged.take().unwrap());
     assert_eq!(export.body(), exported.body());
     for (answer, body) in [
@@ -231,12 +245,12 @@ fn a_meter_answers_as_the_bridge_s() {
         Redacting::new("{}", &[]).unwrap(),
     );
     let described = r#"{ "service": "notes", "temporality": "delta" }"#;
-    let meter = Meter::new(described, &redactor, 0.0).unwrap();
-    let bridged = bridge::Meter::new(described, &redacting, 0.0).unwrap();
+    let meter = Meter::new(described, &redactor, at(0)).unwrap();
+    let bridged = bridge::Meter::new(described, &redacting, at(0)).unwrap();
     let wrong = r#"{ "service": "notes", "temporality": "sideways" }"#;
     assert_eq!(
-        Meter::new(wrong, &redactor, 0.0).err(),
-        bridge::Meter::new(wrong, &redacting, 0.0).err()
+        Meter::new(wrong, &redactor, at(0)).err(),
+        bridge::Meter::new(wrong, &redacting, at(0)).err()
     );
     let counter = meter.counter("requests", "Requests served.", "1");
     let bridged_counter = bridged.counter("requests", "Requests served.", "1");
@@ -250,9 +264,9 @@ fn a_meter_answers_as_the_bridge_s() {
     let measured = bridged.histogram("took", "", "ms", "null").unwrap();
     assert_eq!(histogram.record(3.5, "[]"), measured.record(3.5, "[]"));
     assert_eq!(histogram.record(3.5, "{}"), measured.record(3.5, "{}"));
-    assert_eq!(meter.prometheus(1000.0), bridged.prometheus(1000.0));
-    let export = meter.take(&endpoint(), 2000.0).unwrap();
-    let exported = bridged.take(&bridged_endpoint(), 2000.0).unwrap();
+    assert_eq!(meter.prometheus(at(1000)), bridged.prometheus(at(1000)));
+    let export = meter.take(&endpoint(), at(2000)).unwrap();
+    let exported = bridged.take(&bridged_endpoint(), at(2000)).unwrap();
     assert_eq!(export.body(), exported.body());
     assert_eq!(export.signal(), "metrics");
     let ok = r#"{ "status": 200, "headers": [] }"#;
@@ -284,13 +298,13 @@ fn a_logger_answers_as_the_bridge_s() {
         r#"{ "severity": "info", "body": "a", "context": { "traceparent": "x" } }"#,
     ] {
         assert_eq!(
-            logger.emit(record, 1.0),
-            bridged.emit(record, 1.0),
+            logger.emit(record, at(1)),
+            bridged.emit(record, at(1)),
             "{record}"
         );
     }
     assert_eq!(logger.pending(), bridged.pending());
-    assert_eq!(logger.due(1.0), bridged.due(1.0));
+    assert_eq!(logger.due(at(1)), bridged.due(at(1)));
     let (export, exported) = (logger.take().unwrap(), bridged.take().unwrap());
     assert_eq!(export.body(), exported.body());
     assert!(!String::from_utf8_lossy(export.body()).contains(TOKEN));
@@ -300,4 +314,76 @@ fn a_logger_answers_as_the_bridge_s() {
         bridged.settle(1, refused, b"")
     );
     assert_eq!(logger.counts(), bridged.counts());
+}
+
+#[test]
+fn a_time_past_every_instant_is_refused_and_nothing_is_begun_or_taken() {
+    const PAST: i64 = 253_402_207_201_000;
+    let redactor = Redactor::new("{}", &[]).unwrap();
+    let service = r#"{ "service": "notes" }"#;
+    let tracer = Tracer::new(service, &endpoint(), &redactor).unwrap();
+    let logger = Logger::new(service, &endpoint(), &redactor).unwrap();
+    let metered = r#"{ "service": "notes", "temporality": "delta" }"#;
+    let meter = Meter::new(metered, &redactor, at(0)).unwrap();
+    meter.counter("requests", "", "1").add(1, "[]").unwrap();
+    let begun = r#"{ "name": "a", "kind": "client" }"#;
+    let emitted = r#"{ "severity": "info", "body": "a" }"#;
+    for refused in [
+        declined(called(|out, failure| {
+            // SAFETY: the span and the random bytes are lent for the call.
+            unsafe {
+                lunarlight_trace_tracer_begin(
+                    tracer.0.lent(),
+                    begun.as_ptr(),
+                    begun.len(),
+                    RANDOM.as_ptr(),
+                    RANDOM.len(),
+                    PAST,
+                    out,
+                    failure,
+                )
+            }
+        })),
+        declined(called(|out, failure| {
+            lunarlight_trace_tracer_due(tracer.0.lent(), PAST, out, failure)
+        })),
+        declined(called(|out, failure| {
+            // SAFETY: the configuration is lent for the call.
+            unsafe {
+                lunarlight_trace_meter_new(
+                    metered.as_ptr(),
+                    metered.len(),
+                    redactor.0.lent(),
+                    PAST,
+                    out,
+                    failure,
+                )
+            }
+        })),
+        declined(called(|out, failure| {
+            lunarlight_trace_meter_take(meter.0.lent(), endpoint().0.lent(), PAST, out, failure)
+        })),
+        declined(called(|out, failure| {
+            lunarlight_trace_meter_prometheus(meter.0.lent(), PAST, out, failure)
+        })),
+        declined(checked(|failure| {
+            // SAFETY: the record is lent for the call.
+            unsafe {
+                lunarlight_trace_logger_emit(
+                    logger.0.lent(),
+                    emitted.as_ptr(),
+                    emitted.len(),
+                    PAST,
+                    failure,
+                )
+            }
+        })),
+        declined(called(|out, failure| {
+            lunarlight_trace_logger_due(logger.0.lent(), PAST, out, failure)
+        })),
+    ] {
+        assert_eq!(refused.kind, "request");
+    }
+    assert_eq!((tracer.pending(), logger.pending()), (0, 0));
+    assert!(meter.take(&endpoint(), at(1)).is_some());
 }

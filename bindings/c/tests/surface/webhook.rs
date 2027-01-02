@@ -17,7 +17,7 @@ use lunarlight_c::webhook::{
 #[cfg(feature = "webhook-id-token")]
 use super::openid::IdToken;
 use super::secret::{Secret, handles};
-use super::{Failure, Owned, Step, called, stepped, text};
+use super::{Failure, Instant, Owned, Step, called, stepped, text};
 
 /// A delivery that is its vendor's. Accepting it once answers what it
 /// proves, and the host keeps the handle it lent, so the delivery accepted
@@ -36,21 +36,11 @@ impl Verified {
         )
     }
 
-    pub fn once(&self, until: &str) -> Step<Self> {
+    pub fn once(&self, until: Instant) -> Step<Self> {
         let accepted = self.clone();
         stepped(
             |out, task, failure| {
-                // SAFETY: the instant is lent for the call.
-                unsafe {
-                    lunarlight_verified_once(
-                        self.0.lent(),
-                        until.as_ptr(),
-                        until.len(),
-                        out,
-                        task,
-                        failure,
-                    )
-                }
+                lunarlight_verified_once(self.0.lent(), until.milliseconds(), out, task, failure)
             },
             move |proven| {
                 assert_eq!(proven, accepted.proven(), "once answers what it proves");

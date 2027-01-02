@@ -6,6 +6,7 @@
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::schedule::{self, Zone};
 
 use crate::abi::{
@@ -156,9 +157,9 @@ pub unsafe extern "C" fn lunarlight_schedule_weekly(
     })
 }
 
-/// The instant a time on the zone's wall clock stands for, which the JSON at
-/// `placed` writes, `{ "wall", "gap" }`, or the buffer that holds nothing
-/// past the last instant there is.
+/// The instant a time on the zone's wall clock stands for, as JSON, which the
+/// JSON at `placed` writes, `{ "wall", "gap" }`, or the buffer that holds
+/// nothing past the last instant there is.
 ///
 /// # Safety
 ///
@@ -172,6 +173,6 @@ pub unsafe extern "C" fn lunarlight_schedule_instant(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], held[zone "the zone"], read[text(placed, placed_len)] => {
-        Ok(answered_or_none(out, zone.0.instant(placed)?))
+        Ok(answered_or_none(out, zone.0.instant(placed)?.map(Instant::json)))
     })
 }

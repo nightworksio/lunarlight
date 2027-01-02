@@ -14,7 +14,9 @@
 //! [`LUNARLIGHT_TRACE_MOST_DRAWN`] of them at most.
 
 use std::mem::MaybeUninit;
+use std::time::Duration;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::trace::{self as bridge, Endpoint, Export, Span, Tracer};
 
 use crate::abi::{
@@ -331,9 +333,10 @@ pub unsafe extern "C" fn lunarlight_trace_tracer_new(
     })
 }
 
-/// A span, begun at `now` as the JSON at `begun` says, its ids drawn from
-/// the bytes at `random`, written to `out`; or null written there where
-/// `random` holds too few bytes, which the tracer counts as `undrawn`.
+/// A span, begun at `now`, in milliseconds after the Unix epoch, as the JSON
+/// at `begun` says, its ids drawn from the bytes at `random`, written to
+/// `out`; or null written there where `random` holds too few bytes, which the
+/// tracer counts as `undrawn`.
 ///
 /// # Safety
 ///
@@ -345,12 +348,12 @@ pub unsafe extern "C" fn lunarlight_trace_tracer_begin(
     begun_len: usize,
     random: *const u8,
     random_len: usize,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSpan>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out], held[tracer "the tracer"], read[text(begun, begun_len), bytes(random, random_len)] => {
-        let span = tracer.0.begin(begun, random, now)?;
+        let span = tracer.0.begin(begun, random, Instant::of(now)?)?;
         out.write(span.map(|span| Box::new(LunarlightSpan::of(span))));
         Ok(LunarlightStatus::Done)
     })
@@ -401,16 +404,17 @@ pub extern "C" fn lunarlight_trace_tracer_pending(
     })
 }
 
-/// Whether what it holds is due to be sent at `now`.
+/// Whether what it holds is due to be sent at `now`, in milliseconds after
+/// the Unix epoch.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_trace_tracer_due(
     tracer: Option<&LunarlightTracer>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     boundary!(failure, place[out] => {
-        Ok(told(out, held(tracer, "the tracer")?.0.due(now)))
+        Ok(told(out, held(tracer, "the tracer")?.0.due(Instant::of(now)?)))
     })
 }
 
@@ -547,16 +551,19 @@ pub unsafe extern "C" fn lunarlight_trace_span_status(
     })
 }
 
-/// Ends it at `now`, keeping it to be sent where its trace is sampled. It
-/// is ended once: what is told it after is not kept.
+/// Ends it `nanoseconds` after it was begun, by the clock it was begun by,
+/// keeping it to be sent where its trace is sampled. It is ended once: what
+/// is told it after is not kept.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_trace_span_end(
     span: Option<&LunarlightSpan>,
-    now: f64,
+    nanoseconds: u64,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        held(span, "the span")?.0.end(now);
+        held(span, "the span")?
+            .0
+            .end(Duration::from_nanos(nanoseconds));
         Ok(LunarlightStatus::Done)
     })
 }

@@ -25,6 +25,8 @@ fn presented() -> (Value, Vec<u8>) {
     let mut request = vector["input"].clone();
     let token = request["token"].as_str().unwrap().as_bytes().to_vec();
     request["token"] = json!(0);
+    // 2027-01-15T08:00:00Z, which the vector writes as text.
+    request["now"] = json!({ "milliseconds": 1_800_000_000_000_i64 });
     (request, token)
 }
 
@@ -70,7 +72,7 @@ fn an_id_token_is_asked_what_it_says_as_the_bridge_s_is() {
     }
     assert_eq!(token.id(), bridged.id());
     let until = called(|out, failure| lunarlight_id_token_until(token.0.lent(), out, failure));
-    assert_eq!(surface::text(until.unwrap()), bridged.until());
+    assert_eq!(until, Ok(bridged.until().milliseconds()));
     let none = called(|out, failure| lunarlight_id_token_until(None, out, failure));
     assert_eq!(said(&declined(none)), ("request", "the token is null"));
 }
