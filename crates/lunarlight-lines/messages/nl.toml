@@ -25,7 +25,7 @@ source = "bf0dd00a46ccb8dd"
 
 [place.out_of_order]
 message = "byte {$start :integer useGrouping=never} komt voor byte {$after :integer useGrouping=never}, waarop het volgt"
-state = "draft"
+state = "reviewed"
 source = "22335139a9fcda17"
 
 [decode.too_large]
