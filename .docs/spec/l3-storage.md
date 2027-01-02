@@ -637,7 +637,7 @@ A value kept for a time over any `Kv`, worked out once however many ask.
   whom it is for: `Everyone`, or a `Subject`, which is never empty. The
   key of a kind for one is made with the subject alone, and whether a key
   is for everyone is a part of the store's key, so neither is the other's.
-  A kind, a subject and a name are 384 bytes at most, or `NoKey`.
+  A kind, a subject and a name are 384 bytes at most, or a `KeyError`.
 - An entry is a line, `lunarlight-cache 1`, and the milliseconds until
   which it is fresh, stale while it is worked out again and stale where
   that fails, and then the value as its `Record` writes it. What is not

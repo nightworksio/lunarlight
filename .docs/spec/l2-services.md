@@ -148,10 +148,11 @@ one that speaks to GitHub, GitLab and Forgejo in
   text or RFC 7643's object with a `value`. `granted` asks it for scopes. Its
   `Debug` shows no subject.
 - A token with a `cnf`, or that its issuer calls a DPoP token (RFC 9449), is
-  `bound`, and never taken as a bearer token. A `Refused` has a kind of its own
+  `bound`, and never taken as a bearer token. An `AccessTokenError` has a kind of its own
   for each check, and `unchecked` where the issuer could not be asked, which is
   no fault of the token's.
-- What an `Error` or a `Refused` says is a message of the crate's catalog, and
+- What an `Error` or an `AccessTokenError` says is a message of the
+  crate's catalog, and
   `said()` its id with its arguments. Each part after a reason, such as a status
   or a wait, is a message that begins with the one before; a service's error code
   and a signer's words are private.
@@ -542,7 +543,7 @@ one that speaks to GitHub, GitLab and Forgejo in
   an element the service does not translate, numbered, and read back as
   the caller wrote it, whatever the service put in its place. A
   translation that drops one, repeats one or holds other markup is
-  `Lost`, alone, and the others of its request are read. A translation
+  `MarkupError`, alone, and the others of its request are read. A translation
   is read in time linear in its length: a tag within `MOST_TAG` bytes,
   each end tag looked for once.
 - One request is held to the service's `Bounds`, its texts, their code

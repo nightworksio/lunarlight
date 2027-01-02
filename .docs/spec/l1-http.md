@@ -632,7 +632,7 @@ request opens. The other values are in [L1 values](l1.md).
   `Dial::plain(host, port)` opens plain and may be turned to TLS in place
   with `Stream::start_tls`. The host is a `HostName` or an address written
   as one is, IPv6 with or without its brackets; `127.1` is neither, and
-  port 0 is refused (`NotADial`). `addresses` is what `egress` checked,
+  port 0 is refused (`DialError`). `addresses` is what `egress` checked,
   and the only addresses the connection may be made to; TLS checks the
   certificate for the host's name all the same.
 - A `Handshake` is written as a request is: its URL and its headers'
@@ -645,7 +645,7 @@ request opens. The other values are in [L1 values](l1.md).
   adapter and for the policy in front of them, so all read the same host:
   `ws` or `wss` in any case followed by `//`, no user, a host (IPv6 in
   brackets), a port of decimal digits up to 65535, and a path and query of
-  visible ASCII, the fragment never sent. Anything else is a `NotASocket`
+  visible ASCII, the fragment never sent. Anything else is a `PlaceError`
   (`scheme`, `user`, `host`, `port` or `target`). `web()` is the `http:`
   or `https:` URL the socket shares a host and a port with, its secrets
   where they were, and `at_web(url)` the handshake to the socket URL a web
@@ -670,7 +670,7 @@ request opens. The other values are in [L1 values](l1.md).
   no connection of its own, for every adapter that speaks WebSocket over
   bytes it reads itself. `Frames` takes the bytes a read brought and
   answers what arrived whole (text, binary, a ping with its payload, a
-  pong, a close with its code) or a `Fault`, which closes the socket:
+  pong, a close with its code) or a `FrameError`, which closes the socket:
   `1002` for a frame RFC 6455 does not allow a server (a masked one, a
   reserved bit or opcode, a fragmented or long control frame, a
   continuation of nothing, a message begun inside another, a length not

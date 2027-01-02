@@ -430,7 +430,7 @@ assert_eq!(name.as_deref(), Some("r#type"));
 
 `Scope` keeps the names of one scope apart, for a generator that names
 things after a stranger's texts. It numbers a name that is taken, or
-cases a text and reports what is wrong with its name as a typed `Unnamed`:
+cases a text and reports what is wrong with its name as a typed `ScopeError`:
 
 <!-- from: crates/lunarlight-codegen/src/scope.rs -->
 

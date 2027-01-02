@@ -116,7 +116,7 @@ bytes may come.
 <!-- from: crates/lunarlight-egress/src/login.rs -->
 
 ```rust
-use lunarlight_egress::{Admits, Login, Refused, Tunnels};
+use lunarlight_egress::{Admits, Login, TunnelError, Tunnels};
 use lunarlight_secret::Secret;
 
 let user = Secret::new("Aladdin".to_owned());
@@ -126,7 +126,7 @@ let tunnels = Tunnels::https(admits);
 
 let asked = "CONNECT api.example:443 HTTP/1.1\r\nHost: api.example\r\n";
 let unknown = tunnels.read(format!("{asked}\r\n").as_bytes());
-assert_eq!(unknown, Err(Refused::Login));
+assert_eq!(unknown, Err(TunnelError::Login));
 
 let login = "Proxy-Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==\r\n";
 let known = tunnels.read(format!("{asked}{login}\r\n").as_bytes());
@@ -244,11 +244,11 @@ $pinned = "{$judged->host}:{$judged->port}:{$addresses}";
 ```
 
 Where no lookup is given, PHP's `gethostbynamel()` is asked. A dial that may
-not be made is an `Inward`. The client follows no redirect of its own, as
+not be made is an `InwardError`. The client follows no redirect of its own, as
 each leads to a host that is to be judged too.
 
 An internal address is refused before a WebSocket is dialled, as an
-`HttpError` whose `unanswered` is `Refused`.
+`HttpError` whose `unanswered` is `TunnelError`.
 [WebSockets in PHP](../guides/websockets-in-php.md) shows sending,
 receiving, timeouts and what is refused, and
 [ADR-0013](../adr/0013-a-blocking-websocket-in-the-extension.md) says
@@ -285,7 +285,7 @@ timer.run(async {
 .await;
 // The second waited its turn; the third was never sent.
 assert_eq!(timer.waits(), [Duration::from_secs(1)]);
-assert_eq!(pace.spent(), Some(Spent::Requests(2)));
+assert_eq!(pace.spent(), Some(BudgetError::Requests(2)));
 ```
 
 An `Allowance` is a budget in a unit you name, such as a model's tokens,

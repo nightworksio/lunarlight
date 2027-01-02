@@ -105,4 +105,4 @@ they keep between two requests, in one store, and what ends it together.
 It reads and answers the `http` crate's types, so any server that speaks
 those stands before it. `moth-auth` holds a type of its own for each
 argument of a handler, over the engine's, and `AuthRefusal`, into which
-the engine's `SignInRefusal` converts, so that `?` hands it on.
+the engine's `SignInError` converts, so that `?` hands it on.

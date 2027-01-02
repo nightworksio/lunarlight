@@ -290,7 +290,7 @@ if let Err(none) = open(&page) {
 
 A `Page` is at `localhost` or a loopback address, and any other is
 refused. It is handed to the platform's opener as one argument, which no
-shell reads. `open` waits five seconds at most, and answers a `NoBrowser`
+shell reads. `open` waits five seconds at most, and answers an `OpenError`
 over SSH, with no display, with no opener or where the opener failed.
 
 It holds the thread it is called on. A server on one thread calls it from

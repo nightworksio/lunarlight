@@ -147,7 +147,7 @@ of each. A form says what tells an access token from an ID token there, and
 one that cannot is refused.
 
 Each answers an `AccessToken`, whose `granted` asks for the scopes a route
-needs, or a `Refused`. `BearerChallenge` writes the refusal into
+needs, or an `AccessTokenError`. `BearerChallenge` writes the refusal into
 `WWW-Authenticate`, and `ProtectedResource` the document that tells a client
 which server to ask (RFC 9728):
 
@@ -732,7 +732,7 @@ for batch in api.batches(&translate)? {
 
 `Api::deepl`, `Api::google`, `Api::google_basic`, `Api::azure` and
 `Api::libretranslate` each write their service's request. A translation
-that lost a kept part is `Lost` alone, and the rest of its request is read.
+that lost a kept part is `MarkupError` alone, and the rest of its request is read.
 
 DeepL's glossaries are created, listed and deleted the same way. An
 `Error` names the wait a service asked for as `retry_after()`.

@@ -13,7 +13,7 @@ a `BodyStream` or an `AnswerStream` works a piece at a time instead.
 
 ```rust
 /// How many bytes its body has, none of them kept.
-async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
+async fn measured(mut body: BodyStream) -> Result<String, BodyError> {
     while body.piece().await?.is_some() {}
     Ok(format!("{} bytes", body.read()))
 }
@@ -23,7 +23,7 @@ async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
   an admission that refuses the request costs none of its body.
 - The next piece is read when you ask for it, so your client waits for you.
 - A body that is too long, too late, broken off or not as long as it said is
-  a `BodyFault`. With `?` the request is answered `413`, `408` or `400`.
+  a `BodyError`. With `?` the request is answered `413`, `408` or `400`.
 - Keep nothing you read where it is used until the body has ended: half of it
   may be all there is.
 

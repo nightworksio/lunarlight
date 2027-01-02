@@ -183,7 +183,7 @@ it; the data formats themselves are in [L1 formats](l1-formats.md).
   a word after it as the casing joins one (`user_id_2`, `UserId2`, `V1_2`);
   the generator names its own fields and variants through it.
 - `reported` cases a text itself and takes the name as it is, or refuses
-  it as an `Unnamed`, the first that holds of: `empty`, `malformed`,
+  it as a `ScopeError`, the first that holds of: `empty`, `malformed`,
   `long`, `reserved`, `taken`, which names the first source beside the
   second, and `full`. `a.b` and `a_b` are one name in snake case, so the
   second is `taken`. A call that is refused takes nothing.

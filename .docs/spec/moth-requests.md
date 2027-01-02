@@ -206,7 +206,7 @@ an answer whose `PieceWriter` is written to while it is sent.
   connection off, and a line of the request's says why.
 - **A client that goes** drops what writes its answer, and the body with it.
 
-| The body of a request | `BodyFault` |
+| The body of a request | `BodyError` |
 |---|---|
 | says it is past the bound | `too_large` (413), before the handler |
 | goes past the bound | `too_large` (413) |
@@ -280,7 +280,7 @@ value, as RFC 9457 names an extension member. They are written after the
 document's own, in a document of no code and in the application's own
 problem alike. A name the document writes itself, one given before and one
 that is no letter and then letters, digits and `_` is refused as it is given,
-as `MemberRefused` says.
+as `MemberError` says.
 
 A member is for whoever sent the request. The refusal's line in the
 log, its `Debug` and its `Display` hold none.
