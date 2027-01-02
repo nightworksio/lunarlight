@@ -41,9 +41,9 @@ from lunarlight_native import _native as native
 __all__ = [
     "LONGEST_LINE",
     "MARKER",
-    "MOST_VALUES",
     "MOST_REFERENCE_BYTES",
     "MOST_REFERENCE_WORD_BYTES",
+    "MOST_VALUES",
     "VERSION",
     "Alike",
     "Checked",
