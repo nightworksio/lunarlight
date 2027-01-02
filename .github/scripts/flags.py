@@ -12,8 +12,8 @@ options and its configuration, and tests no mutant. A shard's command is
 asked too as kit-mutants.sh hands it its names, and has to list those
 names and no other.
 
-cargo-hack is asked to list the commands php-ext.sh's features step would
-run, and runs none.
+cargo-hack is asked to list the commands the features steps of php-ext.sh
+and python.sh would run, and runs none.
 
 It needs the cargo-mutants and cargo-hack install-tool.sh pins."""
 import os
@@ -27,6 +27,8 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # What a shard's arguments name, given a value for the question.
 SHARD = {"${SHARD}": "0", "${SHARDS}": "8"}
+# The scripts with a features step, and the manifest each names there.
+FEATURES = {"php-ext.sh": "bindings/php/Cargo.toml", "python.sh": "bindings/python/Cargo.toml"}
 
 
 def mutant_sets(root: pathlib.Path) -> list[tuple[str, list[str]]]:
@@ -76,16 +78,16 @@ def standalone(root: pathlib.Path) -> list[str]:
     return listed.stdout.split()
 
 
-def hack_features(root: pathlib.Path) -> list[str]:
-    """The arguments php-ext.sh's features step passes cargo hack, up to the
-    lints it hands clippy, with the manifest it names."""
-    for line in (root / ".github/scripts/php-ext.sh").read_text().splitlines():
+def hack_features(root: pathlib.Path, script: str) -> list[str]:
+    """The arguments the features step of `script` passes cargo hack, up to
+    the lints it hands clippy, with the manifest it names."""
+    for line in (root / ".github/scripts" / script).read_text().splitlines():
         step = line.strip()
-        given = step.removeprefix("features) cargo hack ")
+        given = step.removeprefix("features) try features cargo hack ")
         if given != step and " -- " in given and given.endswith(" ;;"):
             given = given.split(" -- ", 1)[0]
-            return shlex.split(given.replace('"${manifest[@]}"', "--manifest-path bindings/php/Cargo.toml"))
-    raise ValueError("php-ext.sh has no `features) cargo hack ... -- ... ;;` step")
+            return shlex.split(given.replace('"${manifest[@]}"', f"--manifest-path {FEATURES[script]}"))
+    raise ValueError(f"{script} has no `features) try features cargo hack ... -- ... ;;` step")
 
 
 def handed(every: list[str]) -> list[str]:
@@ -173,11 +175,12 @@ def main() -> int:
             if said:
                 problems.append(f"cargo-mutants refuses standalone.sh's {' '.join(argv)} in {name}: {said}")
     # cargo hack names the commands it would run, and runs none.
-    argv = hack_features(ROOT)
-    said = ask_mutants(["cargo", "hack", *argv, "--print-command-list"], ROOT, dict(os.environ))
-    print(f"flags: cargo hack {' '.join(argv)} (php-ext.sh): {said or 'taken'}")
-    if said:
-        problems.append(f"cargo-hack refuses php-ext.sh's {' '.join(argv)}: {said}")
+    for script in FEATURES:
+        argv = hack_features(ROOT, script)
+        said = ask_mutants(["cargo", "hack", *argv, "--print-command-list"], ROOT, dict(os.environ))
+        print(f"flags: cargo hack {' '.join(argv)} ({script}): {said or 'taken'}")
+        if said:
+            problems.append(f"cargo-hack refuses {script}'s {' '.join(argv)}: {said}")
     for problem in problems:
         print(f"::error::{problem}")
     return 1 if problems else 0
