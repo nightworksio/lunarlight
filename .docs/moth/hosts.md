@@ -351,12 +351,12 @@ context takes its bindings from `env`, each by its name:
 use std::error::Error;
 
 use lunarlight_moth::App;
-use lunarlight_moth_workers::d1::D1;
+use lunarlight_moth_workers::d1::D1Sql;
 use lunarlight_moth_workers::{Console, Env, Worker, serve};
 
 /// What the application's handlers use, as this host gives it.
 struct Context {
-    notes: D1,
+    notes: D1Sql,
 }
 
 async fn home() -> &'static str {
@@ -579,7 +579,7 @@ costs first.
 
 Sessions fit in a DynamoDB table that every host reaches in one region, through
 [`lunarlight-store-dynamodb`](../../crates/lunarlight-store-dynamodb/README.md)
-and the client `egress` gives, made by `DynamoDb::one_region_or_mrsc`. A
+and the client `egress` gives, made by `DynamoDbKv::one_region_or_mrsc`. A
 Fastly KV store in its place does not compile. The adapter takes any client by
 its types, and no test runs it on Compute yet.
 
