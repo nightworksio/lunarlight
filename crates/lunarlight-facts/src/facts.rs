@@ -574,9 +574,15 @@ impl Error {
         }
     }
 
-    /// What is wrong.
+    /// What is wrong, as a name that stays the same in every language.
     #[must_use]
-    pub const fn kind(&self) -> ErrorKind {
+    pub const fn kind(&self) -> &'static str {
+        self.kind.name()
+    }
+
+    /// What is wrong, to match on.
+    #[must_use]
+    pub const fn unread(&self) -> ErrorKind {
         self.kind
     }
 

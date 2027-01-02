@@ -323,7 +323,7 @@ fn written(facts: &Facts) -> Json {
     });
     let errors = each(&facts.errors, |error| {
         object([
-            ("kind", Json::from(error.kind().name())),
+            ("kind", Json::from(error.kind())),
             ("parser", error.parser_code().into()),
             ("at", at(error.at())),
         ])

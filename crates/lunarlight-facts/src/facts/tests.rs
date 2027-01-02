@@ -115,8 +115,8 @@ fn an_error_answers_its_kind_its_message_and_its_place() {
         at,
     );
     assert_eq!(
-        (error.kind(), error.parser_code()),
-        (ErrorKind::Syntax, None)
+        (error.kind(), error.unread(), error.parser_code()),
+        ("syntax", ErrorKind::Syntax, None)
     );
     assert_eq!(error.to_string(), "the string is not closed");
     assert_eq!(error.reason().to_string(), error.to_string());
