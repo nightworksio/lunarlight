@@ -87,24 +87,78 @@ func TestAnAnswerThatIsNotThereIsNoJSON(t *testing.T) {
 	said(t, err, lunarlight.Fault, "the engine answered nothing where it always answers")
 }
 
-func TestAFailureThatCannotBeReadIsAFault(t *testing.T) {
-	// Where in the failure a word is written, and the address it holds. What
-	// is at the address of the page is no JSON.
-	for name, field := range map[string]uint32{"a kind past the memory": 0, "a detail": failureDetail, "what was said": failureSaid} {
+func TestAFailureIsTheOneThatIsWrittenOrAFaultWhereItCannotBeRead(t *testing.T) {
+	// A part that is said to be past the end of the memory.
+	const unreachable = "past the memory"
+	for name, failure := range map[string]struct {
+		kind, detail, said string
+		want               error
+	}{
+		"nothing beside its kind":              {lunarlight.Request, "", "", lunarlight.ErrRequest},
+		"a detail and what was said":           {lunarlight.Request, "{}", "{}", lunarlight.ErrRequest},
+		"a kind past the memory":               {unreachable, "", "", lunarlight.ErrFault},
+		"a detail past the memory":             {lunarlight.Request, unreachable, "{}", lunarlight.ErrFault},
+		"a detail that is no JSON":             {lunarlight.Request, "no JSON", "{}", lunarlight.ErrFault},
+		"what was said past the memory":        {lunarlight.Request, "{}", unreachable, lunarlight.ErrFault},
+		"what was said written as no JSON":     {lunarlight.Request, "{}", "no JSON", lunarlight.ErrFault},
+		"what was said alone, and not as JSON": {lunarlight.Request, "", "no JSON", lunarlight.ErrFault},
+	} {
 		_, err := scripting("lunarlight_versions", "lunarlight_failure_free",
 			func(f *Frame, params []uint64) []uint64 {
-				at, text := uint32(params[len(params)-1]), f.inst.scratch+page/2
-				if field == 0 {
-					text = beyond
+				at, next := uint32(params[len(params)-1]), f.inst.scratch+page/2
+				for place, text := range []string{failure.kind, "", failure.detail, failure.said} {
+					part, ptr := at+uint32(place)*sizeBuffer, next
+					switch text {
+					case "":
+						ptr = 0
+					case unreachable:
+						ptr = beyond
+					default:
+						f.inst.memory.Write(next, []byte(text))
+						next += uint32(len(text))
+					}
+					f.inst.memory.WriteUint32Le(part, ptr)
+					f.inst.memory.WriteUint32Le(part+word, uint32(len(text)))
 				}
-				f.inst.memory.Write(at, make([]byte, sizeFailure))
-				f.inst.memory.Write(f.inst.scratch+page/2, []byte("no JSON"))
-				f.inst.memory.WriteUint32Le(at+field, text)
-				f.inst.memory.WriteUint32Le(at+field+word, 7)
 				return []uint64{uint64(Failed)}
 			}, versionsOf)
-		if !errors.Is(err, lunarlight.ErrFault) {
-			t.Errorf("a failure with %s that cannot be read answers %v", name, err)
+		if !errors.Is(err, failure.want) {
+			t.Errorf("a failure of %s answers %v", name, err)
+		}
+	}
+}
+
+func TestANumberAFlagAndATextAreReadWhereTheCallWroteThem(t *testing.T) {
+	const name, text = "lunarlight_versions", "kept"
+	for _, number := range []uint8{0, 1, 7} {
+		_, err := scripting(name, "lunarlight_buffer_free",
+			func(f *Frame, params []uint64) []uint64 {
+				out, kept := uint32(params[0]), f.inst.scratch+page/2
+				switch params[0] {
+				case f.OutBool()[0]:
+					f.inst.memory.WriteByte(out, number)
+				case f.OutSize()[0]:
+					f.inst.memory.WriteUint32Le(out, 1<<16+uint32(number))
+				default:
+					f.inst.memory.Write(kept, []byte(text))
+					f.inst.memory.WriteUint32Le(out, kept)
+					f.inst.memory.WriteUint32Le(out+word, uint32(len(text)))
+				}
+				return []uint64{uint64(Done)}
+			},
+			func(f *Frame) (struct{}, error) {
+				small, smallErr := f.U8Of(name)
+				flag, flagErr := f.BoolOf(name)
+				size, sizeErr := f.SizeOf(name)
+				read, readErr := f.StrOf(name)
+				if small != number || flag != (number != 0) || f.Flag() != flag || size != 1<<16+uint32(number) || read != text {
+					t.Errorf("%d is read as %d, as the flag %t and then %t, and as the size %d, beside the text %q",
+						number, small, flag, f.Flag(), size, read)
+				}
+				return struct{}{}, errors.Join(smallErr, flagErr, sizeErr, readErr)
+			})
+		if err != nil {
+			t.Error(err)
 		}
 	}
 }
@@ -179,6 +233,14 @@ func TestTheFirstFailureOfAnOperationIsKept(t *testing.T) {
 			t.Errorf("a handle that was not made is %d", made)
 		}
 		f.JSON(math.NaN())
+		return versionsOf(f)
+	})
+	said(t, err, lunarlight.Fault, "the engine has no function lunarlight_nothing")
+}
+
+func TestACallMadeBeforeAnotherFailsTheOneAfterIt(t *testing.T) {
+	_, err := Run(context.Background(), "secret", func(f *Frame) (string, error) {
+		f.Do("lunarlight_nothing")
 		return versionsOf(f)
 	})
 	said(t, err, lunarlight.Fault, "the engine has no function lunarlight_nothing")
