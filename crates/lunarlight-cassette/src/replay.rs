@@ -47,12 +47,12 @@ struct Played {
 
 /// Where what was asked and what the cassette holds differ.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Strayed {
+pub struct ReplayError {
     unmatched: Vec<String>,
     unused: Vec<(usize, String)>,
 }
 
-impl Strayed {
+impl ReplayError {
     /// Each request the cassette holds no answer to, in a line.
     #[must_use]
     pub fn unmatched(&self) -> &[String] {
@@ -84,22 +84,22 @@ impl Strayed {
     }
 }
 
-impl Strayed {
+impl ReplayError {
     fn message(&self) -> Message<'static> {
         messages::strayed_differs(&listed(self.lines())).into_owned()
     }
 }
 
-lunarlight_said::says!(Strayed);
+lunarlight_said::says!(ReplayError);
 
 /// The list as it reads, for the test that unwraps it.
-impl fmt::Debug for Strayed {
+impl fmt::Debug for ReplayError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
     }
 }
 
-impl std::error::Error for Strayed {}
+impl std::error::Error for ReplayError {}
 
 impl Replay {
     /// A replay of `cassette`, strict: each exchange answers once, and each has
@@ -163,7 +163,7 @@ impl Replay {
     /// # Errors
     ///
     /// Each request and each exchange that was not, without their credentials.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ReplayError> {
         let played = self.played();
         let exchanges = self.cassette.exchanges.iter().enumerate();
         let unused: Vec<(usize, String)> = exchanges
@@ -179,7 +179,7 @@ impl Replay {
         if unused.is_empty() && unmatched.is_empty() {
             return Ok(());
         }
-        Err(Strayed { unmatched, unused })
+        Err(ReplayError { unmatched, unused })
     }
 
     /// What was played. A test that panicked while it asked has asked.

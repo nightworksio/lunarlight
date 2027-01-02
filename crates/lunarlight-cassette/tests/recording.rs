@@ -7,7 +7,7 @@ mod tests {
     use std::time::Duration;
 
     use lunarlight_cassette::{
-        Body, Cassette, Limits, OmittedKind, Part, Recorder, Refused, Replay, Scrub, Side,
+        Body, Cassette, Limits, OmittedKind, Part, Recorder, Replay, Scrub, ScrubError, Side,
     };
     use lunarlight_http::{
         Credential, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
@@ -176,7 +176,7 @@ mod tests {
         let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(&echoed));
         let recorder = Recorder::new(&http, clock());
         answered(recorder.send(asking())).unwrap().unwrap();
-        let Err(Refused::Leak(leaks)) = recorder.cassette() else {
+        let Err(ScrubError::Leak(leaks)) = recorder.cassette() else {
             panic!("the secret is in the recording");
         };
         let places: Vec<(usize, Part)> = leaks
@@ -320,7 +320,7 @@ mod tests {
         answered(recorder.send(Request::new(Method::Get, url.into())))
             .unwrap()
             .unwrap();
-        assert!(matches!(recorder.cassette(), Err(Refused::Format(_))));
+        assert!(matches!(recorder.cassette(), Err(ScrubError::Format(_))));
         assert_eq!(http.finish(), Ok(()));
     }
 
@@ -339,7 +339,7 @@ mod tests {
                 .unwrap()
                 .unwrap();
             let refused = recorder.cassette().unwrap_err();
-            assert!(matches!(refused, Refused::Format(_)), "{url}");
+            assert!(matches!(refused, ScrubError::Format(_)), "{url}");
             assert!(
                 !format!("{refused} {refused:?}").contains("reader"),
                 "{url}"

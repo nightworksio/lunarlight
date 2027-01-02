@@ -121,7 +121,7 @@ impl Default for Scrub {
 /// Why a recording is not handed over.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Refused {
+pub enum ScrubError {
     /// A credential is still in it.
     Leak(Leaks),
     /// The rules of the redactor are not ones it can be made of.
@@ -130,7 +130,7 @@ pub enum Refused {
     Format(ReadError),
 }
 
-impl Refused {
+impl ScrubError {
     /// The reason's name, in `snake_case`: the same in every language,
     /// whatever the message is worded as. What was wrong with the rules or
     /// the format is the inner error's own kind.
@@ -144,7 +144,7 @@ impl Refused {
     }
 }
 
-impl Refused {
+impl ScrubError {
     fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
             Self::Leak(leaks) => leaks.message(),
@@ -154,9 +154,9 @@ impl Refused {
     }
 }
 
-lunarlight_said::says!(Refused);
+lunarlight_said::says!(ScrubError);
 
-impl std::error::Error for Refused {}
+impl std::error::Error for ScrubError {}
 
 impl Scrub {
     /// Removes what a redactor of `rules` does. Its marker and its known values
@@ -221,7 +221,7 @@ impl Scrub {
     /// # Errors
     ///
     /// When a credential is left in it, or the rules are none.
-    pub fn scrubbed(&self, cassette: &Cassette) -> Result<Cassette, Refused> {
+    pub fn scrubbed(&self, cassette: &Cassette) -> Result<Cassette, ScrubError> {
         let mut secrets = self.secrets.clone();
         secrets.extend(credentials_in(cassette, &self.shown));
         // A blank one is in every text.
@@ -231,12 +231,12 @@ impl Scrub {
         // exchange: an answer before it may have handed the URL out.
         let found = from_urls(&knowing(&rules, &secrets)?, cassette);
         secrets.extend(found);
-        let gate = Gate::new(&secrets).map_err(Refused::Rules)?;
+        let gate = Gate::new(&secrets).map_err(ScrubError::Rules)?;
         let mut redact = Redact::new(knowing(&rules, &secrets)?, &self.shown);
         let redacted = each(cassette, |exchange| {
             self.redacted(exchange, &mut redact, &gate)
         });
-        leak::check(&gate, &redacted, &self.shown).map_err(Refused::Leak)?;
+        leak::check(&gate, &redacted, &self.shown).map_err(ScrubError::Leak)?;
         let mut replace = Replace {
             pairs: &self.replace,
             ids: self.ids.as_ref().map(|ids| {
@@ -248,7 +248,7 @@ impl Scrub {
         };
         let replaced = each(&redacted, |exchange| rewritten(exchange, &mut replace));
         if replaced != redacted {
-            leak::check(&gate, &replaced, &self.shown).map_err(Refused::Leak)?;
+            leak::check(&gate, &replaced, &self.shown).map_err(ScrubError::Leak)?;
         }
         Ok(replaced)
     }
@@ -319,9 +319,13 @@ fn of_the_wire(name: &str, value: &str) -> bool {
 /// written in a text: as it is, escaped as a URL, a form or JSON escapes
 /// it, and in each of redact's spellings. What is written in another way is
 /// for the gate to find.
-fn knowing(rules: &Builder, secrets: &[Secret<String>]) -> Result<Redactor, Refused> {
+fn knowing(rules: &Builder, secrets: &[Secret<String>]) -> Result<Redactor, ScrubError> {
     let spelled = secrets.iter().flat_map(spellings).collect();
-    rules.clone().known(spelled).build().map_err(Refused::Rules)
+    rules
+        .clone()
+        .known(spelled)
+        .build()
+        .map_err(ScrubError::Rules)
 }
 
 /// What `redactor` takes out of the URL of each request of `cassette`,

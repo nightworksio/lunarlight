@@ -6,8 +6,8 @@ use lunarlight_problem::{Code, Explain, Problem};
 use crate::leak::Place;
 use crate::messages;
 use crate::read::ReadError;
-use crate::replay::Strayed;
-use crate::scrub::Refused;
+use crate::replay::ReplayError;
+use crate::scrub::ScrubError;
 
 /// The error's own sentence is the detail. It says where, and never quotes
 /// the file.
@@ -31,7 +31,7 @@ impl Explain for ReadError {
 
 /// A leak says where the credential is and never what it is, so its places
 /// are the detail.
-impl Explain for Refused {
+impl Explain for ScrubError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Leak(_) => (
@@ -60,7 +60,7 @@ impl Explain for Refused {
 
 /// What was asked and what was recorded, each without its credentials, is
 /// the detail: which side is out of date is the tester's to say.
-impl Explain for Strayed {
+impl Explain for ReplayError {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -149,19 +149,19 @@ mod tests {
         ];
         for (refused, what, todo, detail) in [
             (
-                Refused::Leak(Leaks(places)),
+                ScrubError::Leak(Leaks(places)),
                 "The recording would still hold a credential.",
                 "Hand the scrubber the secret as it is written there, or leave that exchange out.",
                 "exchange 0, in the body of the response; exchange 2, in the URL",
             ),
             (
-                Refused::Rules(RuleError::Known),
+                ScrubError::Rules(RuleError::Known),
                 "The rules the recording is scrubbed by cannot be used.",
                 "Change the rule the detail names, then record again.",
                 "the known values are too many or too long to be looked for at once",
             ),
             (
-                Refused::Format(ReadError::NotJson),
+                ScrubError::Format(ReadError::NotJson),
                 "The recording is not a cassette a reader takes.",
                 "Record again, and report this if it happens again: a recorder writes what a reader takes.",
                 "the cassette is not JSON",
