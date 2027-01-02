@@ -9,8 +9,8 @@ import "github.com/nightworksio/lunarlight-go/schedule"
 
 zone, err := schedule.NamedZone(ctx, "Europe/Amsterdam")
 defer zone.Close()
-fired, err := zone.Fires(ctx, "30 2 * * *", "2026-03-28T00:00:00Z", 3)
-stretches, err := zone.Quiet(ctx, "22:00-07:00", []string{"2026-03-29T01:30:00Z"})
+fired, err := zone.Fires(ctx, "30 2 * * *", time.Now(), 3)
+stretches, err := zone.Quiet(ctx, "22:00-07:00", []time.Time{time.Now()})
 instant, there, err := zone.Instant(ctx, "2026-03-29T02:30:00", schedule.Jump)
 ```
 
@@ -23,7 +23,11 @@ the stretch of a quiet window an instant is in or comes before, of every day or
 of chosen days of the week, and the instant a time on its wall clock stands
 for, every gap and fold of its clocks as the engine reads them.
 
-Every instant is the RFC 3339 text of one. What the engine refuses is an
+Every instant is a `time.Time`: one that is asked at is read to the
+millisecond, cut down, and one that is answered is in UTC. A time past the year
+9999 is refused with an error of kind `lunarlight.Request`.
+
+What the engine refuses of an expression or a window is an
 `*Error`, whose `Kind` every language shares, with the `Field` of the
 expression it is about, and its message quotes nothing of the text.
 

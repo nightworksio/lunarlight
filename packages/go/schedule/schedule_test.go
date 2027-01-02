@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"testing"
+	"time"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/schedule"
@@ -34,8 +35,8 @@ func TestAZoneReadFromItsFileIsShownAsOne(t *testing.T) {
 		t.Fatalf("a zone read from its file is shown as %v", zone)
 	}
 	instant, there, err := zone.Instant(context.Background(), "2026-01-01T00:00:00", schedule.Jump)
-	if err != nil || !there || instant != "2026-01-01T00:00:00Z" {
-		t.Fatalf("midnight in UTC is %q: %v", instant, err)
+	if err != nil || !there || instant != time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) {
+		t.Fatalf("midnight in UTC is %v: %v", instant, err)
 	}
 }
 
@@ -67,5 +68,41 @@ func TestWhatIsNoneIsRefused(t *testing.T) {
 	}
 	if field, ok := refused.Field(); !ok || field != "minute" {
 		t.Fatalf("a minute past the hour is refused about %q", field)
+	}
+}
+
+func TestWhatIsAskedPastTheLastInstantIsRefused(t *testing.T) {
+	zone, err := schedule.ZoneFromTZif(t.Context(), utc())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zone.Close()
+	past := time.Date(10_000, 1, 1, 0, 0, 0, 0, time.UTC)
+	fires, errFires := zone.Fires(t.Context(), "* * * * *", past, 1)
+	every, errEvery := schedule.Interval(t.Context(), 1, past, 1)
+	quiet, errQuiet := zone.Quiet(t.Context(), "22:00-07:00", []time.Time{past})
+	weekly, errWeekly := zone.Weekly(t.Context(), "Mon 22:00-07:00", []time.Time{past})
+	if fires != nil || every != nil || quiet != nil || weekly.Written != "" || weekly.Stretches != nil {
+		t.Errorf("what is refused is answered %v, %v, %v and %v", fires, every, quiet, weekly)
+	}
+	for name, err := range map[string]error{"an expression": errFires, "an interval": errEvery, "a window": errQuiet, "a window of days": errWeekly} {
+		if !errors.Is(err, lunarlight.ErrRequest) {
+			t.Errorf("%s asked past the last instant is answered %v", name, err)
+		}
+	}
+}
+
+// No zone has an instant for a wall clock past the last there is.
+func TestAWallClockPastTheLastInstantStandsForNone(t *testing.T) {
+	zone, err := schedule.ZoneFromTZif(t.Context(), utc())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zone.Close()
+	if instant, there, err := zone.Instant(t.Context(), "9999-12-31T07:00:00", schedule.Jump); err != nil || there || !instant.IsZero() {
+		t.Errorf("a wall clock past the last instant stands for %v, %v: %v", instant, there, err)
+	}
+	if instant, there, err := zone.Instant(t.Context(), "no time", schedule.Jump); !errors.Is(err, lunarlight.ErrRequest) || there || !instant.IsZero() {
+		t.Errorf("a wall clock that is no time stands for %v, %v: %v", instant, there, err)
 	}
 }

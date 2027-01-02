@@ -9,8 +9,9 @@
 // instant is in or comes before, and the instant a time on its wall clock
 // stands for, every gap and fold of its clocks as the engine reads them.
 //
-// Every instant is the RFC 3339 text of one, which keeps a precision past
-// what is asked. What the engine refuses is an [*Error], whose kind every
+// Every instant is a time.Time: one that is asked at is read to the
+// millisecond, cut down, and one that is answered is in UTC. What the engine
+// refuses is an [*Error], whose kind every
 // language shares, with the field of the expression it is about, and the
 // message quotes nothing of the text.
 package schedule

@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"context"
+	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/native"
 )
@@ -59,16 +60,28 @@ func ReadCron(ctx context.Context, text string) (Cron, error) {
 	return read, raised(err)
 }
 
+// fired is each instant an expression or an interval fires at, in UTC.
+func fired(fires []native.Instant, err error) ([]time.Time, error) {
+	if err != nil {
+		return nil, err
+	}
+	moments := make([]time.Time, 0, len(fires))
+	for _, fire := range fires {
+		moments = append(moments, fire.Time())
+	}
+	return moments, nil
+}
+
 // Interval is the first count instants an interval of minutes fires at
 // after the instant after, which no zone has a say in. It refuses one of
 // no minute or of more than a year of them with an [*Error] of kind
 // `interval`.
-func Interval(ctx context.Context, minutes int64, after string, count int64) ([]string, error) {
-	request := map[string]any{"minutes": minutes, "after": after, "count": count}
-	fired, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
-		return native.JSONOf[[]string](f, "lunarlight_schedule_interval", f.JSON(request))
+func Interval(ctx context.Context, minutes int64, after time.Time, count int64) ([]time.Time, error) {
+	request := map[string]any{"minutes": minutes, "after": native.InstantAt(after), "count": count}
+	fires, err := native.Run(ctx, component, func(f *native.Frame) ([]native.Instant, error) {
+		return native.JSONOf[[]native.Instant](f, "lunarlight_schedule_interval", f.JSON(request))
 	})
-	return fired, raised(err)
+	return fired(fires, raised(err))
 }
 
 // Zone is a time zone, as the engine reads a wall clock in it. It is freed
@@ -127,24 +140,45 @@ func asked[T any](ctx context.Context, zone *Zone, name string, request map[stri
 // after, on the zone's wall clock: at most 1000, or fewer where there are no
 // more before the end of the year 9999. It refuses an expression that is
 // none with an [*Error].
-func (z *Zone) Fires(ctx context.Context, expression, after string, count int64) ([]string, error) {
-	return asked[[]string](ctx, z, "lunarlight_schedule_fires", map[string]any{"cron": expression, "after": after, "count": count})
+func (z *Zone) Fires(ctx context.Context, expression string, after time.Time, count int64) ([]time.Time, error) {
+	request := map[string]any{"cron": expression, "after": native.InstantAt(after), "count": count}
+	return fired(asked[[]native.Instant](ctx, z, "lunarlight_schedule_fires", request))
 }
 
 // Stretch is the stretch of a window an instant is in or comes before:
 // whether the instant is in it, and the first instant in it and the first
-// after it, both nil where there is no stretch to come.
+// after it, in UTC, both nil where there is no stretch to come.
 type Stretch struct {
-	Holds bool    `json:"holds"`
-	Start *string `json:"start"`
-	End   *string `json:"end"`
+	Holds bool       `json:"holds"`
+	Start *time.Time `json:"start"`
+	End   *time.Time `json:"end"`
+}
+
+// stretch is a stretch as the engine writes it.
+type stretch struct {
+	Holds bool            `json:"holds"`
+	Start *native.Instant `json:"start"`
+	End   *native.Instant `json:"end"`
+}
+
+// stretches is each of read, its instants in UTC.
+func stretches(read []stretch) []Stretch {
+	held := make([]Stretch, 0, len(read))
+	for _, one := range read {
+		held = append(held, Stretch{Holds: one.Holds, Start: native.TimeOf(one.Start), End: native.TimeOf(one.End)})
+	}
+	return held
 }
 
 // Quiet is the stretch of window, of every day, such as `22:00-07:00`,
 // each instant of at is in or comes before. It refuses a window that is
 // none with an [*Error].
-func (z *Zone) Quiet(ctx context.Context, window string, at []string) ([]Stretch, error) {
-	return asked[[]Stretch](ctx, z, "lunarlight_schedule_quiet", map[string]any{"window": window, "at": instants(at)})
+func (z *Zone) Quiet(ctx context.Context, window string, at []time.Time) ([]Stretch, error) {
+	read, err := asked[[]stretch](ctx, z, "lunarlight_schedule_quiet", map[string]any{"window": window, "at": instants(at)})
+	if err != nil {
+		return nil, err
+	}
+	return stretches(read), nil
 }
 
 // Weekly is a window of chosen days as every language writes it, and the
@@ -156,16 +190,25 @@ type Weekly struct {
 
 // Weekly is the same as [Zone.Quiet] of a window of chosen days of the
 // week, written as `Mon-Fri 22:00-07:00; Sat-Sun`.
-func (z *Zone) Weekly(ctx context.Context, window string, at []string) (Weekly, error) {
-	return asked[Weekly](ctx, z, "lunarlight_schedule_weekly", map[string]any{"window": window, "at": instants(at)})
+func (z *Zone) Weekly(ctx context.Context, window string, at []time.Time) (Weekly, error) {
+	type weekly struct {
+		Written   string    `json:"written"`
+		Stretches []stretch `json:"stretches"`
+	}
+	read, err := asked[weekly](ctx, z, "lunarlight_schedule_weekly", map[string]any{"window": window, "at": instants(at)})
+	if err != nil {
+		return Weekly{}, err
+	}
+	return Weekly{Written: read.Written, Stretches: stretches(read.Stretches)}, nil
 }
 
-// instants is at as a list, empty where there are none.
-func instants(at []string) []string {
-	if at == nil {
-		return []string{}
+// instants is at as the engine reads it: a list, empty where there are none.
+func instants(at []time.Time) []native.Instant {
+	listed := make([]native.Instant, 0, len(at))
+	for _, moment := range at {
+		listed = append(listed, native.InstantAt(moment))
 	}
-	return at
+	return listed
 }
 
 // Gap is what a time on a wall clock stands for where the clocks skip it.
@@ -181,17 +224,20 @@ const (
 )
 
 // Instant is the instant the time wall on the zone's wall clock stands
-// for, and false past the last instant there is. It refuses a wall that is
+// for, in UTC, and false past the last instant there is. It refuses a wall that is
 // no such time with an error of kind [lunarlight.Request].
-func (z *Zone) Instant(ctx context.Context, wall string, gap Gap) (string, bool, error) {
+func (z *Zone) Instant(ctx context.Context, wall string, gap Gap) (time.Time, bool, error) {
 	request := map[string]any{"wall": wall, "gap": gap}
-	type placed struct {
-		instant string
-		there   bool
-	}
-	found, err := native.Run(ctx, component, func(f *native.Frame) (placed, error) {
-		instant, there, err := f.OptionalOf("lunarlight_schedule_instant", f.Handle(z.handle), f.JSON(request))
-		return placed{instant: instant, there: there}, err
+	found, err := native.Run(ctx, component, func(f *native.Frame) (*native.Instant, error) {
+		written, there, err := f.OptionalOf("lunarlight_schedule_instant", f.Handle(z.handle), f.JSON(request))
+		if err != nil || !there {
+			return nil, err
+		}
+		var placed native.Instant
+		return &placed, native.Unmarshal([]byte(written), &placed)
 	})
-	return found.instant, found.there, raised(err)
+	if err != nil || found == nil {
+		return time.Time{}, false, raised(err)
+	}
+	return found.Time(), true, nil
 }

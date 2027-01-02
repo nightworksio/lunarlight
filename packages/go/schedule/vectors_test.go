@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/vectors"
 	"github.com/nightworksio/lunarlight-go/schedule"
@@ -27,6 +28,49 @@ func whole(given map[string]any, name string) int64 {
 	return held
 }
 
+// moment is the instant written is in RFC 3339. A year before 0 is written in
+// six digits behind a minus, which the time package does not read: it is read
+// as the year after 0, and placed as far before it.
+func moment(written string) (time.Time, error) {
+	later, before := strings.CutPrefix(written, "-00")
+	read, err := time.Parse(time.RFC3339Nano, later)
+	if err != nil || !before {
+		return read, err
+	}
+	return read.AddDate(-2*read.Year(), 0, 0), nil
+}
+
+// shown is at as a vector writes it, the year before 0 as [moment] reads one.
+func shown(at time.Time) string {
+	if at.Year() >= 0 {
+		return at.Format(time.RFC3339Nano)
+	}
+	return fmt.Sprintf("-%06d", -at.Year()) + at.Format("-01-02T15:04:05Z07:00")
+}
+
+// fired is fires as a vector writes them.
+func fired(fires []time.Time, err error) (any, error) {
+	written := make([]string, 0, len(fires))
+	for _, fire := range fires {
+		written = append(written, shown(fire))
+	}
+	return written, err
+}
+
+// moments is the instants given asks a window about.
+func moments(given map[string]any) ([]time.Time, error) {
+	written, _ := vectors.Texts(given["at"])
+	at := make([]time.Time, 0, len(written))
+	for _, one := range written {
+		read, err := moment(one)
+		if err != nil {
+			return nil, err
+		}
+		at = append(at, read)
+	}
+	return at, nil
+}
+
 // zoned is a case of a zone answered.
 func zoned(kind string, given map[string]any) (any, error) {
 	zone, err := schedule.NamedZone(context.Background(), text(given, "zone"))
@@ -34,10 +78,17 @@ func zoned(kind string, given map[string]any) (any, error) {
 		return nil, err
 	}
 	defer zone.Close()
-	at, _ := vectors.Texts(given["at"])
+	at, err := moments(given)
+	if err != nil {
+		return nil, err
+	}
 	switch kind {
 	case "fires":
-		return zone.Fires(context.Background(), text(given, "cron"), text(given, "after"), whole(given, "count"))
+		after, err := moment(text(given, "after"))
+		if err != nil {
+			return nil, err
+		}
+		return fired(zone.Fires(context.Background(), text(given, "cron"), after, whole(given, "count")))
 	case "quiet":
 		return zone.Quiet(context.Background(), text(given, "window"), at)
 	case "weekly":
@@ -47,7 +98,7 @@ func zoned(kind string, given map[string]any) (any, error) {
 		if !there {
 			return nil, err
 		}
-		return instant, err
+		return shown(instant), err
 	default:
 		return nil, fmt.Errorf("%s is no kind of case of schedule", kind)
 	}
@@ -60,7 +111,11 @@ func answer(name string, given map[string]any) (any, error) {
 	case "cron":
 		return schedule.ReadCron(context.Background(), text(given, "text"))
 	case "interval":
-		return schedule.Interval(context.Background(), whole(given, "minutes"), text(given, "after"), whole(given, "count"))
+		after, err := moment(text(given, "after"))
+		if err != nil {
+			return nil, err
+		}
+		return fired(schedule.Interval(context.Background(), whole(given, "minutes"), after, whole(given, "count")))
 	default:
 		return zoned(kind, given)
 	}
