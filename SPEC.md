@@ -299,6 +299,11 @@ under `LIMITS`. One no caller can raise is a fixed bound, and keeps its
 A refusal says the bound that was passed as `most`, a field of its error
 and an argument of its message, in every language.
 
+A method that takes a value and answers it with one thing set is named
+after the thing, `issuer(…)`, in Rust. A type that answers the thing by
+that name too names its setters `with_…`, as an event of a calendar does.
+In PHP and TypeScript each is `with…`, as the custom is there.
+
 One convention is kept by review, with no rule
 of its own: a reader of bytes checks its length bound before it decodes,
 while a reader of a header never refuses for its bytes but skips the entry.
