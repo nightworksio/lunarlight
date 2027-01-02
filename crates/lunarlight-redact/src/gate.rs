@@ -192,10 +192,11 @@ impl Gate {
             .into_iter()
             .flatten()
             .any(|found| {
-                let (at, end) = (found.start(), found.end());
+                let at = found.start();
                 let secret = self.sought.get(found.pattern().as_usize());
                 secret.is_some_and(|secret| {
-                    let again = wrong > at && wrong < end;
+                    // Each is found in the order it ends in, so none ends before that gap.
+                    let again = wrong > at;
                     let place = wrong.saturating_sub(at);
                     if again && !secret.fits(&between, at, place, |gap, own| gap == own) {
                         return false;
