@@ -44,7 +44,7 @@ pub(crate) mod target;
 
 pub use component::{Component, combined};
 pub use input::Input;
-pub use presented::{Demands, Met, Pick, Presented, Refused};
+pub use presented::{CheckError, Demands, Met, Pick, Presented};
 pub use sign::SignatureError;
 
 /// The field naming what a signature covers.

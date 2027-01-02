@@ -30,7 +30,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Curve, KeyKind, PrivateKey, Signer, SigningKey};
 use lunarlight_http::{Method, Request, Response, status};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_signature::cavage::{self, AlgorithmName, Input, Refused};
+use lunarlight_signature::cavage::{self, AlgorithmName, CheckError, Input};
 use lunarlight_signature::digest::{CONTENT_DIGEST, Hash};
 use lunarlight_signature::message::{self, Component};
 use lunarlight_url::Url;
@@ -112,7 +112,7 @@ pub fn sign<'a>(
         let (algorithm, name) = named(key.kind())?;
         let date = DateTimePrinter::new()
             .timestamp_to_rfc9110_string(&now)
-            .map_err(|_| Refused::Malformed { field: "date" })?;
+            .map_err(|_| CheckError::Malformed { field: "date" })?;
         let mut request = request.replacing("Date", SecretText::plain(date));
         let mut covered = vec!["(request-target)", "host", "date"];
         if !request.body.is_empty() {

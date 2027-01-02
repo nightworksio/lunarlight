@@ -275,7 +275,7 @@ fn an_option_naming_a_member_the_proof_writes_is_refused() {
         };
         assert_eq!(
             unproved(r#"{"a":1}"#, &options, limits()),
-            Err(Unproven::Reserved {
+            Err(ProofError::Reserved {
                 name: name.to_owned()
             })
         );
@@ -287,7 +287,7 @@ fn an_option_naming_a_member_the_proof_writes_is_refused() {
     };
     assert_eq!(
         unproved(r#"{"a":1}"#, &options, limits()),
-        Err(Unproven::Uncanonical(Kind::Repeated))
+        Err(ProofError::Uncanonical(Kind::Repeated))
     );
 }
 
@@ -325,7 +325,7 @@ fn proving_again_replaces_the_proof_the_document_carried() {
 #[test]
 fn a_document_with_two_proofs_is_neither_proved_nor_read() {
     let twice = r#"{"proof":1,"a":1,"proof":2}"#;
-    let repeated = Unproven::Uncanonical(Kind::Repeated);
+    let repeated = ProofError::Uncanonical(Kind::Repeated);
     assert_eq!(
         unproved(twice, &options(KEY_ID), limits()),
         Err(repeated.clone())
@@ -415,7 +415,7 @@ fn a_proof_whose_context_the_document_does_not_start_with_is_refused() {
         let document = format!(r#"{{{context}"identity":"x","proof":{proof}}}"#);
         assert_eq!(
             shown(&document, limits()),
-            Err(Unproven::Context),
+            Err(ProofError::Context),
             "{held:?}"
         );
     }
@@ -424,12 +424,12 @@ fn a_proof_whose_context_the_document_does_not_start_with_is_refused() {
     let document = format!(r#"{{"@context":[],"proof":{inexact}}}"#);
     assert_eq!(
         shown(&document, limits()),
-        Err(Unproven::Uncanonical(Kind::Inexact))
+        Err(ProofError::Uncanonical(Kind::Inexact))
     );
     let document = format!(r#"{{"@context":[{{"a":1,"a":2}}],"proof":{proof}}}"#);
     assert_eq!(
         shown(&document, limits()),
-        Err(Unproven::Uncanonical(Kind::Repeated))
+        Err(ProofError::Uncanonical(Kind::Repeated))
     );
 }
 
@@ -449,88 +449,88 @@ fn a_proof_of_another_shape_is_refused_by_what_is_wrong() {
     let good = proved(r#"{"identity":"x"}"#);
     let written = |bytes: &[u8]| format!("\"{}\"", multibase::encode(bytes));
     for (document, refused) in [
-        ("[1]".to_owned(), Unproven::NotAnObject),
-        ("7".to_owned(), Unproven::NotAnObject),
-        (r#"{"identity":"x"}"#.to_owned(), Unproven::Unproved),
+        ("[1]".to_owned(), ProofError::NotAnObject),
+        ("7".to_owned(), ProofError::NotAnObject),
+        (r#"{"identity":"x"}"#.to_owned(), ProofError::Unproved),
         (
             good.replace(r#""proof":{"#, r#""proof":[{"#)
                 .replace("}}", "}]}"),
-            Unproven::Shape(Shape::NotOneObject),
+            ProofError::Shape(Shape::NotOneObject),
         ),
         (
             changed(&good, "type", Some(r#""Ed25519Signature2020""#)),
-            Unproven::Shape(Shape::Type),
+            ProofError::Shape(Shape::Type),
         ),
-        (changed(&good, "type", None), Unproven::Shape(Shape::Type)),
+        (changed(&good, "type", None), ProofError::Shape(Shape::Type)),
         (
             changed(&good, "cryptosuite", Some(r#""eddsa-rdfc-2022""#)),
-            Unproven::Shape(Shape::Cryptosuite),
+            ProofError::Shape(Shape::Cryptosuite),
         ),
         (
             changed(&good, "cryptosuite", None),
-            Unproven::Shape(Shape::Cryptosuite),
+            ProofError::Shape(Shape::Cryptosuite),
         ),
         (
             changed(&good, "cryptosuite", Some("7")),
-            Unproven::Shape(Shape::Cryptosuite),
+            ProofError::Shape(Shape::Cryptosuite),
         ),
         (
             changed(&good, "proofValue", None),
-            Unproven::Shape(Shape::Value),
+            ProofError::Shape(Shape::Value),
         ),
         (
             changed(&good, "proofValue", Some("7")),
-            Unproven::Shape(Shape::Value),
+            ProofError::Shape(Shape::Value),
         ),
         (
             changed(&good, "proofValue", Some(r#""uSGVsbG8""#)),
-            Unproven::Shape(Shape::Value),
+            ProofError::Shape(Shape::Value),
         ),
         (
             changed(&good, "proofValue", Some(&written(&[7; 63]))),
-            Unproven::Shape(Shape::Value),
+            ProofError::Shape(Shape::Value),
         ),
         (
             changed(&good, "proofValue", Some(&written(&[7; 65]))),
-            Unproven::Shape(Shape::Value),
+            ProofError::Shape(Shape::Value),
         ),
         (
             changed(&good, "verificationMethod", None),
-            Unproven::Shape(Shape::Method),
+            ProofError::Shape(Shape::Method),
         ),
         (
             changed(&good, "verificationMethod", Some("[]")),
-            Unproven::Shape(Shape::Method),
+            ProofError::Shape(Shape::Method),
         ),
         (
             changed(&good, "proofPurpose", None),
-            Unproven::Shape(Shape::Purpose),
+            ProofError::Shape(Shape::Purpose),
         ),
         (
             changed(&good, "proofPurpose", Some("null")),
-            Unproven::Shape(Shape::Purpose),
+            ProofError::Shape(Shape::Purpose),
         ),
         (
             changed(&good, "created", Some("1")),
-            Unproven::Shape(Shape::Time),
+            ProofError::Shape(Shape::Time),
         ),
         (
             changed(&good, "expires", Some("1")),
-            Unproven::Shape(Shape::Time),
+            ProofError::Shape(Shape::Time),
         ),
         (
             good.replace(r#"{"identity":"x""#, r#"{"n":9007199254740993"#),
-            Unproven::Uncanonical(Kind::Inexact),
+            ProofError::Uncanonical(Kind::Inexact),
         ),
         (
             changed(&good, "n", Some("1e400")),
-            Unproven::Uncanonical(Kind::Overflow),
+            ProofError::Uncanonical(Kind::Overflow),
         ),
         (
             good.replace(r#""type":"#, r#""created":"x","type":"#),
-            Unproven::Uncanonical(Kind::Repeated),
+            ProofError::Uncanonical(Kind::Repeated),
         ),
-        ("{".to_owned(), Unproven::Unreadable(Kind::End)),
+        ("{".to_owned(), ProofError::Unreadable(Kind::End)),
     ] {
         assert_eq!(shown(&document, limits()), Err(refused), "{document}");
     }
@@ -543,23 +543,23 @@ fn a_proof_of_another_shape_is_refused_by_what_is_wrong() {
 #[test]
 fn a_document_that_cannot_be_proved_says_why() {
     let prove = |document: &str, limits| unproved(document, &options(KEY_ID), limits);
-    assert_eq!(prove(r#""text""#, limits()), Err(Unproven::NotAnObject));
+    assert_eq!(prove(r#""text""#, limits()), Err(ProofError::NotAnObject));
     assert_eq!(
         prove("{\"a\":", limits()),
-        Err(Unproven::Unreadable(Kind::End))
+        Err(ProofError::Unreadable(Kind::End))
     );
     assert_eq!(
         prove(r#"{"n":18446744073709551615}"#, limits()),
-        Err(Unproven::Uncanonical(Kind::Inexact))
+        Err(ProofError::Uncanonical(Kind::Inexact))
     );
     assert_eq!(
         prove(r#"{"a":1,"a":2}"#, limits()),
-        Err(Unproven::Uncanonical(Kind::Repeated))
+        Err(ProofError::Uncanonical(Kind::Repeated))
     );
     // The context is written into the proof canonically, or not at all.
     assert_eq!(
         prove(r#"{"@context":[1e400]}"#, limits()),
-        Err(Unproven::Uncanonical(Kind::Overflow))
+        Err(ProofError::Uncanonical(Kind::Overflow))
     );
 }
 
@@ -569,26 +569,26 @@ fn a_document_is_read_and_proved_within_the_caller_s_limits() {
     let within = |bytes, depth| Limits::default().bytes(bytes).depth(depth);
     assert_eq!(
         unproved(document, &options(KEY_ID), within(document.len() - 1, 8)),
-        Err(Unproven::Unreadable(Kind::TooLarge {
+        Err(ProofError::Unreadable(Kind::TooLarge {
             most: document.len() - 1
         }))
     );
     assert_eq!(
         unproved(document, &options(KEY_ID), within(4096, 2)),
-        Err(Unproven::Unreadable(Kind::TooDeep { most: 2 }))
+        Err(ProofError::Unreadable(Kind::TooDeep { most: 2 }))
     );
     // The proof's options are read within them too, and so is the
     // document with its proof in place.
     assert_eq!(
         unproved(document, &options(KEY_ID), within(document.len(), 8)),
-        Err(Unproven::Unreadable(Kind::TooLarge {
+        Err(ProofError::Unreadable(Kind::TooLarge {
             most: document.len()
         }))
     );
     let long = format!(r#"{{"a":"{}"}}"#, "x".repeat(400));
     assert_eq!(
         unproved(&long, &options(KEY_ID), within(long.len() + 4, 8)),
-        Err(Unproven::Unreadable(Kind::TooLarge {
+        Err(ProofError::Unreadable(Kind::TooLarge {
             most: long.len() + 4
         }))
     );
@@ -596,7 +596,7 @@ fn a_document_is_read_and_proved_within_the_caller_s_limits() {
     let proved = proved(document);
     assert_eq!(
         shown(&proved, within(proved.len() - 1, 8)),
-        Err(Unproven::Unreadable(Kind::TooLarge {
+        Err(ProofError::Unreadable(Kind::TooLarge {
             most: proved.len() - 1
         }))
     );
@@ -624,18 +624,18 @@ fn a_proof_meets_a_purpose_and_a_time() {
         .proved(&SIGNATURE);
     let dated = shown(&dated, limits()).unwrap();
     for (now, met) in [
-        ("2023-02-24T23:35:37Z", Err(Unproven::Early)),
+        ("2023-02-24T23:35:37Z", Err(ProofError::Early)),
         ("2023-02-24T23:35:38Z", Ok(())),
         ("2023-02-24T23:36:38Z", Ok(())),
         ("2023-02-24T23:41:00Z", Ok(())),
-        ("2023-02-24T23:41:01Z", Err(Unproven::Expired)),
+        ("2023-02-24T23:41:01Z", Err(ProofError::Expired)),
     ] {
         assert_eq!(dated.meets(&demands, &at(now)).map(drop), met, "{now}");
     }
     let now = at("2023-02-24T23:36:38Z");
     assert_eq!(
         dated.meets(&Demands::new("authentication"), &now).map(drop),
-        Err(Unproven::Purpose)
+        Err(ProofError::Purpose)
     );
     let exact = Demands {
         skew: SignedDuration::ZERO,
@@ -650,7 +650,7 @@ fn a_proof_meets_a_purpose_and_a_time() {
     );
     assert_eq!(
         dated.meets(&exact, &at("2023-02-24T23:36:37Z")).map(drop),
-        Err(Unproven::Early)
+        Err(ProofError::Early)
     );
     assert_eq!(
         dated.meets(&exact, &at("2023-02-24T23:40:00Z")).map(drop),
@@ -658,21 +658,21 @@ fn a_proof_meets_a_purpose_and_a_time() {
     );
     assert_eq!(
         dated.meets(&exact, &at("2023-02-24T23:40:01Z")).map(drop),
-        Err(Unproven::Expired)
+        Err(ProofError::Expired)
     );
     // A proof that says no time meets any, unless one is demanded.
     let undated = unproved("{}", &Options::new(KEY_ID, "assertionMethod"), limits());
     let undated = undated.unwrap().proved(&SIGNATURE);
     let read = shown(&undated, limits()).unwrap();
     assert_eq!(read.meets(&demands, &now).map(drop), Ok(()));
-    assert_eq!(read.meets(&exact, &now).map(drop), Err(Unproven::Undated));
+    assert_eq!(read.meets(&exact, &now).map(drop), Err(ProofError::Undated));
     // A time that is none is refused, whichever it is.
     for name in ["created", "expires"] {
         let unreadable = changed(&undated, name, Some(r#""yesterday""#));
         let read = shown(&unreadable, limits()).unwrap();
         assert_eq!(
             read.meets(&demands, &now).map(drop),
-            Err(Unproven::Undated),
+            Err(ProofError::Undated),
             "{name}"
         );
     }
@@ -682,91 +682,91 @@ fn a_proof_meets_a_purpose_and_a_time() {
 fn every_refusal_has_a_name_and_reads_as_a_sentence() {
     for (refused, name, text) in [
         (
-            Unproven::Unreadable(Kind::End),
+            ProofError::Unreadable(Kind::End),
             "unreadable",
             format!("the document cannot be read: {}", Kind::End),
         ),
         (
-            Unproven::NotAnObject,
+            ProofError::NotAnObject,
             "not_an_object",
             "only a JSON object carries a proof".to_owned(),
         ),
         (
-            Unproven::Unproved,
+            ProofError::Unproved,
             "unproved",
             "the document carries no proof".to_owned(),
         ),
         (
-            Unproven::Shape(Shape::NotOneObject),
+            ProofError::Shape(Shape::NotOneObject),
             "not_one_object",
             "the proof is not an eddsa-jcs-2022 proof: it is not one object".to_owned(),
         ),
         (
-            Unproven::Shape(Shape::Type),
+            ProofError::Shape(Shape::Type),
             "proof_type",
             "the proof is not an eddsa-jcs-2022 proof: its type is not DataIntegrityProof"
                 .to_owned(),
         ),
         (
-            Unproven::Shape(Shape::Cryptosuite),
+            ProofError::Shape(Shape::Cryptosuite),
             "cryptosuite",
             "the proof is not an eddsa-jcs-2022 proof: its cryptosuite is another one".to_owned(),
         ),
         (
-            Unproven::Shape(Shape::Value),
+            ProofError::Shape(Shape::Value),
             "proof_value",
             "the proof is not an eddsa-jcs-2022 proof: its proofValue is not an Ed25519 signature in base58btc".to_owned(),
         ),
         (
-            Unproven::Shape(Shape::Method),
+            ProofError::Shape(Shape::Method),
             "no_method",
             "the proof is not an eddsa-jcs-2022 proof: it names no verification method".to_owned(),
         ),
         (
-            Unproven::Shape(Shape::Purpose),
+            ProofError::Shape(Shape::Purpose),
             "no_purpose",
             "the proof is not an eddsa-jcs-2022 proof: it names no purpose".to_owned(),
         ),
         (
-            Unproven::Shape(Shape::Time),
+            ProofError::Shape(Shape::Time),
             "time",
             "the proof is not an eddsa-jcs-2022 proof: its created or its expires is not a string"
                 .to_owned(),
         ),
         (
-            Unproven::Context,
+            ProofError::Context,
             "context",
             "the proof's @context is not the start of the document's".to_owned(),
         ),
         (
-            Unproven::Uncanonical(Kind::Inexact),
+            ProofError::Uncanonical(Kind::Inexact),
             "uncanonical",
             format!("the document has no canonical form: {}", Kind::Inexact),
         ),
         (
-            Unproven::Reserved {
+            ProofError::Reserved {
                 name: "type".to_owned(),
             },
             "reserved",
             "the proof writes type itself, so no option may name it".to_owned(),
         ),
         (
-            Unproven::Purpose,
+            ProofError::Purpose,
             "purpose",
             "the proof is for another purpose".to_owned(),
         ),
         (
-            Unproven::Undated,
+            ProofError::Undated,
             "undated",
             "the proof does not say when it was made".to_owned(),
         ),
         (
-            Unproven::Early,
+            ProofError::Early,
             "early",
             "the proof was made later than now".to_owned(),
         ),
         (
-            Unproven::Expired,
+            ProofError::Expired,
             "expired",
             "the proof has expired".to_owned(),
         ),

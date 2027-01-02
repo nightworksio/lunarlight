@@ -5,11 +5,11 @@ use lunarlight_http::Headers;
 use super::*;
 use crate::cavage::tests::{SIGNED, sent};
 
-fn read(value: &str) -> Result<Presented, Refused> {
+fn read(value: &str) -> Result<Presented, CheckError> {
     super::read(value, Bounds::new())
 }
 
-const MALFORMED: Refused = Refused::Malformed { field: SIGNATURE };
+const MALFORMED: CheckError = CheckError::Malformed { field: SIGNATURE };
 
 #[test]
 fn a_header_not_in_its_form_is_malformed() {
@@ -115,7 +115,7 @@ fn every_parameter_the_draft_names_is_read_and_any_other_passed_over() {
 fn an_algorithm_or_a_name_the_draft_does_not_know_is_refused() {
     for algorithm in ["rsa-sha1", "ed25519", "", "HS2019"] {
         let signature = SIGNED.replace("rsa-sha256", algorithm);
-        assert_eq!(read(&signature), Err(Refused::Algorithm), "{algorithm}");
+        assert_eq!(read(&signature), Err(CheckError::Algorithm), "{algorithm}");
     }
     for named in AlgorithmName::ALL {
         let signature = SIGNED.replace("rsa-sha256", named.name());
@@ -125,14 +125,14 @@ fn an_algorithm_or_a_name_the_draft_does_not_know_is_refused() {
         );
     }
     let signature = SIGNED.replace("host", "(algorithm)");
-    assert_eq!(read(&signature), Err(Refused::Component));
+    assert_eq!(read(&signature), Err(CheckError::Component));
     assert_eq!(
         read(r#"keyId="k",headers="",signature="AAE=""#),
-        Err(Refused::Nothing)
+        Err(CheckError::Nothing)
     );
     assert_eq!(
         read(r#"keyId="k",headers="  ",signature="AAE=""#),
-        Err(Refused::Nothing)
+        Err(CheckError::Nothing)
     );
 }
 
@@ -151,7 +151,7 @@ fn a_header_is_read_within_its_bounds() {
                 ..exact
             }
         ),
-        Err(Refused::TooLong {
+        Err(CheckError::TooLong {
             most: SIGNED.len() - 1
         })
     );
@@ -163,7 +163,7 @@ fn a_header_is_read_within_its_bounds() {
                 ..exact
             }
         ),
-        Err(Refused::TooMany { most: 3 })
+        Err(CheckError::TooMany { most: 3 })
     );
     // Blank names do not count toward the most a signature may cover.
     let padded = SIGNED.replace("date digest", &format!("date{}digest", " ".repeat(20)));
@@ -175,7 +175,7 @@ fn a_header_is_read_within_its_bounds() {
         Ok(16)
     );
     let over = SIGNED.replace("date digest", &format!("date digest {extra} x-extra"));
-    assert_eq!(read(&over), Err(Refused::TooMany { most: 16 }));
+    assert_eq!(read(&over), Err(CheckError::TooMany { most: 16 }));
 }
 
 #[test]
@@ -185,7 +185,7 @@ fn the_signature_is_found_in_the_one_header_of_its_name() {
     assert_eq!(Presented::read(SIGNED, Bounds::new()), read(SIGNED));
     assert_eq!(
         Presented::find(&Headers::new(), Bounds::new()),
-        Err(Refused::Unsigned)
+        Err(CheckError::Unsigned)
     );
     let mut twice = sent(SIGNED);
     twice.add("signature", SIGNED.into());
@@ -196,7 +196,7 @@ fn the_signature_is_found_in_the_one_header_of_its_name() {
     };
     assert_eq!(
         Presented::find(&headers, tight),
-        Err(Refused::TooLong { most: 8 })
+        Err(CheckError::TooLong { most: 8 })
     );
 }
 
@@ -228,15 +228,18 @@ fn a_header_that_cannot_be_read_back_is_not_written() {
     for key_id in ["", "a\"b", "a\nb", "h\u{e9}", "a\u{7f}"] {
         assert_eq!(
             Input::new(key_id, ["date"]).header(&[1]),
-            Err(Refused::KeyId),
+            Err(CheckError::KeyId),
             "{key_id:?}"
         );
     }
     assert!(Input::new(" ~", ["date"]).header(&[1]).is_ok());
-    assert_eq!(Input::new("k", [""; 0]).header(&[1]), Err(Refused::Nothing));
+    assert_eq!(
+        Input::new("k", [""; 0]).header(&[1]),
+        Err(CheckError::Nothing)
+    );
     assert_eq!(
         Input::new("k", ["(nonce)"]).header(&[1]),
-        Err(Refused::Component)
+        Err(CheckError::Component)
     );
     assert_eq!(Input::new("k", ["a b"]).header(&[1]), Err(MALFORMED));
 }

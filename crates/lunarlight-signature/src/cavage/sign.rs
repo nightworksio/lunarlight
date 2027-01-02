@@ -24,14 +24,14 @@ use lunarlight_said::Message;
 
 use crate::messages;
 
-use super::{Input, Met, Refused, Request};
+use super::{CheckError, Input, Met, Request};
 
 /// Why a signature could not be made or checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SignatureError {
     /// No signing string can be made of the request, or no header written.
-    Refused(Refused),
+    Refused(CheckError),
     /// The header's `algorithm` names another algorithm than the one the
     /// key is used with.
     Algorithm {
@@ -82,8 +82,8 @@ impl std::error::Error for SignatureError {
     }
 }
 
-impl From<Refused> for SignatureError {
-    fn from(refused: Refused) -> Self {
+impl From<CheckError> for SignatureError {
+    fn from(refused: CheckError) -> Self {
         Self::Refused(refused)
     }
 }

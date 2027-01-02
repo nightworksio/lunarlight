@@ -215,7 +215,7 @@ fn an_rfc_9421_signature_is_refused_for_what_it_leaves_out() {
     let refused = answer(&Inbox::new(HOST), "/inbox", &headers, &body).unwrap_err();
     assert_eq!(
         refused.signature(),
-        Some(&DeliveryError::Shown(message::Refused::Uncovered {
+        Some(&DeliveryError::Shown(message::CheckError::Uncovered {
             component: "content-digest".to_owned(),
         }))
     );
@@ -257,7 +257,7 @@ fn an_rfc_9421_signature_is_refused_for_what_it_leaves_out() {
     .unwrap_err();
     assert_eq!(
         refused.signature(),
-        Some(&DeliveryError::Shown(message::Refused::Uncovered {
+        Some(&DeliveryError::Shown(message::CheckError::Uncovered {
             component: "content-type".to_owned(),
         }))
     );

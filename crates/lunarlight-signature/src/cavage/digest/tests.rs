@@ -50,28 +50,28 @@ fn a_digest_of_another_body_or_of_no_known_algorithm_names_nothing() {
     for (written, refused) in [
         (
             field(Hash::Sha256, b"other"),
-            Unnamed::Mismatch { hash: Hash::Sha256 },
+            DigestError::Mismatch { hash: Hash::Sha256 },
         ),
         (
             format!("{sha256}, {}", field(Hash::Sha512, b"other")),
-            Unnamed::Mismatch { hash: Hash::Sha512 },
+            DigestError::Mismatch { hash: Hash::Sha512 },
         ),
         (
             // A digest cut short is another digest.
             "SHA-256=RK/0qy18MlBSVnWgjwz6lZEWjP/lF5HF9bvEF8FabA==".to_owned(),
-            Unnamed::Mismatch { hash: Hash::Sha256 },
+            DigestError::Mismatch { hash: Hash::Sha256 },
         ),
-        ("MD5=abc".to_owned(), Unnamed::Unknown),
-        ("SHA-1=abc, unixsum=1".to_owned(), Unnamed::Unknown),
-        (String::new(), Unnamed::Malformed),
-        ("SHA-256".to_owned(), Unnamed::Malformed),
-        (format!("{sha256},"), Unnamed::Malformed),
-        ("SHA-256=!!".to_owned(), Unnamed::Malformed),
+        ("MD5=abc".to_owned(), DigestError::Unknown),
+        ("SHA-1=abc, unixsum=1".to_owned(), DigestError::Unknown),
+        (String::new(), DigestError::Malformed),
+        ("SHA-256".to_owned(), DigestError::Malformed),
+        (format!("{sha256},"), DigestError::Malformed),
+        ("SHA-256=!!".to_owned(), DigestError::Malformed),
         (
             "SHA-256=RK/0qy18MlBSVnWgjwz6lZEWjP/lF5HF9bvEF8FabDg".to_owned(),
-            Unnamed::Malformed,
+            DigestError::Malformed,
         ),
-        (format!("{sha256}, SHA-512=x"), Unnamed::Malformed),
+        (format!("{sha256}, SHA-512=x"), DigestError::Malformed),
     ] {
         assert_eq!(check(&written, BODY, 8192), Err(refused), "{written}");
     }
@@ -83,7 +83,7 @@ fn a_digest_longer_than_its_bound_is_not_read() {
     assert_eq!(check(&written, BODY, written.len()), Ok(Hash::Sha256));
     assert_eq!(
         check(&written, BODY, written.len() - 1),
-        Err(Unnamed::TooLong {
+        Err(DigestError::TooLong {
             most: written.len() - 1
         })
     );
