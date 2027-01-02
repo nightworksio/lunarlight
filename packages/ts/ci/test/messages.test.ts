@@ -141,6 +141,48 @@ test.each([
         'ci.explained.id_token.again',
         {},
     ],
+    [
+        messages.outputName(),
+        'the name is empty, or holds a line break, `=` or `<`',
+        'ci.output.name',
+        {},
+    ],
+    [
+        messages.outputDelimiter(),
+        'the delimiter is empty, holds a line break, or is in the name',
+        'ci.output.delimiter',
+        {},
+    ],
+    [
+        messages.outputDelimiterInValue(),
+        'the delimiter is in the value',
+        'ci.output.delimiter_in_value',
+        {},
+    ],
+    [
+        messages.explainedOutputWhat(),
+        "A step's output could not be written.",
+        'ci.explained.output.what',
+        {},
+    ],
+    [
+        messages.explainedOutputMeans(),
+        'Nothing was written, so no later step reads it.',
+        'ci.explained.output.means',
+        {},
+    ],
+    [
+        messages.explainedOutputName(),
+        'Name the output with no line break, `=` or `<` in it.',
+        'ci.explained.output.name',
+        {},
+    ],
+    [
+        messages.explainedOutputDelimiter(),
+        "Draw a new delimiter at random, one line long, as the runner's toolkit does.",
+        'ci.explained.output.delimiter',
+        {},
+    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
