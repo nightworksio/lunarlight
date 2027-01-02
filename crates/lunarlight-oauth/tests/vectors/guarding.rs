@@ -196,10 +196,10 @@ fn access(input: &Value, form: Option<TokenForm>) -> Result<Value, Value> {
             .map_err(|error| refused(&error))?,
     };
     for issuer in &issuers[1..] {
-        api = api.with_issuer(keys(issuer));
+        api = api.issuer(keys(issuer));
     }
     for audience in &audiences[1..] {
-        api = api.with_audience(audience);
+        api = api.audience(audience);
     }
     if let Some(leeway) = lasting(input, "leeway") {
         api = api.leeway(leeway);

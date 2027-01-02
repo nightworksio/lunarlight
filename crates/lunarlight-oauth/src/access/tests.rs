@@ -183,7 +183,7 @@ fn the_leeway_is_a_minute_unless_it_is_set() {
 
 #[test]
 fn what_a_token_says_of_its_issuer_only_picks_among_those_named() {
-    let both = api().with_issuer(keys(OTHER)).with_audience("notes");
+    let both = api().issuer(keys(OTHER)).audience("notes");
     assert_eq!(both.issuers().collect::<Vec<_>>(), [ISSUER, OTHER]);
     // The keys are asked for at the issuer it names, and nowhere else.
     let http =
@@ -202,7 +202,7 @@ fn a_form_is_of_the_issuer_it_was_named_for_and_of_no_other() {
     let header = r#"{"typ":"JWT","alg":"EdDSA","kid":"one"}"#;
     let claims = CLAIMS.replace("client_id", "azp");
     let foreign = claims.replace("id.example", "other.example");
-    let api = api().with_form(keys(OTHER), form()).unwrap();
+    let api = api().form(keys(OTHER), form()).unwrap();
     assert_eq!(api.issuers().collect::<Vec<_>>(), [ISSUER, OTHER]);
     let http =
         ScriptedHttp::default().answering(Method::Get, "https://other.example/keys", published());
@@ -261,7 +261,7 @@ fn a_form_that_cannot_tell_an_id_token_apart_is_refused_with_its_issuer() {
     let plain = || TokenForm::plain("azp");
     let made = AccessTokens::of_form(keys(ISSUER), plain(), API, &[Algorithm::Ed25519]);
     assert_eq!(made.unwrap_err().reason(), Reason::Setting);
-    let added = api().with_form(keys(OTHER), plain());
+    let added = api().form(keys(OTHER), plain());
     assert_eq!(added.unwrap_err().reason(), Reason::Setting);
 }
 

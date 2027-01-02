@@ -217,7 +217,7 @@ impl Grant {
     /// It, with the parameter `name` set to the credential `value`, which
     /// is shown nowhere.
     #[must_use]
-    pub fn with_secret(self, name: &str, value: Secret<String>) -> Self {
+    pub fn secret(self, name: &str, value: Secret<String>) -> Self {
         self.added(name, Value::Secret(value))
     }
 

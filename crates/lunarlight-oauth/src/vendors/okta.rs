@@ -10,7 +10,7 @@ use crate::token_form::TokenForm;
 const SERVERS: &str = "/oauth2/";
 
 /// How the custom authorization server `issuer` writes its access tokens,
-/// for [`AccessTokens::with_form`](crate::AccessTokens::with_form)
+/// for [`AccessTokens::form`](crate::AccessTokens::form)
 /// (<https://developer.okta.com/docs/api/openapi/okta-oauth/guides/overview/>).
 ///
 /// The header has no `typ`. The client is in `cid`, the token's id in `jti`,

@@ -302,7 +302,7 @@ pub fn default_scope(resource: &str) -> String {
 
 /// How `cloud` writes the v2.0 access tokens of `tenant` for an API that is
 /// registered there, for
-/// [`AccessTokens::with_form`](crate::AccessTokens::with_form)
+/// [`AccessTokens::form`](crate::AccessTokens::form)
 /// (<https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference>).
 ///
 /// The `typ` of every token is `JWT`, an ID token's too. The client is in
