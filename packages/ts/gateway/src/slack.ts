@@ -105,7 +105,7 @@ export const RENEW_BEFORE = 300_000;
  * and it says that connections are refreshed "once every few hours"
  * (https://docs.slack.dev/apis/events-api/using-socket-mode).
  */
-export const LONGEST_LIFETIME = 3_600_000;
+export const MOST_LIFETIME = 3_600_000;
 
 /** The most a count of 32 bits is, as Rust's `u32`. */
 const MOST_U32 = 0xff_ff_ff_ff;
@@ -141,7 +141,7 @@ export class Settings {
     #backoff: Backoff = Backoff.STANDARD;
     #hello = HELLO_WITHIN;
     #renew = RENEW_BEFORE;
-    #lasts = LONGEST_LIFETIME;
+    #lasts = MOST_LIFETIME;
     #limits: Limits = new Limits();
 
     static {
@@ -423,7 +423,7 @@ type Opened =
  * one, so nothing waits on a connection Slack is about to end. Where the new one cannot be had, the
  * old one serves on, and the session asks again after a wait.
  *
- * Where Slack does not say, or says longer, a connection is taken to last {@link LONGEST_LIFETIME},
+ * Where Slack does not say, or says longer, a connection is taken to last {@link MOST_LIFETIME},
  * or what the settings say: one that died without a word is then replaced as well, on a host that
  * cannot ping.
  *
