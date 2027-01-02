@@ -49,6 +49,12 @@ const scripts = {
     }
     console.log("it conforms");
   },
+  // A cargo of its waits for another's lock, longer than the silence it is let.
+  async locked() {
+    console.error("    Blocking waiting for file lock on build directory");
+    await waited(7000);
+    console.log("it conforms");
+  },
   async endless() {
     setInterval(() => console.error("again"), 200);
   },

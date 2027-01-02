@@ -5,7 +5,8 @@
 //
 // `silent` and `whole` are seconds, SILENT and WHOLE where they are not given. What the
 // script writes to either output counts as said, and so does what a program it starts
-// writes to one it inherits: cargo names each crate it builds.
+// writes to one it inherits: cargo names each crate it builds. A cargo that waits for the
+// lock another holds says so once, and the script is not silent while it waits.
 //
 // The script leads a process group of its own, which every program it starts is in: a
 // host is a child of the script's, and would outlive it. The group is killed whole at a
@@ -20,12 +21,15 @@
 // error names the script and holds the last lines of both.
 import { spawn, spawnSync } from "node:child_process";
 
-// Two tests that build at once wait for each other's cargo, which says so once and then
-// nothing until the other is done. The longest build of one takes less than this.
+// The longest a build goes without naming a crate takes less than this.
 const SILENT = 120;
 // nextest ends a test after 300 seconds, with no word of why (.config/nextest.toml), so
 // the script ends well before. The slowest takes some 150 on a runner of CI's.
 const WHOLE = 240;
+
+// What cargo says last where another holds the lock it waits for, whose build may take
+// as long as the whole script is let.
+const WAITS = /Blocking waiting for file lock on [^\n]*\n$/u;
 
 const LAST_LINES = 40;
 // How long what was written may take to arrive once every process that wrote it is dead.
@@ -49,6 +53,8 @@ const script = spawn(process.execPath, [name, ...rest], { detached: !WINDOWS, st
 const said = { stdout: [], stderr: [] };
 // Why the script was ended, where it was.
 let why;
+// Whether what was said last is that a cargo waits for another.
+let waits = false;
 
 // Kills the script and all it started.
 const kill = () => {
@@ -71,12 +77,16 @@ const end = (reason) => {
 };
 
 const atWhole = setTimeout(() => end(`it ran past ${whole} s`), whole * 1000);
-const atSilence = setTimeout(() => end(`it said nothing for ${silent} s`), silent * 1000);
+const atSilence = setTimeout(() => {
+  if (waits) atSilence.refresh();
+  else end(`it said nothing for ${silent} s`);
+}, silent * 1000);
 for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, () => end(`it was told to by ${signal}`));
 
 for (const output of ["stdout", "stderr"]) {
   script[output].on("data", (piece) => {
     said[output].push(piece);
+    waits = WAITS.test(piece.toString());
     atSilence.refresh();
   });
 }
