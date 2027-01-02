@@ -404,19 +404,32 @@ fn a_text_of_every_encoding_is_read_no_more_than_so_many_times_its_length() {
 
 /// The signs of such a secret are at nearly every place of a text that repeats them, and
 /// a stranger may write both. What is looked at is as much more as the text is longer,
-/// and no more for a longer secret.
+/// and no more for a longer secret, wherever it is that the two are not the same.
 #[test]
 fn a_secret_that_repeats_itself_is_looked_for_once_at_each_sign() {
-    let work = |one: &str, times: usize, lengths: usize| {
-        let text = format!("{} ", one.repeat(times)).repeat(lengths);
-        let secret = one.repeat(times + 1).trim().to_owned();
-        let gate = Gate::new(&[Secret::new(secret)]).unwrap();
-        looks(|| assert!(!gate.holds(text.as_bytes(), |_, _, _| true)))
-    };
-    for one in ["a", "a "] {
-        let once = work(one, 200, 20);
-        assert!(work(one, 200, 40) < once * 5 / 2, "{one:?}");
-        assert!(work(one, 400, 10) < once * 5 / 4, "{one:?}");
+    /// What a secret and the text that repeats it are, by how long the secret is.
+    type Written = fn(usize) -> (String, String);
+    let cases: [Written; 5] = [
+        |n| ("a".repeat(n + 1), "a".repeat(n) + " "),
+        |n| ("a ".repeat(n).trim().to_owned(), "a ".repeat(n - 1) + " "),
+        |n| {
+            let half = "a ".repeat(n / 2);
+            (format!("{half}a{half}a"), "a ".to_owned())
+        },
+        |n| (" ".to_owned() + &"a".repeat(n), "a".to_owned()),
+        |n| ("a".repeat(n) + " ", "a".to_owned()),
+    ];
+    for (case, written) in cases.iter().enumerate() {
+        let work = |long: usize, signs: usize| {
+            let (secret, part) = written(long);
+            let text = &part.repeat(signs)[..signs];
+            let gate = Gate::new(&[Secret::new(secret)]).unwrap();
+            looks(|| assert!(!gate.holds(text.as_bytes(), |_, _, _| true)))
+        };
+        let once = work(200, 4000);
+        assert!(once > 4000 + 1500, "{case} {once}");
+        assert!(work(200, 8000) < once * 5 / 2, "{case}");
+        assert!(work(400, 4000) < once * 5 / 4, "{case}");
     }
 }
 

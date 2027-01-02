@@ -16,7 +16,6 @@ use std::borrow::Cow;
 use std::cell::LazyCell;
 use std::collections::BTreeMap;
 use std::fmt;
-use std::ops::Range;
 use std::rc::Rc;
 
 use aho_corasick::AhoCorasick;
@@ -182,11 +181,18 @@ impl Gate {
     /// blanks and breaks, wherever a line is broken and however far the next is
     /// indented. So a secret is looked for by its signs, and what stands between
     /// them is compared where they are found.
+    ///
+    /// A stranger may write both, so that the signs of a secret that repeats itself
+    /// stand at nearly every place. What keeps the secret from standing at one is then
+    /// in the text, or in the secret, and does so at the next place too: so the gap that
+    /// was wrong is asked first, by where it is in either, and the whole secret only
+    /// where both are right.
     fn holds(&self, text: &[u8], may: May) -> bool {
         looked(text.len());
         let signs = signs(text);
-        let between = LazyCell::new(|| Between::new(text));
-        let mut wrong = 0;
+        let between = LazyCell::new(|| gaps(text).collect::<Vec<_>>());
+        let mut in_text = 0_usize;
+        let mut in_secret = 0_usize;
         self.secrets
             .try_find_overlapping_iter(&signs)
             .into_iter()
@@ -195,15 +201,14 @@ impl Gate {
                 let at = found.start();
                 let secret = self.sought.get(found.pattern().as_usize());
                 secret.is_some_and(|secret| {
-                    // Each is found in the order it ends in, so none ends before that gap.
-                    let again = wrong > at;
-                    let place = wrong.saturating_sub(at);
-                    if again && !secret.fits(&between, at, place, |gap, own| gap == own) {
+                    let right = |place: usize| secret.fits(&between, at, place);
+                    if !right(in_secret) || !in_text.checked_sub(at).is_none_or(right) {
                         return false;
                     }
-                    let found = secret.wrong_in(&between, at);
-                    wrong = found.unwrap_or(at);
-                    found.is_none() && may(secret, &between, at)
+                    let wrong = (0..secret.gaps.len()).find(|place| !right(*place));
+                    in_secret = wrong.unwrap_or_default();
+                    in_text = at.saturating_add(in_secret);
+                    wrong.is_none() && may(secret, &between, at)
                 })
             })
     }
@@ -394,120 +399,54 @@ fn signed(value: &str) -> usize {
 struct Sought {
     /// What is before each of the signs, and after the last.
     gaps: Vec<Vec<u8>>,
-    /// Before which of the signs, but for the first, it has a blank or a break of its
-    /// own.
-    within: Vec<usize>,
     short: bool,
 }
 
-/// Whether a secret whose signs a text has from a place on may be meant there.
-type May = fn(&Sought, &Between<'_>, usize) -> bool;
-
-/// Whether a gap of a text is one of the secret's own, where neither has a break.
-type Alike = fn(&[u8], &[u8]) -> bool;
+/// Whether a secret whose signs a text with these gaps has from a place on may be meant
+/// there.
+type May = fn(&Sought, &[&[u8]], usize) -> bool;
 
 impl Sought {
     fn new(value: &str) -> Self {
-        let gaps: Vec<_> = gaps(value.as_bytes()).map(<[u8]>::to_vec).collect();
-        let last = gaps.len().saturating_sub(1);
-        let own = |place: &usize| gaps.get(*place).is_some_and(|gap| !gap.is_empty());
         Self {
-            within: (1..last).filter(own).collect(),
-            gaps,
+            gaps: gaps(value.as_bytes()).map(<[u8]>::to_vec).collect(),
             short: signed(value) < LONG,
         }
     }
 
     /// Whether the gap a text has at the `place` of the secret, whose signs it has from
-    /// `at` on, may be the secret's: a gap with a break in it may be a fold, at a blank
-    /// of the secret or within a word, a break of the secret's own may be left out, as
-    /// where a value a file ends is written in a line, and any other gap is the secret's
-    /// own.
-    fn fits(&self, between: &Between<'_>, at: usize, place: usize, alike: Alike) -> bool {
+    /// `at` on, may be the secret's, or is none of it: a gap with a break in it may be a
+    /// fold, at a blank of the secret or within a word, a break of the secret's own may
+    /// be left out, as where a value a file ends is written in a line, and any other gap
+    /// is the secret's own, where what is before and after the secret may add to it.
+    fn fits(&self, between: &[&[u8]], at: usize, place: usize) -> bool {
         looked(1);
-        let gap = between.gaps.get(at.saturating_add(place));
+        let gap = between.get(at.saturating_add(place));
         let gap = gap.copied().unwrap_or_default();
-        let own = self.gaps.get(place).map(Vec::as_slice).unwrap_or_default();
-        is_broken(gap) || is_broken(own) || alike(gap, own)
+        let last = place.saturating_add(1) == self.gaps.len();
+        self.gaps.get(place).is_none_or(|own| {
+            gap == own.as_slice()
+                || is_broken(gap)
+                || is_broken(own)
+                || (place == 0 && gap.ends_with(own))
+                || (last && gap.starts_with(own))
+        })
     }
 
     /// Whether the secret is long, or the text, which has its signs from `at` on, has a
     /// break in them only where the secret has a blank of its own.
-    fn broken_at_blanks(&self, between: &Between<'_>, at: usize) -> bool {
+    fn broken_at_blanks(&self, between: &[&[u8]], at: usize) -> bool {
         let last = self.gaps.len().saturating_sub(1);
-        let broken = |place: usize| {
-            let gap = between.gaps.get(at.saturating_add(place));
-            gap.is_some_and(|gap| is_broken(gap))
-        };
-        !self.short || (1..last).all(|place| self.within.contains(&place) || !broken(place))
-    }
-
-    /// Nothing where the signs of the secret, which a text has from `at` on, are the
-    /// secret, and otherwise the gap of the text that is not the secret's, or `at` where
-    /// it is none between the signs or not known.
-    ///
-    /// A stranger may write both the secret and the text, so that the signs stand at
-    /// nearly every place. So the blanks where the secret has none are counted and not
-    /// looked for, which leaves a place to cost no more than the secret has blanks; and
-    /// the gap that was wrong is the first one looked at in the next.
-    fn wrong_in(&self, between: &Between<'_>, at: usize) -> Option<usize> {
-        let last = self.gaps.len().saturating_sub(1);
-        let mut within = self.within.iter().copied();
-        if let Some(wrong) =
-            within.find(|place| !self.fits(between, at, *place, |gap, own| gap == own))
-        {
-            return Some(at.saturating_add(wrong));
-        }
-        let blanks =
-            |from: usize, to: usize| between.blanks(at.saturating_add(from)..at.saturating_add(to));
-        let own = self
-            .within
-            .iter()
-            .map(|place| blanks(*place, place.saturating_add(1)));
-        let stands = blanks(1, last) == own.sum::<usize>()
-            && self.fits(between, at, 0, <[u8]>::ends_with)
-            && self.fits(between, at, last, <[u8]>::starts_with);
-        (!stands).then_some(at)
-    }
-}
-
-/// What stands between the signs of a text.
-struct Between<'t> {
-    /// What is before each of them, and after the last.
-    gaps: Vec<&'t [u8]>,
-    /// How many of the gaps before each are of blanks alone.
-    blanks: Vec<usize>,
-}
-
-impl<'t> Between<'t> {
-    fn new(text: &'t [u8]) -> Self {
-        let gaps: Vec<_> = gaps(text).collect();
-        let blanks = gaps.iter().scan(0_usize, |blank, gap| {
-            let before = *blank;
-            *blank = before.saturating_add(usize::from(is_blank(gap)));
-            Some(before)
-        });
-        Self {
-            blanks: blanks.collect(),
-            gaps,
-        }
-    }
-
-    /// How many of the gaps at `places` are of blanks alone.
-    fn blanks(&self, places: Range<usize>) -> usize {
-        let before = |place: usize| self.blanks.get(place).copied().unwrap_or_default();
-        before(places.end).saturating_sub(before(places.start))
+        let own = self.gaps.get(1..last).unwrap_or_default();
+        let gaps = between.get(at.saturating_add(1)..).unwrap_or_default();
+        let mut both = own.iter().zip(gaps);
+        !self.short || both.all(|(own, gap)| !own.is_empty() || !is_broken(gap))
     }
 }
 
 /// Whether `gap` has a break in it.
 fn is_broken(gap: &[u8]) -> bool {
     gap.iter().copied().any(is_break)
-}
-
-/// Whether `gap` is of blanks, and has no break in it.
-fn is_blank(gap: &[u8]) -> bool {
-    !gap.is_empty() && !is_broken(gap)
 }
 
 /// A text with its lines joined or not, as each encoding of bytes is read in it.
