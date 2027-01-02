@@ -17,7 +17,7 @@ import {
 import {
     Approval,
     Detailed,
-    GITHUB_MOST_PULL_COMMITS,
+    MOST_GITHUB_PULL_COMMITS,
     Merge,
     Merged,
     approve,
@@ -436,8 +436,8 @@ test('as many commits as GitHub lists are never all a pull request has', () => {
         });
         return listed instanceof Listed && listed.whole();
     };
-    expect(whole(GITHUB_MOST_PULL_COMMITS)).toBe(false);
-    expect(whole(GITHUB_MOST_PULL_COMMITS - 1)).toBe(true);
+    expect(whole(MOST_GITHUB_PULL_COMMITS)).toBe(false);
+    expect(whole(MOST_GITHUB_PULL_COMMITS - 1)).toBe(true);
     expect(() => pullCommits(Api.github().repository('a/b'), -1)).toThrow(ForgeError);
 });
 
