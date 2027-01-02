@@ -70,6 +70,8 @@ async function unvectored() {
   if (proven.scheme !== "openid" || proven.id !== checked.id() || proven.until?.milliseconds !== until) {
     failures.push(`the token taken once proves ${JSON.stringify(proven)}`);
   }
+  const algorithms = ["ES256", "HS256", "none", ""].filter((name) => glue.openidIsAlgorithm(name));
+  if (algorithms.join() !== "ES256") failures.push(`a token may be signed with ${JSON.stringify(algorithms)}`);
   // A store forgets a delivery with no answer of its own, and the release is done.
   const question = glue.release(checked.verified());
   const { call, id } = JSON.parse(question.asks());
