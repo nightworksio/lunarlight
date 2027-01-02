@@ -248,6 +248,8 @@ fn a_gap_with_a_break_in_it_may_be_a_fold_and_any_other_is_the_secrets_own() {
         ("x pass  \n\t word", "pass word"),
         ("pa\rss\n word y", "pass word"),
         ("pass\nword", "pass\tword"),
+        ("a password b", "pass\nword\n"),
+        ("pass  word", "\npass \nword"),
         ("a\n pass \n", "  pass  "),
         ("a\t pass  b", " pass "),
         // The first place its signs stand at is not the secret, and the next is.
@@ -385,5 +387,50 @@ fn a_text_of_every_encoding_is_read_no_more_than_so_many_times_its_length() {
         };
         let bytes: usize = PASSES.iter().map(read).sum();
         assert!(bytes < text.len() * most, "{bytes} of {}", text.len());
+    }
+}
+
+/// The signs of such a secret are at nearly every place of a text that repeats them, and
+/// a stranger may write both. What is looked at is as much more as the text is longer,
+/// and no more for a longer secret.
+#[test]
+fn a_secret_that_repeats_itself_is_looked_for_once_at_each_sign() {
+    let work = |one: &str, times: usize, lengths: usize| {
+        let text = format!("{} ", one.repeat(times)).repeat(lengths);
+        let secret = one.repeat(times + 1).trim().to_owned();
+        let gate = Gate::new(&[Secret::new(secret)]).unwrap();
+        looks(|| assert!(!gate.holds(text.as_bytes(), |_| true)))
+    };
+    for one in ["a", "a "] {
+        let once = work(one, 200, 20);
+        assert!(work(one, 200, 40) < once * 5 / 2, "{one:?}");
+        assert!(work(one, 400, 10) < once * 5 / 4, "{one:?}");
+    }
+}
+
+#[test]
+fn a_short_secret_is_looked_for_over_breaks_only_where_each_is_read_alike() {
+    let finds = |secret: &str, text: &str| {
+        let gate = Gate::new(&[Secret::new(secret)]).unwrap();
+        gate.finds(text.as_bytes())
+    };
+    let encoded = encode_base64(b"to\nbe");
+    for (secret, text) in [
+        ("to be", "to \n\nbe"),
+        ("theme", "close the\n  menu"),
+        ("to be", "to%20\nbe"),
+        ("to be", &encoded),
+        ("12345\n", "a 12345 b"),
+        ("to befo", "to\nbefo"),
+        ("日本 語日本語", "日本\n語日本語"),
+    ] {
+        assert!(finds(secret, text), "{text:?}");
+    }
+    for (secret, text) in [
+        ("to be", "to\nbe"),
+        ("to be", "to\n  be"),
+        ("日本 語日", "日本\n語日"),
+    ] {
+        assert!(!finds(secret, text), "{text:?}");
     }
 }
