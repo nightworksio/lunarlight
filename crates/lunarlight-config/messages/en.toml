@@ -5,22 +5,22 @@
 [kind.too_many_lines]
 note = "The file holds settings, as an application or a person writes them."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file has more than {$limit :integer useGrouping=never} line}}
-* {{the file has more than {$limit :integer useGrouping=never} lines}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file has more than {$most :integer useGrouping=never} line}}
+* {{the file has more than {$most :integer useGrouping=never} lines}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_deep]
 note = "The file holds settings, as an application or a person writes them, some within others. A level is one setting within another."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file is nested more than {$limit :integer useGrouping=never} level deep}}
-* {{the file is nested more than {$limit :integer useGrouping=never} levels deep}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file is nested more than {$most :integer useGrouping=never} level deep}}
+* {{the file is nested more than {$most :integer useGrouping=never} levels deep}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.line_break]
 note = "The file holds settings, as an application or a person writes them."

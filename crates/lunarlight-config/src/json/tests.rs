@@ -114,14 +114,14 @@ fn a_file_is_held_to_the_limits_as_it_is_read_and_as_it_is_written() {
     let error = set(text, &["a"], "xyz", limits).unwrap_err();
     assert_eq!(
         (error.reason(), error.at(), error.line(), error.column()),
-        (Kind::TooLarge { limit: 12 }, Some(7), Some(1), Some(8))
+        (Kind::TooLarge { most: 12 }, Some(7), Some(1), Some(8))
     );
     // Its column is counted on the line a lone `\r` starts, as the reader
     // counts its lines.
     let error = set("{\r\"a\": \"x\"}\n", &["a"], "xy", limits).unwrap_err();
     assert_eq!(
         (error.reason(), error.at(), error.line(), error.column()),
-        (Kind::TooLarge { limit: 12 }, Some(8), Some(2), Some(7))
+        (Kind::TooLarge { most: 12 }, Some(8), Some(2), Some(7))
     );
 }
 
@@ -136,5 +136,5 @@ fn keys_added_under_a_wide_indentation_stop_at_the_bytes() {
     path.extend(names.iter().map(String::as_str));
     let error = set(&text, &path, "1", Limits::new()).unwrap_err();
     let limit = Limits::new().most_bytes();
-    assert_eq!(error.reason(), Kind::TooLarge { limit });
+    assert_eq!(error.reason(), Kind::TooLarge { most: limit });
 }

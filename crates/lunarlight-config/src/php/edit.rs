@@ -126,7 +126,7 @@ impl<'t> Edit<'t> {
         match MOST_DEPTH.checked_sub(deep) {
             Some(left) if !nested_past(value, left) => Ok(()),
             _ => {
-                let error = Error::asked(Kind::TooDeep { limit: MOST_DEPTH });
+                let error = Error::asked(Kind::TooDeep { most: MOST_DEPTH });
                 // The file's own array is no setting, so its refusal names none.
                 Err(if steps.is_empty() {
                     error

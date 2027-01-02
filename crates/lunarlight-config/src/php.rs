@@ -127,7 +127,7 @@ impl Value {
     /// }
     /// assert!(value.within_depth().is_ok());
     /// let deeper = Value::Array(vec![(None, value)]);
-    /// assert_eq!(deeper.within_depth().unwrap_err().reason(), Kind::TooDeep { limit: MOST_DEPTH });
+    /// assert_eq!(deeper.within_depth().unwrap_err().reason(), Kind::TooDeep { most: MOST_DEPTH });
     /// ```
     pub fn within_depth(&self) -> Result<(), Error> {
         edit::Edit::within(0, self, &[])

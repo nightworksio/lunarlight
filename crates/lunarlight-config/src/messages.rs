@@ -8,27 +8,27 @@ use lunarlight_said::{Message, Says, Whole};
 use lunarlight_said::Sentence;
 
 /// The file holds settings, as an application or a person writes them.
-pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file has more than {limit} line")
+pub(crate) fn kind_too_many_lines(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file has more than {most} line")
     } else {
-        format!("the file has more than {limit} lines")
+        format!("the file has more than {most} lines")
     };
     Message::new("config.kind.too_many_lines", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file holds settings, as an application or a person writes them, some within others. A level is one setting within another.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file is nested more than {limit} level deep")
+pub(crate) fn kind_too_deep(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file is nested more than {most} level deep")
     } else {
-        format!("the file is nested more than {limit} levels deep")
+        format!("the file is nested more than {most} levels deep")
     };
     Message::new("config.kind.too_deep", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file holds settings, as an application or a person writes them.

@@ -233,7 +233,7 @@ fn a_file_that_does_not_read_is_refused_by_why() {
         set(&deeper, &["a"], "x", Limits::new()).unwrap_err(),
     ] {
         let limit = MOST_DEPTH;
-        assert_eq!(read.reason(), Kind::TooDeep { limit });
+        assert_eq!(read.reason(), Kind::TooDeep { most: limit });
         assert_eq!((read.kind(), read.path()), ("too_deep", None));
         assert_eq!(read.at(), Some(3 * MOST_DEPTH));
         assert!(read.reason().is_bound());
@@ -284,7 +284,7 @@ fn a_file_is_held_to_the_limits_as_it_is_read_and_as_it_is_written() {
 fn a_path_far_past_the_depth_is_refused_before_its_elements_are_built() {
     let path = vec!["a"; 100_000];
     let error = set("<a/>", &path, "1", Limits::new()).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooDeep { limit: MOST_DEPTH });
+    assert_eq!(error.reason(), Kind::TooDeep { most: MOST_DEPTH });
     assert_eq!(
         (error.at(), error.path().map(<[String]>::len)),
         (None, Some(100_000))
@@ -326,6 +326,6 @@ fn elements_added_under_a_wide_indentation_stop_at_the_bytes() {
     // byte, and the second element's indentation holds it.
     assert_eq!(
         (error.reason(), error.at(), error.line()),
-        (Kind::TooLarge { limit }, Some(limit), Some(4))
+        (Kind::TooLarge { most: limit }, Some(limit), Some(4))
     );
 }

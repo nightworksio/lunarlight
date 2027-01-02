@@ -73,7 +73,7 @@ const fn kind(kind: lunarlight_xml::Kind) -> Kind {
     match kind {
         lunarlight_xml::Kind::Doctype => Kind::Xml(Reason::Doctype),
         lunarlight_xml::Kind::Entity => Kind::Xml(Reason::Entity),
-        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { limit },
+        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { most: limit },
         lunarlight_xml::Kind::NoRoot => Kind::Xml(Reason::NoRoot),
         _ => Kind::Xml(Reason::Malformed),
     }
@@ -114,7 +114,7 @@ pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Res
     // level at a time, each over all those within it: so it is refused
     // before they are built, at no place, as the path is the reason.
     if steps.iter().filter(|step| index(step).is_none()).count() > MOST_DEPTH {
-        return Err(Error::asked(Kind::TooDeep { limit: MOST_DEPTH }).about(path));
+        return Err(Error::asked(Kind::TooDeep { most: MOST_DEPTH }).about(path));
     }
     let (found, left) = followed(&root, steps);
     let refused =

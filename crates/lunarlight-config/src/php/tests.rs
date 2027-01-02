@@ -16,7 +16,7 @@ const NONE: &[&str] = &[];
 const CONFIG: &str = "<?php\n\nuse App\\Support\\Str;\n\nreturn [\n\n    /*\n    |----\n    | Name\n    |----\n    */\n\n    'name' => env('APP_NAME', 'Shop'),\n\n    'env'      => 'production',\n    'debug'    => (bool) env('APP_DEBUG', false),\n    'url'      => \"http://localhost\",\n\n    'providers' => [\n        App\\Providers\\AppServiceProvider::class,\n    ],\n\n    // The locale.\n    'locale' => 'en',\n\n];\n";
 
 /// The refusal of arrays nested past the depth, in a file or a value.
-const DEEP: Kind = Kind::TooDeep { limit: MOST_DEPTH };
+const DEEP: Kind = Kind::TooDeep { most: MOST_DEPTH };
 
 #[test]
 fn a_file_of_settings_is_edited_as_its_author_writes_it() {
@@ -96,14 +96,14 @@ fn each_reason_has_a_name_and_says_what_is_wrong() {
 #[test]
 fn a_file_is_read_within_its_lines() {
     let error = Php::read("<?php\nreturn [];\n", Limits::new().lines(1)).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooManyLines { limit: 1 });
+    assert_eq!(error.reason(), Kind::TooManyLines { most: 1 });
 }
 
 #[test]
 fn a_file_an_edit_makes_too_large_is_refused_about_the_path() {
     let mut file = Php::read("<?php return ['a' => 'b'];", Limits::new().bytes(30)).unwrap();
     let error = file.set(&["a"], &text("a long text")).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit: 30 });
+    assert_eq!(error.reason(), Kind::TooLarge { most: 30 });
     assert_eq!(error.path(), Some(&["a".to_owned()][..]));
     assert_eq!(file.text(), "<?php return ['a' => 'b'];");
 }
@@ -184,7 +184,7 @@ fn arrays_written_under_a_wide_indentation_stop_at_the_bytes() {
     assert_eq!(
         (error.reason(), error.at(), error.path()),
         (
-            Kind::TooLarge { limit },
+            Kind::TooLarge { most: limit },
             Some(limit),
             Some(&["a".to_owned()][..])
         )

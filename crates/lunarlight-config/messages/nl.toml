@@ -1,19 +1,19 @@
 [kind.too_many_lines]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand heeft meer dan {$limit :integer useGrouping=never} regel}}
-* {{het bestand heeft meer dan {$limit :integer useGrouping=never} regels}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het bestand heeft meer dan {$most :integer useGrouping=never} regel}}
+* {{het bestand heeft meer dan {$most :integer useGrouping=never} regels}}
 """
 state = "reviewed"
 source = "3d3d43369a59dc99"
 
 [kind.too_deep]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand is meer dan {$limit :integer useGrouping=never} niveau diep genest}}
-* {{het bestand is meer dan {$limit :integer useGrouping=never} niveaus diep genest}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het bestand is meer dan {$most :integer useGrouping=never} niveau diep genest}}
+* {{het bestand is meer dan {$most :integer useGrouping=never} niveaus diep genest}}
 """
 state = "reviewed"
 source = "b9034c22c1c9724d"
