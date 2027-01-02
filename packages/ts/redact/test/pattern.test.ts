@@ -56,6 +56,26 @@ test('a pattern is found where a backtracking engine finds it', () => {
     }
 });
 
+test('a pattern of the start of a text alone is not looked for along it', () => {
+    const reads = (source: string): number => {
+        let count = 0;
+        const text = new Proxy(utf8('b'.repeat(1000)), {
+            get: (bytes, key): unknown => {
+                count += Number(key !== 'length');
+                return Reflect.get(bytes, key, bytes);
+            },
+        });
+        expect(new Pattern(source).search(text)).toBeUndefined();
+        return count;
+    };
+    // Each byte, and the place after the last.
+    expect(reads('a')).toBe(1001);
+    // The first alone, by each step that could read it.
+    expect(['^a', '^(?:a|cd)', '(?:^a|^c)'].map(reads)).toEqual([1, 2, 2]);
+    expect(new Pattern('^b').search(utf8('bb'), 1)).toBeUndefined();
+    expect(new Pattern('^b|$').search(utf8('ab'))).toMatchObject({ start: 2, end: 2 });
+});
+
 test('a class holds the same bytes as that of a backtracking engine', () => {
     const all = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code));
     for (const source of [

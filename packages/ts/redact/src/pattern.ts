@@ -36,6 +36,8 @@ export class Pattern {
     readonly first: Step;
     /** The bytes a match can begin with. Any, where it can begin with none. */
     readonly #begins: Like;
+    /** Whether a match can begin at the start of a text and nowhere after it, as `^` says. */
+    readonly #isAnchored: boolean;
     /** A number for each place of each search, by which a step is followed once at each. */
     #places = 0;
 
@@ -44,7 +46,11 @@ export class Pattern {
         this.first = read(source);
         const ways: Way[] = [];
         this.#begin(ways, 0, 0);
-        this.#places = 1;
+        const after: Way[] = [];
+        // At the end of a text, where all but `^` can begin.
+        this.#begin(after, 1, 1);
+        this.#isAnchored = after.length === 0;
+        this.#places = 2;
         this.#begins = members((byte) =>
             ways.some(({ step }) => step.is === 'match' || step.like(byte)),
         );
@@ -65,9 +71,12 @@ export class Pattern {
         let ways: Way[] = [];
         let found: Found | undefined;
         let at = from;
-        while (ways.length > 0 || (!found && at <= text.length)) {
+        // A text is not looked along for a match that can begin at its start alone: a caller asks it
+        // of the rest of a line, for each key in it.
+        const last = this.#isAnchored ? 0 : text.length;
+        while (ways.length > 0 || (!found && at <= last)) {
             if (!found) {
-                at = this.#start(ways, text, at);
+                at = this.#start(ways, text, at, last);
             }
             [ways, found] = this.#read(ways, text, at, found);
             at++;
@@ -76,10 +85,13 @@ export class Pattern {
         return found;
     }
 
-    /** Where a match may begin from `at` on, with the ways that begin there added to `ways`. */
-    #start(ways: Way[], text: Uint8Array, at: number): number {
+    /**
+     * Where a match may begin from `at` on and at `last` at the latest, with the ways that begin there
+     * added to `ways`.
+     */
+    #start(ways: Way[], text: Uint8Array, at: number, last: number): number {
         let start = at;
-        while (ways.length === 0 && start < text.length && !this.#begins(text[start])) {
+        while (ways.length === 0 && start < last && !this.#begins(text[start])) {
             start++;
         }
         this.#begin(ways, start, text.length);
