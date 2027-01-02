@@ -10,7 +10,7 @@ import type { Verify } from '../jws.ts';
 import type { PublicKey } from '../public.ts';
 import { type Certificate, MOST_CHAIN } from '../x509.ts';
 import { constrained } from './constraints.ts';
-import { ChainError } from './errors.ts';
+import { ChainError, type ChainReason } from './errors.ts';
 import { type Sealed, signedAs } from './parts.ts';
 import type { RevocationList } from './revocation.ts';
 
@@ -220,38 +220,46 @@ export class Check {
                 last.subject().is(root.subject()) &&
                 last.key().equals(root.key());
             // A root of the issuer's name that did not sign it is no root of it.
-            if (last.issuer().is(root.subject()) && !itself) {
-                try {
-                    await signedBy(last.sealed(), root.key(), verify, this.#accepted);
-                } catch (error) {
-                    // Another root of the name may have signed it. Nobody knows whether this one
-                    // did where its algorithm is not checked, which is no chain to another root.
-                    const unsigned = thrownAs(error, ChainError);
-                    if (unsigned.kind === 'unsupported_algorithm' && refused.kind === 'no_root') {
-                        refused = unsigned;
-                    }
-                    continue;
-                }
-                // Another issue of the root may still hold.
-                if (this.#rootsDates && !root.holdsAt(this.#now)) {
-                    refused = new ChainError('root_out_of_date');
-                    continue;
-                }
-                // Another issue of the root may allow a longer path.
-                if (!withinPath(chain, root)) {
-                    refused = new ChainError('path_too_long');
-                    continue;
-                }
-                const outside =
-                    constrained(chain, root) ?? (await this.#revoked(verify, chain, root));
-                if (outside === undefined) {
-                    return;
-                }
-                // Another issue of the root may constrain nothing.
-                refused = new ChainError(outside);
+            if (!last.issuer().is(root.subject()) || itself) {
+                continue;
             }
+            try {
+                await signedBy(last.sealed(), root.key(), verify, this.#accepted);
+            } catch (error) {
+                // Another root of the name may have signed it. Nobody knows whether this one did
+                // where its algorithm is not checked, which is no chain to another root.
+                const unsigned = thrownAs(error, ChainError);
+                if (unsigned.kind === 'unsupported_algorithm' && refused.kind === 'no_root') {
+                    refused = unsigned;
+                }
+                continue;
+            }
+            const unheld = await this.#unheldBy(verify, root, chain);
+            if (unheld === undefined) {
+                return;
+            }
+            refused = new ChainError(unheld);
         }
         throw refused;
+    }
+
+    /**
+     * Why `root`, which signed the last of `chain`, does not hold it, or nothing where it does.
+     * Another issue of the root may still: one in date, one that allows a longer path, or one that
+     * constrains nothing.
+     */
+    async #unheldBy(
+        verify: Verify,
+        root: Certificate,
+        chain: readonly Certificate[],
+    ): Promise<ChainReason | undefined> {
+        if (this.#rootsDates && !root.holdsAt(this.#now)) {
+            return 'root_out_of_date';
+        }
+        if (!withinPath(chain, root)) {
+            return 'path_too_long';
+        }
+        return constrained(chain, root) ?? (await this.#revoked(verify, chain, root));
     }
 
     /**

@@ -549,8 +549,8 @@ function bcryptRead(rest: string): Read {
     const costed =
         after.startsWith('$') &&
         after.charAt(3) === '$' &&
-        isDigit(cost.charCodeAt(0)) &&
-        isDigit(cost.charCodeAt(1));
+        isDigit(cost.codePointAt(0)) &&
+        isDigit(cost.codePointAt(1));
     if (!['a', 'b', 'y'].includes(letter) || after.length !== 57 || !costed) {
         throw new PasswordError('malformed');
     }
