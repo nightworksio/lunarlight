@@ -80,7 +80,8 @@ fn a_token_whose_key_the_verifier_refuses_cannot_be_used() {
     let headers = Headers::received([("authorization", format!("Bearer {token}"))]);
     let expected = openid::Expected::google("https://hooks.example", "push@example.com");
     let clock = Counting::default();
-    let verified = openid::verify(&FakeCrypto::refusing(), &headers, &keys, &expected, &clock);
+    let refusing = FakeCrypto::refusing();
+    let verified = openid::verify(&refusing, &headers, &keys, &expected, &clock);
     assert_eq!(
         answered(verified).unwrap().err(),
         Some(Refused::UnusableKey)
