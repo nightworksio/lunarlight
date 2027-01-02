@@ -496,9 +496,13 @@ class Redact implements Message {
      * in a stream of events.
      */
     #redacted(text: string): string {
-        const lines = text
-            .split(/(?<=\n)/u)
-            .map((line) => line.replace(/[{[][^]*/u, (from) => rewrittenJson(from, this) ?? from));
+        const lines = text.split(/(?<=\n)/u).map((line) => {
+            const from = line.search(/[{[]/);
+            const held = line.slice(from);
+            return from === -1
+                ? line
+                : `${line.slice(0, from)}${rewrittenJson(held, this) ?? held}`;
+        });
         return this.#redactor.text(lines.join(''));
     }
 

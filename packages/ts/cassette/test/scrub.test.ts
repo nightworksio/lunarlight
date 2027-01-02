@@ -20,6 +20,7 @@ import { bytesOf } from '../src/body.ts';
 import { leaks as placed } from '../src/leak.ts';
 import { COMPRESSED_MAGIC, COMPRESSED_TYPES } from '../src/scrub.ts';
 import { answered, answeredWith, asked, askedWith, exchange, exposed, headers } from './make.ts';
+import { quick } from '../../tools/quick.ts';
 
 const URL = 'https://api.example/';
 
@@ -624,4 +625,10 @@ test('a name beside a value is judged with the value the crate judges it with', 
         new Scrub().redacting({ shapes: [{ name: 'words', pattern }] });
     expect(scrubbed(taking('a value'), body)).toBe('{"name":"city","value":"[REDACTED]"}');
     expect(scrubbed(taking('no value'), body)).toBe(body);
+});
+
+test('a line of a stream that is no JSON is read from its bracket on, however long', () => {
+    const line = `data: [${'\u4e00'.repeat(quick(5_000_000, 100_000))}`;
+    const scrub = new Scrub().redacting({ shapes: [] }).atMost(100_000_000);
+    expect(scrubbed(scrub, `${line}\n`) === `${line}\n`).toBe(true);
 });
