@@ -76,6 +76,45 @@ is built, what it holds and what a package over it adds.
   supported either, and a phone cannot be assumed to load a custom
   extension. [.docs/nativephp.md](../nativephp.md) has the evidence.
 
+## Instants and lengths of time
+
+How time crosses the bridge, in every binding over it. PHP's extension calls
+the crates and hands them its own dates.
+
+- **An instant** is whole milliseconds since the Unix epoch, from
+  -377705023201000 to 253402207200999, which is from the year -9999 to the
+  year 9999. In JSON it is `{ "milliseconds": n }` and nothing else, in WIT
+  the record `instant`, in C an `int64_t`. A bare number is refused as
+  `request`, so seconds are never read as milliseconds.
+- **A length** is whole seconds, but where its name says another unit, as
+  `retry_after_ms` and C's `lunarlight_trace_span_end_ns` do.
+- **Each language keeps its own types**: `datetime` with an offset, without
+  which Python refuses it, `time.Time`, `Date`, `Instant` and TypeScript's
+  `Date`. The package turns them.
+- **No time is said by leaving it out**, never by a number that stands for it.
+
+What is finer is cut one way everywhere:
+
+| What | Cut | Past the range |
+| --- | --- | --- |
+| An instant something is asked at: `now`, `after`, `at`, a clock | toward the past, before 1970 too | refused as `request` |
+| An instant something is kept until: `expires`, `until` | up to the next millisecond | the nearest end |
+| A `margin` or a time `retained` | up to a whole second | below none is refused |
+| `leeway`, `max_age`, `lifetime`, `tolerance` | down to a whole second | as each check says |
+
+The reason is which side is safe. What is kept until a moment is never
+forgotten early: a learned secret would be shown, and a delivery let in again.
+A leeway or a tolerance that grew would make its check looser.
+
+The values learned and a recorder read a clock of the host's. Where it tells a
+time past the range, Go, Swift and the JVM refuse the call. Python and
+TypeScript tell the engine that there is no time, as they do of a clock that
+fails: no learned value is then let go, and a recording is undated.
+
+A span is begun at an instant and ended by how long it lasted, by the clock it
+was begun by, so one shorter than a millisecond keeps its length. One whose
+clock was set back lasted for no time.
+
 ## C: `bindings/c`
 
 - `lunarlight-c` is the engines the bridge carries as a C ABI, for every
