@@ -763,8 +763,11 @@ impl<'source> Depth<'source> {
         if brace && let Some(around) = self.statement {
             self.around.push((self.open.len(), around));
         }
-        // After an operand, the brackets are those of a call.
-        let cast = kind == TokenKind::LeftParen && self.last != Last::Operand;
+        // After an operand, the brackets are those of a call, but for the
+        // parameters of a function, which is not called there.
+        let declared = self.before == TokenKind::RightParen
+            && matches!(self.open.last(), Some(Open::Function | Open::Arrow));
+        let cast = kind == TokenKind::LeftParen && (declared || self.last != Last::Operand);
         self.open.push(Open::Bracket(kind, before));
         self.last = if cast { Last::Opened } else { Last::Start };
     }

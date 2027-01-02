@@ -407,6 +407,7 @@ fn a_word_counts_where_what_is_before_it_is_wrong() {
         ("class A { use B function f() { ", "try "),
         ("", "const public function f ( ) { } "),
         ("if ) ", "( int ) "),
+        ("$a = fn ", "( int ) "),
         ("", "abstract \\ class A } { "),
         ("", "] A :: trait A } { "),
         ("", "#[ ] enum } { "),
