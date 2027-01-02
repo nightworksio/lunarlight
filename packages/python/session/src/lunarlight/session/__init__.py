@@ -18,12 +18,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Iterator
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Final, NamedTuple
 
 import lunarlight_native
 from lunarlight.secret import Lent, Secret
-from lunarlight_native import Failed, Refusal, Refusing, _native
+from lunarlight_native import Failed, Refusal, Refusing, _native, instant_written
 
 __all__ = [
     "VERSION",
@@ -149,12 +150,19 @@ def read_key(written: str) -> str:
     return keyed
 
 
-def standing(created: int, seen: int, now: int, idle: int | None = None, absolute: int | None = None) -> Standing:
+def standing(
+    created: datetime, seen: datetime, now: datetime, idle: int | None = None, absolute: int | None = None
+) -> Standing:
     """Where a session signed in to at ``created`` and last written as used
-    at ``seen`` stands at ``now``, each in whole seconds since the Unix
-    epoch, against its ``idle`` and ``absolute`` limits in seconds, or the
-    engine's where they are ``None``."""
-    request: dict[str, Any] = {"created": created, "seen": seen, "now": now}
+    at ``seen`` stands at ``now``, each with its offset from UTC and counted
+    in whole seconds, a part of one cut toward the past, against its ``idle``
+    and ``absolute`` limits in seconds, or the engine's where they are
+    ``None``."""
+    request: dict[str, Any] = {
+        "created": instant_written(created),
+        "seen": instant_written(seen),
+        "now": instant_written(now),
+    }
     if idle is not None:
         request["idle"] = idle
     if absolute is not None:

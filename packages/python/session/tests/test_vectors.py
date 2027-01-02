@@ -4,6 +4,7 @@ secret, handed beside the request."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from lunarlight.secret import Secret
@@ -28,7 +29,8 @@ def answer(case: str, given: dict[str, Any]) -> Any:
                 return {"ok": {"key": key(Secret(given["presented"]))}}
             return {"ok": {"key": read_key(given["written"])}}
         if kind == "standing":
-            stands = standing(**given)
+            created, seen, now = (datetime.fromisoformat(given[name]) for name in ("created", "seen", "now"))
+            stands = standing(created, seen, now, given.get("idle"), given.get("absolute"))
             left: Any = stands.left if stands.left < LARGEST_DOUBLE else {"$integer": str(stands.left)}
             return {"ok": {"standing": str(stands.stands), "left": left}}
         assert kind == "site", f"{case}: no such kind of case"

@@ -22,8 +22,10 @@ A cookie's id and a form's tokens are credentials, each a `Secret` of
 written into it, and an id drawn comes back as one. Random bytes are the
 caller's to draw, as a component reads no source of its own.
 
-`standing` answers where a session stands, `live`, `touch`, `idle` or
-`expired`, and the seconds its cookie is kept for. `check` takes a
+`standing` takes each time as a `datetime` with its offset from UTC, such as
+`datetime.fromtimestamp(row.created, UTC)`, and refuses one without. It
+answers where a session stands, `live`, `touch`, `idle` or `expired`, and the
+seconds its cookie is kept for. `check` takes a
 request's `Sec-Fetch-Site` and `Origin`, each `None`, a text or a list, and
 the form's tokens where the browser says neither.
 
