@@ -9,7 +9,7 @@ use lunarlight_secret::Secret;
 
 use super::recovery::RecoveryCodes;
 use crate::cookie;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 use crate::session::Started;
 
 /// What follows a first factor that held.
@@ -28,8 +28,8 @@ impl SignInStep {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`], which no cookie this crate makes is.
-    pub fn set<B>(&self, response: &mut Response<B>) -> Result<(), SignInRefusal> {
+    /// [`SignInError::Setting`], which no cookie this crate makes is.
+    pub fn set<B>(&self, response: &mut Response<B>) -> Result<(), SignInError> {
         match self {
             Self::SignedIn(started) => started.set(response),
             Self::Half(half) => cookie::set(response, &half.cookie, "flow's cookie"),
@@ -91,8 +91,8 @@ impl FactorHeld {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`], which no cookie this crate makes is.
-    pub fn set<B>(&self, response: &mut Response<B>) -> Result<(), SignInRefusal> {
+    /// [`SignInError::Setting`], which no cookie this crate makes is.
+    pub fn set<B>(&self, response: &mut Response<B>) -> Result<(), SignInError> {
         self.started.set(response)?;
         cookie::set(response, &self.cleared, "flow's cookie")
     }

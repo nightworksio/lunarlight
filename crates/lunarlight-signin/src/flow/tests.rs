@@ -59,7 +59,7 @@ fn a_flow_is_taken_once_from_the_browser_that_began_it() {
     assert!(taken.expose().starts_with(r#"{"state":"kept","#));
     assert_eq!(
         run(flow.take(&ports.kv, &ports.clock, &carrying(&cookie))).unwrap_err(),
-        SignInRefusal::NoFlow,
+        SignInError::NoFlow,
         "a replayed answer finds its flow taken"
     );
 }
@@ -70,15 +70,15 @@ fn a_browser_that_names_no_flow_of_this_kind_finds_none() {
     let flow = flow();
     let cookie = begun(&ports, &flow);
     let take = |headers: &HeaderMap| run(flow.take(&ports.kv, &ports.clock, headers)).unwrap_err();
-    assert_eq!(take(&HeaderMap::new()), SignInRefusal::NoFlow, "no cookie");
+    assert_eq!(take(&HeaderMap::new()), SignInError::NoFlow, "no cookie");
     let value = cookie.value().expose();
     let named = |pairs: &str| headers(&[("cookie", pairs)]);
-    assert_eq!(take(&named("__Host-sign-in=forged")), SignInRefusal::NoFlow);
+    assert_eq!(take(&named("__Host-sign-in=forged")), SignInError::NoFlow);
     assert_eq!(
         take(&named(&format!(
             "__Host-sign-in={value}; __Host-sign-in=other"
         ))),
-        SignInRefusal::NoFlow,
+        SignInError::NoFlow,
         "two cookies"
     );
     // The same token under another kind's cookie names nothing there.
@@ -86,7 +86,7 @@ fn a_browser_that_names_no_flow_of_this_kind_finds_none() {
     let under_other = named(&format!("__Host-passkey={value}"));
     assert_eq!(
         run(other.take(&ports.kv, &ports.clock, &under_other)).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     // None of these took the flow.
     assert!(run(flow.take(&ports.kv, &ports.clock, &carrying(&cookie))).is_ok());
@@ -104,11 +104,11 @@ fn a_flow_stands_until_it_ends_and_is_gone_after() {
     ports.later(1);
     assert_eq!(
         run(flow.take(&ports.kv, &ports.clock, &carrying(&cookie))).unwrap_err(),
-        SignInRefusal::FlowExpired
+        SignInError::FlowExpired
     );
     assert_eq!(
         run(flow.take(&ports.kv, &ports.clock, &carrying(&cookie))).unwrap_err(),
-        SignInRefusal::NoFlow,
+        SignInError::NoFlow,
         "taken as it was found to have ended"
     );
 }
@@ -180,11 +180,11 @@ fn a_held_flow_is_written_again_keeping_its_end_and_ended_once() {
     run(Flow::end(&ports.kv, &held)).unwrap();
     assert_eq!(
         run(Flow::end(&ports.kv, &stale)).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     assert_eq!(
         run(flow.hold(&ports.kv, &ports.clock, &browser)).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
 }
 
@@ -196,7 +196,7 @@ fn a_held_flow_whose_time_is_up_is_no_longer_kept() {
     ports.later(600);
     assert_eq!(
         run(flow.hold(&ports.kv, &ports.clock, &carrying(&cookie))).unwrap_err(),
-        SignInRefusal::FlowExpired
+        SignInError::FlowExpired
     );
     assert_eq!(
         run(ports.kv.list(&[])).unwrap(),
@@ -214,11 +214,11 @@ fn a_record_that_is_no_flow_is_none() {
         run(ports.kv.set_if(&key, kept.clone(), None)).unwrap();
         assert_eq!(
             run(flow.hold(&ports.kv, &ports.clock, &headers)).unwrap_err(),
-            SignInRefusal::NoFlow
+            SignInError::NoFlow
         );
         assert_eq!(
             run(flow.take(&ports.kv, &ports.clock, &headers)).unwrap_err(),
-            SignInRefusal::NoFlow
+            SignInError::NoFlow
         );
     }
 }
@@ -234,7 +234,7 @@ fn a_flow_is_named_and_kept_as_the_application_says() {
     assert!(run(flow.take(&ports.kv, &ports.clock, &carrying(&cookie))).is_ok());
     assert_eq!(
         flow.cookie("no good"),
-        Err(SignInRefusal::Setting {
+        Err(SignInError::Setting {
             what: "flow's cookie"
         })
     );
@@ -254,7 +254,7 @@ fn no_flow_is_begun_without_random_bytes() {
         Vec::new(),
         None,
     ));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Unrandom);
+    assert_eq!(refused.unwrap_err(), SignInError::Unrandom);
     assert_eq!(
         run(ports.kv.list(&[])).unwrap(),
         Vec::<lunarlight_store::Pair>::new()

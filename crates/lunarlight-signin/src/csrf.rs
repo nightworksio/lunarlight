@@ -20,7 +20,7 @@ use lunarlight_http::percent::decode_text;
 use lunarlight_secret::Secret;
 use lunarlight_session::{Carried, CrossSite, Sent};
 
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 use crate::session::Session;
 
 /// The form field a synchronizer token is carried in unless the
@@ -56,10 +56,10 @@ impl Csrf {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where one of `origins` is no URL of
+    /// [`SignInError::Setting`] where one of `origins` is no URL of
     /// `https` or `http` with a host, which no browser's `Origin` names.
-    pub fn new<'o>(origins: impl IntoIterator<Item = &'o str>) -> Result<Self, SignInRefusal> {
-        let site = CrossSite::new(origins).map_err(|_| SignInRefusal::Setting {
+    pub fn new<'o>(origins: impl IntoIterator<Item = &'o str>) -> Result<Self, SignInError> {
+        let site = CrossSite::new(origins).map_err(|_| SignInError::Setting {
             what: "trusted origin",
         })?;
         Ok(Self {
@@ -84,9 +84,9 @@ impl Csrf {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `name` is no header's name.
-    pub fn header(self, name: &str) -> Result<Self, SignInRefusal> {
-        let header = HeaderName::try_from(name).map_err(|_| SignInRefusal::Setting {
+    /// [`SignInError::Setting`] where `name` is no header's name.
+    pub fn header(self, name: &str) -> Result<Self, SignInError> {
+        let header = HeaderName::try_from(name).map_err(|_| SignInError::Setting {
             what: "synchronizer token's header",
         })?;
         Ok(Self { header, ..self })
@@ -109,8 +109,8 @@ impl Csrf {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::CrossOrigin`] where the browser says another site
-    /// sent the request, and [`SignInRefusal::CsrfToken`] where a request
+    /// [`SignInError::CrossOrigin`] where the browser says another site
+    /// sent the request, and [`SignInError::CsrfToken`] where a request
     /// that says nothing of where it was sent from carries no token of its
     /// session's, or another.
     pub fn check(
@@ -119,14 +119,14 @@ impl Csrf {
         headers: &HeaderMap,
         body: &[u8],
         session: Option<&Session>,
-    ) -> Result<(), SignInRefusal> {
+    ) -> Result<(), SignInError> {
         let site = carried(headers, &HeaderName::from_static(FETCH_SITE));
         match self
             .site
             .sent(method.as_str(), site, carried(headers, &ORIGIN))
         {
             Sent::Own => return Ok(()),
-            Sent::Elsewhere => return Err(SignInRefusal::CrossOrigin),
+            Sent::Elsewhere => return Err(SignInError::CrossOrigin),
             Sent::Unsaid => {}
         }
         let Some(session) = session else {
@@ -141,7 +141,7 @@ impl Csrf {
         if session.csrf().form(presented).holds() {
             Ok(())
         } else {
-            Err(SignInRefusal::CsrfToken)
+            Err(SignInError::CsrfToken)
         }
     }
 }

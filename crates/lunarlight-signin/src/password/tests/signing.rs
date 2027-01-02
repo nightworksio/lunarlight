@@ -10,7 +10,7 @@ fn changed(
     held: &Ports,
     started: &Started,
     (current, new): (&str, &str),
-) -> Result<Started, SignInRefusal> {
+) -> Result<Started, SignInError> {
     let sessions = Sessions::new();
     let ports = ports(book, held);
     let (current, new) = (secret(current), secret(new));
@@ -52,7 +52,7 @@ fn signing_in_ends_the_session_the_browser_carried() {
         first.cookie().value().expose(),
         second.cookie().value().expose()
     );
-    assert_eq!(loaded(&held, &browser), Err(SignInRefusal::NoSession));
+    assert_eq!(loaded(&held, &browser), Err(SignInError::NoSession));
     assert!(loaded(&held, &carrying(second.cookie())).unwrap().is_some());
 }
 
@@ -65,7 +65,7 @@ fn a_password_proven_alone_begins_and_ends_no_session() {
         run(passwords().prove(&ports, &Sessions::new(), ADA, &secret(password), None))
     };
     assert_eq!(prove(GOOD).unwrap().subject(), "u0");
-    assert_eq!(prove("no").unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(prove("no").unwrap_err(), SignInError::Credentials);
     assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
 }
 
@@ -89,9 +89,9 @@ fn an_old_password_begins_no_session_that_outlives_the_reset_it_was_judged_besid
         begun.map(|begun| loaded(&held, &carrying(begun.cookie())))
     };
     // Reset before the password that is judged is read, it is another.
-    assert_eq!(signing_in(1).unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(signing_in(1).unwrap_err(), SignInError::Credentials);
     // Reset after it, the session is ended with those before it.
-    assert_eq!(signing_in(2).unwrap(), Err(SignInRefusal::NoSession));
+    assert_eq!(signing_in(2).unwrap(), Err(SignInError::NoSession));
     // With no reset beside it, it stands.
     assert!(matches!(signing_in(3), Ok(Ok(Some(_)))));
 }
@@ -104,7 +104,7 @@ fn an_address_that_names_another_account_as_it_is_read_again_signs_nobody_in() {
     let beside = Beside::reading(&book, 1, &moved);
     let with = ports(&beside, &held);
     let proven = run(passwords().prove(&with, &Sessions::new(), ADA, &secret(GOOD), None));
-    assert_eq!(proven.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(proven.unwrap_err(), SignInError::Credentials);
 }
 
 #[test]
@@ -126,11 +126,7 @@ fn whatever_signs_nobody_in_is_refused_alike() {
     ];
     for (address, password) in refused {
         let answered = signed_in(&passwords(), &book, &held, address, password);
-        assert_eq!(
-            answered.unwrap_err(),
-            SignInRefusal::Credentials,
-            "{address}"
-        );
+        assert_eq!(answered.unwrap_err(), SignInError::Credentials, "{address}");
     }
     // None of them began a session.
     assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
@@ -152,14 +148,14 @@ fn an_address_with_no_account_costs_the_hashing_of_a_password_all_the_same() {
     for address in ["nobody@example.test", "pat@example.test"] {
         let held = salted();
         let answered = signed_in(&passwords(), &book, &held, address, GOOD);
-        assert_eq!(answered.unwrap_err(), SignInRefusal::Credentials);
+        assert_eq!(answered.unwrap_err(), SignInError::Credentials);
         assert!(drained(&held.random), "{address}");
     }
     // A wrong password is checked against the hash that is kept, which
     // costs as much and draws nothing.
     let held = salted();
     let answered = signed_in(&passwords(), &book, &held, ADA, "another password");
-    assert_eq!(answered.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(answered.unwrap_err(), SignInError::Credentials);
     assert!(!drained(&held.random));
     // A source with nothing to give changes no answer.
     let dry = Ports {
@@ -167,7 +163,7 @@ fn an_address_with_no_account_costs_the_hashing_of_a_password_all_the_same() {
         ..Ports::seeded(1)
     };
     let answered = signed_in(&passwords(), &book, &dry, "nobody@example.test", GOOD);
-    assert_eq!(answered.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(answered.unwrap_err(), SignInError::Credentials);
 }
 
 #[test]
@@ -181,7 +177,7 @@ fn a_password_longer_than_one_is_here_is_nobodys_and_is_not_hashed() {
             ..Ports::seeded(1)
         };
         let answered = signed_in(&bounded, &book, &held, address, "a password of 23 bytes!");
-        assert_eq!(answered.unwrap_err(), SignInRefusal::Credentials);
+        assert_eq!(answered.unwrap_err(), SignInError::Credentials);
         assert!(!drained(&held.random), "{address}");
     }
     // At its most bytes it is checked as any other.
@@ -197,10 +193,10 @@ fn an_address_is_let_five_guesses_at_once_and_one_more_a_minute() {
     // However the address is written, its guesses are counted as one's.
     for address in [ADA, "ADA@example.test", " ada@example.test", ADA, ADA] {
         let answered = signed_in(&passwords(), &book, &held, address, "a wrong one");
-        assert_eq!(answered.unwrap_err(), SignInRefusal::Credentials);
+        assert_eq!(answered.unwrap_err(), SignInError::Credentials);
     }
     // The sixth is refused, right as it is, and begins no session.
-    let throttled = SignInRefusal::Throttled {
+    let throttled = SignInError::Throttled {
         wait: Some(Duration::from_mins(1)),
     };
     let answered = signed_in(&passwords(), &book, &held, ADA, GOOD);
@@ -208,13 +204,13 @@ fn an_address_is_let_five_guesses_at_once_and_one_more_a_minute() {
     assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
     // Another address is counted apart, with or without an account.
     let other = signed_in(&passwords(), &book, &held, "bo@example.test", GOOD);
-    assert_eq!(other.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(other.unwrap_err(), SignInError::Credentials);
     // A second short of the minute it is refused still, and at it let in.
     held.later(59);
     let answered = signed_in(&passwords(), &book, &held, ADA, GOOD);
     assert_eq!(
         answered.unwrap_err(),
-        SignInRefusal::Throttled {
+        SignInError::Throttled {
             wait: Some(Duration::from_secs(1))
         }
     );
@@ -231,7 +227,7 @@ fn a_right_password_is_counted_as_a_wrong_one_is() {
     assert!(signed_in(&two, &book, &held, ADA, GOOD).is_ok());
     assert_eq!(
         signed_in(&two, &book, &held, ADA, GOOD).unwrap_err(),
-        SignInRefusal::Throttled {
+        SignInError::Throttled {
             wait: Some(Duration::from_secs(30))
         }
     );
@@ -255,7 +251,7 @@ fn an_address_is_let_three_mails_at_once_and_one_more_every_ten_minutes() {
         run(passwords().verification(&ports(&book, &held), &sender, "u0")),
         Ok(())
     );
-    let throttled = Err(SignInRefusal::Throttled {
+    let throttled = Err(SignInError::Throttled {
         wait: Some(Duration::from_mins(10)),
     });
     assert_eq!(ask(), throttled);
@@ -281,7 +277,7 @@ fn an_address_is_let_three_mails_at_once_and_one_more_every_ten_minutes() {
     );
     assert_eq!(
         run(one.forgot(&ports(&book, &held), &sender, ADA, None)),
-        Err(SignInRefusal::Throttled {
+        Err(SignInError::Throttled {
             wait: Some(Duration::from_secs(5))
         })
     );
@@ -327,7 +323,7 @@ fn a_limit_that_cannot_be_counted_lets_nothing_through() {
     held.kv.fail_next(StoreError::unavailable("down"));
     assert_eq!(
         signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap_err(),
-        SignInRefusal::Store {
+        SignInError::Store {
             failed: FailedKind::Unavailable
         }
     );
@@ -349,7 +345,7 @@ fn a_limit_that_cannot_be_counted_lets_nothing_through() {
             None
         ))
         .unwrap_err(),
-        SignInRefusal::Throttled {
+        SignInError::Throttled {
             wait: Some(Duration::from_secs(1))
         }
     );
@@ -363,7 +359,7 @@ fn a_limit_that_cannot_be_counted_lets_nothing_through() {
     run(held.kv.set_if(&key, b"no count".to_vec(), None)).unwrap();
     assert_eq!(
         signed_in(&passwords(), &book, &held, "cy@example.test", GOOD).unwrap_err(),
-        SignInRefusal::Store {
+        SignInError::Store {
             failed: FailedKind::Refused
         }
     );
@@ -376,12 +372,12 @@ fn an_unverified_address_is_refused_only_where_the_application_says_and_the_pass
     let strict = passwords().verified_only();
     assert_eq!(
         signed_in(&strict, &book, &held, ADA, GOOD).unwrap_err(),
-        SignInRefusal::Unverified
+        SignInError::Unverified
     );
     // Who does not hold the password is not told the address is unverified.
     assert_eq!(
         signed_in(&strict, &book, &held, ADA, "a wrong one").unwrap_err(),
-        SignInRefusal::Credentials
+        SignInError::Credentials
     );
     assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
     run(strict.verify(&ports(&book, &held), &token, &secret(GOOD))).unwrap();
@@ -394,7 +390,7 @@ fn a_password_kept_another_way_is_hashed_again_as_its_holder_signs_in() {
     let held = Ports::seeded(1);
     // A wrong password keeps nothing.
     let wrong = signed_in(&passwords(), &book, &held, ADA, "a wrong one");
-    assert_eq!(wrong.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(wrong.unwrap_err(), SignInError::Credentials);
     assert_eq!(book.keeps.load(SeqCst), 0);
     // The right one is kept as the application hashes now.
     assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
@@ -426,7 +422,7 @@ fn a_new_hash_that_could_not_be_kept_does_not_undo_the_sign_in() {
     };
     assert_eq!(
         signed_in(&passwords(), &book, &dry, ADA, GOOD).unwrap_err(),
-        SignInRefusal::Unrandom
+        SignInError::Unrandom
     );
     assert_eq!(book.keeps.load(SeqCst), 0);
 }
@@ -437,7 +433,7 @@ fn a_kept_hash_that_cannot_be_read_is_the_application_s_to_mend() {
     let held = Ports::seeded(1);
     assert_eq!(
         signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap_err(),
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "account's kept password"
         }
     );
@@ -459,7 +455,7 @@ fn a_password_is_changed_by_who_knows_it_and_the_session_begun_again() {
     let rotated = rotated.unwrap();
     assert_eq!(rotated.session().subject(), "u0");
     // A copy of the cookie taken before is of no use.
-    assert_eq!(loaded(&held, &before), Err(SignInRefusal::NoSession));
+    assert_eq!(loaded(&held, &before), Err(SignInError::NoSession));
     assert!(
         loaded(&held, &carrying(rotated.cookie()))
             .unwrap()
@@ -468,7 +464,7 @@ fn a_password_is_changed_by_who_knows_it_and_the_session_begun_again() {
     assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
     assert_eq!(
         signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap_err(),
-        SignInRefusal::Credentials
+        SignInError::Credentials
     );
 }
 
@@ -484,7 +480,7 @@ fn a_changed_password_ends_every_other_session_of_the_account() {
     for ended in [&here, &there] {
         assert_eq!(
             loaded(&held, &carrying(ended.cookie())),
-            Err(SignInRefusal::NoSession)
+            Err(SignInError::NoSession)
         );
     }
     let found = loaded(&held, &carrying(kept.cookie())).unwrap();
@@ -505,10 +501,10 @@ fn a_changed_password_ends_every_other_session_of_the_account() {
         &there,
         ("a new password", "yet another one"),
     );
-    assert_eq!(stale.unwrap_err(), SignInRefusal::NoSession);
+    assert_eq!(stale.unwrap_err(), SignInError::NoSession);
     assert_eq!(
         loaded(&held, &carrying(kept.cookie())),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     assert!(signed_in(&passwords(), &book, &held, ADA, "yet another one").is_ok());
 }
@@ -537,10 +533,10 @@ fn a_changed_password_leaves_no_session_begun_with_the_old_one_beside_it() {
         &current,
         &new,
     ));
-    assert_eq!(changed.unwrap_err(), SignInRefusal::NoSession);
+    assert_eq!(changed.unwrap_err(), SignInError::NoSession);
     assert_eq!(
         loaded(&held, &begun.lock().unwrap()),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
 }
@@ -569,11 +565,11 @@ fn a_changed_password_begins_no_session_that_was_signed_out_of_meanwhile() {
             &current,
             &new,
         ));
-        assert_eq!(changed.unwrap_err(), SignInRefusal::NoSession, "{kind}");
+        assert_eq!(changed.unwrap_err(), SignInError::NoSession, "{kind}");
         assert_eq!(keys(&held, &["auth", "session"]).len(), 1, "{kind}");
         for browser in [&here, &there] {
             let found = loaded(&held, &carrying(browser.cookie()));
-            assert_eq!(found, Err(SignInRefusal::NoSession), "{kind}");
+            assert_eq!(found, Err(SignInError::NoSession), "{kind}");
         }
         // The password is the new one.
         assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
@@ -604,7 +600,7 @@ fn a_changed_password_whose_sessions_could_not_be_ended_says_so() {
     ));
     assert_eq!(
         unended.unwrap_err(),
-        SignInRefusal::Store {
+        SignInError::Store {
             failed: FailedKind::Unavailable
         }
     );
@@ -629,7 +625,7 @@ fn a_password_is_not_changed_by_who_does_not_know_it() {
         &started,
         ("a wrong one", "a new password"),
     );
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(refused.unwrap_err(), SignInError::Credentials);
     // A new password that is none is refused before the old is tried.
     let short = changed(
         &passwords(),
@@ -638,7 +634,7 @@ fn a_password_is_not_changed_by_who_does_not_know_it() {
         &started,
         ("a wrong one", "short"),
     );
-    assert_eq!(short.unwrap_err(), SignInRefusal::PasswordShort);
+    assert_eq!(short.unwrap_err(), SignInError::PasswordShort);
     // The accounts could not keep it: the session stays as it was.
     book.unwritten.store(true, SeqCst);
     let unkept = changed(
@@ -648,7 +644,7 @@ fn a_password_is_not_changed_by_who_does_not_know_it() {
         &started,
         (GOOD, "a new password"),
     );
-    assert_eq!(unkept.unwrap_err(), SignInRefusal::Accounts);
+    assert_eq!(unkept.unwrap_err(), SignInError::Accounts);
     book.unwritten.store(false, SeqCst);
     book.unread.store(true, SeqCst);
     let unread = changed(
@@ -658,7 +654,7 @@ fn a_password_is_not_changed_by_who_does_not_know_it() {
         &started,
         (GOOD, "a new password"),
     );
-    assert_eq!(unread.unwrap_err(), SignInRefusal::Accounts);
+    assert_eq!(unread.unwrap_err(), SignInError::Accounts);
     book.unread.store(false, SeqCst);
     assert_eq!(book.account("u0").hash, kept);
     assert!(loaded(&held, &browser).unwrap().is_some());
@@ -671,7 +667,7 @@ fn a_password_is_not_changed_by_who_does_not_know_it() {
         &started,
         (GOOD, "a new password"),
     );
-    assert_eq!(gone.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(gone.unwrap_err(), SignInError::Credentials);
 }
 
 #[test]
@@ -689,7 +685,7 @@ fn a_session_does_not_let_its_holder_guess_at_the_password() {
             &started,
             ("a wrong one", "a new password"),
         );
-        assert_eq!(refused.unwrap_err(), SignInRefusal::Credentials);
+        assert_eq!(refused.unwrap_err(), SignInError::Credentials);
     }
     let sixth = changed(
         &passwords(),
@@ -700,7 +696,7 @@ fn a_session_does_not_let_its_holder_guess_at_the_password() {
     );
     assert_eq!(
         sixth.unwrap_err(),
-        SignInRefusal::Throttled {
+        SignInError::Throttled {
             wait: Some(Duration::from_mins(1))
         }
     );
@@ -743,7 +739,7 @@ fn proven_from(
     address: &str,
     password: &str,
     client: Option<&str>,
-) -> Result<Proven, SignInRefusal> {
+) -> Result<Proven, SignInError> {
     let ports = ports(held.0, held.1);
     run(passwords.prove(&ports, &Sessions::new(), address, &secret(password), client))
 }
@@ -766,10 +762,7 @@ fn a_client_is_let_ten_tries_at_once_and_one_more_a_minute_at_any_address() {
     // One password tried at many addresses, accounts asked for and resets
     // asked for are counted together, each at an address of its own.
     for number in 0..5 {
-        assert_eq!(
-            prove(number, client).unwrap_err(),
-            SignInRefusal::Credentials
-        );
+        assert_eq!(prove(number, client).unwrap_err(), SignInError::Credentials);
     }
     for number in 5..8 {
         assert_eq!(register(number), Ok(()), "{number}");
@@ -777,7 +770,7 @@ fn a_client_is_let_ten_tries_at_once_and_one_more_a_minute_at_any_address() {
     for number in 8..10 {
         assert_eq!(forgot(number), Ok(()), "{number}");
     }
-    let throttled = SignInRefusal::Throttled {
+    let throttled = SignInError::Throttled {
         wait: Some(Duration::from_mins(1)),
     };
     assert_eq!(prove(10, client).unwrap_err(), throttled);
@@ -791,11 +784,11 @@ fn a_client_is_let_ten_tries_at_once_and_one_more_a_minute_at_any_address() {
     // Another client is counted apart, and so is a request of no client.
     assert_eq!(
         prove(14, Some(CLIENTS[1])).unwrap_err(),
-        SignInRefusal::Credentials
+        SignInError::Credentials
     );
-    assert_eq!(prove(15, None).unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(prove(15, None).unwrap_err(), SignInError::Credentials);
     held.later(60);
-    assert_eq!(prove(16, client).unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(prove(16, client).unwrap_err(), SignInError::Credentials);
 }
 
 #[test]
@@ -813,7 +806,7 @@ fn a_client_past_its_limit_uses_up_no_address_s_guesses() {
     for _ in 0..5 {
         assert_eq!(
             from(ADA, Some(CLIENTS[0])).unwrap_err(),
-            SignInRefusal::Throttled {
+            SignInError::Throttled {
                 wait: Some(Duration::from_secs(30))
             }
         );
@@ -827,13 +820,13 @@ fn a_client_past_its_limit_uses_up_no_address_s_guesses() {
     }
     assert_eq!(
         from(ADA, Some(CLIENTS[6])).unwrap_err(),
-        SignInRefusal::Throttled {
+        SignInError::Throttled {
             wait: Some(Duration::from_mins(1))
         }
     );
     // A request whose host names no client is held to its address alone.
     for address in ["c@example.test", "d@example.test", "e@example.test"] {
-        assert_eq!(from(address, None).unwrap_err(), SignInRefusal::Credentials);
+        assert_eq!(from(address, None).unwrap_err(), SignInError::Credentials);
     }
 }
 
@@ -841,7 +834,7 @@ fn a_client_past_its_limit_uses_up_no_address_s_guesses() {
 fn a_client_is_counted_below_the_prefix_by_the_hash_of_its_address() {
     let (book, held) = fresh();
     let proven = proven_from(&passwords(), (&book, &held), ADA, GOOD, Some(CLIENTS[0]));
-    assert_eq!(proven.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(proven.unwrap_err(), SignInError::Credentials);
     let key = |limit: &str, counted: &str| {
         vec![
             "auth".to_owned(),

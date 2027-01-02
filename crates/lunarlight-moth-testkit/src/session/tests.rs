@@ -178,7 +178,7 @@ fn a_session_for_nobody_is_not_begun() {
         &ports.clock,
         "",
     ));
-    assert!(matches!(refused, Err(SignInRefusal::Setting { .. })));
+    assert!(matches!(refused, Err(SignInError::Setting { .. })));
 }
 
 #[test]

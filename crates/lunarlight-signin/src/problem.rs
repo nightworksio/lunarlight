@@ -6,13 +6,13 @@ use lunarlight_problem::{Code, Explain, Problem};
 use crate::account::Unkept;
 use crate::messages;
 use crate::notice::Unsent;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// Each refusal says what was refused and what to do, in words a person
-/// can act on, as [`SignInRefusal::explanation`] gives them; its sentence is
+/// can act on, as [`SignInError::explanation`] gives them; its sentence is
 /// the detail, with its component's reason beside it, withheld as every
 /// problem's detail is.
-impl Explain for SignInRefusal {
+impl Explain for SignInError {
     fn explain(&self, code: Code) -> Problem {
         let [what, means, todo] = self.explained();
         let detail = self
@@ -85,16 +85,16 @@ mod tests {
     #[test]
     fn a_session_refusal_says_the_person_is_signed_out() {
         for refusal in [
-            SignInRefusal::NoSession,
-            SignInRefusal::SessionIdle,
-            SignInRefusal::SessionExpired,
-            SignInRefusal::NoFlow,
+            SignInError::NoSession,
+            SignInError::SessionIdle,
+            SignInError::SessionExpired,
+            SignInError::NoFlow,
         ] {
             assert_eq!(refusal.explain(REFUSED).means(), SIGNED_OUT);
         }
-        assert_eq!(SignInRefusal::CrossOrigin.explain(REFUSED).means(), UNDONE);
+        assert_eq!(SignInError::CrossOrigin.explain(REFUSED).means(), UNDONE);
         assert!(
-            SignInRefusal::Passkey {
+            SignInError::Passkey {
                 reason: lunarlight_webauthn::Kind::Signature
             }
             .explain(REFUSED)
@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn a_store_that_did_not_answer_and_no_random_bytes_are_each_their_own() {
-        let store = SignInRefusal::Store {
+        let store = SignInError::Store {
             failed: lunarlight_store::FailedKind::Unavailable,
         };
         assert_eq!(
@@ -113,11 +113,11 @@ mod tests {
             "The application could not reach the store it keeps sign-ins in."
         );
         assert_eq!(
-            SignInRefusal::Unrandom.explain(REFUSED).what(),
+            SignInError::Unrandom.explain(REFUSED).what(),
             "The application could not draw a random value."
         );
         assert_eq!(
-            SignInRefusal::Unrandom.explain(REFUSED).todo(),
+            SignInError::Unrandom.explain(REFUSED).todo(),
             "Try again later."
         );
     }

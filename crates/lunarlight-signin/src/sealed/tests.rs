@@ -25,7 +25,7 @@ fn record(text: &str) -> Secret<String> {
 
 const HOUR: Duration = Duration::from_hours(1);
 
-fn sealed(seal: &Seal<'_>, text: &str) -> Result<SetCookie, SignInRefusal> {
+fn sealed(seal: &Seal<'_>, text: &str) -> Result<SetCookie, SignInError> {
     run(seal.cookie(&sealer(1), &Jar::fixed("__Host-test"), &record(text), HOUR))
 }
 
@@ -107,7 +107,7 @@ fn a_cookie_sealed_in_the_earlier_form_is_none() {
 #[test]
 fn a_key_too_short_to_seal_under_is_refused_wherever_it_is_named() {
     let short = || SharedKey::new(Secret::new(vec![7; 31])).unwrap();
-    let refused = SignInRefusal::Setting { what: KEY };
+    let refused = SignInError::Setting { what: KEY };
     assert_eq!(CookieKeys::new(short()).unwrap_err(), refused);
     let keys = CookieKeys::new(shared(1)).unwrap();
     assert_eq!(keys.sealed_before(short()).unwrap_err(), refused);
@@ -134,7 +134,7 @@ fn a_cookie_is_as_long_as_a_browser_keeps_and_no_longer() {
         assert_eq!(opened(&seal, cookie.value()).unwrap().len(), most);
         let what = "test's cookie";
         let over = named(name, most + 1).unwrap_err();
-        assert_eq!(over, SignInRefusal::Overfull { what });
+        assert_eq!(over, SignInError::Overfull { what });
     }
     assert_eq!(longest, MOST_BYTES);
 }
@@ -162,7 +162,7 @@ fn nothing_is_sealed_where_the_host_has_no_random_bytes() {
     let (seal, jar) = (seal(&keys, "a", "b"), Jar::fixed("__Host-test"));
     let sealer = RustCrypto::new(Undrawn);
     let refused = run(seal.cookie(&sealer, &jar, &record("x"), HOUR));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Unrandom);
+    assert_eq!(refused.unwrap_err(), SignInError::Unrandom);
 }
 
 #[test]

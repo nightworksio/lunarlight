@@ -12,7 +12,7 @@ use lunarlight_locale::Tag;
 use lunarlight_secret::Secret;
 
 use crate::contacts::Contact;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// The most bytes of an address: the longest path a mail is sent to (RFC
 /// 5321, section 4.5.3.1.3, less its brackets).
@@ -266,6 +266,6 @@ pub(crate) fn named(address: &str) -> Option<String> {
 }
 
 /// Accounts that did not answer, as a refusal.
-pub(crate) const fn unkept(_: Unkept) -> SignInRefusal {
-    SignInRefusal::Accounts
+pub(crate) const fn unkept(_: Unkept) -> SignInError {
+    SignInError::Accounts
 }

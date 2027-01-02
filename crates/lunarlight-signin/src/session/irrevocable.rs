@@ -24,7 +24,7 @@ use lunarlight_session::FormToken;
 use super::{SESSION_COOKIE, SUBJECT, Session, Started, WHAT};
 use crate::cookie::{Jar, Presented};
 use crate::kept::Record;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 use crate::sealed::{CookieKeys, Seal};
 
 /// How long a session its cookie alone holds lasts unless the application
@@ -124,8 +124,8 @@ impl IrrevocableSessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `name` is not a token.
-    pub fn cookie(self, name: &str) -> Result<Self, SignInRefusal> {
+    /// [`SignInError::Setting`] where `name` is not a token.
+    pub fn cookie(self, name: &str) -> Result<Self, SignInError> {
         Ok(Self {
             jar: Jar::named(name, WHAT)?,
             ..self
@@ -149,11 +149,11 @@ impl IrrevocableSessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where it is under a second or more than
+    /// [`SignInError::Setting`] where it is under a second or more than
     /// [`MOST_IRREVOCABLE_LASTS`].
-    pub fn lasts(self, lasts: Duration) -> Result<Self, SignInRefusal> {
+    pub fn lasts(self, lasts: Duration) -> Result<Self, SignInError> {
         if whole_seconds(lasts) < 1 || lasts > MOST_IRREVOCABLE_LASTS {
-            return Err(SignInRefusal::Setting { what: LASTS });
+            return Err(SignInError::Setting { what: LASTS });
         }
         Ok(Self { lasts, ..self })
     }
@@ -176,9 +176,9 @@ impl IrrevocableSessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `subject` is empty,
-    /// [`SignInRefusal::Unrandom`] where nothing could be drawn or sealed, and
-    /// [`SignInRefusal::Overfull`] where the cookie would be longer than a
+    /// [`SignInError::Setting`] where `subject` is empty,
+    /// [`SignInError::Unrandom`] where nothing could be drawn or sealed, and
+    /// [`SignInError::Overfull`] where the cookie would be longer than a
     /// browser keeps.
     pub async fn start<S, R, C>(
         &self,
@@ -187,20 +187,20 @@ impl IrrevocableSessions {
         clock: &C,
         subject: &str,
         holding: Option<&Secret<String>>,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
         if subject.is_empty() {
-            return Err(SignInRefusal::Setting { what: SUBJECT });
+            return Err(SignInError::Setting { what: SUBJECT });
         }
         let created = whole_second(clock.now());
         let session = Session {
             key: Vec::new(),
             subject: subject.to_owned(),
-            csrf: FormToken::draw(random).map_err(|_| SignInRefusal::Unrandom)?,
+            csrf: FormToken::draw(random).map_err(|_| SignInError::Unrandom)?,
             epoch: 0,
             created,
             seen: created,
@@ -219,34 +219,34 @@ impl IrrevocableSessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoSession`] where the cookie is there twice, or was
+    /// [`SignInError::NoSession`] where the cookie is there twice, or was
     /// not sealed for this under any of the application's keys; and
-    /// [`SignInRefusal::SessionExpired`] where its time is up.
+    /// [`SignInError::SessionExpired`] where its time is up.
     pub async fn load<S, C>(
         &self,
         sealer: &S,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<Option<Session>, SignInRefusal>
+    ) -> Result<Option<Session>, SignInError>
     where
         S: Sealer + ?Sized,
         C: Clock + ?Sized,
     {
         let presented = match self.jar.presented(headers) {
             Presented::Absent => return Ok(None),
-            Presented::Many => return Err(SignInRefusal::NoSession),
+            Presented::Many => return Err(SignInError::NoSession),
             Presented::One(value) => value,
         };
         let record = self.seal().opened(sealer, &presented).await;
         let (session, expires) = record
             .and_then(|record| read(&record))
-            .ok_or(SignInRefusal::NoSession)?;
+            .ok_or(SignInError::NoSession)?;
         let now = whole_second(clock.now());
         if session.created > now.saturating_add(AHEAD) {
-            return Err(SignInRefusal::NoSession);
+            return Err(SignInError::NoSession);
         }
         if now >= expires.min(self.ends(session.created)) {
-            return Err(SignInRefusal::SessionExpired);
+            return Err(SignInError::SessionExpired);
         }
         Ok(Some(session))
     }
@@ -259,8 +259,8 @@ impl IrrevocableSessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`], which an empty value never is.
-    pub fn cleared(&self) -> Result<SetCookie, SignInRefusal> {
+    /// [`SignInError::Setting`], which an empty value never is.
+    pub fn cleared(&self) -> Result<SetCookie, SignInError> {
         self.jar.cleared(WHAT)
     }
 

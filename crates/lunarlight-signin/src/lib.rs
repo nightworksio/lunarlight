@@ -127,7 +127,7 @@
 //! - [`AccessKey::granted`]: the scopes a route asks of a key. One that
 //!   lacks a scope is `403`, with the challenge of RFC 6750 that names what
 //!   is asked for.
-//! - [`SignInRefusal`]: every refusal, its own kind with its own status,
+//! - [`SignInError`]: every refusal, its own kind with its own status,
 //!   its sentence, the component's reason for the log, its challenge where
 //!   a bearer token was asked for, its `Retry-After` where waiting helps,
 //!   and what to tell the person.
@@ -274,8 +274,8 @@
 //! mail of a link in another.
 //!
 //! A refusal is a message of this crate's catalog, [`MESSAGES`], by its
-//! [`sentence`](SignInRefusal::sentence) and what it
-//! [`explained`](SignInRefusal::explained).
+//! [`sentence`](SignInError::sentence) and what it
+//! [`explained`](SignInError::explained).
 //!
 //! # The store it asks for
 //!
@@ -330,7 +330,7 @@
 //!
 //! A cookie holds 4,096 bytes with its name and its attributes, and a browser
 //! lets go of a longer one with no word of it. One that would be longer is
-//! refused as [`SignInRefusal::Overfull`], and nobody is told that they are
+//! refused as [`SignInError::Overfull`], and nobody is told that they are
 //! signed in.
 //!
 //! To replace the key, name the old one with [`CookieKeys::sealed_before`] for
@@ -462,7 +462,7 @@ pub use policy::{Allowed, Policy, Ruling};
 pub use proven::{Proven, Proving};
 #[cfg(feature = "oauth")]
 pub use provider::{Callback, Provider, Redirect, SIGN_IN_COOKIE, SignedIn, UserInfo};
-pub use refused::SignInRefusal;
+pub use refused::SignInError;
 #[cfg(feature = "oauth")]
 pub use replayable::{ReplayablePolled, ReplayableProvider};
 #[cfg(feature = "access-key")]

@@ -94,7 +94,7 @@ fn mail() -> LinkMail {
 }
 
 /// Links addressed at `callback`.
-fn addressed_at(callback: &str) -> Result<MagicLinks, SignInRefusal> {
+fn addressed_at(callback: &str) -> Result<MagicLinks, SignInError> {
     MagicLinks::new(signing("link-1"), verifying(), callback, mail())
 }
 
@@ -133,7 +133,7 @@ fn asked(
     held: &Ports,
     address: &str,
     client: Option<&str>,
-) -> (Result<(), SignInRefusal>, Vec<Notice>) {
+) -> (Result<(), SignInError>, Vec<Notice>) {
     let (crypto, sender) = (crypto(), Recorded::new());
     let kv: &FakeKv = &held.kv;
     let answer = run(links.ask(&over(who, kv, &crypto, held), &sender, address, client));
@@ -142,7 +142,7 @@ fn asked(
 
 /// What asking for a link by `address` answers, from no client the host
 /// names.
-fn answer(links: &MagicLinks, held: &Ports, address: &str) -> Result<(), SignInRefusal> {
+fn answer(links: &MagicLinks, held: &Ports, address: &str) -> Result<(), SignInError> {
     asked(links, &listed(), held, address, None).0
 }
 
@@ -174,7 +174,7 @@ fn following(token: &str) -> Followed {
 }
 
 /// The session that opening what was `followed` begins.
-fn begun(links: &MagicLinks, held: &Ports, followed: &Followed) -> Result<Started, SignInRefusal> {
+fn begun(links: &MagicLinks, held: &Ports, followed: &Followed) -> Result<Started, SignInError> {
     begun_by(links, &listed(), held, followed)
 }
 
@@ -184,20 +184,20 @@ fn begun_by(
     who: &Listed,
     held: &Ports,
     followed: &Followed,
-) -> Result<Started, SignInRefusal> {
+) -> Result<Started, SignInError> {
     let (crypto, sessions) = (crypto(), Sessions::new());
     let kv: &FakeKv = &held.kv;
     run(links.open(&over(who, kv, &crypto, held), &sessions, followed))
 }
 
 /// Whom opening the link of `token` signs in.
-fn opened(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignInRefusal> {
+fn opened(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignInError> {
     let started = begun(links, held, &following(token))?;
     Ok(started.session().subject().to_owned())
 }
 
 /// Whom the link of `token` would sign in, with nothing spent.
-fn checked(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignInRefusal> {
+fn checked(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignInError> {
     checked_by(links, &listed(), held, token)
 }
 
@@ -207,7 +207,7 @@ fn checked_by(
     who: &Listed,
     held: &Ports,
     token: &str,
-) -> Result<String, SignInRefusal> {
+) -> Result<String, SignInError> {
     let (crypto, sessions) = (crypto(), Sessions::new());
     let kv: &FakeKv = &held.kv;
     let followed = following(token);
@@ -215,12 +215,12 @@ fn checked_by(
 }
 
 /// The refusal of a link that can no longer be used because of `reason`.
-fn unusable<T>(reason: Unusable) -> Result<T, SignInRefusal> {
-    Err(SignInRefusal::Link { reason })
+fn unusable<T>(reason: Unusable) -> Result<T, SignInError> {
+    Err(SignInError::Link { reason })
 }
 
 /// The refusal of a link whose token is refused as `kind`.
-fn refused<T>(kind: Kind) -> Result<T, SignInRefusal> {
+fn refused<T>(kind: Kind) -> Result<T, SignInError> {
     unusable(Unusable::Refused(kind))
 }
 
@@ -410,7 +410,7 @@ fn an_address_that_is_none_is_refused_before_anything_is_counted() {
     for address in ["", "   ", long.as_str()] {
         assert_eq!(
             answer(&links(), &held, address),
-            Err(SignInRefusal::Address),
+            Err(SignInError::Address),
             "{address}"
         );
     }
@@ -423,7 +423,7 @@ fn an_address_that_is_none_is_refused_before_anything_is_counted() {
 
 #[test]
 fn an_address_is_let_three_links_at_once_and_one_more_every_ten_minutes() {
-    let throttled = Err(SignInRefusal::Throttled {
+    let throttled = Err(SignInError::Throttled {
         wait: Some(Duration::from_mins(10)),
     });
     // Whether the address signs anybody in or not, it is counted alike.
@@ -445,7 +445,7 @@ fn an_address_is_let_three_links_at_once_and_one_more_every_ten_minutes() {
     assert_eq!(answer(&one, &held, ADA), Ok(()));
     assert_eq!(
         answer(&one, &held, ADA),
-        Err(SignInRefusal::Throttled {
+        Err(SignInError::Throttled {
             wait: Some(Duration::from_secs(5))
         })
     );
@@ -467,7 +467,7 @@ fn a_client_is_let_ten_links_at_once_and_one_more_a_minute() {
     }
     assert_eq!(
         from(Some(CLIENTS[1]), 10),
-        Err(SignInRefusal::Throttled {
+        Err(SignInError::Throttled {
             wait: Some(Duration::from_mins(1))
         })
     );
@@ -486,7 +486,7 @@ fn a_client_past_its_limit_uses_up_no_address_s_links() {
         |client: Option<&str>, address: &str| asked(&two, &listed(), &held, address, client).0;
     assert_eq!(from(Some(CLIENTS[1]), "a@example.test"), Ok(()));
     assert_eq!(from(Some(CLIENTS[1]), "b@example.test"), Ok(()));
-    let throttled = Err(SignInRefusal::Throttled {
+    let throttled = Err(SignInError::Throttled {
         wait: Some(Duration::from_secs(30)),
     });
     // Refused for its client, the address is not counted: its three are
@@ -499,7 +499,7 @@ fn a_client_past_its_limit_uses_up_no_address_s_links() {
     }
     assert_eq!(
         from(Some(CLIENTS[5]), ADA),
-        Err(SignInRefusal::Throttled {
+        Err(SignInError::Throttled {
             wait: Some(Duration::from_mins(10))
         })
     );
@@ -557,7 +557,7 @@ fn a_store_or_accounts_that_do_not_answer_send_nothing() {
     let (answer, notices) = asked(&links(), &listed(), &held, ADA, None);
     assert_eq!(
         answer,
-        Err(SignInRefusal::Store {
+        Err(SignInError::Store {
             failed: FailedKind::Unavailable
         })
     );
@@ -578,7 +578,7 @@ fn a_store_or_accounts_that_do_not_answer_send_nothing() {
     };
     for address in [ADA, EVE] {
         let (answer, notices) = asked(&links(), &down, &held, address, None);
-        assert_eq!(answer, Err(SignInRefusal::Accounts), "{address}");
+        assert_eq!(answer, Err(SignInError::Accounts), "{address}");
         assert_eq!(notices, Vec::<Notice>::new());
     }
 }
@@ -594,7 +594,7 @@ fn a_token_that_cannot_be_signed_is_refused_as_what_was_missing() {
     for address in [ADA, EVE] {
         assert_eq!(
             answer(&links(), &dry, address),
-            Err(SignInRefusal::Unrandom),
+            Err(SignInError::Unrandom),
             "{address}"
         );
     }
@@ -605,7 +605,7 @@ fn a_token_that_cannot_be_signed_is_refused_as_what_was_missing() {
     let ports = over(&who, kv, &refusing, &held);
     assert_eq!(
         run(links().ask(&ports, &sender, ADA, None)),
-        Err(SignInRefusal::Setting {
+        Err(SignInError::Setting {
             what: "link's signing"
         })
     );
@@ -623,7 +623,7 @@ fn a_subject_is_one_to_128_bytes_as_a_token_carries_it() {
     for (length, expected) in [
         (
             0,
-            Err(SignInRefusal::Setting {
+            Err(SignInError::Setting {
                 what: "link's subject",
             }),
         ),
@@ -631,7 +631,7 @@ fn a_subject_is_one_to_128_bytes_as_a_token_carries_it() {
         (128, Ok(())),
         (
             129,
-            Err(SignInRefusal::Setting {
+            Err(SignInError::Setting {
                 what: "link's subject",
             }),
         ),
@@ -651,7 +651,7 @@ fn a_subject_is_one_to_128_bytes_as_a_token_carries_it() {
 
 #[test]
 fn links_no_key_reads_or_no_callback_carries_are_the_applications_fault() {
-    let unread = Err(SignInRefusal::Setting {
+    let unread = Err(SignInError::Setting {
         what: "link's keys",
     });
     let made = |signing: Signing, keys: Keys| MagicLinks::new(signing, keys, ROUTE, mail());
@@ -659,7 +659,7 @@ fn links_no_key_reads_or_no_callback_carries_are_the_applications_fault() {
     assert_eq!(made(signing("link-1"), Keys::new()).map(|_| ()), unread);
     let both = verifying().hmac("link-2", key()).unwrap();
     assert_eq!(made(signing("link-2"), both).map(|_| ()), Ok(()));
-    let unaddressed = Err(SignInRefusal::Setting {
+    let unaddressed = Err(SignInError::Setting {
         what: "link's callback",
     });
     for callback in [

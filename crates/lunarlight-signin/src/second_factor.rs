@@ -41,7 +41,7 @@ use crate::outbox::Outbox;
 #[cfg(feature = "passkey")]
 use crate::passkey::PasskeySignedIn;
 use crate::proven::Proven;
-use crate::refused::{SignInRefusal, stored};
+use crate::refused::{SignInError, stored};
 use crate::sealed::strong;
 use crate::session::{FRESH, Session, Sessions, Started};
 
@@ -167,14 +167,14 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `issuer` is not 1 to 128 bytes with
+    /// [`SignInError::Setting`] where `issuer` is not 1 to 128 bytes with
     /// no `:`, or `key` is shorter than [`FEWEST_SEALING_BYTES`](crate::FEWEST_SEALING_BYTES).
-    pub fn new(issuer: &str, key: SharedKey, sessions: Sessions) -> Result<Self, SignInRefusal> {
+    pub fn new(issuer: &str, key: SharedKey, sessions: Sessions) -> Result<Self, SignInError> {
         // An app lists the issuer in the address it reads, which is asked
         // of a secret that is nobody's.
         Totp::new(Secret::new(vec![0; TOTP_SECRET_BYTES]))
             .and_then(|nobodys| nobodys.uri(issuer, ACCOUNT))
-            .map_err(|_| SignInRefusal::Setting { what: ISSUER })?;
+            .map_err(|_| SignInError::Setting { what: ISSUER })?;
         let rate = Rate::every(Duration::from_mins(5)).burst(5);
         Ok(Self {
             issuer: issuer.to_owned(),
@@ -202,9 +202,9 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `key` is shorter than
+    /// [`SignInError::Setting`] where `key` is shorter than
     /// [`FEWEST_SEALING_BYTES`](crate::FEWEST_SEALING_BYTES).
-    pub fn sealed_before(mut self, key: SharedKey) -> Result<Self, SignInRefusal> {
+    pub fn sealed_before(mut self, key: SharedKey) -> Result<Self, SignInError> {
         self.older.push(strong(key, SEALING)?);
         Ok(self)
     }
@@ -214,8 +214,8 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `name` is not a token.
-    pub fn cookie(self, name: &str) -> Result<Self, SignInRefusal> {
+    /// [`SignInError::Setting`] where `name` is not a token.
+    pub fn cookie(self, name: &str) -> Result<Self, SignInError> {
         Ok(Self {
             half: self.half.cookie(name)?,
             ..self
@@ -275,7 +275,7 @@ impl SecondFactor {
         ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         proven: &Proven,
-    ) -> Result<SignInStep, SignInRefusal>
+    ) -> Result<SignInStep, SignInError>
     where
         A: ?Sized,
         K: Kv + Current + ?Sized,
@@ -311,7 +311,7 @@ impl SecondFactor {
         ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         signed_in: &PasskeySignedIn,
-    ) -> Result<SignInStep, SignInRefusal>
+    ) -> Result<SignInStep, SignInError>
     where
         A: ?Sized,
         K: Kv + Current + ?Sized,
@@ -343,7 +343,7 @@ impl SecondFactor {
         ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         proven: &Proven,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         A: ?Sized,
         K: Kv + Current + ?Sized,
@@ -361,16 +361,16 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFlow`] where they name none that stands, one
+    /// [`SignInError::NoFlow`] where they name none that stands, one
     /// begun before its subject's sessions were last all ended among
-    /// them; [`SignInRefusal::FlowExpired`] where its time is up; and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// them; [`SignInError::FlowExpired`] where its time is up; and
+    /// [`SignInError::Store`] where the store did not answer.
     pub async fn waiting<K, C>(
         &self,
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<String, SignInRefusal>
+    ) -> Result<String, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -395,20 +395,20 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// As [`waiting`](Self::waiting) says; [`SignInRefusal::SecondFactor`]
+    /// As [`waiting`](Self::waiting) says; [`SignInError::SecondFactor`]
     /// where the code does not hold, was taken, or is of a step before one
-    /// that was; [`SignInRefusal::Throttled`] past the account's codes, and
+    /// that was; [`SignInError::Throttled`] past the account's codes, and
     /// with no wait once [`MOST_WRONG`] in a row were wrong, after which a
-    /// recovery code alone signs in; [`SignInRefusal::Accounts`] where the
+    /// recovery code alone signs in; [`SignInError::Accounts`] where the
     /// contacts were asked and did not answer, the code then not looked at;
-    /// [`SignInRefusal::Unrandom`] where no id could be drawn; and
-    /// [`SignInRefusal::Setting`] where the secret opens under no key.
+    /// [`SignInError::Unrandom`] where no id could be drawn; and
+    /// [`SignInError::Setting`] where the secret opens under no key.
     pub async fn answer<A, K, S, R, C>(
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         code: &Secret<String>,
-    ) -> Result<FactorHeld, SignInRefusal>
+    ) -> Result<FactorHeld, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -433,14 +433,14 @@ impl SecondFactor {
     ///
     /// As [`answer`](Self::answer) says, but that no number of wrong ones
     /// turns recovery codes off: each has 112 bits; and
-    /// [`SignInRefusal::Accounts`] where the contacts did not answer, the
+    /// [`SignInError::Accounts`] where the contacts did not answer, the
     /// code then not spent.
     pub async fn recover<A, K, S, R, C>(
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         code: &Secret<String>,
-    ) -> Result<FactorHeld, SignInRefusal>
+    ) -> Result<FactorHeld, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -462,16 +462,16 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NotFresh`] where the person signed in too long ago;
-    /// [`SignInRefusal::Setting`] where `account` is not 1 to 128 bytes with
-    /// no `:`; [`SignInRefusal::Unrandom`] where nothing could be drawn or
-    /// sealed; and [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::NotFresh`] where the person signed in too long ago;
+    /// [`SignInError::Setting`] where `account` is not 1 to 128 bytes with
+    /// no `:`; [`SignInError::Unrandom`] where nothing could be drawn or
+    /// sealed; and [`SignInError::Store`] where the store did not answer.
     pub async fn enrol<A, K, S, R, C>(
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
         session: &Session,
         account: &str,
-    ) -> Result<Enrolling, SignInRefusal>
+    ) -> Result<Enrolling, SignInError>
     where
         A: ?Sized,
         K: Kv + Current + ?Sized,
@@ -481,9 +481,9 @@ impl SecondFactor {
     {
         session.signed_in_within(ports.clock, self.fresh)?;
         let subject = session.subject();
-        let totp = Totp::draw(ports.random).map_err(|_| SignInRefusal::Unrandom)?;
+        let totp = Totp::draw(ports.random).map_err(|_| SignInError::Unrandom)?;
         let uri = totp.uri(&self.issuer, account);
-        let uri = uri.map_err(|_| SignInRefusal::Setting { what: ACCOUNT })?;
+        let uri = uri.map_err(|_| SignInError::Setting { what: ACCOUNT })?;
         let pending = Pending {
             sealed: self.sealed(ports.sealer, subject, &totp).await?,
             expires: whole_second(ports.clock.now()).saturating_add(whole_seconds(ENROL_LASTS)),
@@ -516,19 +516,19 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFactor`] where no enrolment waits, or it was begun
-    /// longer ago than [`ENROL_LASTS`]; [`SignInRefusal::SecondFactor`]
-    /// where the code does not hold; [`SignInRefusal::NoSession`] where
-    /// `session` was ended since it was found, and the enrolment waits still; [`SignInRefusal::Unrandom`] where
-    /// nothing could be drawn; [`SignInRefusal::Setting`] where the secret
-    /// opens under no key; and [`SignInRefusal::Accounts`] and
-    /// [`SignInRefusal::Store`] where either did not answer.
+    /// [`SignInError::NoFactor`] where no enrolment waits, or it was begun
+    /// longer ago than [`ENROL_LASTS`]; [`SignInError::SecondFactor`]
+    /// where the code does not hold; [`SignInError::NoSession`] where
+    /// `session` was ended since it was found, and the enrolment waits still; [`SignInError::Unrandom`] where
+    /// nothing could be drawn; [`SignInError::Setting`] where the secret
+    /// opens under no key; and [`SignInError::Accounts`] and
+    /// [`SignInError::Store`] where either did not answer.
     pub async fn confirm<A, K, S, R, C>(
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
         session: &Session,
         code: &Secret<String>,
-    ) -> Result<Enrolled, SignInRefusal>
+    ) -> Result<Enrolled, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -539,13 +539,13 @@ impl SecondFactor {
         let subject = session.subject();
         let key = self.pending.of_token(subject);
         let stamped = kept::read(ports.kv, &key).await?;
-        let stamped = stamped.ok_or(SignInRefusal::NoFactor)?;
-        let pending = Pending::read(&stamped.value).ok_or(SignInRefusal::NoFactor)?;
+        let stamped = stamped.ok_or(SignInError::NoFactor)?;
+        let pending = Pending::read(&stamped.value).ok_or(SignInError::NoFactor)?;
         if whole_second(ports.clock.now()) >= pending.expires {
-            return Err(SignInRefusal::NoFactor);
+            return Err(SignInError::NoFactor);
         }
         let (totp, _) = self.opened(ports.sealer, subject, &pending.sealed).await?;
-        let step = held_at(&totp, ports.clock, code, None)?.ok_or(SignInRefusal::SecondFactor)?;
+        let step = held_at(&totp, ports.clock, code, None)?.ok_or(SignInError::SecondFactor)?;
         let (codes, recovery) = Recovery::drawn(ports.random)?;
         let told = reached(ports.contacts, subject).await?;
         self.sessions.stands(ports.kv, session).await?;
@@ -554,7 +554,7 @@ impl SecondFactor {
         // that hold.
         let taken = ports.kv.delete_if(&key, stamped.versionstamp).await;
         if !taken.map_err(|error| stored(&error))? {
-            return Err(SignInRefusal::NoFactor);
+            return Err(SignInError::NoFactor);
         }
         let factor = Factor {
             sealed: pending.sealed,
@@ -579,17 +579,17 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NotFresh`] where the person signed in too long ago;
-    /// [`SignInRefusal::NoSession`] where `session` was ended since it was
-    /// found, and the factor stands; [`SignInRefusal::Store`] where the store
-    /// did not answer, the factor then turned off or not; [`SignInRefusal::Accounts`] where the
+    /// [`SignInError::NotFresh`] where the person signed in too long ago;
+    /// [`SignInError::NoSession`] where `session` was ended since it was
+    /// found, and the factor stands; [`SignInError::Store`] where the store
+    /// did not answer, the factor then turned off or not; [`SignInError::Accounts`] where the
     /// contacts did not answer, and it was not; and
-    /// [`SignInRefusal::Unrandom`] where no id could be drawn.
+    /// [`SignInError::Unrandom`] where no id could be drawn.
     pub async fn turn_off<A, K, S, R, C>(
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
         session: &Session,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -616,19 +616,19 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NotFresh`] where the person signed in too long ago;
-    /// [`SignInRefusal::NoSession`] where `session` was ended since it was
-    /// found; [`SignInRefusal::NoFactor`] where the account has no second
+    /// [`SignInError::NotFresh`] where the person signed in too long ago;
+    /// [`SignInError::NoSession`] where `session` was ended since it was
+    /// found; [`SignInError::NoFactor`] where the account has no second
     /// factor;
-    /// [`SignInRefusal::Unrandom`] where nothing could be drawn;
-    /// [`SignInRefusal::Setting`] where what is kept cannot be read; and
-    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
+    /// [`SignInError::Unrandom`] where nothing could be drawn;
+    /// [`SignInError::Setting`] where what is kept cannot be read; and
+    /// [`SignInError::Accounts`] and [`SignInError::Store`] where either
     /// did not answer.
     pub async fn renew<A, K, S, R, C>(
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
         session: &Session,
-    ) -> Result<RecoveryCodes, SignInRefusal>
+    ) -> Result<RecoveryCodes, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -644,7 +644,7 @@ impl SecondFactor {
         self.sessions.stands(ports.kv, session).await?;
         for _ in 0..MOST_TRIES {
             let stamped = kept::read(ports.kv, &key).await?;
-            let stamped = stamped.ok_or(SignInRefusal::NoFactor)?;
+            let stamped = stamped.ok_or(SignInError::NoFactor)?;
             let factor = Factor {
                 recovery: recovery.clone(),
                 ..Factor::kept(&stamped.value)?
@@ -663,9 +663,9 @@ impl SecondFactor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Store`] where the store did not answer, and
-    /// [`SignInRefusal::Setting`] where what is kept cannot be read.
-    pub async fn of<K>(&self, kv: &K, subject: &str) -> Result<Option<FactorKept>, SignInRefusal>
+    /// [`SignInError::Store`] where the store did not answer, and
+    /// [`SignInError::Setting`] where what is kept cannot be read.
+    pub async fn of<K>(&self, kv: &K, subject: &str) -> Result<Option<FactorKept>, SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -685,7 +685,7 @@ impl SecondFactor {
         ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         given: &Given<'_>,
-    ) -> Result<FactorHeld, SignInRefusal>
+    ) -> Result<FactorHeld, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -733,7 +733,7 @@ impl SecondFactor {
         ports: &FactorPorts<'_, A, K, S, R, C>,
         subject: &str,
         given: &Given<'_>,
-    ) -> Result<usize, SignInRefusal>
+    ) -> Result<usize, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -746,7 +746,7 @@ impl SecondFactor {
             let stamped = kept::read(ports.kv, &key).await?;
             // Turned off since the half sign-in was begun, which then says
             // no more than that a password held: the sign-in is begun again.
-            let stamped = stamped.ok_or(SignInRefusal::NoFlow)?;
+            let stamped = stamped.ok_or(SignInError::NoFlow)?;
             let mut factor = Factor::kept(&stamped.value)?;
             let told = match given {
                 Given::Code(_) if factor.wrong == LAST_WRONG => {
@@ -769,7 +769,7 @@ impl SecondFactor {
                     return Ok(factor.recovery.left());
                 }
                 tell(ports.outbox, told, |to| Notice::AppOff { to });
-                return Err(SignInRefusal::SecondFactor);
+                return Err(SignInError::SecondFactor);
             }
         }
         Err(CONTENDED)
@@ -784,7 +784,7 @@ impl SecondFactor {
         subject: &str,
         factor: &mut Factor,
         code: &Secret<String>,
-    ) -> Result<bool, SignInRefusal>
+    ) -> Result<bool, SignInError>
     where
         A: ?Sized,
         K: ?Sized,
@@ -793,7 +793,7 @@ impl SecondFactor {
         C: Clock + ?Sized,
     {
         if factor.wrong >= MOST_WRONG {
-            return Err(SignInRefusal::Throttled { wait: None });
+            return Err(SignInError::Throttled { wait: None });
         }
         let (totp, older) = self.opened(ports.sealer, subject, &factor.sealed).await?;
         let Some(step) = held_at(&totp, ports.clock, code, Some(factor.step))? else {
@@ -814,7 +814,7 @@ impl SecondFactor {
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<(Held, Proven), SignInRefusal>
+    ) -> Result<(Held, Proven), SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -822,12 +822,12 @@ impl SecondFactor {
         let half = self.half.hold(kv, clock, headers).await?;
         let read = Record::read(half.record())
             .and_then(|record| Some((record.text(SUBJECT)?.to_owned(), record.number(EPOCH)?)));
-        let (subject, epoch) = read.ok_or(SignInRefusal::NoFlow)?;
+        let (subject, epoch) = read.ok_or(SignInError::NoFlow)?;
         // The password that held may be the one a reset has replaced.
         if self.sessions.under(kv, &subject).await? == epoch {
             Ok((half, Proven::new(subject, epoch)))
         } else {
-            Err(SignInRefusal::NoFlow)
+            Err(SignInError::NoFlow)
         }
     }
 
@@ -837,7 +837,7 @@ impl SecondFactor {
         sealer: &S,
         subject: &str,
         totp: &Totp,
-    ) -> Result<Vec<u8>, SignInRefusal>
+    ) -> Result<Vec<u8>, SignInError>
     where
         S: Sealer + ?Sized,
     {
@@ -846,7 +846,7 @@ impl SecondFactor {
         sealer
             .seal(&self.sealing, sealing, secret.expose().as_bytes())
             .await
-            .map_err(|_| SignInRefusal::Unrandom)
+            .map_err(|_| SignInError::Unrandom)
     }
 
     /// The secret `kept` holds for `subject`, and whether it is to be sealed
@@ -870,7 +870,7 @@ impl SecondFactor {
         sealer: &S,
         subject: &str,
         kept: &[u8],
-    ) -> Result<(Totp, bool), SignInRefusal>
+    ) -> Result<(Totp, bool), SignInError>
     where
         S: Sealer + ?Sized,
     {
@@ -886,7 +886,7 @@ impl SecondFactor {
                 return Ok((totp_of(&opened)?, true));
             }
         }
-        Err(SignInRefusal::Setting { what: SEALING })
+        Err(SignInError::Setting { what: SEALING })
     }
 }
 
@@ -894,12 +894,12 @@ impl SecondFactor {
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Setting`] where it is none.
-fn totp_of(opened: &Secret<Vec<u8>>) -> Result<Totp, SignInRefusal> {
+/// [`SignInError::Setting`] where it is none.
+fn totp_of(opened: &Secret<Vec<u8>>) -> Result<Totp, SignInError> {
     std::str::from_utf8(opened.expose())
         .ok()
         .and_then(|secret| Totp::from_base32(secret).ok())
-        .ok_or(SignInRefusal::Setting { what: KEPT })
+        .ok_or(SignInError::Setting { what: KEPT })
 }
 
 impl fmt::Debug for SecondFactor {
@@ -925,10 +925,10 @@ fn held_at<C: Clock + ?Sized>(
     clock: &C,
     code: &Secret<String>,
     after: Option<u64>,
-) -> Result<Option<u64>, SignInRefusal> {
+) -> Result<Option<u64>, SignInError> {
     let typed: Secret<String> = Secret::new(code.expose().replace(' ', ""));
     totp.check(clock, typed.expose(), after)
-        .map_err(|_| SignInRefusal::Setting { what: KEPT })
+        .map_err(|_| SignInError::Setting { what: KEPT })
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ use super::Flow;
 use crate::kept;
 #[cfg(feature = "oauth")]
 use crate::link::Link;
-use crate::refused::{SignInRefusal, stored};
+use crate::refused::{SignInError, stored};
 
 /// A flow read back and left in place, to be written again or taken: a
 /// device's sign-in, which the browser asks about until the person has
@@ -45,7 +45,7 @@ impl Flow {
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<Held, SignInRefusal>
+    ) -> Result<Held, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -71,15 +71,15 @@ impl Flow {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFlow`] where what was read holds no end, and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::NoFlow`] where what was read holds no end, and
+    /// [`SignInError::Store`] where the store did not answer.
     #[cfg(feature = "oauth")]
     pub(crate) async fn rewrite<K: Kv + Current + ?Sized>(
         kv: &K,
         held: Held,
         members: Vec<(&str, New<'_>)>,
-    ) -> Result<Option<Held>, SignInRefusal> {
-        let expires = Link::ends(held.record()).ok_or(SignInRefusal::NoFlow)?;
+    ) -> Result<Option<Held>, SignInError> {
+        let expires = Link::ends(held.record()).ok_or(SignInError::NoFlow)?;
         let record = Link::ending(members, expires);
         let written = kv
             .set_if(&held.key, record.clone().into_bytes(), Some(held.stamp))
@@ -96,13 +96,13 @@ impl Flow {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFlow`] where another request wrote it or took it
-    /// since it was read, and [`SignInRefusal::Store`] where the store did
+    /// [`SignInError::NoFlow`] where another request wrote it or took it
+    /// since it was read, and [`SignInError::Store`] where the store did
     /// not answer.
     pub(crate) async fn end<K: Kv + Current + ?Sized>(
         kv: &K,
         held: &Held,
-    ) -> Result<(), SignInRefusal> {
+    ) -> Result<(), SignInError> {
         let removed = kv
             .delete_if(&held.key, held.stamp.clone())
             .await
@@ -110,7 +110,7 @@ impl Flow {
         if removed {
             Ok(())
         } else {
-            Err(SignInRefusal::NoFlow)
+            Err(SignInError::NoFlow)
         }
     }
 }

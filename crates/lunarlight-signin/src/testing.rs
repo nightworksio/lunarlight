@@ -25,7 +25,7 @@ use crate::contacts::{Contact, Contacts};
 use crate::notice::{Notice, Notices, Unsent};
 use crate::outbox::Outbox;
 use crate::proven::Proven;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 use crate::session::{Session, Sessions};
 
 /// The key the tests' bearer tokens are signed with.
@@ -85,7 +85,7 @@ pub(crate) fn crowded_kv<'k>(kv: &'k FakeKv, kind: &str, times: usize) -> Meddle
 fn between<'p>(
     held: &'p Ports,
     kind: &'static str,
-    meanwhile: impl Fn() -> Result<(), SignInRefusal> + Send + Sync + 'p,
+    meanwhile: impl Fn() -> Result<(), SignInError> + Send + Sync + 'p,
 ) -> Meddled<'p> {
     let done = AtomicBool::new(false);
     MeddledKv::over(&*held.kv).before(move |_, call, key| {
@@ -241,7 +241,7 @@ pub(crate) fn begun(held: &Ports, subject: &str) -> Session {
 
 /// What the store holds of a session begun for `subject`, whose sessions
 /// were all ended between what was judged of them and its beginning.
-pub(crate) fn overtaken(held: &Ports, subject: &str) -> Result<Option<Session>, SignInRefusal> {
+pub(crate) fn overtaken(held: &Ports, subject: &str) -> Result<Option<Session>, SignInError> {
     let (sessions, none) = (Sessions::new(), HeaderMap::new());
     let proven = proven(held, &sessions, subject);
     run(sessions.end_all(&*held.kv, &held.clock, subject)).unwrap();
@@ -263,7 +263,7 @@ pub(crate) fn keys(held: &Ports, prefix: &[&str]) -> Vec<Vec<String>> {
 }
 
 /// The session `headers` carry, as the store holds it.
-pub(crate) fn loaded(held: &Ports, headers: &HeaderMap) -> Result<Option<Session>, SignInRefusal> {
+pub(crate) fn loaded(held: &Ports, headers: &HeaderMap) -> Result<Option<Session>, SignInError> {
     run(Sessions::new().load(&*held.kv, &held.clock, headers))
 }
 

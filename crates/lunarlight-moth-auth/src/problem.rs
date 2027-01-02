@@ -47,7 +47,7 @@ impl Explain for AdmitError {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_signin::SignInRefusal;
+    use lunarlight_signin::SignInError;
 
     use super::*;
 
@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn a_refusal_explains_itself_as_the_engine_s_does() {
-        let refused = SignInRefusal::Setting {
+        let refused = SignInError::Setting {
             what: "session's cookie",
         };
         let explained = AuthRefusal(refused.clone()).explain(REFUSED);

@@ -1,6 +1,6 @@
 use http::StatusCode;
 use lunarlight_moth::{App, Runs};
-use lunarlight_signin::{Ruling, Sessions, SignInRefusal};
+use lunarlight_signin::{Ruling, Sessions, SignInError};
 
 use super::*;
 use crate::session::Admitted;
@@ -92,7 +92,7 @@ fn session(subject: &str) -> lunarlight_signin::Session {
 /// `admitted` says.
 fn asked(
     path: &str,
-    admitted: Option<Result<lunarlight_signin::Session, SignInRefusal>>,
+    admitted: Option<Result<lunarlight_signin::Session, SignInError>>,
 ) -> (StatusCode, String) {
     let app = App::new(())
         .get("/edit", |gate: Allowed<EditNote>| async move {
@@ -157,15 +157,15 @@ fn a_handler_names_the_policy_it_needs_and_asks_it_of_what_it_found() {
 #[test]
 fn a_request_from_nobody_is_refused_as_its_session_is() {
     // No session, and one refused, are each the session's own refusal.
-    let none = Some(Err(SignInRefusal::NoSession));
+    let none = Some(Err(SignInError::NoSession));
     assert_eq!(asked("/edit", none).0, StatusCode::UNAUTHORIZED);
-    let idle = Some(Err(SignInRefusal::SessionIdle));
+    let idle = Some(Err(SignInError::SessionIdle));
     assert_eq!(asked("/read", idle).0, StatusCode::UNAUTHORIZED);
     // An application that admits no session is told so.
     assert_eq!(asked("/edit", None).0, StatusCode::INTERNAL_SERVER_ERROR);
     // A policy of anyone takes a guest, whatever their cookie was.
     let guest = (StatusCode::OK, "listed for a guest".to_owned());
-    assert_eq!(asked("/list", Some(Err(SignInRefusal::NoSession))), guest);
+    assert_eq!(asked("/list", Some(Err(SignInError::NoSession))), guest);
     assert_eq!(asked("/list", None), guest);
     assert_eq!(
         asked("/list", Some(Ok(session("ada")))),

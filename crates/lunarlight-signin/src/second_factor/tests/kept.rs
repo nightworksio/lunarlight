@@ -3,8 +3,8 @@
 use super::*;
 
 /// The refusal of a setting of `what`.
-fn setting(what: &'static str) -> SignInRefusal {
-    SignInRefusal::Setting { what }
+fn setting(what: &'static str) -> SignInError {
+    SignInError::Setting { what }
 }
 
 /// `value` kept at `key` in place of what is there.
@@ -190,7 +190,7 @@ fn an_enrolment_or_a_half_sign_in_that_cannot_be_read_is_none() {
     let refused = run(desk
         .factor
         .confirm(&desk.ports(), started.session(), &desk.code(&totp, 0)));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::NoFactor);
+    assert_eq!(refused.unwrap_err(), SignInError::NoFactor);
     let browser = desk.half();
     let half = keys(&desk.held, &["auth", "half-sign-in"]).remove(0);
     let until = NOW + 3600;
@@ -199,7 +199,7 @@ fn an_enrolment_or_a_half_sign_in_that_cannot_be_read_is_none() {
         &half,
         &format!(r#"{{"subject":"{ADA}","expires":{until}}}"#),
     );
-    assert_eq!(desk.waiting(&browser), Err(SignInRefusal::NoFlow));
+    assert_eq!(desk.waiting(&browser), Err(SignInError::NoFlow));
 }
 
 #[test]
@@ -269,13 +269,13 @@ fn nothing_is_made_where_nothing_can_be_drawn_or_sealed() {
         ..desk.ports()
     };
     let undrawn = run(desk.factor.enrol(&ports, started.session(), "ada"));
-    assert_eq!(undrawn.unwrap_err(), SignInRefusal::Unrandom);
+    assert_eq!(undrawn.unwrap_err(), SignInError::Unrandom);
     let ports = FactorPorts {
         sealer: &RustCrypto::new(FakeRandom::of(Vec::new())),
         ..desk.ports()
     };
     let unsealed = run(desk.factor.enrol(&ports, started.session(), "ada"));
-    assert_eq!(unsealed.unwrap_err(), SignInRefusal::Unrandom);
+    assert_eq!(unsealed.unwrap_err(), SignInError::Unrandom);
     assert_eq!(
         keys(&desk.held, &["auth", "second-factor-enrolment"]),
         Vec::<Vec<String>>::new()

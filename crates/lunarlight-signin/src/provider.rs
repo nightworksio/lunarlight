@@ -32,7 +32,7 @@ use crate::flow::Flow;
 use crate::kept::Record;
 use crate::kind;
 use crate::limited;
-use crate::refused::{SignInRefusal, exchanged};
+use crate::refused::{SignInError, exchanged};
 
 mod user_info;
 
@@ -46,7 +46,7 @@ pub const SIGN_IN_COOKIE: &str = "__Host-sign-in";
 const FLOW: &str = "flow's cookie";
 
 /// The refusal of an authorization endpoint no sign-in can be sent to.
-const UNADDRESSED: SignInRefusal = SignInRefusal::Setting {
+const UNADDRESSED: SignInError = SignInError::Setting {
     what: "provider's authorization endpoint",
 };
 
@@ -253,8 +253,8 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `name` is not a token.
-    pub fn cookie(mut self, name: &str) -> Result<Self, SignInRefusal> {
+    /// [`SignInError::Setting`] where `name` is not a token.
+    pub fn cookie(mut self, name: &str) -> Result<Self, SignInError> {
         self.flow = self.flow.cookie(name)?;
         Ok(self)
     }
@@ -305,14 +305,14 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Throttled`] past the client's limit, and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Throttled`] past the client's limit, and
+    /// [`SignInError::Store`] where the store did not answer.
     pub(crate) async fn counted<K, C>(
         &self,
         kv: &K,
         clock: &C,
         client: Option<&str>,
-    ) -> Result<(), SignInRefusal>
+    ) -> Result<(), SignInError>
     where
         K: Kv + ?Sized,
         C: Clock + ?Sized,
@@ -337,18 +337,18 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Throttled`] past the client's limit;
-    /// [`SignInRefusal::Setting`] where the client has no id or the
+    /// [`SignInError::Throttled`] past the client's limit;
+    /// [`SignInError::Setting`] where the client has no id or the
     /// authorization endpoint is not one a credential is sent to,
-    /// [`SignInRefusal::Unrandom`] where nothing could be drawn, and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Unrandom`] where nothing could be drawn, and
+    /// [`SignInError::Store`] where the store did not answer.
     pub async fn begin<K, R, C>(
         &self,
         kv: &K,
         random: &R,
         clock: &C,
         client: Option<&str>,
-    ) -> Result<Redirect, SignInRefusal>
+    ) -> Result<Redirect, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -376,20 +376,20 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFlow`] and [`SignInRefusal::FlowExpired`] where the
+    /// [`SignInError::NoFlow`] and [`SignInError::FlowExpired`] where the
     /// browser names no sign-in that stands, answered already among them;
-    /// [`SignInRefusal::State`], [`SignInRefusal::Callback`] and
-    /// [`SignInRefusal::Denied`] where it came back with another state, an
+    /// [`SignInError::State`], [`SignInError::Callback`] and
+    /// [`SignInError::Denied`] where it came back with another state, an
     /// answer that is none, or the provider's refusal;
-    /// [`SignInRefusal::Unreachable`] and [`SignInRefusal::Exchange`] where the
-    /// token endpoint answered with no token; [`SignInRefusal::NoIdToken`]
-    /// and [`SignInRefusal::IdToken`] where an `OpenID` provider's ID token
-    /// is missing or refused; [`SignInRefusal::Unreachable`],
-    /// [`SignInRefusal::UserInfo`] and [`SignInRefusal::UserInfoSubject`]
+    /// [`SignInError::Unreachable`] and [`SignInError::Exchange`] where the
+    /// token endpoint answered with no token; [`SignInError::NoIdToken`]
+    /// and [`SignInError::IdToken`] where an `OpenID` provider's ID token
+    /// is missing or refused; [`SignInError::Unreachable`],
+    /// [`SignInError::UserInfo`] and [`SignInError::UserInfoSubject`]
     /// where its `UserInfo` endpoint, asked as
     /// [`user_info`](Self::user_info) says, did not answer, answered with
     /// nothing that is read, or of someone else; and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Store`] where the store did not answer.
     pub async fn finish<K, H, V, C>(
         &self,
         kv: &K,
@@ -398,7 +398,7 @@ impl Provider {
         clock: &C,
         callback: &Callback,
         keys: &JwkSet,
-    ) -> Result<SignedIn, SignInRefusal>
+    ) -> Result<SignedIn, SignInError>
     where
         K: Kv + Current + ?Sized,
         H: Http + ?Sized,
@@ -432,11 +432,11 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// As [`finish`](Self::finish) says; [`SignInRefusal::IdToken`] for a
+    /// As [`finish`](Self::finish) says; [`SignInError::IdToken`] for a
     /// token that names a key the provider does not publish, or one that is
     /// not for its algorithm; and, where the keys could not be fetched and
-    /// none kept is the token's, [`SignInRefusal::Unreachable`] where nothing
-    /// answered and [`SignInRefusal::Keys`] where the answer gave no key set.
+    /// none kept is the token's, [`SignInError::Unreachable`] where nothing
+    /// answered and [`SignInError::Keys`] where the answer gave no key set.
     pub async fn finish_kept<K, H, V, C>(
         &self,
         kv: &K,
@@ -445,7 +445,7 @@ impl Provider {
         clock: &C,
         callback: &Callback,
         keys: &oauth::ProviderKeys,
-    ) -> Result<SignedIn, SignInRefusal>
+    ) -> Result<SignedIn, SignInError>
     where
         K: Kv + Current + ?Sized,
         H: Http + ?Sized,
@@ -475,7 +475,7 @@ impl Provider {
         http: &H,
         clock: &C,
         callback: &Callback,
-    ) -> Result<(oauth::Token, Issued), SignInRefusal>
+    ) -> Result<(oauth::Token, Issued), SignInError>
     where
         K: Kv + Current + ?Sized,
         H: Http + ?Sized,
@@ -491,14 +491,14 @@ impl Provider {
     /// # Errors
     ///
     /// As [`begin`](Self::begin) says, but for the store's.
-    pub(crate) fn asking<R: Random + ?Sized>(&self, random: &R) -> Result<Asking, SignInRefusal> {
-        let unrandom = |_| SignInRefusal::Unrandom;
-        let client_id = self.client.id().ok_or(SignInRefusal::Setting {
+    pub(crate) fn asking<R: Random + ?Sized>(&self, random: &R) -> Result<Asking, SignInError> {
+        let unrandom = |_| SignInError::Unrandom;
+        let client_id = self.client.id().ok_or(SignInError::Setting {
             what: "provider's client",
         })?;
         let state = oauth::State::drawn(random).map_err(unrandom)?;
         let verifier = oauth::Verifier::drawn(random).map_err(unrandom)?;
-        let nonce = Token::random(random).map_err(|_| SignInRefusal::Unrandom)?;
+        let nonce = Token::random(random).map_err(|_| SignInError::Unrandom)?;
         let mut asked = oauth::Authorization::new(client_id, &state, &verifier)
             .redirect_uri(&self.redirect_uri);
         if let Some(scope) = self.asked_scope() {
@@ -530,16 +530,16 @@ impl Provider {
         http: &H,
         callback: &Callback,
         flow: &Secret<String>,
-    ) -> Result<(oauth::Token, Issued), SignInRefusal> {
-        let record = Record::read(flow.expose()).ok_or(SignInRefusal::NoFlow)?;
+    ) -> Result<(oauth::Token, Issued), SignInError> {
+        let record = Record::read(flow.expose()).ok_or(SignInError::NoFlow)?;
         let kept = |name: &str| {
             record
                 .text(name)
                 .map(|text| Secret::new(text.to_owned()))
-                .ok_or(SignInRefusal::NoFlow)
+                .ok_or(SignInError::NoFlow)
         };
-        let state = oauth::State::new(kept("state")?).map_err(|_| SignInRefusal::NoFlow)?;
-        let pkce = oauth::Verifier::new(kept("verifier")?).map_err(|_| SignInRefusal::NoFlow)?;
+        let state = oauth::State::new(kept("state")?).map_err(|_| SignInError::NoFlow)?;
+        let pkce = oauth::Verifier::new(kept("verifier")?).map_err(|_| SignInError::NoFlow)?;
         let nonce = kept("nonce")?;
         let code = oauth::callback(callback.target.expose(), &state, self.issuer.as_deref())
             .map_err(|error| called(&error))?;
@@ -562,13 +562,13 @@ impl Provider {
         clock: &C,
         token: &oauth::Token,
         keys: &oauth::ProviderKeys,
-    ) -> Result<JwkSet, SignInRefusal> {
+    ) -> Result<JwkSet, SignInError> {
         let (Some(rules), Some(id_token)) = (&self.rules, token.id_token()) else {
             return Ok(JwkSet::default());
         };
         rules
             .screen(id_token.expose(), clock)
-            .map_err(|refused| SignInRefusal::IdToken { refused })?;
+            .map_err(|refused| SignInError::IdToken { refused })?;
         keys.key_of(http, clock, id_token.expose())
             .await
             .map_err(|error| unpublished(&error))
@@ -583,7 +583,7 @@ impl Provider {
         http: &H,
         token: &oauth::Token,
         id_token: Option<&IdToken>,
-    ) -> Result<Option<UserInfo>, SignInRefusal> {
+    ) -> Result<Option<UserInfo>, SignInError> {
         let (Some(asked), Some(id_token)) = (&self.user_info, id_token) else {
             return Ok(None);
         };
@@ -603,17 +603,17 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where no revocation endpoint is named or
-    /// it is not one a credential is sent to, [`SignInRefusal::Unreachable`]
-    /// where nothing answered, and [`SignInRefusal::Exchange`] where the
+    /// [`SignInError::Setting`] where no revocation endpoint is named or
+    /// it is not one a credential is sent to, [`SignInError::Unreachable`]
+    /// where nothing answered, and [`SignInError::Exchange`] where the
     /// provider refused.
     pub async fn revoke<H: Http + ?Sized>(
         &self,
         http: &H,
         token: &Secret<String>,
         hint: Option<&str>,
-    ) -> Result<(), SignInRefusal> {
-        let setting = || SignInRefusal::Setting {
+    ) -> Result<(), SignInError> {
+        let setting = || SignInError::Setting {
             what: "provider's revocation endpoint",
         };
         let endpoint = self.revocation_endpoint.as_deref().ok_or_else(setting)?;
@@ -627,7 +627,7 @@ impl Provider {
         let response = http
             .send(request)
             .await
-            .map_err(|_| SignInRefusal::Unreachable)?;
+            .map_err(|_| SignInError::Unreachable)?;
         oauth::Revocation::read(response).map_err(|error| exchanged(&error))
     }
 
@@ -649,7 +649,7 @@ impl Provider {
         &self,
         http: &H,
         grant: &oauth::Grant,
-    ) -> Result<oauth::Token, SignInRefusal> {
+    ) -> Result<oauth::Token, SignInError> {
         let response = self.sent(http, grant).await?;
         oauth::Token::read(response).map_err(|error| exchanged(&error))
     }
@@ -659,15 +659,15 @@ impl Provider {
         &self,
         http: &H,
         grant: &oauth::Grant,
-    ) -> Result<lunarlight_http::Response, SignInRefusal> {
+    ) -> Result<lunarlight_http::Response, SignInError> {
         let request = grant
             .request(&self.token_endpoint, &self.client)
-            .map_err(|_| SignInRefusal::Setting {
+            .map_err(|_| SignInError::Setting {
                 what: "provider's token endpoint",
             })?;
         http.send(request)
             .await
-            .map_err(|_| SignInRefusal::Unreachable)
+            .map_err(|_| SignInError::Unreachable)
     }
 
     /// The ID token `token` came with, checked, for an `OpenID` provider:
@@ -681,11 +681,11 @@ impl Provider {
         keys: &JwkSet,
         token: &oauth::Token,
         (nonce, code): Issued,
-    ) -> Result<Option<IdToken>, SignInRefusal> {
+    ) -> Result<Option<IdToken>, SignInError> {
         let Some(rules) = &self.rules else {
             return Ok(None);
         };
-        let id_token = token.id_token().ok_or(SignInRefusal::NoIdToken)?;
+        let id_token = token.id_token().ok_or(SignInError::NoIdToken)?;
         let mut rules = rules.clone().access_token(token.access_token().clone());
         if let Some(nonce) = nonce {
             rules = rules.nonce(nonce);
@@ -697,7 +697,7 @@ impl Provider {
             .check(verifier, id_token.expose(), keys, clock)
             .await
             .map(Some)
-            .map_err(|refused| SignInRefusal::IdToken { refused })
+            .map_err(|refused| SignInError::IdToken { refused })
     }
 }
 
@@ -728,16 +728,16 @@ impl Asking {
 /// The refusal of a sign-in whose ID token's key was not had: the token's
 /// own where the provider publishes no key it may be checked with, and the
 /// provider's where its keys could not be read.
-fn unpublished(error: &oauth::Error) -> SignInRefusal {
+fn unpublished(error: &oauth::Error) -> SignInError {
     match error.reason() {
-        oauth::Reason::UnknownKey => SignInRefusal::IdToken {
+        oauth::Reason::UnknownKey => SignInError::IdToken {
             refused: TokenError::UnknownKey,
         },
-        oauth::Reason::UnfitKey => SignInRefusal::IdToken {
+        oauth::Reason::UnfitKey => SignInError::IdToken {
             refused: TokenError::UnfitKey,
         },
-        oauth::Reason::Unanswered => SignInRefusal::Unreachable,
-        reason => SignInRefusal::Keys {
+        oauth::Reason::Unanswered => SignInError::Unreachable,
+        reason => SignInError::Keys {
             reason,
             code: error.code().map(str::to_owned),
         },
@@ -745,13 +745,13 @@ fn unpublished(error: &oauth::Error) -> SignInRefusal {
 }
 
 /// The refusal of a browser's answer that `lunarlight-oauth` refused.
-fn called(error: &oauth::Error) -> SignInRefusal {
+fn called(error: &oauth::Error) -> SignInError {
     match error.reason() {
-        oauth::Reason::State => SignInRefusal::State,
-        oauth::Reason::Refused => SignInRefusal::Denied {
+        oauth::Reason::State => SignInError::State,
+        oauth::Reason::Refused => SignInError::Denied {
             code: error.code().map(str::to_owned),
         },
-        reason => SignInRefusal::Callback { reason },
+        reason => SignInError::Callback { reason },
     }
 }
 
@@ -786,10 +786,10 @@ impl Redirect {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where the address or the cookie cannot be
+    /// [`SignInError::Setting`] where the address or the cookie cannot be
     /// written as a header's value, which none [`Provider::begin`] made
     /// is: the address is of visible ASCII alone.
-    pub fn response(&self) -> Result<Response<Vec<u8>>, SignInRefusal> {
+    pub fn response(&self) -> Result<Response<Vec<u8>>, SignInError> {
         let mut location = HeaderValue::from_str(self.url.expose()).map_err(|_| UNADDRESSED)?;
         location.set_sensitive(true);
         let mut response = Response::new(Vec::new());

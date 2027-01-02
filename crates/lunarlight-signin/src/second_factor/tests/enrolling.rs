@@ -7,7 +7,7 @@ fn confirmed(
     desk: &Desk,
     session: &Session,
     code: &Secret<String>,
-) -> Result<Enrolled, SignInRefusal> {
+) -> Result<Enrolled, SignInError> {
     run(desk.factor.confirm(&desk.ports(), session, code))
 }
 
@@ -43,7 +43,7 @@ fn an_app_is_no_factor_until_a_first_code_of_it_was_given() {
     let totp = Totp::from_base32(secret).unwrap();
     assert!(!asks(&desk));
     let wrong = confirmed(&desk, session, &typed("no")).unwrap_err();
-    assert_eq!(wrong, SignInRefusal::SecondFactor);
+    assert_eq!(wrong, SignInError::SecondFactor);
     assert!(!asks(&desk));
     let enrolled = confirmed(&desk, session, &desk.code(&totp, 0)).unwrap();
     assert!(asks(&desk));
@@ -51,12 +51,12 @@ fn an_app_is_no_factor_until_a_first_code_of_it_was_given() {
     assert_eq!(desk.kept().unwrap().recovery_left(), RECOVERY_CODES);
     // The session goes on under an id of its own.
     let old = loaded(&desk.held, &carrying(started.cookie()));
-    assert_eq!(old, Err(SignInRefusal::NoSession));
+    assert_eq!(old, Err(SignInError::NoSession));
     let new = loaded(&desk.held, &carrying(enrolled.started().cookie()));
     assert_eq!(new.unwrap().unwrap().subject(), ADA);
     // Its first code enrols once.
     let again = confirmed(&desk, enrolled.started().session(), &desk.code(&totp, 1));
-    assert_eq!(again.unwrap_err(), SignInRefusal::NoFactor);
+    assert_eq!(again.unwrap_err(), SignInError::NoFactor);
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn an_enrolment_waits_ten_minutes_for_its_first_code() {
         let totp = shown(&desk, started.session());
         desk.held.later(later);
         let answered = confirmed(&desk, started.session(), &desk.code(&totp, 0));
-        let refused = (!held).then_some(SignInRefusal::NoFactor);
+        let refused = (!held).then_some(SignInError::NoFactor);
         assert_eq!(answered.err(), refused, "{later}");
     }
 }
@@ -81,7 +81,7 @@ fn an_enrolment_begun_again_shows_another_secret_and_takes_no_code_of_the_first(
         shown(&desk, started.session()),
     );
     let refused = confirmed(&desk, started.session(), &desk.code(&first, 0));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::SecondFactor);
+    assert_eq!(refused.unwrap_err(), SignInError::SecondFactor);
     assert!(confirmed(&desk, started.session(), &desk.code(&second, 0)).is_ok());
 }
 
@@ -106,7 +106,7 @@ fn another_account_s_enrolment_is_none_of_a_session_s() {
     let (ada, bo) = (desk.session(ADA), desk.session("account-8"));
     let totp = shown(&desk, ada.session());
     let refused = confirmed(&desk, bo.session(), &desk.code(&totp, 0));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::NoFactor);
+    assert_eq!(refused.unwrap_err(), SignInError::NoFactor);
     assert!(confirmed(&desk, ada.session(), &desk.code(&totp, 0)).is_ok());
 }
 
@@ -119,7 +119,7 @@ fn of_two_first_codes_at_once_one_is_shown_the_recovery_codes() {
     let ports = desk.over(&crowded);
     let code = desk.code(&totp, 0);
     let lost = desk.factor.confirm(&ports, started.session(), &code);
-    assert_eq!(run(lost).unwrap_err(), SignInRefusal::NoFactor);
+    assert_eq!(run(lost).unwrap_err(), SignInError::NoFactor);
     assert!(!asks(&desk));
 }
 
@@ -137,7 +137,7 @@ fn a_change_to_the_factor_asks_for_a_sign_in_of_just_now() {
             run(desk.factor.turn_off(&ports, session)).err(),
         ]
     };
-    let stale = Some(SignInRefusal::NotFresh);
+    let stale = Some(SignInError::NotFresh);
     assert_eq!(refused(&desk), [stale.clone(), stale.clone(), stale]);
     assert!(asks(&desk), "and changes nothing");
     desk.factor = desk.factor.fresh(Duration::from_secs(601));
@@ -169,7 +169,7 @@ fn a_session_ended_meanwhile_changes_nothing_of_the_factor() {
             run(desk.factor.renew(&ports, session)).err(),
             run(desk.factor.turn_off(&ports, session)).err(),
         ];
-        assert_eq!(refused, [const { Some(SignInRefusal::NoSession) }; 3]);
+        assert_eq!(refused, [const { Some(SignInError::NoSession) }; 3]);
         assert_eq!(desk.record("second-factor"), before, "{reset}");
         assert_eq!(desk.told.sent(), Vec::<Notice>::new(), "{reset}");
     }
@@ -190,7 +190,7 @@ fn a_factor_turned_off_is_gone_with_its_codes_and_the_session_goes_on() {
     let off = run(desk.factor.turn_off(&desk.ports(), started.session())).unwrap();
     assert_eq!(desk.kept(), None);
     let old = loaded(&desk.held, &carrying(started.cookie()));
-    assert_eq!(old, Err(SignInRefusal::NoSession));
+    assert_eq!(old, Err(SignInError::NoSession));
     let new = loaded(&desk.held, &carrying(off.cookie())).unwrap();
     assert_eq!(new.unwrap().subject(), ADA);
 }
@@ -207,7 +207,7 @@ fn new_recovery_codes_are_the_only_ones_that_hold() {
     assert!(desk.recover(&browser, new.codes()[1].expose()).is_ok());
     let nobody = desk.session("account-8");
     let refused = run(desk.factor.renew(&desk.ports(), nobody.session()));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::NoFactor);
+    assert_eq!(refused.unwrap_err(), SignInError::NoFactor);
 }
 
 #[test]

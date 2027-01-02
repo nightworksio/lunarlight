@@ -46,23 +46,23 @@ fn a_person_is_told_that_their_app_was_turned_off_by_whoever_had_their_password(
     let browser = desk.half();
     let wrong = |desk: &Desk| desk.answer(&browser, &typed("no")).unwrap_err();
     for _ in 1..MOST_WRONG {
-        assert_eq!(wrong(&desk), SignInRefusal::SecondFactor);
+        assert_eq!(wrong(&desk), SignInError::SecondFactor);
     }
     // A wrong recovery code turns nothing off.
     assert!(desk.recover(&browser, "no").is_err());
     assert_eq!(desk.told.sent(), Vec::<Notice>::new());
     // The last is not looked at where nobody could be told, right or wrong.
     desk.contacts = Reached(Err(Unkept));
-    assert_eq!(wrong(&desk), SignInRefusal::Accounts);
+    assert_eq!(wrong(&desk), SignInError::Accounts);
     let right = desk.answer(&browser, &desk.code(&totp, 0));
-    assert_eq!(right.unwrap_err(), SignInRefusal::Accounts);
+    assert_eq!(right.unwrap_err(), SignInError::Accounts);
     assert!(!desk.kept().unwrap().app_off());
     desk.contacts = Reached(Ok(Some(MAIL)));
-    assert_eq!(wrong(&desk), SignInRefusal::SecondFactor);
+    assert_eq!(wrong(&desk), SignInError::SecondFactor);
     assert!(desk.kept().unwrap().app_off());
     assert_eq!(desk.told.sent(), [notice("app_off")]);
     // Those tried after it say nothing more.
-    assert_eq!(wrong(&desk), SignInRefusal::Throttled { wait: None });
+    assert_eq!(wrong(&desk), SignInError::Throttled { wait: None });
     assert_eq!(desk.told.sent().len(), 1);
     // The last turns nothing off where it holds.
     desk.recover(&browser, &codes[0]).unwrap();
@@ -94,7 +94,7 @@ fn a_change_is_not_made_where_its_person_cannot_be_looked_up() {
         run(desk.factor.turn_off(&desk.ports(), session)).err(),
         desk.recover(&browser, &codes[0]).err(),
     ];
-    assert_eq!(refused, [const { Some(SignInRefusal::Accounts) }; 4]);
+    assert_eq!(refused, [const { Some(SignInError::Accounts) }; 4]);
     assert_eq!(desk.record("second-factor"), before);
     // A sign-in by the app tells nobody anything, and asks for nobody.
     assert!(desk.answer(&browser, &desk.code(&totp, 0)).is_ok());

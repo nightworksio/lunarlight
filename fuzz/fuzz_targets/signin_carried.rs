@@ -11,7 +11,7 @@
 use http::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, ORIGIN};
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_signin::{Bearers, CSRF_HEADER, Csrf, SignInRefusal};
+use lunarlight_signin::{Bearers, CSRF_HEADER, Csrf, SignInError};
 
 #[derive(Debug, Arbitrary)]
 struct Case {
@@ -47,7 +47,7 @@ fuzz_target!(|case: Case| {
     };
     let csrf = Csrf::new(["https://notes.example"]).expect("an origin");
     let checked = csrf.check(&method, &headers, &case.body, None);
-    assert!(matches!(checked, Ok(()) | Err(SignInRefusal::CrossOrigin)));
+    assert!(matches!(checked, Ok(()) | Err(SignInError::CrossOrigin)));
     if !headers.contains_key(ORIGIN) && !headers.contains_key("sec-fetch-site") {
         assert!(checked.is_ok());
     }

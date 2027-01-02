@@ -23,7 +23,7 @@ use lunarlight_said::Message;
 use lunarlight_schedule::Schedule;
 #[cfg(feature = "access-key")]
 use lunarlight_signin::AccessKeys;
-use lunarlight_signin::{Bearers, IrrevocableSessions, Outbox, Sessions, SignInRefusal};
+use lunarlight_signin::{Bearers, IrrevocableSessions, Outbox, Sessions, SignInError};
 #[cfg(feature = "schedule")]
 use lunarlight_store::PageSize;
 use lunarlight_store::{Current, CurrentKv, Kv};
@@ -94,7 +94,7 @@ pub trait AppAuth: Sized {
     /// reads, and holding it to its subject's sessions as `sessions`
     /// keeps them in `kv`: a token issued in the second they were last
     /// all ended, or before it, is refused
-    /// [`SignInRefusal::BearerEnded`]. So a password reset ends the
+    /// [`SignInError::BearerEnded`]. So a password reset ends the
     /// account's bearer tokens with its sessions.
     ///
     /// `sessions` and `kv` are the ones the application's sessions are
@@ -456,7 +456,7 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
                 loop {
                     after = sessions.sweep(kv, clock, after, size).await?.next;
                     if after.is_none() {
-                        return Ok::<(), SignInRefusal>(());
+                        return Ok::<(), SignInError>(());
                     }
                 }
             }
@@ -631,7 +631,7 @@ impl Admission for SessionAdmission {
         };
         // A page anyone may see is answered whatever the cookie was, so a
         // refusal is put beside the request and refuses nothing here.
-        let found = found.and_then(|session| session.ok_or(SignInRefusal::NoSession));
+        let found = found.and_then(|session| session.ok_or(SignInError::NoSession));
         // What is answered to a session is of whoever holds it.
         if found.is_ok() {
             mark_admitted(request);

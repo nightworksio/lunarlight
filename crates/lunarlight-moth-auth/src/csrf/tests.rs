@@ -204,13 +204,13 @@ fn a_page_s_client_knows_the_token_s_header_and_the_end_of_a_session_by_their_na
         lunarlight_signin::CSRF_HEADER
     );
     let ended = [
-        SignInRefusal::NoSession,
-        SignInRefusal::SessionIdle,
-        SignInRefusal::SessionExpired,
+        SignInError::NoSession,
+        SignInError::SessionIdle,
+        SignInError::SessionExpired,
     ];
     assert_eq!(
         lunarlight_client::ENDED,
-        ended.each_ref().map(SignInRefusal::kind)
+        ended.each_ref().map(SignInError::kind)
     );
 }
 

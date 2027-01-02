@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use http::Extensions;
 use lunarlight_moth::{Extract, Incoming, Need, Wiring};
-use lunarlight_signin::SignInRefusal;
+use lunarlight_signin::SignInError;
 
 use crate::app::SessionAdmission;
 use crate::csrf::Checked;
@@ -54,7 +54,7 @@ impl Session {
     /// application that admits no session.
     pub fn admitted(extensions: &Extensions) -> Result<Self, AuthRefusal> {
         let Some(Admitted(found)) = extensions.get::<Admitted>() else {
-            return Err(AuthRefusal(SignInRefusal::Setting { what: UNADMITTED }));
+            return Err(AuthRefusal(SignInError::Setting { what: UNADMITTED }));
         };
         found.clone().map(Self).map_err(AuthRefusal)
     }
@@ -116,7 +116,7 @@ impl<C> Extract<C> for MaybeSession {
 /// nothing beside it was never admitted, which is the application's
 /// setting and not the request's fault.
 #[derive(Debug, Clone)]
-pub(crate) struct Admitted(pub(crate) Result<lunarlight_signin::Session, SignInRefusal>);
+pub(crate) struct Admitted(pub(crate) Result<lunarlight_signin::Session, SignInError>);
 
 #[cfg(test)]
 mod tests;

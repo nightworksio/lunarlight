@@ -144,7 +144,7 @@ fn an_application_that_admits_no_access_key_does_not_start_with_a_route_that_tak
     );
     assert_eq!(
         <AccessKey>::admitted(&Extensions::new()).unwrap_err(),
-        AuthRefusal(SignInRefusal::Setting {
+        AuthRefusal(SignInError::Setting {
             what: "admission of access keys"
         })
     );
@@ -165,7 +165,7 @@ fn a_key_is_read_from_the_extensions_of_a_request_admitted_past_the_router() {
     assert_eq!(format!("{made:?}"), format!("{:?}", *key));
     let lacks = AccessKey::<Writes>::admitted(&head.extensions).unwrap_err();
     let needs = Writes::SCOPES;
-    assert_eq!(lacks, AuthRefusal(SignInRefusal::Scope { needs }));
+    assert_eq!(lacks, AuthRefusal(SignInError::Scope { needs }));
 }
 
 /// What writing a note needs.

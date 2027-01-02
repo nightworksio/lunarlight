@@ -19,14 +19,14 @@ fn polled(
     ports: &Ports,
     http: &ScriptedHttp,
     cookie: &SetCookie,
-) -> Result<ReplayablePolled, SignInRefusal> {
+) -> Result<ReplayablePolled, SignInError> {
     let (sealer, verifier, keys) = (sealer(), crypto(), published());
     let (provider, page) = (device(), carrying(cookie));
     run(provider.poll_device(&sealer, http, &verifier, &ports.clock, &page, &keys))
 }
 
 /// How long the page waits, and the cookie it was handed.
-fn waits(polled: Result<ReplayablePolled, SignInRefusal>) -> (u64, Option<SetCookie>) {
+fn waits(polled: Result<ReplayablePolled, SignInError>) -> (u64, Option<SetCookie>) {
     match polled {
         Ok(ReplayablePolled::Pending { interval, cookie }) => (interval.as_secs(), cookie),
         other => panic!("not pending: {other:?}"),
@@ -88,7 +88,7 @@ fn a_page_that_sets_each_cookie_asks_no_more_often_than_the_provider_allows() {
     ports.later(885);
     assert_eq!(
         polled(&ports, &unasked, &cookie.unwrap()).unwrap_err(),
-        SignInRefusal::FlowExpired
+        SignInError::FlowExpired
     );
 }
 
@@ -158,7 +158,7 @@ fn a_person_who_refused_is_not_signed_in() {
         begun.cookie(),
     );
     let code = Some("access_denied".to_owned());
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Denied { code });
+    assert_eq!(refused.unwrap_err(), SignInError::Denied { code });
 }
 
 #[test]
@@ -173,11 +173,11 @@ fn a_browser_s_sign_in_is_no_device_s_and_a_device_s_is_no_browser_s() {
     let browser = super::begun(&ports, &one);
     let unasked = ScriptedHttp::default();
     let swapped = back(&browser, &carrying(device.cookie()));
-    assert_eq!(refused(&ports, &one, &swapped), SignInRefusal::NoFlow);
+    assert_eq!(refused(&ports, &one, &swapped), SignInError::NoFlow);
     let page = carrying(browser.cookie());
     let (sealer, verifier, keys) = (sealer(), crypto(), published());
     let polled = one.poll_device(&sealer, &unasked, &verifier, &ports.clock, &page, &keys);
-    assert_eq!(run(polled).unwrap_err(), SignInRefusal::NoFlow);
+    assert_eq!(run(polled).unwrap_err(), SignInError::NoFlow);
 }
 
 #[test]
@@ -189,6 +189,6 @@ fn a_device_code_longer_than_a_cookie_is_refused_and_not_lost() {
     );
     let http = ScriptedHttp::default().answering(Method::Post, DEVICE, answer(200, &codes));
     let begun = run(device().begin_device(&sealer(), &http, &ports.clock));
-    assert_eq!(begun.unwrap_err(), SignInRefusal::Overfull { what: FLOW });
+    assert_eq!(begun.unwrap_err(), SignInError::Overfull { what: FLOW });
     http.finish().unwrap();
 }

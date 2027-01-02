@@ -17,7 +17,7 @@ use lunarlight_oauth as oauth;
 use lunarlight_openid::IdToken;
 use lunarlight_secret::{REDACTED, Secret, SecretText};
 
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// How deep an answer may nest, as `lunarlight-oauth` reads every answer:
 /// an `address` claim nests one level, and a member a provider adds a few
@@ -25,7 +25,7 @@ use crate::refused::SignInRefusal;
 const MOST_DEPTH: usize = 16;
 
 /// The refusal of an endpoint no access token can be sent to.
-const UNADDRESSED: SignInRefusal = SignInRefusal::Setting {
+const UNADDRESSED: SignInError = SignInError::Setting {
     what: "provider's UserInfo endpoint",
 };
 
@@ -53,23 +53,23 @@ impl Asked {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where the endpoint is not one an access
-    /// token is sent to; [`SignInRefusal::Unreachable`] where nothing
-    /// answered; [`SignInRefusal::UserInfo`] where the answer is no
+    /// [`SignInError::Setting`] where the endpoint is not one an access
+    /// token is sent to; [`SignInError::Unreachable`] where nothing
+    /// answered; [`SignInError::UserInfo`] where the answer is no
     /// success, too long, no JSON object or names no subject; and
-    /// [`SignInRefusal::UserInfoSubject`] where it names another subject.
+    /// [`SignInError::UserInfoSubject`] where it names another subject.
     pub(crate) async fn ask<H: Http + ?Sized>(
         &self,
         http: &H,
         access_token: &Secret<String>,
         id_token: &IdToken,
-    ) -> Result<UserInfo, SignInRefusal> {
-        let subject = id_token.subject().ok_or(SignInRefusal::UserInfoSubject)?;
+    ) -> Result<UserInfo, SignInError> {
+        let subject = id_token.subject().ok_or(SignInError::UserInfoSubject)?;
         let request = request(&self.endpoint, access_token)?;
         let response = http
             .send(request)
             .await
-            .map_err(|_| SignInRefusal::Unreachable)?;
+            .map_err(|_| SignInError::Unreachable)?;
         read(&response, subject)
     }
 }
@@ -82,16 +82,16 @@ impl Asked {
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Setting`] where `endpoint` is not `https`, nor `http` to
+/// [`SignInError::Setting`] where `endpoint` is not `https`, nor `http` to
 /// this machine, as `lunarlight-oauth` sends a credential nowhere else; and
-/// [`SignInRefusal::UserInfo`] where the access token cannot be written as a
+/// [`SignInError::UserInfo`] where the access token cannot be written as a
 /// header's value.
 pub(crate) fn request(
     endpoint: &str,
     access_token: &Secret<String>,
-) -> Result<Request, SignInRefusal> {
+) -> Result<Request, SignInError> {
     Base::endpoint(endpoint, Plain::Loopback).map_err(|_| UNADDRESSED)?;
-    let bearer = Credential::new(access_token.clone()).map_err(|_| SignInRefusal::UserInfo {
+    let bearer = Credential::new(access_token.clone()).map_err(|_| SignInError::UserInfo {
         reason: oauth::Reason::Malformed,
     })?;
     Ok(Request::new(Method::Get, SecretText::plain(endpoint))
@@ -104,7 +104,7 @@ pub(crate) fn request(
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::UserInfo`] with
+/// [`SignInError::UserInfo`] with
 /// [`Reason::RateLimited`](oauth::Reason::RateLimited) for `429`,
 /// [`Reason::Busy`](oauth::Reason::Busy) for `503`, [`Reason::Refused`](oauth::Reason::Refused) for any
 /// other status outside `2xx`, [`Reason::TooLarge`](oauth::Reason::TooLarge)
@@ -113,9 +113,9 @@ pub(crate) fn request(
 /// [`Reason::Malformed`](oauth::Reason::Malformed) for one that is no JSON
 /// object, names a member twice, nests too deep, or has no `sub` that is a
 /// string, as a signed answer, a JWT, has none; and
-/// [`SignInRefusal::UserInfoSubject`] where its `sub` is another.
-pub(crate) fn read(response: &Response, subject: &str) -> Result<UserInfo, SignInRefusal> {
-    let unread = |reason| SignInRefusal::UserInfo { reason };
+/// [`SignInError::UserInfoSubject`] where its `sub` is another.
+pub(crate) fn read(response: &Response, subject: &str) -> Result<UserInfo, SignInError> {
+    let unread = |reason| SignInError::UserInfo { reason };
     match response.status {
         200..300 => {}
         429 => return Err(unread(oauth::Reason::RateLimited)),
@@ -139,7 +139,7 @@ pub(crate) fn read(response: &Response, subject: &str) -> Result<UserInfo, SignI
         .and_then(|sub| sub.as_str())
         .ok_or_else(|| unread(oauth::Reason::Malformed))?;
     if said != subject {
-        return Err(SignInRefusal::UserInfoSubject);
+        return Err(SignInError::UserInfoSubject);
     }
     let claims = object
         .children()

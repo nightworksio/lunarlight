@@ -43,7 +43,7 @@ fn informing(claims: &[&str]) -> Provider {
 fn finished_at(
     provider: &Provider,
     http: ScriptedHttp,
-) -> (Result<SignedIn, SignInRefusal>, ScriptedHttp) {
+) -> (Result<SignedIn, SignInError>, ScriptedHttp) {
     let ports = Ports::seeded(1);
     let begun = begun(&ports, provider);
     let token = id_token(begun.nonce.as_deref());
@@ -68,13 +68,13 @@ fn an_answer_of_the_id_token_s_subject_is_read_for_its_claims() {
 fn an_answer_of_another_subject_is_refused_whole() {
     assert_eq!(
         read(&of_the_person(), "person-2").unwrap_err(),
-        SignInRefusal::UserInfoSubject
+        SignInError::UserInfoSubject
     );
 }
 
 #[test]
 fn an_answer_that_names_no_subject_as_a_string_is_malformed() {
-    let malformed = SignInRefusal::UserInfo {
+    let malformed = SignInError::UserInfo {
         reason: oauth::Reason::Malformed,
     };
     let unnamed = said(200, vec![("email", New::String("person@notes.example"))]);
@@ -90,7 +90,7 @@ fn an_answer_that_names_no_subject_as_a_string_is_malformed() {
 
 #[test]
 fn an_answer_that_is_no_success_is_named_by_how_it_failed() {
-    let unread = |reason| SignInRefusal::UserInfo { reason };
+    let unread = |reason| SignInError::UserInfo { reason };
     let refused = said(401, vec![("error", New::String("invalid_token"))]);
     assert_eq!(
         read(&refused, "person-1").unwrap_err(),
@@ -114,7 +114,7 @@ fn an_answer_that_is_no_success_is_named_by_how_it_failed() {
 
 #[test]
 fn an_answer_longer_than_oauth_reads_is_too_large() {
-    let too_large = SignInRefusal::UserInfo {
+    let too_large = SignInError::UserInfo {
         reason: oauth::Reason::TooLarge,
     };
     let dropped = Response {
@@ -168,7 +168,7 @@ fn no_access_token_is_sent_to_an_endpoint_of_plain_http_elsewhere() {
     for elsewhere in ["http://id.example/userinfo", "id.example/userinfo", ""] {
         assert_eq!(
             request(elsewhere, &token).unwrap_err(),
-            SignInRefusal::Setting {
+            SignInError::Setting {
                 what: "provider's UserInfo endpoint"
             },
             "{elsewhere}"
@@ -178,7 +178,7 @@ fn no_access_token_is_sent_to_an_endpoint_of_plain_http_elsewhere() {
     let unwritten = Secret::new("access\n1".to_owned());
     assert_eq!(
         request(USER_INFO, &unwritten).unwrap_err(),
-        SignInRefusal::UserInfo {
+        SignInError::UserInfo {
             reason: oauth::Reason::Malformed
         }
     );
@@ -243,7 +243,7 @@ fn a_sign_in_whose_endpoint_speaks_of_someone_else_is_refused() {
     );
     let http = ScriptedHttp::default().answering(Method::Get, USER_INFO, other);
     let (signed_in, http) = finished_at(&informing(&["email"]), http);
-    assert_eq!(signed_in.unwrap_err(), SignInRefusal::UserInfoSubject);
+    assert_eq!(signed_in.unwrap_err(), SignInError::UserInfoSubject);
     http.finish().unwrap();
 }
 
@@ -251,13 +251,13 @@ fn a_sign_in_whose_endpoint_speaks_of_someone_else_is_refused() {
 fn a_sign_in_whose_endpoint_does_not_answer_is_refused() {
     let http = ScriptedHttp::default().unreached(Method::Get, USER_INFO);
     let (signed_in, http) = finished_at(&informing(&["email"]), http);
-    assert_eq!(signed_in.unwrap_err(), SignInRefusal::Unreachable);
+    assert_eq!(signed_in.unwrap_err(), SignInError::Unreachable);
     http.finish().unwrap();
     let refusing = ScriptedHttp::default().answering(Method::Get, USER_INFO, answer(401, ""));
     let (signed_in, refusing) = finished_at(&informing(&["email"]), refusing);
     assert_eq!(
         signed_in.unwrap_err(),
-        SignInRefusal::UserInfo {
+        SignInError::UserInfo {
             reason: oauth::Reason::Refused
         }
     );

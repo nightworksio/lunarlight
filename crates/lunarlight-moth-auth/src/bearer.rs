@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use http::Extensions;
 use lunarlight_moth::{Extract, Incoming, Need, Wiring};
-use lunarlight_signin::SignInRefusal;
+use lunarlight_signin::SignInError;
 
 use crate::app::BearerAdmission;
 use crate::refused::AuthRefusal;
@@ -39,7 +39,7 @@ impl Bearer {
         match extensions.get::<Carried>() {
             Some(Carried(Ok(bearer))) => Ok(Self(bearer.clone())),
             Some(Carried(Err(refused))) => Err(AuthRefusal(refused.clone())),
-            None => Err(AuthRefusal(SignInRefusal::Setting { what: UNADMITTED })),
+            None => Err(AuthRefusal(SignInError::Setting { what: UNADMITTED })),
         }
     }
 }
@@ -76,7 +76,7 @@ impl<C> Extract<C> for Bearer {
 /// What a request's bearer token was found to be, put beside the request
 /// by its admission.
 #[derive(Debug, Clone)]
-pub(crate) struct Carried(pub(crate) Result<lunarlight_signin::Bearer, SignInRefusal>);
+pub(crate) struct Carried(pub(crate) Result<lunarlight_signin::Bearer, SignInError>);
 
 #[cfg(test)]
 mod tests;

@@ -18,7 +18,7 @@ use lunarlight_http::cookie::MOST_BYTES;
 use lunarlight_secret::Secret;
 
 use crate::cookie::Jar;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// The fewest bytes of a key a value is sealed under: 256 bits, as many as
 /// the cipher's.
@@ -31,11 +31,11 @@ const KEY: &str = "cookies' sealing key";
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Setting`] of `what` where it is shorter than
+/// [`SignInError::Setting`] of `what` where it is shorter than
 /// [`FEWEST_SEALING_BYTES`].
-pub(crate) fn strong(key: SharedKey, what: &'static str) -> Result<SharedKey, SignInRefusal> {
+pub(crate) fn strong(key: SharedKey, what: &'static str) -> Result<SharedKey, SignInError> {
     if key.secret().expose().len() < FEWEST_SEALING_BYTES {
-        return Err(SignInRefusal::Setting { what });
+        return Err(SignInError::Setting { what });
     }
     Ok(key)
 }
@@ -66,9 +66,9 @@ impl CookieKeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `key` is shorter than
+    /// [`SignInError::Setting`] where `key` is shorter than
     /// [`FEWEST_SEALING_BYTES`].
-    pub fn new(key: SharedKey) -> Result<Self, SignInRefusal> {
+    pub fn new(key: SharedKey) -> Result<Self, SignInError> {
         Ok(Self {
             key: strong(key, KEY)?,
             older: Vec::new(),
@@ -82,7 +82,7 @@ impl CookieKeys {
     /// # Errors
     ///
     /// As [`new`](Self::new) says.
-    pub fn sealed_before(mut self, key: SharedKey) -> Result<Self, SignInRefusal> {
+    pub fn sealed_before(mut self, key: SharedKey) -> Result<Self, SignInError> {
         self.older.push(strong(key, KEY)?);
         Ok(self)
     }
@@ -118,8 +118,8 @@ impl Seal<'_> {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Unrandom`] where nothing could be sealed, and
-    /// [`SignInRefusal::Overfull`] where the cookie is longer than a browser
+    /// [`SignInError::Unrandom`] where nothing could be sealed, and
+    /// [`SignInError::Overfull`] where the cookie is longer than a browser
     /// is bound to keep: one that lets it go says nothing of it.
     pub(crate) async fn cookie<S: Sealer + ?Sized>(
         &self,
@@ -127,14 +127,14 @@ impl Seal<'_> {
         jar: &Jar,
         record: &Secret<String>,
         lasts: Duration,
-    ) -> Result<SetCookie, SignInRefusal> {
+    ) -> Result<SetCookie, SignInError> {
         let plain = record.expose().as_bytes();
         let bytes = sealer.seal(&self.keys.key, self.sealing(), plain).await;
-        let bytes = bytes.map_err(|_| SignInRefusal::Unrandom)?;
+        let bytes = bytes.map_err(|_| SignInError::Unrandom)?;
         let value = Secret::new(encode_base64url(&bytes));
         let cookie = jar.issued(value, lasts, self.what)?;
         if cookie.header().expose().len() > MOST_BYTES {
-            return Err(SignInRefusal::Overfull { what: self.what });
+            return Err(SignInError::Overfull { what: self.what });
         }
         Ok(cookie)
     }

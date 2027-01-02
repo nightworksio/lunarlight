@@ -123,7 +123,7 @@ fn a_key_s_place_in_a_list_goes_once_the_key_is_gone() {
 }
 
 /// A guess at Ada's password counted, one a minute allowed.
-async fn guessed(held: &Ports) -> Result<(), SignInRefusal> {
+async fn guessed(held: &Ports) -> Result<(), SignInError> {
     let limit = Limit::new("password-guess", Rate::every(Duration::from_mins(1)));
     let (below, counted) = (limited::below("auth"), [(&limit, "ada")]);
     limited::held(&*held.kv, &held.clock, &below, &counted).await
@@ -176,7 +176,7 @@ fn a_count_written_as_it_is_swept_stays() {
     let page = run(sweep.sweep(&Guessing(&held), &held.clock, None, size(9))).unwrap();
     assert_eq!(page.removed, 0);
     let wait = Some(Duration::from_mins(1));
-    assert_eq!(run(guessed(&held)), Err(SignInRefusal::Throttled { wait }));
+    assert_eq!(run(guessed(&held)), Err(SignInError::Throttled { wait }));
     // One that others write each time it is read is left to the next sweep.
     held.later(60);
     let crowded = crowded_kv(&held.kv, kind::LIMIT, usize::MAX);
@@ -193,7 +193,7 @@ fn a_count_the_store_does_not_remove_is_said() {
     let failing = failing_kv(&held.kv, kind::LIMIT, 0);
     let refused = run(Sessions::new().sweep(&failing, &held.clock, None, size(9)));
     let failed = FailedKind::Unavailable;
-    assert_eq!(refused, Err(SignInRefusal::Store { failed }));
+    assert_eq!(refused, Err(SignInError::Store { failed }));
     assert_eq!(swept(&held), 1);
 }
 
@@ -257,6 +257,6 @@ fn a_record_written_meanwhile_stays_and_a_store_that_fails_is_said() {
     held.kv.fail_next(StoreError::unavailable("down"));
     let refused = run(Sessions::new().sweep(&*held.kv, &held.clock, None, size(9)));
     let failed = FailedKind::Unavailable;
-    assert_eq!(refused, Err(SignInRefusal::Store { failed }));
+    assert_eq!(refused, Err(SignInError::Store { failed }));
     assert_eq!(swept(&held), 1);
 }

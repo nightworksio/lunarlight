@@ -23,7 +23,7 @@ use lunarlight_rand::Random;
 use crate::device::{Asking, DeviceBegun};
 use crate::flow::Flow;
 use crate::provider::{Callback, Provider, Redirect, SignedIn};
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 use crate::sealed::{CookieKeys, Seal};
 
 /// What a browser's sign-in is sealed for.
@@ -87,15 +87,15 @@ impl ReplayableProvider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where the client has no id or the
+    /// [`SignInError::Setting`] where the client has no id or the
     /// authorization endpoint is not one a credential is sent to, and
-    /// [`SignInRefusal::Unrandom`] where nothing could be drawn or sealed.
+    /// [`SignInError::Unrandom`] where nothing could be drawn or sealed.
     pub async fn begin<S, R, C>(
         &self,
         sealer: &S,
         random: &R,
         clock: &C,
-    ) -> Result<Redirect, SignInRefusal>
+    ) -> Result<Redirect, SignInError>
     where
         S: Sealer + ?Sized,
         R: Random + ?Sized,
@@ -118,9 +118,9 @@ impl ReplayableProvider {
     /// # Errors
     ///
     /// As [`Provider::finish`] says, but for a store's:
-    /// [`SignInRefusal::NoFlow`] where the browser carries no sign-in sealed
+    /// [`SignInError::NoFlow`] where the browser carries no sign-in sealed
     /// for this provider under the application's keys. A code that was
-    /// redeemed before is [`SignInRefusal::Exchange`], as the provider
+    /// redeemed before is [`SignInError::Exchange`], as the provider
     /// refuses it.
     pub async fn finish<S, H, V, C>(
         &self,
@@ -130,7 +130,7 @@ impl ReplayableProvider {
         clock: &C,
         callback: &Callback,
         keys: &JwkSet,
-    ) -> Result<SignedIn, SignInRefusal>
+    ) -> Result<SignedIn, SignInError>
     where
         S: Sealer + ?Sized,
         H: Http + ?Sized,
@@ -165,7 +165,7 @@ impl ReplayableProvider {
         clock: &C,
         callback: &Callback,
         keys: &oauth::ProviderKeys,
-    ) -> Result<SignedIn, SignInRefusal>
+    ) -> Result<SignedIn, SignInError>
     where
         S: Sealer + ?Sized,
         H: Http + ?Sized,
@@ -193,15 +193,15 @@ impl ReplayableProvider {
     /// # Errors
     ///
     /// As [`Provider::begin_device`] says, but for a store's;
-    /// [`SignInRefusal::Unrandom`] where nothing could be sealed; and
-    /// [`SignInRefusal::Overfull`] where the provider's device code is longer
+    /// [`SignInError::Unrandom`] where nothing could be sealed; and
+    /// [`SignInError::Overfull`] where the provider's device code is longer
     /// than a cookie holds.
     pub async fn begin_device<S, H, C>(
         &self,
         sealer: &S,
         http: &H,
         clock: &C,
-    ) -> Result<DeviceBegun, SignInRefusal>
+    ) -> Result<DeviceBegun, SignInError>
     where
         S: Sealer + ?Sized,
         H: Http + ?Sized,
@@ -221,9 +221,9 @@ impl ReplayableProvider {
     /// # Errors
     ///
     /// As [`Provider::poll_device`] says, but for a store's:
-    /// [`SignInRefusal::NoFlow`] where the page carries no device's sign-in
+    /// [`SignInError::NoFlow`] where the page carries no device's sign-in
     /// sealed for this provider. A device code that was redeemed or refused
-    /// before is refused by the provider, as [`SignInRefusal::Denied`].
+    /// before is refused by the provider, as [`SignInError::Denied`].
     pub async fn poll_device<S, H, V, C>(
         &self,
         sealer: &S,
@@ -232,7 +232,7 @@ impl ReplayableProvider {
         clock: &C,
         headers: &HeaderMap,
         keys: &JwkSet,
-    ) -> Result<ReplayablePolled, SignInRefusal>
+    ) -> Result<ReplayablePolled, SignInError>
     where
         S: Sealer + ?Sized,
         H: Http + ?Sized,
@@ -263,7 +263,7 @@ impl ReplayableProvider {
         clock: &C,
         headers: &HeaderMap,
         keys: &oauth::ProviderKeys,
-    ) -> Result<ReplayablePolled, SignInRefusal>
+    ) -> Result<ReplayablePolled, SignInError>
     where
         S: Sealer + ?Sized,
         H: Http + ?Sized,
@@ -289,7 +289,7 @@ impl ReplayableProvider {
         http: &H,
         clock: &C,
         callback: &Callback,
-    ) -> Result<(oauth::Token, crate::provider::Issued), SignInRefusal>
+    ) -> Result<(oauth::Token, crate::provider::Issued), SignInError>
     where
         S: Sealer + ?Sized,
         H: Http + ?Sized,
@@ -310,7 +310,7 @@ impl ReplayableProvider {
         http: &H,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<ControlFlow<oauth::Token, ReplayablePolled>, SignInRefusal>
+    ) -> Result<ControlFlow<oauth::Token, ReplayablePolled>, SignInError>
     where
         S: Sealer + ?Sized,
         H: Http + ?Sized,

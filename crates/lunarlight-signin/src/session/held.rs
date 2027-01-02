@@ -7,7 +7,7 @@ use lunarlight_clock::{Clock, whole_second, whole_seconds};
 use lunarlight_secret::Secret;
 use lunarlight_session::FormToken;
 
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// What setting the refusal of a session no store keeps names, where the
 /// store is asked of it.
@@ -60,12 +60,12 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] for a session its cookie alone holds: no
+    /// [`SignInError::Setting`] for a session its cookie alone holds: no
     /// store ends it, begins it again or says that it stands, and an answer
     /// that it did would be believed.
-    pub(crate) fn kept_at(&self) -> Result<&[String], SignInRefusal> {
+    pub(crate) fn kept_at(&self) -> Result<&[String], SignInError> {
         if self.key.is_empty() {
-            return Err(SignInRefusal::Setting { what: UNKEPT });
+            return Err(SignInError::Setting { what: UNKEPT });
         }
         Ok(&self.key)
     }
@@ -91,8 +91,8 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NotFresh`] where they did not.
-    pub fn signed_in_within<C>(&self, clock: &C, within: Duration) -> Result<(), SignInRefusal>
+    /// [`SignInError::NotFresh`] where they did not.
+    pub fn signed_in_within<C>(&self, clock: &C, within: Duration) -> Result<(), SignInError>
     where
         C: Clock + ?Sized,
     {
@@ -100,7 +100,7 @@ impl Session {
         if since < whole_seconds(within) {
             Ok(())
         } else {
-            Err(SignInRefusal::NotFresh)
+            Err(SignInError::NotFresh)
         }
     }
 

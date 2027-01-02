@@ -21,11 +21,11 @@ use said::Said;
 /// refused it: a forger who is told that a signature held and a time did
 /// not, or which check of a passkey failed, learns what to try next. The
 /// component's own reason is kept beside it for the application's log, as
-/// [`SignInRefusal::cause`] names it, and nothing a request carried is in
+/// [`SignInError::cause`] names it, and nothing a request carried is in
 /// either.
 #[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum SignInRefusal {
+pub enum SignInError {
     /// The request carries no bearer token, or credentials of another
     /// scheme: `401`, with a `Bearer` challenge that names the scopes its
     /// route needs, where it needs any.
@@ -259,7 +259,7 @@ pub enum SignInRefusal {
     },
 }
 
-impl SignInRefusal {
+impl SignInError {
     /// The refusal's kind, in `snake_case`: what a caller matches on,
     /// whatever the message is worded as.
     #[must_use]
@@ -307,8 +307,8 @@ impl SignInRefusal {
         }
     }
 
-    /// The whole seconds its answer's `Retry-After` names: the wait of an
-    /// [`SignInRefusal::Throttled`] that will go, rounded up, so that who
+    /// The whole seconds its answer's `Retry-After` names: the wait of a
+    /// [`SignInError::Throttled`] that will go, rounded up, so that who
     /// waits as long finds it let through. None for any other.
     #[must_use]
     pub fn retry_after(&self) -> Option<u64> {
@@ -440,7 +440,7 @@ impl SignInRefusal {
 }
 
 /// Its sentence; a setting's names what it is of.
-impl fmt::Display for SignInRefusal {
+impl fmt::Display for SignInError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Self::Setting { what } = self {
             return write!(f, "the application's setting of the {what} cannot be used");
@@ -452,16 +452,16 @@ impl fmt::Display for SignInRefusal {
 
 /// Its kind and its component's reason, as its log line names them, and
 /// nothing a provider wrote.
-impl fmt::Debug for SignInRefusal {
+impl fmt::Debug for SignInError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("SignInRefusal")
+        f.debug_struct("SignInError")
             .field("kind", &self.kind())
             .field("cause", &self.cause())
             .finish_non_exhaustive()
     }
 }
 
-impl std::error::Error for SignInRefusal {}
+impl std::error::Error for SignInError {}
 
 /// `challenge`, naming `scopes` as well, as `oauth` writes one; none where a
 /// scope is one no challenge can name.
@@ -475,8 +475,8 @@ fn challenged(challenge: BearerChallenge, scopes: &[&str]) -> Option<Cow<'static
 /// its refusal was named by, which `lunarlight-oauth` keeps only where it
 /// is one OAuth writes.
 #[cfg(feature = "oauth")]
-pub(crate) fn exchanged(error: &lunarlight_oauth::Error) -> SignInRefusal {
-    SignInRefusal::Exchange {
+pub(crate) fn exchanged(error: &lunarlight_oauth::Error) -> SignInError {
+    SignInError::Exchange {
         reason: error.reason(),
         code: error.code().map(str::to_owned),
     }
@@ -484,8 +484,8 @@ pub(crate) fn exchanged(error: &lunarlight_oauth::Error) -> SignInRefusal {
 
 /// A store that failed, as a refusal: the side it failed on, and none of
 /// what it said, which may quote a key.
-pub(crate) fn stored(error: &lunarlight_store::StoreError) -> SignInRefusal {
-    SignInRefusal::Store {
+pub(crate) fn stored(error: &lunarlight_store::StoreError) -> SignInError {
+    SignInError::Store {
         failed: error.failed(),
     }
 }
