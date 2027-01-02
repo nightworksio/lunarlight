@@ -16,6 +16,7 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::FunctionBuilder;
 use ext_php_rs::convert::{FromZval, IntoZval as _};
 use ext_php_rs::flags::{ClassFlags, DataType};
+use ext_php_rs::gc::{GcRoots, GcTrace};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ClassRef, ZendHashTable, ZendObject, Zval};
 
@@ -82,6 +83,18 @@ enum Asks {
     Send(lunarlight_http::Request),
     /// Nothing more: the flow found this.
     Done(Zval),
+}
+
+// SAFETY: a step that is done owns what it found, the one value of PHP's it
+// keeps, and reports it once, without interior mutability: it is set as the
+// step is made and never changed.
+unsafe impl GcTrace for Asks {
+    unsafe fn gc_trace(&self, roots: &mut GcRoots) {
+        if let Self::Done(found) = self {
+            // SAFETY: what was found is this step's own, reported this once.
+            unsafe { found.gc_trace(roots) };
+        }
+    }
 }
 
 #[php_impl]
