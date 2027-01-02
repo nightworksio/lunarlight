@@ -76,8 +76,7 @@ async function unvectored() {
   if (call !== "release" || id !== checked.id()) failures.push(`a release asks the store for ${call} of ${id}`);
   const next = question.answer(JSON.stringify({ ok: null }));
   if (next !== undefined) failures.push(`a release a store answered asks for more: ${next.asks()}`);
-  failures.push(...keptBy(glue, checked.verified()));
-  failures.push(...refusedBy(glue));
+  failures.push(...keptBy(glue, checked.verified()), ...refusedBy(glue));
 
   const redacting = await loaded("redact");
   const version = /^version = "([^"]+)"/m.exec(readFileSync(join(root, "Cargo.toml"), "utf8"))?.[1];
@@ -116,7 +115,7 @@ function keptBy(glue, verified) {
     const asked = JSON.parse(glue.once(verified, until).asks());
     if (asked.until?.milliseconds !== kept) failures.push(`until ${until} is kept until ${JSON.stringify(asked.until)}`);
   }
-  const refused = thrownBy(() => glue.once(verified, NaN));
+  const refused = thrownBy(() => glue.once(verified, Number.NaN));
   if (refused?.kind !== "request") failures.push(`a delivery kept until no time is ${JSON.stringify(refused?.kind)}`);
   return failures;
 }
@@ -163,16 +162,16 @@ function learnedBy(glue) {
     if (refused?.kind !== "request") failures.push(`${name} after the first value is ${JSON.stringify(refused?.kind)}`);
   }
   const keeping = {
-    keep: (learned) => learned.keep("held for a while", undefined, NaN),
-    keepUntil: (learned) => learned.keepUntil("held for a while", undefined, NaN),
-    sent: (learned) => learned.sent('[{"secret":0}]', ["held for a while"], [undefined], [NaN]),
+    keep: (learned) => learned.keep("held for a while", undefined, Number.NaN),
+    keepUntil: (learned) => learned.keepUntil("held for a while", undefined, Number.NaN),
+    sent: (learned) => learned.sent('[{"secret":0}]', ["held for a while"], [undefined], [Number.NaN]),
     "sent with a date": (learned) => learned.sent('[{"secret":0}]', ["held for a while"], [undefined], [new Date()]),
   };
   for (const [name, keep] of Object.entries(keeping)) {
     const refused = thrownBy(() => keep(new glue.Learned("{}", 8, [], [])));
     if (refused?.kind !== "request") failures.push(`${name} until no time is ${JSON.stringify(refused?.kind)}`);
   }
-  for (const seconds of [-1, NaN]) {
+  for (const seconds of [-1, Number.NaN]) {
     for (const name of ["margin", "retained"]) {
       const refused = thrownBy(() => new glue.Learned("{}", 8, [], [])[name](seconds));
       if (refused?.kind !== "request") failures.push(`${name} of ${seconds} is ${JSON.stringify(refused?.kind)}`);
