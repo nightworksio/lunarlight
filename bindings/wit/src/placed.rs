@@ -50,7 +50,7 @@ mod tests {
     use super::*;
 
     /// What `placed` holds, in the order of the places.
-    fn values(placed: &[Rc<&'static str>]) -> Vec<&'static str> {
+    fn values<T: Copy>(placed: &[Rc<T>]) -> Vec<T> {
         placed.iter().map(|held| **held).collect()
     }
 
