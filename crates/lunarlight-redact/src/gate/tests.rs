@@ -404,7 +404,11 @@ fn a_text_of_every_encoding_is_read_no_more_than_so_many_times_its_length() {
 
 /// A secret of `n` blanks and one sign more than that, but for the blank at `hole`.
 fn with_a_hole(n: usize, hole: usize) -> String {
-    format!("{}a{}a", "a ".repeat(hole), "a ".repeat(n - hole))
+    format!(
+        "{}a{}a",
+        "a ".repeat(hole),
+        "a ".repeat(n.saturating_sub(hole))
+    )
 }
 
 /// The signs of such secrets are at nearly every place of a text that repeats them, and
