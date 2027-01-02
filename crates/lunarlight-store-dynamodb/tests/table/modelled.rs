@@ -13,7 +13,7 @@ use crate::model::Model;
 
 fn credentials(secret: &str) -> Credentials {
     Credentials::new(Secret::new("the id"), Secret::new(secret))
-        .with_session_token(Secret::new("the token"))
+        .session_token(Secret::new("the token"))
 }
 
 /// The model of the table `notes` in `region`, at `url`, which takes what the

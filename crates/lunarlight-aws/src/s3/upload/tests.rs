@@ -75,7 +75,7 @@ fn a_form_says_what_it_puts_and_its_policy_holds_every_field() {
 fn a_checksum_and_a_session_token_are_held_as_well() {
     let upload = bucket().upload("in/a $1.png", "image/png", 10).unwrap();
     let upload = upload.sha256(*lunarlight_crypto::Digest::of("hello").as_bytes());
-    let temporary = keys().with_session_token(Secret::new("token"));
+    let temporary = keys().session_token(Secret::new("token"));
     let form = upload.form(&signer(temporary), noon(), minute()).unwrap();
     let policy = policy(&form);
     for held in [
@@ -97,7 +97,7 @@ fn a_checksum_and_a_session_token_are_held_as_well() {
 #[test]
 fn a_form_shows_none_of_what_it_is_signed_with() {
     let upload = bucket().upload("kept", "image/png", 10).unwrap();
-    let temporary = keys().with_session_token(Secret::new("the-token"));
+    let temporary = keys().session_token(Secret::new("the-token"));
     let form = upload.form(&signer(temporary), noon(), minute()).unwrap();
     let shown = format!("{form:?}");
     let fields = exposed(&form);

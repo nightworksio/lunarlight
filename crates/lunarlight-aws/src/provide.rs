@@ -328,7 +328,7 @@ fn answered(id: &str, secret: &str, token: Option<&str>) -> Option<Credentials> 
     }
     let credentials = Credentials::new(Secret::new(id), Secret::new(secret));
     Some(match token {
-        Some(token) => credentials.with_session_token(Secret::new(token)),
+        Some(token) => credentials.session_token(Secret::new(token)),
         None => credentials,
     })
 }

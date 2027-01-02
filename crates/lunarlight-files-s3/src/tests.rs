@@ -219,7 +219,7 @@ fn a_bucket_is_configured_as_the_sdks_read_one() {
 
 /// What a provider answers, whose credentials have the session token `token`.
 fn lasting(token: &'static str) -> lunarlight_aws::Dated {
-    let keys = keys().with_session_token(Secret::new(token));
+    let keys = keys().session_token(Secret::new(token));
     lunarlight_aws::Dated::lasting(keys)
 }
 

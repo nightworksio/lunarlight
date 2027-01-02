@@ -9,7 +9,7 @@ fn keys(token: Option<&str>) -> Credentials {
     let secret = ["wJalrXUtnFEMI", "K7MDENG+bPxRfiCYEXAMPLEKEY"].join("/");
     let credentials = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new(secret));
     match token {
-        Some(token) => credentials.with_session_token(Secret::new(token)),
+        Some(token) => credentials.session_token(Secret::new(token)),
         None => credentials,
     }
 }

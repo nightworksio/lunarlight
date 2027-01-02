@@ -611,7 +611,7 @@ fn a_table_is_found_where_the_variables_say() {
 
 /// What a provider answers, whose credentials have the session token `token`.
 fn lasting(token: &'static str) -> lunarlight_aws::Dated {
-    let keys = credentials().with_session_token(Secret::new(token));
+    let keys = credentials().session_token(Secret::new(token));
     lunarlight_aws::Dated::lasting(keys)
 }
 

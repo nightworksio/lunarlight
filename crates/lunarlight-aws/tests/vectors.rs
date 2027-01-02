@@ -390,7 +390,7 @@ mod runner {
             Secret::new(keys.secret_access_key.as_str()),
         );
         if let Some(token) = &keys.session_token {
-            credentials = credentials.with_session_token(Secret::new(token.as_str()));
+            credentials = credentials.session_token(Secret::new(token.as_str()));
         }
         if let Some(hosts) = &keys.only_to {
             credentials = credentials.only_to(hosts).unwrap();
