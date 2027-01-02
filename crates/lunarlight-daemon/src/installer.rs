@@ -20,7 +20,7 @@ use crate::{launchd, ours, systemd, task};
 pub const MOST_DEFINITION_BYTES: usize = 65_536;
 
 /// [`MOST_DEFINITION_BYTES`], as the files port counts them.
-const MOST: u64 = MOST_DEFINITION_BYTES as u64;
+const MOST_DEFINITION_LENGTH: u64 = MOST_DEFINITION_BYTES as u64;
 
 /// The most characters of what a manager said that an error keeps.
 const MOST_SAID: usize = 400;
@@ -569,7 +569,7 @@ impl<F: Files, C: Commands, T: Timer> Installer<F, C, T> {
 
     /// Whose `file` is, with its text where it is the owner's.
     async fn found(&self, file: File<'_>) -> Result<(Whose, Option<String>), DaemonError> {
-        let read = match self.files.read(&path(file)?, MOST).await {
+        let read = match self.files.read(&path(file)?, MOST_DEFINITION_LENGTH).await {
             Ok(read) => read,
             // A link, as systemd masks a unit by, or a file no owner wrote.
             Err(error)
