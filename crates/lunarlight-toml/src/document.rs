@@ -187,7 +187,7 @@ pub(super) fn read(text: &str) -> Result<Document, Refusal> {
 /// level past [`MOST_DEPTH`].
 const fn too_deep<T>(at: usize) -> Result<T, Refusal> {
     Err(Refusal {
-        kind: Kind::TooDeep { limit: MOST_DEPTH },
+        kind: Kind::TooDeep { most: MOST_DEPTH },
         at,
     })
 }

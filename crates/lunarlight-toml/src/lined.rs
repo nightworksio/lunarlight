@@ -16,7 +16,7 @@ use crate::{Error, Kind, Limits};
 pub(crate) fn bounded(text: &str, limits: Limits) -> Result<(), Error> {
     if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.most_bytes(),
+            most: limits.most_bytes(),
         };
         return Err(Error::new(kind, text, limits.most_bytes()));
     }
@@ -24,7 +24,7 @@ pub(crate) fn bounded(text: &str, limits: Limits) -> Result<(), Error> {
     match held.nth(limits.most_lines()) {
         Some(line) => {
             let kind = Kind::TooManyLines {
-                limit: limits.most_lines(),
+                most: limits.most_lines(),
             };
             Err(Error::new(kind, text, line.whole.start))
         }
@@ -41,7 +41,7 @@ mod tests {
         let refused = bounded("abc", Limits::new().bytes(2)).unwrap_err();
         assert_eq!(
             (refused.reason(), refused.at()),
-            (Kind::TooLarge { limit: 2 }, Some(2))
+            (Kind::TooLarge { most: 2 }, Some(2))
         );
         // A text of as many bytes as the bound is within it.
         assert!(bounded("abc", Limits::new().bytes(3)).is_ok());
@@ -50,7 +50,7 @@ mod tests {
         let refused = bounded("a\nb\nc\n", Limits::new().lines(2)).unwrap_err();
         assert_eq!(
             (refused.reason(), refused.at(), refused.line()),
-            (Kind::TooManyLines { limit: 2 }, Some(4), Some(3))
+            (Kind::TooManyLines { most: 2 }, Some(4), Some(3))
         );
         assert!(bounded("a\nb\n", Limits::new().lines(2)).is_ok());
         assert!(bounded("a\nb", Limits::new().lines(2)).is_ok());

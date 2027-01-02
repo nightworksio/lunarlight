@@ -932,7 +932,7 @@ fn shallow(steps: &[&str], value: &Value) -> Result<(), Error> {
         return Ok(());
     }
     let error = Error::asked(Kind::TooDeep {
-        limit: super::MOST_DEPTH,
+        most: super::MOST_DEPTH,
     });
     // The file's own table is no setting, so its refusal names none.
     Err(if steps.is_empty() {

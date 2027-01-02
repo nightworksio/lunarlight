@@ -6,23 +6,23 @@
 use lunarlight_said::{Message, Says, Sentence, Whole};
 
 /// TOML is a way to write settings as text, a setting on each line.
-pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file has more than {limit} line")
+pub(crate) fn kind_too_many_lines(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file has more than {most} line")
     } else {
-        format!("the file has more than {limit} lines")
+        format!("the file has more than {most} lines")
     };
     Message::new("toml.kind.too_many_lines", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A list holds values in order, and a table is a group of settings under one name.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("lists and tables are nested deeper than {limit}");
+pub(crate) fn kind_too_deep(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("lists and tables are nested deeper than {most}");
     Message::new("toml.kind.too_deep", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The path names a setting in the file by the keys that lead to it.
