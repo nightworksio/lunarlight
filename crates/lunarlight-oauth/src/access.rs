@@ -13,7 +13,7 @@ use crate::answer;
 use crate::error::Error;
 use crate::granted::{AccessToken, unbound};
 use crate::keys::ProviderKeys;
-use crate::refused::Refused;
+use crate::refused::AccessTokenError;
 use crate::token_form::TokenForm;
 
 /// The JWT access tokens an API accepts (RFC 9068): of which issuers, for
@@ -35,7 +35,7 @@ use crate::token_form::TokenForm;
 /// use lunarlight_crypto::Algorithm;
 /// use lunarlight_crypto_rustcrypto::RustCrypto;
 /// use lunarlight_http::{Headers, Response};
-/// use lunarlight_oauth::{AccessTokens, Metadata, ProviderKeys, Refused};
+/// use lunarlight_oauth::{AccessTokenError, AccessTokens, Metadata, ProviderKeys};
 /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 ///
 /// let document = r#"{"issuer":"https://id.example","jwks_uri":"https://id.example/keys"}"#;
@@ -45,7 +45,7 @@ use crate::token_form::TokenForm;
 /// let api = AccessTokens::new(keys, "https://api.example", &[Algorithm::EcdsaP256Sha256]);
 /// let (http, clock) = (ScriptedHttp::default(), StoppedClock::default());
 /// let refused = answered(api.check(&http, &clock, &RustCrypto::verifying(), "made up"));
-/// assert_eq!(refused.expect("the fakes answer at once"), Err(Refused::Malformed));
+/// assert_eq!(refused.expect("the fakes answer at once"), Err(AccessTokenError::Malformed));
 /// // Its issuer was asked for no key.
 /// http.finish().expect("no request was sent");
 /// # Ok::<(), lunarlight_oauth::Error>(())
@@ -192,13 +192,13 @@ impl AccessTokens {
     ///
     /// # Errors
     ///
-    /// Why it is refused, in the order it is asked: [`Refused::Malformed`],
-    /// [`Refused::Algorithm`], [`Refused::Issuer`], [`Refused::Type`],
-    /// [`Refused::Bound`], [`Refused::Audience`], [`Refused::Expired`],
-    /// [`Refused::NotYet`], [`Refused::UnknownKey`], [`Refused::UnfitKey`]
-    /// and [`Refused::Signature`]; and [`Refused::Unchecked`] where its
+    /// Why it is refused, in the order it is asked: [`AccessTokenError::Malformed`],
+    /// [`AccessTokenError::Algorithm`], [`AccessTokenError::Issuer`], [`AccessTokenError::Type`],
+    /// [`AccessTokenError::Bound`], [`AccessTokenError::Audience`], [`AccessTokenError::Expired`],
+    /// [`AccessTokenError::NotYet`], [`AccessTokenError::UnknownKey`], [`AccessTokenError::UnfitKey`]
+    /// and [`AccessTokenError::Signature`]; and [`AccessTokenError::Unchecked`] where its
     /// issuer's keys could not be had, as [`ProviderKeys::key`] says. It is
-    /// [`Refused::Malformed`] too where a claim is not there, or is not
+    /// [`AccessTokenError::Malformed`] too where a claim is not there, or is not
     /// written, as its issuer's form has it.
     pub async fn check<H, C, V>(
         &self,
@@ -206,7 +206,7 @@ impl AccessTokens {
         clock: &C,
         verifier: &V,
         presented: &str,
-    ) -> Result<AccessToken, Refused>
+    ) -> Result<AccessToken, AccessTokenError>
     where
         H: Http + ?Sized,
         C: Clock + ?Sized,
@@ -229,15 +229,15 @@ impl AccessTokens {
         &self,
         presented: &'t str,
         now: Timestamp,
-    ) -> Result<Screened<'t, '_>, Refused> {
+    ) -> Result<Screened<'t, '_>, AccessTokenError> {
         let read = Compact::read(presented)?;
         // One with no signature has nothing a key could check.
         if read.signature().is_empty() {
-            return Err(Refused::Malformed);
+            return Err(AccessTokenError::Malformed);
         }
         let algorithm = read.algorithm(&self.algorithms)?;
         if algorithm.key() == KeyKind::Shared {
-            return Err(Refused::Algorithm);
+            return Err(AccessTokenError::Algorithm);
         }
         let (keys, says) = self.claimed(&read)?;
         says.timely(now, self.leeway)?;
@@ -252,32 +252,35 @@ impl AccessTokens {
     /// What `read` claims, and the keys of the issuer it names, with nothing
     /// of it believed yet: a claim that is not written as it has to be is
     /// the token's own fault, and not an answer of its issuer's.
-    fn claimed(&self, read: &Compact<'_>) -> Result<(&ProviderKeys, AccessToken), Refused> {
-        let malformed = |_| Refused::Malformed;
+    fn claimed(
+        &self,
+        read: &Compact<'_>,
+    ) -> Result<(&ProviderKeys, AccessToken), AccessTokenError> {
+        let malformed = |_| AccessTokenError::Malformed;
         let document = answer::object(read.payload()).map_err(malformed)?;
         let root = document.root();
         // The issuer is found first, since how the rest is written is its own.
         let named = answer::text(&root, "iss")
             .map_err(malformed)?
-            .ok_or(Refused::Malformed)?;
+            .ok_or(AccessTokenError::Malformed)?;
         let Issuer { keys, form } = self
             .issuers
             .iter()
             .find(|issuer| issuer.keys.issuer() == named)
-            .ok_or(Refused::Issuer)?;
+            .ok_or(AccessTokenError::Issuer)?;
         if !form.takes(read.member("typ")) {
-            return Err(Refused::Type);
+            return Err(AccessTokenError::Type);
         }
         let says = AccessToken::read(&root, form).map_err(malformed)?;
         if !form.tells(&root, &says) {
-            return Err(Refused::Type);
+            return Err(AccessTokenError::Type);
         }
         if !says.is_whole(form) {
-            return Err(Refused::Malformed);
+            return Err(AccessTokenError::Malformed);
         }
         unbound(&root)?;
         if !says.is_for(&self.audiences) || form.is_apart(says.audiences()) {
-            return Err(Refused::Audience);
+            return Err(AccessTokenError::Audience);
         }
         Ok((keys, says))
     }

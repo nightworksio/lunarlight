@@ -4,7 +4,7 @@
 use lunarlight_http::authorization::is_scope;
 
 use crate::error::{Error, Reason};
-use crate::refused::Refused;
+use crate::refused::AccessTokenError;
 use crate::resource::ProtectedResource;
 
 /// What a challenge names as wrong with a request (RFC 6750, section 3.1).
@@ -104,10 +104,10 @@ impl BearerChallenge {
     }
 
     /// It, for a token that was refused: with the fault of
-    /// [`Refused::fault`], and with none for one that was not checked,
+    /// [`AccessTokenError::fault`], and with none for one that was not checked,
     /// which no challenge answers.
     #[must_use]
-    pub const fn refused(mut self, refused: &Refused) -> Self {
+    pub const fn refused(mut self, refused: &AccessTokenError) -> Self {
         self.fault = refused.fault();
         self
     }

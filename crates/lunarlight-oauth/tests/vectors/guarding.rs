@@ -56,8 +56,8 @@ use lunarlight_crypto::Algorithm;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_oauth::{
-    AccessToken, AccessTokens, BearerChallenge, BearerFault, Introspector, Metadata,
-    ProtectedResource, ProviderKeys, Refused, TokenForm,
+    AccessToken, AccessTokenError, AccessTokens, BearerChallenge, BearerFault, Introspector,
+    Metadata, ProtectedResource, ProviderKeys, TokenForm,
 };
 use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 use serde_json::{Value, json};
@@ -90,7 +90,7 @@ fn service(step: &Value, method: Method, url: &str) -> ScriptedHttp {
 }
 
 /// What came of a token, as a vector writes it.
-fn told(http: &ScriptedHttp, checked: &Result<AccessToken, Refused>) -> Value {
+fn told(http: &ScriptedHttp, checked: &Result<AccessToken, AccessTokenError>) -> Value {
     let asked = !http.sent().is_empty();
     match checked {
         Ok(token) => json!({ "asked": asked, "token": {
@@ -226,7 +226,7 @@ fn introspection_request(input: &Value) -> Result<Value, Value> {
         json!({ "answer": { "status": 200, "headers": [], "body": "{\"active\":false}" } });
     let http = service(&inactive, Method::Post, endpoint);
     let checked = answered(api.check(&http, &StoppedClock::default(), text(&input["token"])));
-    assert_eq!(checked.unwrap(), Err(Refused::Inactive));
+    assert_eq!(checked.unwrap(), Err(AccessTokenError::Inactive));
     let mut requests = http.sent();
     assert_eq!(requests.len(), 1, "one request is sent");
     Ok(sent(requests.remove(0), input))
@@ -331,7 +331,7 @@ fn challenge(input: &Value) -> Result<Value, Value> {
         );
     }
     if let Some(kind) = opt(input, "refused") {
-        let refusals = [Refused::Expired, Refused::Scope];
+        let refusals = [AccessTokenError::Expired, AccessTokenError::Scope];
         made = made.refused(refusals.iter().find(|one| one.kind() == kind).unwrap());
     }
     let header = made.header().map_err(|error| refused(&error))?;

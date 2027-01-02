@@ -32,12 +32,12 @@ fn check(
     http: &ScriptedHttp,
     clock: &StoppedClock,
     presented: &str,
-) -> Result<AccessToken, Refused> {
+) -> Result<AccessToken, AccessTokenError> {
     answered(sent_between_threads(api.check(http, clock, presented))).unwrap()
 }
 
 /// What `api` makes of a token its issuer answers `answer` for at 1500.
-fn made(api: &Introspector, answer: &str) -> Result<AccessToken, Refused> {
+fn made(api: &Introspector, answer: &str) -> Result<AccessToken, AccessTokenError> {
     let http = answering(&[answer]);
     let made = check(api, &http, &clock(1_500), "opaque");
     http.finish().unwrap();
@@ -45,7 +45,7 @@ fn made(api: &Introspector, answer: &str) -> Result<AccessToken, Refused> {
 }
 
 /// Why it could not be checked.
-fn unchecked(refused: &Refused) -> Option<Reason> {
+fn unchecked(refused: &AccessTokenError) -> Option<Reason> {
     refused.unchecked().map(Error::reason)
 }
 
@@ -69,7 +69,10 @@ fn a_token_is_asked_after_as_the_client() {
 #[test]
 fn a_token_is_taken_only_where_its_issuer_says_it_is_active() {
     assert!(made(&api(), r#"{"active":true}"#).is_ok());
-    assert_eq!(made(&api(), r#"{"active":false}"#), Err(Refused::Inactive));
+    assert_eq!(
+        made(&api(), r#"{"active":false}"#),
+        Err(AccessTokenError::Inactive)
+    );
     for unwritten in ["{}", r#"{"active":"true"}"#, r#"{"active":null}"#, "[]", ""] {
         let refused = made(&api(), unwritten).unwrap_err();
         assert_eq!(unchecked(&refused), Some(Reason::Malformed), "{unwritten}");
@@ -87,7 +90,11 @@ fn that_it_is_active_is_not_enough_where_an_issuer_or_an_audience_is_named() {
         r#"{"active":true}"#,
         r#"{"active":true,"iss":"https://id.example/"}"#,
     ] {
-        assert_eq!(made(&of(), answer), Err(Refused::Issuer), "{answer}");
+        assert_eq!(
+            made(&of(), answer),
+            Err(AccessTokenError::Issuer),
+            "{answer}"
+        );
     }
     let meant = || api().audience("https://api.example").audience("notes");
     for answer in [
@@ -97,7 +104,11 @@ fn that_it_is_active_is_not_enough_where_an_issuer_or_an_audience_is_named() {
         assert!(made(&meant(), answer).is_ok(), "{answer}");
     }
     for answer in [r#"{"active":true}"#, r#"{"active":true,"aud":"other"}"#] {
-        assert_eq!(made(&meant(), answer), Err(Refused::Audience), "{answer}");
+        assert_eq!(
+            made(&meant(), answer),
+            Err(AccessTokenError::Audience),
+            "{answer}"
+        );
     }
 }
 
@@ -105,9 +116,12 @@ fn that_it_is_active_is_not_enough_where_an_issuer_or_an_audience_is_named() {
 fn only_a_bearer_token_is_taken_as_one() {
     for (kind, refused) in [
         (r#""token_type":"bEaReR""#, None),
-        (r#""token_type":"DPoP""#, Some(Refused::Bound)),
-        (r#""token_type":"refresh_token""#, Some(Refused::Type)),
-        (r#""cnf":{"x5t#S256":"a"}"#, Some(Refused::Bound)),
+        (r#""token_type":"DPoP""#, Some(AccessTokenError::Bound)),
+        (
+            r#""token_type":"refresh_token""#,
+            Some(AccessTokenError::Type),
+        ),
+        (r#""cnf":{"x5t#S256":"a"}"#, Some(AccessTokenError::Bound)),
     ] {
         let answer = format!(r#"{{"active":true,{kind}}}"#);
         assert_eq!(made(&api(), &answer).err(), refused, "{kind}");
@@ -119,11 +133,11 @@ fn only_a_bearer_token_is_taken_as_one() {
 #[test]
 fn the_times_an_answer_says_are_held_to() {
     let ended = r#"{"active":true,"exp":1440}"#;
-    assert_eq!(made(&api(), ended), Err(Refused::Expired));
+    assert_eq!(made(&api(), ended), Err(AccessTokenError::Expired));
     assert!(made(&api().leeway(Duration::from_secs(61)), ended).is_ok());
     assert!(made(&api(), r#"{"active":true,"exp":1441}"#).is_ok());
     let early = r#"{"active":true,"nbf":1561}"#;
-    assert_eq!(made(&api(), early), Err(Refused::NotYet));
+    assert_eq!(made(&api(), early), Err(AccessTokenError::NotYet));
 }
 
 #[test]
@@ -132,7 +146,12 @@ fn what_is_no_bearer_token_is_asked_of_nobody() {
     let long = "a".repeat(MOST_COMPACT_BYTES + 1);
     for presented in ["", "a b", "a\nb", "é", long.as_str()] {
         let refused = check(&api(), &http, &clock(0), presented);
-        assert_eq!(refused, Err(Refused::Malformed), "{}", presented.len());
+        assert_eq!(
+            refused,
+            Err(AccessTokenError::Malformed),
+            "{}",
+            presented.len()
+        );
     }
     http.finish().unwrap();
     let http = answering(&[r#"{"active":true}"#]);
@@ -167,7 +186,10 @@ fn an_answer_is_never_kept_past_the_tokens_expiry() {
     clock.advance(Duration::from_secs(9));
     assert!(check(&api, &http, &clock, "opaque").is_ok());
     clock.advance(Duration::from_secs(1));
-    assert_eq!(check(&api, &http, &clock, "opaque"), Err(Refused::Inactive));
+    assert_eq!(
+        check(&api, &http, &clock, "opaque"),
+        Err(AccessTokenError::Inactive)
+    );
     http.finish().unwrap();
     // One that expired and is taken by the leeway is not kept at all.
     let http = answering(&[r#"{"active":true,"exp":990}"#; 2]);
@@ -284,7 +306,7 @@ fn a_token_that_does_not_start_as_the_issuers_do_is_asked_of_nobody() {
     let http = ScriptedHttp::default();
     for presented in ["opaque", "nwt", "NWT_a", "a-nwt_b"] {
         let refused = check(&api(), &http, &clock(0), presented);
-        assert_eq!(refused, Err(Refused::Malformed), "{presented}");
+        assert_eq!(refused, Err(AccessTokenError::Malformed), "{presented}");
     }
     http.finish().unwrap();
     let http = answering(&[r#"{"active":true}"#; 2]);

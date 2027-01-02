@@ -33,8 +33,8 @@ use lunarlight_crypto::jws::{compact, signing_input};
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_oauth::{
-    AccessTokens, BearerChallenge, Client, Device, Introspector, Metadata, Polling,
-    ProtectedResource, ProviderKeys, Reason, Refused, Revocation, Token, TokenForm,
+    AccessTokenError, AccessTokens, BearerChallenge, Client, Device, Introspector, Metadata,
+    Polling, ProtectedResource, ProviderKeys, Reason, Revocation, Token, TokenForm,
 };
 use lunarlight_testkit::{StoppedClock, answered};
 
@@ -277,7 +277,7 @@ fn guarding(response: &Response) {
 
 /// That `refused` is written into a challenge, and is an answer of the
 /// issuer's that could not be read where it has no fault.
-fn told(refused: &Refused) {
+fn told(refused: &AccessTokenError) {
     let header = BearerChallenge::new().refused(refused).header();
     let header = header.expect("a fault is always written");
     assert_eq!(refused.unchecked().is_some(), header == "Bearer");

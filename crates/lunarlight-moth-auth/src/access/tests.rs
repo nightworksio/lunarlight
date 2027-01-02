@@ -312,8 +312,8 @@ fn each_refusal_says_its_kind_and_its_status_and_keeps_its_cause_for_the_log() {
     let http = Arc::new(ScriptedHttp::default().unreached(Method::Post, ENDPOINT));
     let ApiAccess { admission, .. } = asking(&http);
     let unchecked = run(admission.found(&bearing("Bearer reading"))).unwrap_err();
-    let expired = AccessError::Refused(Refused::Expired);
-    let scope = AccessError::Refused(Refused::Scope);
+    let expired = AccessError::Refused(AccessTokenError::Expired);
+    let scope = AccessError::Refused(AccessTokenError::Scope);
     for (refused, kind, status, cause) in [
         (AccessError::Absent, "no_access_token", 401, None),
         (AccessError::Unread, "unread_authorization", 400, None),
@@ -351,7 +351,7 @@ fn a_refusal_that_may_pass_says_the_token_may_be_good() {
         ]
     );
     assert_eq!(unchecked.said().id(), "moth_auth.access.unchecked");
-    let refused = AccessError::Refused(Refused::Expired);
+    let refused = AccessError::Refused(AccessTokenError::Expired);
     assert_eq!(refused.explanation()[1], "Nothing was done.");
     assert_eq!(refused.said().id(), "moth_auth.access.refused");
 }
