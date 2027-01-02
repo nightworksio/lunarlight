@@ -23,14 +23,10 @@ pub(crate) use said::told;
 
 #[cfg(any(
     feature = "cassette",
-    feature = "cloudevents",
-    feature = "doctor",
     feature = "egress",
-    feature = "hls",
     feature = "http",
     feature = "locale",
     feature = "messageformat",
-    feature = "openid",
     feature = "problem",
     feature = "redact",
     feature = "schedule",
