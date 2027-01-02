@@ -22,7 +22,7 @@ type Known = BTreeMap<String, BTreeSet<Timestamp>>;
 
 /// The most instants a process that keeps its wakes in its memory keeps of one
 /// job, as the ledger holds no more of one either.
-pub(crate) const MOST: usize = 1_024;
+pub(crate) const MOST_WAKES: usize = 1_024;
 
 /// What keeps that a job is woken at an instant, as [`Turns::keep`] does, its
 /// type forgotten.
@@ -97,7 +97,7 @@ impl Wakes {
         };
         if !self.lasts && self.is_full(name, at) {
             let line =
-                format!("the job `{name}` is not woken at {at}: it has {MOST} wakes already");
+                format!("the job `{name}` is not woken at {at}: it has {MOST_WAKES} wakes already");
             notes.write(Level::Error, &line);
             return;
         }
@@ -132,8 +132,9 @@ impl Wakes {
     /// of them.
     fn is_full(&self, name: &str, at: Timestamp) -> bool {
         let known = self.known.borrow();
-        let full =
-            |instants: &BTreeSet<Timestamp>| instants.len() >= MOST && !instants.contains(&at);
+        let full = |instants: &BTreeSet<Timestamp>| {
+            instants.len() >= MOST_WAKES && !instants.contains(&at)
+        };
         known.get(name).is_some_and(full)
     }
 

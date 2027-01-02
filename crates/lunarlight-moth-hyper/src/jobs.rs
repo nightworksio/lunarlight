@@ -29,7 +29,7 @@ use crate::wakes::{Wakes, instant};
 /// A job waited for in one wait of a day would run as late as the wall clock
 /// was set back, or as long after its instant as the machine slept; read
 /// again each minute, it runs within a minute of when it should.
-const LONGEST_WAIT: Duration = Duration::from_secs(60);
+const MOST_WAIT: Duration = Duration::from_secs(60);
 
 /// Whether this process runs a job whose instant came, of those that serve
 /// the same application, and where the wakes of its jobs are kept.
@@ -578,7 +578,7 @@ pub(crate) async fn until<C: Clock, T: Timer>(due: i64, clock: &C, timer: &T) {
             return;
         }
         timer
-            .sleep(Duration::from_millis(left).min(LONGEST_WAIT))
+            .sleep(Duration::from_millis(left).min(MOST_WAIT))
             .await;
     }
 }

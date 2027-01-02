@@ -46,7 +46,7 @@ use crate::wakes::Wakes;
 /// The longest a client is given for a request's head, ten years: `hyper`
 /// adds the time it is told to an instant, and one the instant cannot hold
 /// would end the connection in a panic.
-const LONGEST: Duration = Duration::from_hours(87_600);
+const MOST_HEAD_WAIT: Duration = Duration::from_hours(87_600);
 
 /// What each request of a connection is handed with.
 #[derive(Clone)]
@@ -435,7 +435,7 @@ fn one(connections: &Connections) -> http1::Builder {
     let mut builder = http1::Builder::new();
     builder
         .timer(TokioTimer::new())
-        .header_read_timeout(connections.head.min(LONGEST))
+        .header_read_timeout(connections.head.min(MOST_HEAD_WAIT))
         .keep_alive(connections.kept);
     builder
 }
@@ -447,7 +447,7 @@ fn one_and_two(connections: &Connections, streams: NonZeroU32) -> auto::Builder<
     builder
         .http1()
         .timer(TokioTimer::new())
-        .header_read_timeout(connections.head.min(LONGEST))
+        .header_read_timeout(connections.head.min(MOST_HEAD_WAIT))
         .keep_alive(connections.kept);
     builder
         .http2()

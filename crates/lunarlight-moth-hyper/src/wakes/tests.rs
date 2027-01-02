@@ -610,7 +610,7 @@ async fn a_process_keeps_so_many_wakes_of_a_job_and_says_what_it_does_not() {
         &Arc::new(Alone),
     );
     let (notes, kept) = redacted();
-    let last = i64::try_from(MOST).unwrap();
+    let last = i64::try_from(MOST_WAKES).unwrap();
     for seconds in 1..=last {
         let wake = Wake::at("merge", instant_at(seconds));
         wakes.leave(&wake, instant_at(0), &notes).await;

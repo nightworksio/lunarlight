@@ -205,7 +205,7 @@ async fn a_wait_is_cut_into_minutes_and_the_clock_read_after_each() {
     assert_eq!(job.ran_at(), [at("2026-01-02T00:00:00Z")]);
     let waits = timer.waits();
     assert_eq!(waits.len(), 1440);
-    assert!(waits.iter().all(|wait| *wait <= LONGEST_WAIT));
+    assert!(waits.iter().all(|wait| *wait <= MOST_WAIT));
     assert_eq!(waits.last(), Some(&Duration::from_secs(30)));
     assert_eq!(waits.iter().sum::<Duration>(), Duration::from_secs(86_370));
 }
