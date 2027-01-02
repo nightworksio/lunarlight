@@ -115,7 +115,7 @@ func TestALengthOfTimeBelowNoneIsRefused(t *testing.T) {
 		"margin":   func() (*redact.Learned, error) { return learned.Margin(t.Context(), -time.Second) },
 		"retained": func() (*redact.Learned, error) { return learned.Retained(t.Context(), -time.Nanosecond) },
 	} {
-		if _, err := set(); err == nil || !strings.Contains(err.Error(), "the seconds are no duration") {
+		if _, err := set(); err == nil || !strings.Contains(err.Error(), "a length of time is below none") {
 			t.Errorf("a %s below none is answered %v", name, err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestATimePastTheLastThereIsIsRefusedAndLetsNoValueGo(t *testing.T) {
 			t.Fatal(err)
 		}
 		now = past
-		if _, err := learned.Redactor(t.Context()); err == nil || !strings.Contains(err.Error(), "none a clock tells") {
+		if _, err := learned.Redactor(t.Context()); err == nil || !strings.Contains(err.Error(), "the milliseconds are no instant") {
 			t.Errorf("the time %v is answered %v", past, err)
 		}
 		now = time.Unix(200_000_000_000, 0)
@@ -147,6 +147,48 @@ func TestATimePastTheLastThereIsIsRefusedAndLetsNoValueGo(t *testing.T) {
 		}
 		if said, err := redactor.Text(t.Context(), learnedValue, nil); err != nil || said != "[REDACTED]" {
 			t.Errorf("a value that expires at %v is let go: %q, %v", past, said, err)
+		}
+	}
+}
+
+// An expiry is read at the end of its millisecond, and the clock at the start of
+// its own, so a value is held through both.
+func TestAValueIsHeldToTheEndOfTheMillisecondItExpiresIn(t *testing.T) {
+	expires := time.Unix(100, 1)
+	for name, keep := range map[string]func(*redact.Learned) error{
+		"kept until": func(l *redact.Learned) error {
+			return l.KeepUntil(t.Context(), secret.New(learnedValue), expires)
+		},
+		"carrying its expiry": func(l *redact.Learned) error {
+			return l.Keep(t.Context(), secret.New(learnedValue).WithExpires(expires))
+		},
+	} {
+		now := time.Unix(100, 1_999_999)
+		learned, err := redact.NewLearned(t.Context(), 8)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if learned, err = learned.Timed(t.Context(), func() time.Time { return now }); err != nil {
+			t.Fatal(err)
+		}
+		if learned, err = learned.Margin(t.Context(), 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := keep(learned); err != nil {
+			t.Fatal(err)
+		}
+		for _, each := range []struct {
+			now  time.Time
+			want string
+		}{{now, "[REDACTED]"}, {time.Unix(101, 0), learnedValue}} {
+			now = each.now
+			redactor, err := learned.Redactor(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if said, err := redactor.Text(t.Context(), learnedValue, nil); err != nil || said != each.want {
+				t.Errorf("a value %s is shown at %v as %q: %v", name, each.now, said, err)
+			}
 		}
 	}
 }

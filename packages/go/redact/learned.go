@@ -2,7 +2,6 @@ package redact
 
 import (
 	"context"
-	"math"
 	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/lend"
@@ -69,15 +68,20 @@ func (l *Learned) Close() { l.handle.Close() }
 
 // run runs work with the values' clock told the time first: the clock is
 // read before the engine is taken, so a clock that calls the engine itself
-// is read as any other. Values held for good are told no time, which the
-// engine reads as the first instant there is, at which none is let go.
+// is read as any other. Values held for good are told that there is no time
+// to tell, at which none is let go.
 func (l *Learned) run(ctx context.Context, work func(f *native.Frame) error) error {
-	now := math.NaN()
+	var now *native.Instant
 	if l.clock.read != nil {
-		now = lend.Millis(l.clock.read())
+		read := native.InstantAt(l.clock.read())
+		now = &read
 	}
 	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
-		f.Do("lunarlight_told_set", f.Handle(l.told), f.F64(now))
+		if now == nil {
+			f.Do("lunarlight_told_set_none", f.Handle(l.told))
+		} else {
+			f.Do("lunarlight_told_set_ms", f.Handle(l.told), f.Instant(*now))
+		}
 		return struct{}{}, work(f)
 	})
 	return raised(err)
@@ -100,7 +104,8 @@ func (l *Learned) derived(ctx context.Context, name string, args func(f *native.
 
 // Timed is the same, letting go of a value by read, which is read before
 // each call that may let one go. A read that is nil is [Learned.ForGood]. A
-// time past the year 9999 is refused by that call, and lets no value go.
+// time past the year 9999 is refused by that call, and lets no value go. The
+// time is read to the millisecond, cut down.
 func (l *Learned) Timed(ctx context.Context, read func() time.Time) (*Learned, error) {
 	// The engine says whether that may still be set.
 	timed, err := l.derived(ctx, "lunarlight_learned_told", func(f *native.Frame) []native.Arg {
@@ -119,20 +124,26 @@ func (l *Learned) ForGood(ctx context.Context) (*Learned, error) {
 	return l.Timed(ctx, nil)
 }
 
-// Margin is the same, holding a value margin past its expiry. One below none
-// is refused.
-func (l *Learned) Margin(ctx context.Context, margin time.Duration) (*Learned, error) {
-	return l.derived(ctx, "lunarlight_learned_margin", func(f *native.Frame) []native.Arg {
-		return []native.Arg{f.F64(margin.Seconds())}
-	})
+// lasting is the same values the call name answers, lent length in whole
+// seconds.
+func (l *Learned) lasting(ctx context.Context, name string, length time.Duration) (*Learned, error) {
+	seconds, err := native.Seconds(length)
+	if err != nil {
+		return nil, err
+	}
+	return l.derived(ctx, name, func(f *native.Frame) []native.Arg { return []native.Arg{f.U64(seconds)} })
 }
 
-// Retained is the same, holding a value that was only sent for retained. One
-// below none is refused.
+// Margin is the same, holding a value margin past its expiry, in whole
+// seconds: a part of one is cut up to a whole one. One below none is refused.
+func (l *Learned) Margin(ctx context.Context, margin time.Duration) (*Learned, error) {
+	return l.lasting(ctx, "lunarlight_learned_margin_seconds", margin)
+}
+
+// Retained is the same, holding a value that was only sent for retained, in
+// whole seconds, as [Learned.Margin] reads them. One below none is refused.
 func (l *Learned) Retained(ctx context.Context, retained time.Duration) (*Learned, error) {
-	return l.derived(ctx, "lunarlight_learned_retained", func(f *native.Frame) []native.Arg {
-		return []native.Arg{f.F64(retained.Seconds())}
-	})
+	return l.lasting(ctx, "lunarlight_learned_retained_seconds", retained)
 }
 
 // CrowdedPast is the same, taking many values for many.
@@ -157,10 +168,11 @@ func (l *Learned) Keep(ctx context.Context, held secret.Secret) error {
 }
 
 // KeepUntil holds held, which expires at expires, until it can no longer
-// be valid.
+// be valid. It is held to the end of the millisecond it expires in, and one
+// that expires past the year 9999 until then.
 func (l *Learned) KeepUntil(ctx context.Context, held secret.Secret, expires time.Time) error {
 	return l.run(ctx, func(f *native.Frame) error {
-		_, err := f.Call("lunarlight_learned_keep_until", f.Handle(l.handle), lend.Secret(f, held), f.F64(lend.Millis(expires)))
+		_, err := f.Call("lunarlight_learned_keep_until_ms", f.Handle(l.handle), lend.Secret(f, held), f.Instant(native.InstantUntil(expires)))
 		return err
 	})
 }

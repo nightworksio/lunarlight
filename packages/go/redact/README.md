@@ -74,7 +74,8 @@ Beside the redactor:
 - `NewLearned(ctx, shortest)` holds the values learned while the process runs,
   each until it can no longer be valid by the system's clock, or the one
   `Timed` gives it: a value whose expiry is known, however often it is
-  sent, the margin past it. `ForGood(ctx)` turns the clock off.
+  sent, the margin past it. `ForGood(ctx)` turns the clock off. The clock is
+  read to the millisecond, cut down, and an expiry to the millisecond, cut up.
 - `NewAlike(ctx, StandardFresh())` tells whether a recorded value holds
   what is taken again, where a service makes UUIDs, hexadecimal and moments afresh
   on every run.
