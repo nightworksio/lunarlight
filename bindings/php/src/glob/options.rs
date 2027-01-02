@@ -24,19 +24,19 @@ pub struct Limits(pub(super) lunarlight_glob::Limits);
 impl Limits {
     /// The most bytes of a glob that are read, unless the limits say
     /// otherwise: the longest path Linux takes.
-    const MOST_BYTES: i64 = 4096;
+    const BYTES: i64 = 4096;
 
     /// The largest product of two globs' lengths, each in bytes and one
     /// more, that are compared, unless the limits say otherwise: that of
-    /// two globs of `MOST_BYTES` each.
-    const MOST_PRODUCT: i64 = 16_785_409;
+    /// two globs of `BYTES` each.
+    const PRODUCT: i64 = 16_785_409;
 
     /// The most bytes a named slot takes of a path, unless the limits say
     /// otherwise: the longest name most file systems give a file.
-    const MOST_SLOT: i64 = 255;
+    const SLOT: i64 = 255;
 
-    /// The reader's own limits: `MOST_BYTES`, `MOST_PRODUCT` and
-    /// `MOST_SLOT`.
+    /// The reader's own limits: `BYTES`, `PRODUCT` and
+    /// `SLOT`.
     pub fn __construct() -> Self {
         Self(lunarlight_glob::Limits::new())
     }

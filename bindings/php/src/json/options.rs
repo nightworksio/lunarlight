@@ -28,13 +28,13 @@ pub struct Limits(pub(crate) lunarlight_json::Limits);
 impl Limits {
     /// The most bytes of a text that are read, unless the limits say
     /// otherwise: 1 MiB.
-    const MOST_BYTES: i64 = 1_048_576;
+    const BYTES: i64 = 1_048_576;
 
     /// The most arrays and objects within each other, unless the limits
     /// say otherwise.
-    const MOST_DEPTH: i64 = 128;
+    const DEPTH: i64 = 128;
 
-    /// The reader's own limits, `MOST_BYTES` and `MOST_DEPTH`.
+    /// The reader's own limits, `BYTES` and `DEPTH`.
     pub fn __construct() -> Self {
         Self(lunarlight_json::Limits::new())
     }

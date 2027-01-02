@@ -17,13 +17,13 @@ pub struct Limits(lunarlight_config::Limits);
 impl Limits {
     /// The most bytes of a file that are read unless the limits say
     /// otherwise: 1 MiB.
-    const MOST_BYTES: i64 = 1 << 20;
+    const BYTES: i64 = 1 << 20;
 
     /// The most lines of a file that are read unless the limits say
     /// otherwise.
-    const MOST_LINES: i64 = 100_000;
+    const LINES: i64 = 100_000;
 
-    /// The reader's own limits, each its `MOST_` constant, and a YAML file
+    /// The reader's own limits, each its constant, and a YAML file
     /// within `Lunarlight\Yaml\Options`' own.
     pub fn __construct() -> Self {
         Self(lunarlight_config::Limits::new())

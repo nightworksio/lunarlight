@@ -25,7 +25,7 @@ use crate::keys::key_bytes;
 use crate::{calling, decoded, failure, php};
 
 /// How deep a value is read. What is deeper is removed.
-const DEEPEST: usize = 256;
+const MOST_DEPTH: usize = 256;
 
 /// What a report calls a value that could not be read to its end.
 const OVERLONG: &str = "overlong";
@@ -100,7 +100,7 @@ impl<'a> Walk<'a> {
         if value.object().is_some_and(is_kept) {
             return Ok(value.shallow_clone());
         }
-        if depth == DEEPEST {
+        if depth == MOST_DEPTH {
             return self.overlong();
         }
         let described;

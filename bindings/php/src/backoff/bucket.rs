@@ -7,7 +7,7 @@ use ext_php_rs::types::Zval;
 use jiff::Timestamp;
 
 use super::kept::{self, Members};
-use super::{MOST, UNREADABLE, count, millis, ms};
+use super::{MOST_MILLISECONDS, UNREADABLE, count, millis, ms};
 use crate::entries::{json_serializable, unexpected_value_exception};
 use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 use crate::time;
@@ -159,7 +159,7 @@ impl Turn {
 }
 
 /// The member of a kept bucket: the instant it is full again.
-const KEPT: Members = Members(&[("full_at_ms", MOST, false)]);
+const KEPT: Members = Members(&[("full_at_ms", MOST_MILLISECONDS, false)]);
 
 /// A token bucket kept as one instant: when it is full again.
 ///

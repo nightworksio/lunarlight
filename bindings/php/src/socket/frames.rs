@@ -227,7 +227,7 @@ fn bound(most: Option<i64>) -> Result<usize, PhpException> {
 ///
 /// A client masks every frame it sends with a key drawn afresh for it, and
 /// a server masks none (RFC 6455 §5.1). A control frame carries at most
-/// `Frame::CONTROL` bytes, so one longer is written as nothing.
+/// `Frame::MOST_CONTROL_BYTES` bytes, so one longer is written as nothing.
 #[php_class]
 #[php(name = "Lunarlight\\Socket\\Frame")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -239,11 +239,11 @@ pub struct Frame;
 impl Frame {
     /// The most bytes of a control frame's payload: a close, a ping and a
     /// pong carry no more.
-    const CONTROL: i64 = 125;
+    const MOST_CONTROL_BYTES: i64 = 125;
 
     /// `payload` as one whole frame a client sends, masked with `key`,
     /// four bytes drawn for it alone, as `random_bytes(4)` draws them; or
-    /// `null` for a control frame over `CONTROL` bytes.
+    /// `null` for a control frame over `MOST_CONTROL_BYTES` bytes.
     ///
     /// # Errors
     ///
@@ -263,7 +263,7 @@ impl Frame {
     }
 
     /// `payload` as one whole frame a server sends, which it masks with no
-    /// key; or `null` for a control frame over `CONTROL` bytes.
+    /// key; or `null` for a control frame over `MOST_CONTROL_BYTES` bytes.
     #[php(sensitive(payload))]
     pub fn unmasked(opcode: Opcode, payload: BinarySlice<u8>) -> Option<Binary<u8>> {
         written(frame::unmasked(opcode.read(), payload.into()))
