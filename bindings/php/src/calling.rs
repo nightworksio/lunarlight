@@ -64,34 +64,31 @@ pub(crate) fn named(name: &str) -> Result<Callable> {
     callable(&name.into_zval(false)?)
 }
 
-/// What `called` answers for `arguments`. Where the call ends in a fatal error
-/// its answer is left to PHP, which may have been making it still.
+/// What `called` answers for `arguments`.
 ///
 /// # Errors
 ///
 /// That it threw, and then what it threw is pending.
 pub(crate) fn call(called: &Callable, arguments: &[&dyn IntoZvalDyn]) -> Result<Zval> {
-    let (count, mut handed) = handed(arguments)?;
-    let mut answer = ManuallyDrop::new(Zval::new());
-    let ended = guarded(|| {
+    let mut ended = 0;
+    let answer = answered(arguments, |answer, count, handed| {
         // SAFETY: each pointer is to a value a frame above holds until PHP
         // is done: the callable, which PHP only reads, the answer, and
         // `count` arguments. Null stands for no object and no named ones.
-        unsafe {
+        ended = unsafe {
             _call_user_function_impl(
                 ptr::null_mut(),
                 ptr::from_ref(&called.0).cast_mut(),
-                &raw mut *answer,
+                answer,
                 count,
-                handed.as_mut_ptr(),
+                handed,
                 ptr::null_mut(),
             )
-        }
+        };
     });
-    let answer = ManuallyDrop::into_inner(answer);
-    let_go(&mut handed);
     let failed = ended != 0 || ExecutorGlobals::has_exception();
-    (!failed).then_some(answer).ok_or(Error::Callable)
+    let answer = answer.ok().filter(|_| !failed);
+    answer.ok_or(Error::Callable)
 }
 
 #[cfg(calling_method)]
@@ -113,9 +110,7 @@ pub(crate) fn method(
     // name as it is told there are.
     let found = unsafe { zend_hash_str_find_ptr_lc(methods, name.as_ptr().cast(), name.len()) };
     let found = ptr::NonNull::new(found).ok_or(Error::Callable)?;
-    let (count, mut handed) = handed(arguments)?;
-    let mut answer = ManuallyDrop::new(Zval::new());
-    guarded(|| {
+    answered(arguments, |answer, count, handed| {
         // SAFETY: what a class's table of methods holds is a function, called
         // on an object of that class. Each pointer is to a value a frame
         // above holds until PHP is done: the object, the answer, and `count`
@@ -125,36 +120,42 @@ pub(crate) fn method(
                 found.as_ptr().cast(),
                 ptr::from_ref(object).cast_mut(),
                 object.ce,
-                &raw mut *answer,
+                answer,
                 count,
-                handed.as_mut_ptr(),
+                handed,
                 ptr::null_mut(),
             );
         }
-    });
-    let answer = ManuallyDrop::into_inner(answer);
-    let_go(&mut handed);
-    Ok(answer)
+    })
 }
 
-/// `arguments` as PHP is handed them, and how many they are. Each is made
-/// where a fatal error is caught, as PHP's allocator may meet one. The list
-/// of them is the caller's, outside `guarded`, where the unwinding drops it:
-/// ext-php-rs's own calls hold theirs where PHP jumps past it.
+/// What `work` has PHP answer: it is handed where the answer goes, how many
+/// arguments there are, and `arguments` as PHP is handed them. They are made
+/// where a fatal error is caught, as PHP's allocator may meet one, and let go
+/// of in one place, whether each could be made or not. The list of them is
+/// held outside `guarded`, where the unwinding drops it: ext-php-rs's own
+/// calls hold theirs where PHP jumps past it. The answer is left to PHP where
+/// a fatal error ends the call, as PHP may have been making it still.
 ///
 /// # Errors
 ///
-/// That one is no value of PHP's.
-fn handed(arguments: &[&dyn IntoZvalDyn]) -> Result<(u32, Vec<Zval>)> {
+/// That an argument is no value of PHP's, and then `work` does not run.
+fn answered(
+    arguments: &[&dyn IntoZvalDyn],
+    work: impl FnOnce(*mut Zval, u32, *mut Zval),
+) -> Result<Zval> {
     let count = u32::try_from(arguments.len())?;
+    let mut answer = ManuallyDrop::new(Zval::new());
     // As long as it gets, so that nothing of Rust's grows where PHP may jump.
     let mut handed = Vec::with_capacity(arguments.len());
-    let made = guarded(|| {
+    let called = guarded(|| {
         let mut values = arguments.iter().map(|argument| argument.as_zval(false));
-        values.try_for_each(|value| value.map(|value| handed.push(value)))
+        let made = values.try_for_each(|value| value.map(|value| handed.push(value)));
+        made.map(|()| work(&raw mut *answer, count, handed.as_mut_ptr()))
     });
-    let made = made.inspect_err(|_| let_go(&mut handed));
-    made.map(|()| (count, handed))
+    let answer = ManuallyDrop::into_inner(answer);
+    let_go(&mut handed);
+    called.map(|()| answer)
 }
 
 /// Lets go of each of `handed` where a fatal error and an exit are caught, as
