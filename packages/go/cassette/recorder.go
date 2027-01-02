@@ -38,15 +38,9 @@ type Recorder struct {
 	clock  func() time.Time
 }
 
-// millis is the time clock tells, as milliseconds since the Unix epoch, as
-// the engine reads an instant.
-func millis(clock func() time.Time) float64 {
-	return float64(clock().UnixMicro()) / 1000
-}
-
 // NewRecorder is a recorder of recording, sending through client, with
-// the time read from clock, [time.Now] where it is nil. It refuses a scrub
-// as [Cassette.Scrubbed] does.
+// the time read from clock, [time.Now] where it is nil, to the millisecond,
+// cut down. It refuses a scrub as [Cassette.Scrubbed] does.
 func NewRecorder(ctx context.Context, recording Recording, client Client, clock func() time.Time) (*Recorder, error) {
 	if clock == nil {
 		clock = time.Now
@@ -77,11 +71,11 @@ func (r *Recorder) Close() {
 }
 
 // tell is the library's function that tells a recorder's clock the time.
-const tell = "lunarlight_told_set"
+const tell = "lunarlight_told_set_ms"
 
 // telling is what tell is lent, to tell the recorder's clock now.
-func (r *Recorder) telling(f *native.Frame, now float64) []native.Arg {
-	return []native.Arg{f.Handle(r.told), f.F64(now)}
+func (r *Recorder) telling(f *native.Frame, now native.Instant) []native.Arg {
+	return []native.Arg{f.Handle(r.told), f.Instant(now)}
 }
 
 // Send sends request through the caller's client in ctx, and records it
@@ -98,14 +92,14 @@ func (r *Recorder) Send(ctx context.Context, request Request) (Response, error) 
 			gaveUp = err
 			return nil, err
 		}
-		now := millis(r.clock)
+		now := native.InstantAt(r.clock())
 		_, err = native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 			_, err := f.Call(tell, r.telling(f, now)...)
 			return struct{}{}, err
 		})
 		return answer, err
 	})
-	now := millis(r.clock)
+	now := native.InstantAt(r.clock())
 	answered, err := native.Run(ctx, component, func(f *native.Frame) (response, error) {
 		f.Do(tell, r.telling(f, now)...)
 		return native.JSONAsking[response](f, ask, "lunarlight_recorder_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets))
@@ -140,7 +134,7 @@ func (r *Recorder) answer(ctx context.Context, request Request) (map[string]any,
 // with [Cassette.Written]. It refuses one a credential is still in with a
 // [*LeakError].
 func (r *Recorder) Cassette(ctx context.Context) (*Cassette, error) {
-	now := millis(r.clock)
+	now := native.InstantAt(r.clock())
 	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		f.Do(tell, r.telling(f, now)...)
 		return f.Made("lunarlight_recorder_cassette", "lunarlight_cassette_free", f.Handle(r.handle))
