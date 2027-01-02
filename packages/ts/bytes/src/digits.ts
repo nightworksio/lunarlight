@@ -1,15 +1,15 @@
 // Decimal digits read as a number, as the Rust crate's `digits`, `leading_digits` and `decimal`
 // read them: ASCII digits alone, and a value within the bound the caller names, refused past it.
 
-/** Whether the code unit or the byte `code` is an ASCII digit. */
+/** Whether the character or the byte `code` is an ASCII digit. */
 function isDigit(code: number): boolean {
     return code >= 0x30 && code <= 0x39;
 }
 
-/** The code units of `text`, or its bytes: a digit is ASCII in either. */
+/** The characters of `text`, or its bytes, each as its number: a digit is ASCII in either. */
 function codes(text: string | Uint8Array): number[] {
     return typeof text === 'string'
-        ? Array.from({ length: text.length }, (_, at) => text.charCodeAt(at))
+        ? Array.from(text, (character) => Number(character.codePointAt(0)))
         : Array.from(text);
 }
 
