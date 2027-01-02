@@ -718,8 +718,7 @@ fn nonced(
     answers: &[(u16, Value)],
 ) -> Result<DynamoDbKv<ScriptedHttp, StoppedClock, Undrawn>, StoreError> {
     let (http, clock) = (scripted(answers), StoppedClock::default());
-    DynamoDbKv::one_region_or_mrsc(table(None), credentials(), http, clock, Undrawn)?
-        .with_nonce(nonce)
+    DynamoDbKv::one_region_or_mrsc(table(None), credentials(), http, clock, Undrawn)?.nonce(nonce)
 }
 
 #[tokio::test]

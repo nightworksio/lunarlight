@@ -140,7 +140,7 @@ impl Table {
 /// was there before a write in another region, so whoever signed out is let in.
 ///
 /// Each write's versionstamp is drawn from the store's generator, or, for a
-/// store [`with_nonce`](DynamoDbKv::with_nonce), made from the nonce it was
+/// store [`nonce`](DynamoDbKv::nonce), made from the nonce it was
 /// given, so that it needs none.
 ///
 /// Each request is signed with what `P` answers as it is sent, so
@@ -344,7 +344,7 @@ impl<H, C, P> DynamoDbKv<H, C, Undrawn, P> {
     /// # Errors
     ///
     /// When `nonce` is empty, or longer than [`MOST_NONCE`] bytes.
-    pub fn with_nonce(self, nonce: impl Into<String>) -> Result<Self, StoreError> {
+    pub fn nonce(self, nonce: impl Into<String>) -> Result<Self, StoreError> {
         let nonce = nonce.into();
         if nonce.is_empty() {
             return Err(StoreError::refused("the nonce is empty"));
