@@ -15,8 +15,8 @@ import pytest
 from lunarlight.redact import (
     LONGEST_LINE,
     MARKER,
-    REFERENCE_MOST_BYTES,
-    REFERENCE_MOST_WORD_BYTES,
+    MOST_REFERENCE_BYTES,
+    MOST_REFERENCE_WORD_BYTES,
     Alike,
     Gate,
     Keys,
@@ -300,14 +300,14 @@ def test_every_vector_is_answered_as_it_expects() -> None:
 
 def test_the_constants_are_the_crates() -> None:
     held = tables("redact")
-    assert held["LONGEST"] == LONGEST_LINE
+    assert held["LONGEST_LINE"] == LONGEST_LINE
     assert MARKER == REDACTED
     assert [one.name for one in Shape.standard()] == [row[0] for row in held["SHAPES"]]
     assert held["MARGIN_SECONDS"] == Learned.MARGIN_SECONDS
     assert held["RETAINED_SECONDS"] == Learned.RETAINED_SECONDS
     assert held["MANY_VALUES"] == Learned.MANY_VALUES
-    assert held["MOST_BYTES"] == REFERENCE_MOST_BYTES
-    assert held["MOST_WORD_BYTES"] == REFERENCE_MOST_WORD_BYTES
+    assert held["MOST_BYTES"] == MOST_REFERENCE_BYTES
+    assert held["MOST_WORD_BYTES"] == MOST_REFERENCE_WORD_BYTES
 
 
 def test_a_name_is_read_as_text_or_as_its_bytes() -> None:
