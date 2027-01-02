@@ -680,8 +680,8 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 
 func TestTheConstantsAreTheCrates(t *testing.T) {
 	tables := vectors.Tables(t, "redact")
-	if longest, ok := vectors.Int(tables["LONGEST"]); !ok || longest != redact.LongestLine {
-		t.Fatalf("LongestLine is %d, and the crate's LONGEST %v", redact.LongestLine, tables["LONGEST"])
+	if longest, ok := vectors.Int(tables["LONGEST_LINE"]); !ok || longest != redact.LongestLine {
+		t.Fatalf("LongestLine is %d, and the crate's LONGEST_LINE %v", redact.LongestLine, tables["LONGEST_LINE"])
 	}
 	for name, ours := range map[string]int64{
 		"MOST_BYTES":      redact.ReferenceMostBytes,
