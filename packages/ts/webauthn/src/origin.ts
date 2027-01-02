@@ -12,7 +12,7 @@ import { fromBase64url } from '@nightworksio/lunarlight-encoding';
  * An origin of the web: its scheme, its host, and its port where one is written, which takes all
  * that follows the host's colon, so that a match reaches the end.
  */
-const ORIGIN = /^(https?):\/\/([^:]*)(?::([^]*))?/u;
+const ORIGIN = /^(https?):\/\/([^:]*)(?::([^]*))?/;
 
 /** What an Android app's origin starts with: the SHA-256 of its signing certificate follows. */
 const ANDROID = 'android:apk-key-hash:';
