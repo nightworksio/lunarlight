@@ -360,18 +360,28 @@ class Comparer {
             this.shape(at, before.shape, after.shape);
         } else if (before.kind === 'enum' && after.kind === 'enum') {
             this.#values(at, before.values, after.values);
-        } else if (before.kind === 'inline' && after.kind === 'enum') {
+        } else {
+            return this.#amongChoices(at, before, after);
+        }
+        return true;
+    }
+
+    /**
+     * Whether one of `before` and `after` is a closed set and the other a choice in place, and so
+     * are compared as the choices of one set.
+     */
+    #amongChoices(at: string, before: Type, after: Type): boolean {
+        if (before.kind === 'inline' && after.kind === 'enum') {
             return (
                 before.shape.kind === 'untagged' && this.#keyed(at, choices(before.shape), [after])
             );
-        } else if (before.kind === 'enum' && after.kind === 'inline') {
+        }
+        if (before.kind === 'enum' && after.kind === 'inline') {
             return (
                 after.shape.kind === 'untagged' && this.#keyed(at, [before], choices(after.shape))
             );
-        } else {
-            return false;
         }
-        return true;
+        return false;
     }
 
     /** The values of two closed sets: each gone, then each new. */
@@ -458,6 +468,15 @@ interface Keys {
     readonly words: Map<string, string | undefined>;
 }
 
+/** Keeps `key` in `keys`, as the one of an option of `type` that `reached` says the shape of. */
+function keep(keys: Keys, key: string, type: Type | undefined, reached: Reached | undefined): void {
+    if (reached?.kind === 'struct') {
+        keys.members.set(key, { type, fields: reached });
+    } else {
+        keys.words.set(key, type?.kind === 'named' ? type.name : undefined);
+    }
+}
+
 /**
  * The keys of `options`, whose named types are those of `model`; nothing where there is no option,
  * one has no key, or two have one.
@@ -475,11 +494,7 @@ function keysOf(model: Model, options: readonly Choice[]): Keys | undefined {
             if (keys.members.has(key) || keys.words.has(key)) {
                 return undefined;
             }
-            if (reached?.kind === 'struct') {
-                keys.members.set(key, { type, fields: reached });
-            } else {
-                keys.words.set(key, type?.kind === 'named' ? type.name : undefined);
-            }
+            keep(keys, key, type, reached);
         }
     }
     return options.length === 0 ? undefined : keys;
