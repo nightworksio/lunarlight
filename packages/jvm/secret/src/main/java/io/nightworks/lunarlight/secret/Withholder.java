@@ -381,13 +381,23 @@ public final class Withholder {
         return value.lastIndexOf("://", at - 3) >= 0 ? withoutParameters(value) : value;
     }
 
-    /** What follows a {@code #} withheld where it holds a parameter or is a key: not a place. */
+    /**
+     * What follows a {@code #} withheld where it holds a parameter or is a key: not a place. Where
+     * it opens as a path it is read as one, as a page that is a whole application writes its
+     * routes there: {@code #/reset-token/<token>} or {@code #!/reset-token/<token>}.
+     */
     private String withoutParameters(String value) {
         int at = value.indexOf('#');
         String standing = at < 0 ? "" : Escaped.read(value.substring(at + 1));
-        return standing.contains("=") || Drawn.isKey(standing, false) || holdsARun(standing)
-                ? value.substring(0, at + 1) + marker
-                : value;
+        if (standing.contains("=") || Drawn.isKey(standing, false) || holdsARun(standing)) {
+            return value.substring(0, at + 1) + marker;
+        }
+        if (!standing.startsWith("/") && !standing.startsWith("!/")) {
+            return value;
+        }
+        // The `!` is no segment of the path.
+        int path = value.startsWith("!", at + 1) ? at + 2 : at + 1;
+        return value.substring(0, path) + withoutKeys(value.substring(path));
     }
 
     private String addressed(String value) {
