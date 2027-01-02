@@ -108,7 +108,7 @@ test.each([
         messages.failureTooLong(2),
         'the value is longer than the 2 bytes it may have to be sealed',
         'crypto.failure.too_long',
-        { limit: 2 },
+        { most: 2 },
     ],
     [
         messages.failureUncodable(2),
