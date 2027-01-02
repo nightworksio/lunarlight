@@ -55,6 +55,11 @@
 //! extension's frames in it hold then stays in the process, unwiped, and
 //! nothing here is told of it. After an `exit` such a fiber is ended.
 //!
+//! PHP runs destructors after an `exit`, and so as the frames that unwind for
+//! one let go of what they hold. A fatal error met in such a destructor is
+//! caught by nothing here, and jumps past the frames that are left: what
+//! those hold stays in the process too. After a fatal error PHP runs none.
+//!
 //! Such an end of the request, and an `exit`, come back from PHP's code as
 //! an exception pending that is no `Throwable`, and so does the end of a
 //! fiber that is let go of. `ended` unwinds the extension's frames for it
@@ -68,8 +73,12 @@ use std::ptr;
 use std::sync::OnceLock;
 
 use ext_php_rs::convert::IntoZval;
+#[cfg(any(debug_assertions, fault_caught))]
+use ext_php_rs::exception::PhpException;
 use ext_php_rs::ffi::{zend_read_property, zend_throw_exception_hook};
 use ext_php_rs::types::{ZendObject, Zval};
+#[cfg(any(debug_assertions, fault_caught))]
+use ext_php_rs::zend::{CatchError, try_catch};
 use ext_php_rs::zend::{ExecutorGlobals, bailout};
 use lunarlight_bridge::Failure;
 
@@ -198,13 +207,19 @@ fn ours() -> bool {
 /// `Failure::FAULT_SAID`. A fatal error of PHP's met in it goes on from
 /// here, once what `work` held is dropped.
 pub(crate) fn caught(work: impl FnOnce()) {
-    use ext_php_rs::exception::PhpException;
-    use ext_php_rs::zend::{CatchError, try_catch};
-
     let ended = {
         let _entered = Entered::new();
         try_catch(AssertUnwindSafe(work))
     };
+    told(&ended);
+}
+
+#[cfg(any(debug_assertions, fault_caught))]
+/// Tells PHP how the work of `caught` ended: nothing where it answered, the
+/// fault where it panicked, and a fatal error of PHP's goes on. It is one
+/// function for every handler, apart from `caught`, which is built once for
+/// each: coverage counts the lines of the one build that runs the most.
+fn told(ended: &Result<(), CatchError>) {
     let goes_on = match ended {
         Ok(()) => return,
         Err(CatchError::Bailout) => true,
@@ -216,7 +231,7 @@ pub(crate) fn caught(work: impl FnOnce()) {
         return;
     }
     // SAFETY: PHP is in the handler it called, whose frames hold nothing
-    // that is to be dropped: `work` is, and `ended` held no memory, as
+    // that is to be dropped: `work` is gone, and `ended` held no memory, as
     // what `jumped` unwinds with is an empty text. The jump goes to where
     // the engine catches the fatal error `work` met.
     unsafe { bailout() }
