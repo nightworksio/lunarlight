@@ -41,14 +41,14 @@ pub const MOST_DELAY: Duration = Duration::from_mins(15);
 pub const MOST_HIDDEN: Duration = Duration::from_hours(12);
 
 /// The longest a run of a Lambda function takes: fifteen minutes.
-const LONGEST_RUN: Duration = Duration::from_mins(15);
+const MOST_RUN: Duration = Duration::from_mins(15);
 
 /// The longest a message tried again is kept out of sight for: twelve
 /// hours, less the longest run. SQS counts its twelve hours from the
 /// moment the message was received, and refuses a timeout past what is
 /// left of them, so a wait held to this is taken however long the run
 /// that received it has taken.
-const MOST_WAIT: Duration = MOST_HIDDEN.saturating_sub(LONGEST_RUN);
+const MOST_WAIT: Duration = MOST_HIDDEN.saturating_sub(MOST_RUN);
 
 /// The suffix a queue's dead-letter queue is named with, unless it is told
 /// another.
