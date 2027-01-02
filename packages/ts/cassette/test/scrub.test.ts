@@ -630,5 +630,8 @@ test('a name beside a value is judged with the value the crate judges it with', 
 test('a line of a stream that is no JSON is read from its bracket on, however long', () => {
     const line = `data: [${'\u4e00'.repeat(quick(10_000_000, 100_000))}`;
     const scrub = new Scrub().redacting({ shapes: [] }).atMost(100_000_000);
-    expect(scrubbed(scrub, `${line}\n`) === `${line}\n`).toBe(true);
+    // Held to its length and to what is beside the run, so that a failure prints neither text.
+    const kept = scrubbed(scrub, `${line}\n`);
+    expect(kept).toHaveLength(line.length + 1);
+    expect(kept.replaceAll('\u4e00', '')).toBe('data: [\n');
 });
