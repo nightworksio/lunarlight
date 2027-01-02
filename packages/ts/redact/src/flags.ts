@@ -133,8 +133,11 @@ export class Flags extends LineReader {
     /** What the flag says that starts at `at`, where it is one that has a credential. */
     read(at: number): readonly Read[] {
         const line = this.line;
-        // A word may have a list end at every byte, and is read for a flag once.
-        if (meets([this.#read], at, at + 1) || (isWord(line[at - 1]) && !isCloser(line[at - 1]))) {
+        // A word may have a list end at every byte, and is read for a flag once. An array of a shell
+        // begins with its first word right after `=(`.
+        const isWithin =
+            isWord(line[at - 1]) && !isCloser(line[at - 1]) && !has(line, '=(', at - 2);
+        if (meets([this.#read], at, at + 1) || isWithin) {
             return [];
         }
         const end = run(line, isFlag, at);
@@ -312,7 +315,7 @@ export class Flags extends LineReader {
                 : isString(line[start - 1]) &&
                   line.subarray(end, start).includes(COMMA) &&
                   !isFlagAt(line, start);
-        const isGiven = isOwn || (isOpened && !isEmpty);
+        const isGiven = isOwn || (isOpened && !isEmpty) || this.#readsAsGiven(end, start);
         // Another flag is no argument, and nor is an empty one. At the end of the line, the word there
         // is empty and no value.
         if (has(line, '-', start) && !isGiven) {
@@ -321,6 +324,25 @@ export class Flags extends LineReader {
         return quote > end
             ? { start, at: quote, from: isOpened ? next : quote, inQuotes: quoted(line, quote) }
             : { start, at: start, from: isOpened ? next : start, inQuotes: undefined };
+    }
+
+    /**
+     * Whether the dash at `start` begins what is given to the flag that ends at `end`, and no flag: where
+     * that flag is in quotes, this is the next word of a shell, in quotes or not, and it reads as a
+     * password. Without quotes `mysql --password -h127.0.0.1` asks for the password.
+     */
+    #readsAsGiven(end: number, start: number): boolean {
+        const line = this.line;
+        const closed = run(line, isOpening, end);
+        const next = run(line, isSpace, closed);
+        return (
+            closed > end &&
+            next > closed &&
+            run(line, isOpening, next) === start &&
+            isRandom(line, [start, run(line, isWord, start)], SHORTEST_PASSWORD) &&
+            !isFlagAt(line, start) &&
+            !isSetFlag(line, start)
+        );
     }
 
     /** The word that starts at `start`, where it can be a value. */
@@ -346,6 +368,14 @@ function isFlagAt(line: Uint8Array, start: number): boolean {
     const isLong = has(line, '--', start) && end > start + 2;
     const isNamed = isLong && run(line, isLetterOfName, start) === end;
     return flag === '-p' || LOGINS.includes(flag) || isNamed;
+}
+
+/** Whether the word at `start` is a flag with what it is given: `--name=value` or `-I/a/path`. */
+function isSetFlag(line: Uint8Array, start: number): boolean {
+    const name = run(line, isLetterOfName, start);
+    return has(line, '--', start)
+        ? has(line, '=', name)
+        : name === start + 2 && has(line, '/', name);
 }
 
 /** The words of `line` between the bytes no command has, the last one too, which may be nothing. */
