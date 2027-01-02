@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::{checked, screened};
+use crate::testing::{checked, instant, screened};
 
 const NOW: &str = "2027-01-15T08:00:00Z";
 
@@ -19,7 +19,7 @@ fn vector() -> Value {
 
 fn request(changes: &Value) -> Value {
     let mut request = vector();
-    request["now"] = json!(NOW);
+    request["now"] = instant(NOW);
     for (name, value) in changes.as_object().unwrap() {
         request[name] = value.clone();
     }
@@ -49,9 +49,15 @@ fn a_token_is_checked_and_what_it_says_is_written() {
         "openid:77ab68480ce6190f65d4e5714515cd6e57822e537f22cf1daaa2927af0380458"
     );
     // Its expiry, 08:05, with the minute of leeway.
-    assert_eq!(token.until(), "2027-01-15T08:06:00Z");
+    assert_eq!(
+        token.until().timestamp(),
+        "2027-01-15T08:06:00Z".parse().unwrap()
+    );
     let strict = checked(&request(&json!({ "leeway": 0 }))).unwrap();
-    assert_eq!(strict.until(), "2027-01-15T08:05:00Z");
+    assert_eq!(
+        strict.until().timestamp(),
+        "2027-01-15T08:05:00Z".parse().unwrap()
+    );
 }
 
 #[cfg(feature = "webhook-id-token")]
@@ -65,7 +71,7 @@ fn a_token_taken_once_is_a_delivery_presented_under_openid() {
             "scheme": "openid",
             "proof": "presented",
             "id": token.id(),
-            "until": token.until(),
+            "until": { "milliseconds": token.until().milliseconds() },
             "key": null,
             "digest": null,
         })
@@ -111,11 +117,11 @@ fn every_rule_is_handed_on() {
             "wrong_claim",
         ),
         (
-            json!({ "now": "2027-01-15T08:06:00Z" }),
+            json!({ "now": instant("2027-01-15T08:06:00Z") }),
             "outside_tolerance",
         ),
         (
-            json!({ "now": "2027-01-15T08:05:00Z", "leeway": 0 }),
+            json!({ "now": instant("2027-01-15T08:05:00Z"), "leeway": 0 }),
             "outside_tolerance",
         ),
         (json!({ "jwks": [] }), "unusable_key"),
@@ -124,7 +130,7 @@ fn every_rule_is_handed_on() {
     ] {
         assert_eq!(kind(&changes), refused, "{changes}");
     }
-    let early = json!({ "now": "2027-01-15T08:05:59Z" });
+    let early = json!({ "now": instant("2027-01-15T08:05:59Z") });
     assert!(checked(&request(&early)).is_ok());
     // Without the rule, a token need carry neither hash.
     let issued = json!({ "access_token": "a", "code": "c", "require_hashes": false });
@@ -138,7 +144,7 @@ fn a_refusal_names_what_it_is_about_and_which_time() {
     assert_eq!(malformed.message, "the id_token is not in its form");
     let claimed = checked(&request(&json!({ "claims": { "repository": "x" } }))).unwrap_err();
     assert_eq!(claimed.detail["what"], "repository");
-    let late = checked(&request(&json!({ "now": "2027-01-15T08:06:00Z" }))).unwrap_err();
+    let late = checked(&request(&json!({ "now": instant("2027-01-15T08:06:00Z") }))).unwrap_err();
     assert_eq!(late.detail["timing"], "expired");
     assert_eq!(
         late.message,
@@ -160,7 +166,8 @@ fn a_request_that_cannot_be_read_names_what_it_lacks() {
         json!({ "profile": "saml" }),
         json!({ "fewest_rsa_bits": -1 }),
         json!({ "require_hashes": "yes" }),
-        json!({ "now": "2027-01-15" }),
+        json!({ "now": NOW }),
+        json!({ "now": 1_800_000_000 }),
     ] {
         assert_eq!(kind(&changes), "request", "{changes}");
     }
@@ -354,4 +361,10 @@ fn a_time_is_said_by_its_name() {
     assert_eq!(timing("not_yet").unwrap(), "is not valid yet");
     assert_eq!(timing("expired").unwrap(), "has expired");
     assert_eq!(timing("later").unwrap_err().kind, "request");
+}
+
+#[test]
+fn a_token_is_held_to_an_instant_and_to_no_bare_count() {
+    crate::testing::instants_alone(|now| checked(&request(&json!({ "now": now }))));
+    crate::testing::instants_alone(|now| screened(&request(&json!({ "now": now }))));
 }

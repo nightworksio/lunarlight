@@ -11,6 +11,7 @@
 use crate::surface::Failure;
 use crate::surface::openid::{IdToken, check, screen};
 use crate::surface::secret::Secret;
+use crate::time;
 use lunarlight_testkit::vectors::answer_every;
 use serde_json::{Value, json};
 
@@ -31,6 +32,7 @@ fn answer(input: &Value) -> Result<IdToken, Failure> {
             presented[field] = json!(secrets.len() - 1);
         }
     }
+    time::placed(&mut presented, "now");
     let handles: Vec<&Secret> = secrets.iter().collect();
     let fields = presented.as_object_mut().unwrap();
     if fields.remove("screen") == Some(json!(true)) {

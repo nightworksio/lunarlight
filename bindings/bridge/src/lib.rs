@@ -269,8 +269,6 @@ pub mod openid;
 pub mod problem;
 #[cfg(feature = "redact")]
 pub mod redact;
-#[cfg(any(feature = "openid", feature = "webhook"))]
-mod rfc3339;
 #[cfg(feature = "schedule")]
 pub mod schedule;
 #[cfg(feature = "secret")]

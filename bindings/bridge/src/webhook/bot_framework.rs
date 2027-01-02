@@ -5,7 +5,7 @@
 //! { "headers": [["Authorization", [{ "plain": "Bearer " }, { "secret": 0 }]]],
 //!   "jwks": { "keys": [… },
 //!   "cloud": "public", "app_id": "b07f…", "channel": "msteams",
-//!   "now": "2026-01-01T00:00:00Z" }
+//!   "now": { "milliseconds": 1767225600000 } }
 //! ```
 //!
 //! A header's value is a text, plain or in pieces, and the bearer token in
@@ -27,10 +27,11 @@ use lunarlight_webhook::openid::BotFramework;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{At, arrived, refusal, verifier};
+use super::{arrived, refusal, verifier};
 use crate::failure::at_once;
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::openid::IdToken;
 use crate::secret::{Secret, Written};
 
@@ -45,7 +46,7 @@ struct Framed {
     cloud: Option<String>,
     app_id: String,
     channel: String,
-    now: At,
+    now: Instant,
 }
 
 /// Checks the token the Bot Framework sent with the delivery `request`
@@ -128,6 +129,7 @@ mod tests {
 
     use super::{bot_framework_cloud, bot_framework_endorsement, check_bot_framework};
     use crate::secret::Secret;
+    use crate::testing::instant;
 
     /// The delivery of the vector `name` of `bot-framework/`, as the bridge
     /// reads one.
@@ -136,7 +138,7 @@ mod tests {
         let input = &vector["input"];
         let mut request = input["bot_framework"].clone();
         request["headers"] = input["headers"].clone();
-        request["now"] = input["now"].clone();
+        request["now"] = instant(input["now"].as_str().unwrap());
         request
     }
 
@@ -207,9 +209,12 @@ mod tests {
         assert_eq!(kind(json!({ "jwks": null })), Err("unusable_key"));
         assert_eq!(kind(json!({ "jwks": [] })), Err("unusable_key"));
         assert_eq!(kind(json!({ "headers": [] })), Err("missing"));
-        let late = json!({ "now": "2027-01-15T09:05:00Z" });
+        let late = json!({ "now": instant("2027-01-15T09:05:00Z") });
         assert_eq!(kind(late), Err("outside_tolerance"));
-        assert_eq!(kind(json!({ "now": "2027-01-15T09:04:59Z" })), Ok(()));
+        assert_eq!(
+            kind(json!({ "now": instant("2027-01-15T09:04:59Z") })),
+            Ok(())
+        );
         for request in [
             json!({ "cloud": "moon" }),
             json!({ "cloud": "Public" }),

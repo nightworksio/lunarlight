@@ -8,7 +8,7 @@
 //! `key` is `{ "secret", "id" }`, a shared key as the scheme writes its keys,
 //! or `{ "pem", "id" }`, the PEM of a private key, each the place of a
 //! secret handle among those the call is handed, as the `secret` module
-//! says, so no key crosses as text; `at` is when it is signed,
+//! says, so no key crosses as text; `at` is the [`Instant`] it is signed at,
 //! and `id` the delivery's own, for a scheme that signs one. The headers that
 //! sign it come back as a list of `[name, value]`.
 //!
@@ -24,6 +24,7 @@ use serde::Deserialize;
 use super::{Own, at_once, chosen};
 use crate::failure::{Failure, Kinded, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::secret::{Secret, whole};
 
 /// A delivery to sign, as JSON describes it.
@@ -35,7 +36,7 @@ struct Signing {
     #[serde(default, deserialize_with = "never_null")]
     scheme: Option<Own>,
     key: Sending,
-    at: super::At,
+    at: Instant,
     #[serde(default, deserialize_with = "never_null")]
     id: Option<String>,
     #[serde(default, deserialize_with = "never_null")]
@@ -73,7 +74,7 @@ enum Sending {
 pub fn sign(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
     let signing: Signing = read(request)?;
     let scheme = chosen(signing.vendor.as_deref(), signing.scheme.as_ref())?;
-    let mut outgoing = Outgoing::new(body, signing.at.0);
+    let mut outgoing = Outgoing::new(body, signing.at.timestamp());
     if let Some(id) = &signing.id {
         outgoing = outgoing.id(id);
     }

@@ -8,7 +8,7 @@
 //!   "access_token": 2, "code": 3, "require_hashes": true,
 //!   "algorithms": ["RS256", "ES256", "EdDSA"], "leeway": 60, "max_age": 600, "lifetime": 3600,
 //!   "fewest_rsa_bits": 3072, "claims": { "repository": "org/*" },
-//!   "now": "2026-01-01T00:00:00Z" }
+//!   "now": { "milliseconds": 1767225600000 } }
 //! ```
 //!
 //! `token`, `nonce`, `access_token` and `code` are each the place of a
@@ -22,8 +22,8 @@
 //! out. The durations are whole seconds, and `fewest_rsa_bits` only raises
 //! the floor: a number past what this machine counts in is past every key,
 //! and refuses every RSA key as one. The issuer's keys are as it publishes
-//! them, and keys left out, or `null`, are none. `now` is the instant the
-//! token is held to its rules at, in RFC 3339.
+//! them, and keys left out, or `null`, are none. `now` is the [`Instant`]
+//! the token is held to its rules at.
 //!
 //! [`screen`] holds a token to its rules with no key, for a host that
 //! fetches the issuer's keys for each token: the same request, with no
@@ -56,7 +56,6 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, at_once, read, written};
 use crate::given::never_null;
-use crate::rfc3339::At;
 use crate::secret::{Secret, whole};
 
 /// An ID token and the rules it is held to, as JSON describes them.
@@ -91,7 +90,7 @@ struct Presented {
     fewest_rsa_bits: Option<u64>,
     #[serde(default)]
     claims: BTreeMap<String, String>,
-    now: At,
+    now: Instant,
 }
 
 /// Which claims a token has to carry, as the rules' constructors say.
@@ -125,7 +124,7 @@ struct Stated {
     token: lunarlight_secret::Secret<String>,
     jwks: Option<Value>,
     rules: Rules,
-    clock: At,
+    clock: Instant,
 }
 
 /// The token and the rules `request` states, each secret it names taken
@@ -296,12 +295,11 @@ impl IdToken {
         self.0.id().to_owned()
     }
 
-    /// The instant it stops being accepted, its `exp` with the leeway, in RFC
-    /// 3339 as jiff writes it: a host that takes it once keeps its
-    /// [`id`](Self::id) until then.
+    /// The instant it stops being accepted, its `exp` with the leeway: a host
+    /// that takes it once keeps its [`id`](Self::id) until then.
     #[must_use]
-    pub fn until(&self) -> String {
-        self.0.until().to_string()
+    pub fn until(&self) -> Instant {
+        Instant::cut_up(self.0.until())
     }
 
     /// The token as a delivery, presented under `openid`, which webhook's

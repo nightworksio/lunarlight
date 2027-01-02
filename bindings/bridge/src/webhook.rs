@@ -5,7 +5,7 @@
 //! { "vendor": "stripe",
 //!   "headers": [["stripe-signature", "t=…,v1=…"]],
 //!   "keys": [{ "secret": 0, "id": "2026" }],
-//!   "now": "2026-01-01T00:00:00Z",
+//!   "now": { "milliseconds": 1767225600000 },
 //!   "method": "POST", "url": "https://example.com/hook" }
 //! ```
 //!
@@ -40,10 +40,10 @@
 //! question loop:
 //!
 //! ```text
-//! { "port": "seen", "call": "insert", "id": "stripe:…", "until": "2026-01-01T00:05:00Z" }
+//! { "port": "seen", "call": "insert", "id": "stripe:…", "until": { "milliseconds": 1767225900000 } }
 //! ```
 //!
-//! The store remembers `id` until `until`, an instant in RFC 3339, and
+//! The store remembers `id` until `until`, an [`Instant`], and
 //! answers `{ "ok": true }` where the id is new, `{ "ok": false }` where it
 //! held it already, and `{ "error": "<kind>" }`, such as `unkept`, where it
 //! failed. Looking and remembering are one step, such as an insert that a
@@ -111,7 +111,7 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, at_once, read, written};
 use crate::given::never_null;
-use crate::rfc3339::{self, At, UNWRITTEN};
+use crate::instant::Instant;
 use crate::secret::{Secret, Written, text, whole};
 use crate::task::{Desk, Step, suspended};
 
@@ -134,7 +134,7 @@ struct Delivery {
     headers: Vec<(String, Written)>,
     #[serde(default)]
     keys: Vec<Given>,
-    now: At,
+    now: Instant,
     #[serde(default, deserialize_with = "never_null")]
     tolerance: Option<f64>,
     #[serde(default, deserialize_with = "never_null")]
@@ -199,7 +199,7 @@ struct Pushed {
     email: String,
     #[serde(default, deserialize_with = "never_null")]
     issuers: Option<Vec<String>>,
-    now: At,
+    now: Instant,
 }
 
 /// The names of the vendors in the catalogue, as JSON.
@@ -380,14 +380,14 @@ impl Verified {
     /// "presented", "id", "until", "key", "digest" }`, with `scheme` the
     /// name of the scheme it was checked under, `openid` for a token, which
     /// tells a credential that signs nothing, and so names no id, from
-    /// another service's, `until` in RFC 3339, or `null` where nothing
+    /// another service's, `until` an [`Instant`], or `null` where nothing
     /// signed a time, `key` the id of the key that held, or `null` where it
     /// has none, and `digest` the SHA-256 of the body it was checked with,
     /// in lower-case hex, or `null` for a token, which covers no body: a
     /// reader holds what it reads to it.
     #[must_use]
     pub fn proven(&self) -> String {
-        let until = self.0.until().map(|until| until.to_string());
+        let until = self.0.until().map(Instant::cut_up);
         written(&json!({
             "scheme": self.0.scheme(),
             "proof": self.0.proof().name(),
@@ -399,8 +399,7 @@ impl Verified {
     }
 
     /// The delivery, unless the host's store was told of it before, which
-    /// the store is asked as a question. It is remembered until `until`, an
-    /// instant in RFC 3339, and never for less long than its signed time is
+    /// the store is asked as a question. It is remembered until `until`, and never for less long than its signed time is
     /// accepted. The delivery is lent and not given: it is still the
     /// caller's after, as a delivery may be accepted once and asked about
     /// again.
@@ -408,22 +407,18 @@ impl Verified {
     /// It is done with a [`Failure`] of kind `replayed` where the store held
     /// the delivery, `unidentified` where nothing says which delivery it is,
     /// `unkept` where the store failed, said as the crate says it with the
-    /// reason that the store did not answer, and `request` where `until` is
-    /// no instant or the store's answer cannot be read. What a store says of
+    /// reason that the store did not answer, and `request` where the store's
+    /// answer cannot be read. What a store says of
     /// its failure is never quoted: it may name where the store lives and
     /// how it is logged in to, and a host answers with a kind alone.
     #[must_use]
-    pub fn once(&self, until: &str) -> Step<Self> {
-        let until = match instant(until) {
-            Ok(until) => until,
-            Err(failure) => return Step::Done(Err(failure)),
-        };
+    pub fn once(&self, until: Instant) -> Step<Self> {
         let desk = Arc::new(Desk::default());
         let store = Asked(Arc::clone(&desk));
         let verified = self.0.clone();
         suspended(desk, async move {
             verified
-                .once(&store, until)
+                .once(&store, until.timestamp())
                 .await
                 .map(Self)
                 .map_err(|refused| refusal(&refused))
@@ -468,7 +463,7 @@ impl Seen for Asked {
             "port": "seen",
             "call": "insert",
             "id": id,
-            "until": until.to_string(),
+            "until": Instant::cut_up(until),
         });
         let asking = self
             .0
@@ -592,15 +587,6 @@ fn timed(name: &str) -> Result<Timing, Failure> {
         .into_iter()
         .find(|timing| timing.name() == name)
         .ok_or_else(|| Failure::new(Failure::REQUEST, "no time of a delivery has that name"))
-}
-
-/// The instant `text` writes in RFC 3339.
-///
-/// # Errors
-///
-/// A [`Failure`] of kind `request` where it writes none.
-fn instant(text: &str) -> Result<Timestamp, Failure> {
-    rfc3339::read(text).ok_or_else(|| Failure::new(Failure::REQUEST, UNWRITTEN))
 }
 
 #[cfg(test)]
