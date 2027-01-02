@@ -65,6 +65,12 @@ pub struct Retry {
     pub wait: Duration,
     /// The longest wait taken. A doubled wait is held to it, and an answer
     /// that asks for a longer one is not sent again.
+    ///
+    /// A doubled wait is whole milliseconds, and at least one where it is
+    /// any, so for a `longest` of a part of a millisecond
+    /// [`again`](Self::again) answers one. A
+    /// [`Retrying`](crate::Retrying) holds what it waits to `longest`
+    /// itself.
     pub longest: Duration,
     /// Whether a request that timed out is sent again, after the doubling
     /// wait, as one that never connected is.
@@ -209,7 +215,8 @@ impl Retry {
 
     /// The wait before the sending after the one numbered `sent`: `wait`,
     /// doubled `sent` times, and never longer than `longest`, a first wait
-    /// longer than it included. Jitter is the caller's to add, through
+    /// longer than it included, but for the millisecond a wait of any time at
+    /// all is at least. Jitter is the caller's to add, through
     /// [`Retrying::jittered`](crate::Retrying::jittered), and moves the
     /// wait either way rather than below it alone.
     fn backed_off(&self, sent: u32) -> Duration {
