@@ -34,7 +34,7 @@ const VERBATIM: &str = r"\\?\";
 const KEPT: [&str; 4] = ["TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA"];
 
 /// The most bytes that are read of its output, and of its errors.
-const MOST: u64 = 1 << 20;
+const MOST_OUTPUT_BYTES: u64 = 1 << 20;
 
 /// The [`Commands`] port over the programs of this machine.
 ///
@@ -302,7 +302,9 @@ fn reading(pipe: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
     let (tell, told) = channel();
     let read = move || {
         let mut held = Vec::new();
-        let read = pipe.take(MOST.saturating_add(1)).read_to_end(&mut held);
+        let read = pipe
+            .take(MOST_OUTPUT_BYTES.saturating_add(1))
+            .read_to_end(&mut held);
         // Nobody listens any more where the program was given up on.
         read.ok().and_then(|_| tell.send(held).ok())
     };
@@ -317,7 +319,7 @@ fn written(told: Option<Receiver<Vec<u8>>>) -> Result<Vec<u8>, Unrun> {
     let held = told
         .and_then(|told| told.recv_timeout(REST).ok())
         .ok_or(Unrun::Late)?;
-    if u64::try_from(held.len()).is_ok_and(|length| length <= MOST) {
+    if u64::try_from(held.len()).is_ok_and(|length| length <= MOST_OUTPUT_BYTES) {
         Ok(held)
     } else {
         Err(Unrun::Long)
@@ -551,9 +553,9 @@ mod tests {
         #[test]
         fn one_that_writes_without_end_is_refused_and_one_at_the_bound_is_not() {
             let writes = |bytes: u64| shell(&format!("head -c {bytes} /dev/zero"), WAITS);
-            let most = usize::try_from(MOST).unwrap();
-            assert_eq!(writes(MOST).unwrap().output.len(), most);
-            let long = writes(MOST + 1);
+            let most = usize::try_from(MOST_OUTPUT_BYTES).unwrap();
+            assert_eq!(writes(MOST_OUTPUT_BYTES).unwrap().output.len(), most);
+            let long = writes(MOST_OUTPUT_BYTES + 1);
             assert!(matches!(long, Err(Unrun::Long)), "{long:?}");
         }
     }
