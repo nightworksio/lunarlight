@@ -20,8 +20,10 @@ fn the_tables_are_what_a_profile_is_held_to() {
             "ASCII_MARKS": ASCII_MARKS,
             "FAULTS": faults,
             "LAST_RESORTS": LastResort::ALL.map(LastResort::name),
-            "MOST_BYTES": limits.most_bytes(),
-            "MOST_DEPTH": limits.most_depth(),
+            "LIMITS": {
+                "bytes": limits.most_bytes(),
+                "depth": limits.most_depth(),
+            },
             "SYMBOLS": symbols,
         }))
         .unwrap();
