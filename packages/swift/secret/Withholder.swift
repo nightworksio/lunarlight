@@ -171,7 +171,9 @@ public struct Withholder: Sendable, Hashable {
         // read for a name: no list vouches for one.
         let line = withoutTokens(given)
         guard let at = line.firstIndex(where: { $0 == UInt8(ascii: ":") || $0 == UInt8(ascii: "=") }) else {
-            return line
+            // Only a path's query can hold a key here, and a line that loses
+            // none is kept with its white space.
+            return words(of: line).contains { withoutAsked($0) != $0 } ? withheldWithin(line) : line
         }
         let value = Array(line[(at + 1)...])
         // A name with nothing after it opens a block, and a value an earlier
@@ -257,12 +259,30 @@ public struct Withholder: Sendable, Hashable {
         return withoutAsked(withoutFragment(queried ? withoutQuery(shown) : shown))
     }
 
-    /// One word with the query of an address in it as a fragment is shown,
-    /// where no parameter says that it is one.
+    /// One word with its query shown as far as no parameter says that it is
+    /// one: of an address as a fragment of it is, and of a path, as a log
+    /// writes a request, whole but for a key.
     private func withoutAsked(_ word: [UInt8]) -> [UInt8] {
-        guard let (address, rest) = cut(word, "?"), find(scheme, in: address) != nil else { return word }
-        let ends = rest.firstIndex(of: UInt8(ascii: "#")) ?? rest.count
-        return address + Array("?".utf8) + shownBehind(Array(rest[..<ends])) + Array(rest[ends...])
+        guard let (front, rest) = cut(word, "?") else { return word }
+        let asked = front + Array("?".utf8)
+        if find(scheme, in: front) != nil {
+            let ends = rest.firstIndex(of: UInt8(ascii: "#")) ?? rest.count
+            return asked + shownBehind(Array(rest[..<ends])) + Array(rest[ends...])
+        }
+        // A quote around a path ends its query, and a `\` past its last `/`
+        // makes source of it, and no path.
+        let ends = rest.firstIndex { Array("#\"\\".utf8).contains($0) } ?? rest.count
+        let isPath = front.last { $0 == UInt8(ascii: "/") || $0 == UInt8(ascii: "\\") } == UInt8(ascii: "/")
+        guard isPath, asksAKey(standing(Array(rest[..<ends]))) else { return word }
+        return asked + mark + Array(rest[ends...])
+    }
+
+    /// Whether `query`, of a path in prose and read by what it stands for,
+    /// holds a parameter whose name is secret, or is a key. A route in it is
+    /// none, as prose keeps a path.
+    private func asksAKey(_ query: [UInt8]) -> Bool {
+        let isRoute = query.starts(with: "/".utf8) || query.starts(with: "!/".utf8)
+        return paired(query) != query || (!isRoute && readsAsKey(query))
     }
 
     /// One word that is a whole setting, `api_key=abc123` or
