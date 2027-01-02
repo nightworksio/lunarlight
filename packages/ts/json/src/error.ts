@@ -37,7 +37,7 @@ export type Reason =
     | 'too_wide';
 
 /** What each reason means, by the name it has in every language. */
-const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
+const SAID: Readonly<Record<Reason, (most: number) => Message>> = {
     end: messages.kindEnd,
     unexpected: messages.kindUnexpected,
     number: messages.kindNumber,
@@ -73,8 +73,8 @@ export class JsonError extends Refusal<Reason> implements Says {
     /**
      * @internal at the byte `at` of `text`, or on the line `text` where that is known.
      */
-    constructor(kind: Reason, text: Uint8Array | number, at: number, limit = 0) {
-        const fault = SAID[kind](limit);
+    constructor(kind: Reason, text: Uint8Array | number, at: number, most = 0) {
+        const fault = SAID[kind](most);
         super(kind, fault.english, text, at, 'all');
         this.said = onLine(this.line, fault).said;
     }

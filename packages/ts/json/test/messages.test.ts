@@ -31,7 +31,7 @@ test.each([
         messages.kindTooWide(16),
         'an indent is wider than 16 spaces',
         'json.kind.too_wide',
-        { limit: 16 },
+        { most: 16 },
     ],
     [messages.kindNoPath(), 'the path names no value', 'json.kind.no_path', {}],
     [
