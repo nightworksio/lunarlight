@@ -32,10 +32,12 @@ struct Memory {
 
 impl Memory {
     fn put(&self, name: &str, value: &[u8], metadata: &str) {
-        let generation = u64::try_from(self.written.lock().unwrap().len()).unwrap() + 1;
+        let mut written = self.written.lock().unwrap();
+        written.push((None, None));
+        let generation = u64::try_from(written.len()).unwrap();
+        drop(written);
         let item = (value.to_vec(), metadata.to_owned(), generation);
         self.items.lock().unwrap().insert(name.to_owned(), item);
-        self.written.lock().unwrap().push((None, None));
     }
 }
 
@@ -54,7 +56,9 @@ impl Items for &Memory {
 
     fn read(&self, name: &str) -> Result<Option<Item>, StoreError> {
         takes(name);
-        *self.reads.lock().unwrap() += 1;
+        let mut reads = self.reads.lock().unwrap();
+        *reads = reads.saturating_add(1);
+        drop(reads);
         let item = self.items.lock().unwrap().get(name).cloned();
         if let Some(metadata) = self.between.lock().unwrap().take() {
             self.put(name, b"theirs", metadata);
