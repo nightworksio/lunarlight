@@ -84,7 +84,7 @@ pub enum Error {
     /// The text is longer than `limit` bytes, which no schedule needs.
     TooLong {
         /// The most bytes a text may have.
-        limit: usize,
+        most: usize,
     },
     /// The expression has `found` fields where it needs five.
     Fields {
@@ -214,7 +214,7 @@ impl Field {
 impl Error {
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLong { limit } => lunarlight_said::refused::text_too_long(limit).into(),
+            Self::TooLong { most } => lunarlight_said::refused::text_too_long(most).into(),
             Self::Fields { found } => messages::kind_fields(found),
             Self::Shortcut => messages::kind_shortcut(),
             Self::Name { field } => messages::kind_name(&field.said()).into_owned(),
@@ -267,7 +267,7 @@ mod tests {
     fn each_error_has_a_kind_and_a_message_without_the_text() {
         let errors = [
             (
-                Error::TooLong { limit: 9 },
+                Error::TooLong { most: 9 },
                 "too_long",
                 "the text is longer than 9 bytes",
             ),
@@ -373,8 +373,8 @@ mod tests {
     #[test]
     fn a_refusal_holds_its_field_as_a_message_and_its_bounds() {
         assert_eq!(
-            lunarlight_said::Says::said(&Error::TooLong { limit: 9 }).json(),
-            r#"{"id":"said.refused.text_too_long","arguments":{"limit":9}}"#
+            lunarlight_said::Says::said(&Error::TooLong { most: 9 }).json(),
+            r#"{"id":"said.refused.text_too_long","arguments":{"most":9}}"#
         );
         assert_eq!(
             lunarlight_said::Says::said(&Error::Fields { found: 4 }).json(),
@@ -413,7 +413,7 @@ mod tests {
             }
         }
         let about_none = [
-            Error::TooLong { limit: 9 },
+            Error::TooLong { most: 9 },
             Error::Fields { found: 6 },
             Error::Shortcut,
             Error::Never,

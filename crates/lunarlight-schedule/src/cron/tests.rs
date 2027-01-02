@@ -195,10 +195,7 @@ fn a_day_its_month_sometimes_has_is_a_schedule() {
 #[test]
 fn a_text_past_the_bound_is_refused_before_it_is_read() {
     let long = format!("{} * * * *", "0,".repeat(MOST_BYTES));
-    assert_eq!(
-        Cron::parse(&long),
-        Err(Error::TooLong { limit: MOST_BYTES })
-    );
+    assert_eq!(Cron::parse(&long), Err(Error::TooLong { most: MOST_BYTES }));
     let at_the_bound = format!("{:<width$}", "* * * * *", width = MOST_BYTES);
     assert!(Cron::parse(&at_the_bound).is_ok());
 }

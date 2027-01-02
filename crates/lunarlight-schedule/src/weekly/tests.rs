@@ -148,10 +148,7 @@ fn a_part_that_cannot_be_read_is_refused_with_why() {
         assert_eq!(Part::parse(text), Err(error), "{text:?}");
     }
     let long = format!("Mon{}", " ".repeat(MOST_BYTES));
-    assert_eq!(
-        Part::parse(&long),
-        Err(Error::TooLong { limit: MOST_BYTES })
-    );
+    assert_eq!(Part::parse(&long), Err(Error::TooLong { most: MOST_BYTES }));
     assert!(Part::parse(&long[..MOST_BYTES]).is_ok(), "at the bound");
 }
 
@@ -190,7 +187,7 @@ fn a_window_that_cannot_be_read_names_its_first_wrong_part() {
     let long = format!("Mon{}", " ".repeat(MOST_BYTES));
     assert_eq!(
         Weekly::parse(&long, TimeZone::UTC),
-        Err(Error::TooLong { limit: MOST_BYTES })
+        Err(Error::TooLong { most: MOST_BYTES })
     );
 }
 

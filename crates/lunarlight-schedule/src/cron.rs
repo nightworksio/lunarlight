@@ -66,7 +66,7 @@ impl Cron {
     /// The [`Error`] that says why it is no schedule.
     pub fn parse(text: &str) -> Result<Self, Error> {
         if text.len() > MOST_BYTES {
-            return Err(Error::TooLong { limit: MOST_BYTES });
+            return Err(Error::TooLong { most: MOST_BYTES });
         }
         let text = text.trim_matches(blank);
         let text = if text.starts_with('@') {
