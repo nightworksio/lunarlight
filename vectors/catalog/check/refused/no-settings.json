@@ -8,7 +8,6 @@
   },
   "expect": {
     "error": "no_file",
-    "file": "catalog.toml",
-    "path": []
+    "file": "catalog.toml"
   }
 }

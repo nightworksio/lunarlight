@@ -12,7 +12,8 @@ reader's language. What is asked of each case is its first directory.
   `{ "ok": [{ "kind", "file", "id" }, …] }`, everything the check finds, in
   its order; or `{ "error", "file", "line", "path" }` where a file is not
   read: `line` left out where the refusal is about the whole file, and `path`
-  the steps of the key it is about, none where it is about none.
+  the steps of the key it is about with a dot between them, as `a.most`, left
+  out where it is about none.
 - `dropped/…`: `input` is `{ "before", "now" }`, the files of two versions of
   a catalog. `expect` is as `check/…` has it, each id of the first that the
   second lists nowhere.

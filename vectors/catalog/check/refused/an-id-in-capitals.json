@@ -11,8 +11,6 @@
     "error": "bad_name",
     "file": "en.toml",
     "line": 1,
-    "path": [
-      "A"
-    ]
+    "path": "A"
   }
 }

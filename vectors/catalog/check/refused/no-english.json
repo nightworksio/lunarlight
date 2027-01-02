@@ -8,7 +8,6 @@
   },
   "expect": {
     "error": "no_file",
-    "file": "en.toml",
-    "path": []
+    "file": "en.toml"
   }
 }

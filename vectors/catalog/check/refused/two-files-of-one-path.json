@@ -11,10 +11,6 @@
     "error": "repeated_file",
     "file": "catalog.toml",
     "line": 9,
-    "path": [
-      "written",
-      "1",
-      "file"
-    ]
+    "path": "written.1.file"
   }
 }

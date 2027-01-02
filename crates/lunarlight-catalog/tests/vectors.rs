@@ -183,8 +183,10 @@ mod runner {
         let mut answer = json!({
             "error": error.kind(),
             "file": error.file(),
-            "path": error.path(),
         });
+        if !error.path().is_empty() {
+            answer["path"] = json!(error.path().join("."));
+        }
         if let Some(line) = error.line() {
             answer["line"] = json!(line);
         }

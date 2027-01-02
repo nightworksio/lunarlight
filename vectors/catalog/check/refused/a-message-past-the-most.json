@@ -14,8 +14,6 @@
     "error": "too_many_messages",
     "file": "en.toml",
     "line": 5,
-    "path": [
-      "b"
-    ]
+    "path": "b"
   }
 }
