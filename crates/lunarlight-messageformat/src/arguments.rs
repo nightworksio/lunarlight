@@ -6,6 +6,7 @@ use crate::tree::{Expression, Function, Message, Operand, Part, Setting, Span};
 
 /// A value a message needs to be given.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Argument {
     /// Its name.
     pub name: String,

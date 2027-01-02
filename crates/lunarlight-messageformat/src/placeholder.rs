@@ -63,6 +63,7 @@ pub const MOST_PLACEHOLDERS: usize = 1024;
 
 /// A placeholder of a message.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Placeholder {
     /// The bytes it is written in.
     pub span: Span,

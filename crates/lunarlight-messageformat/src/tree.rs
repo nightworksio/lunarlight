@@ -122,6 +122,7 @@ pub enum Part {
 
 /// Text, as it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Text {
     /// The text, without what its syntax makes one write around it.
     pub text: String,
@@ -131,6 +132,7 @@ pub struct Text {
 
 /// A variable that is given a meaning: `.input` and `.local`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Declaration {
     /// The variable, without its `$`.
     pub name: String,
@@ -144,6 +146,7 @@ pub struct Declaration {
 
 /// A value, and what is done to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Expression {
     /// The value.
     pub operand: Option<Operand>,
@@ -166,6 +169,7 @@ pub enum Operand {
 
 /// What is done to a value.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Function {
     /// Its name, without its `:`.
     pub name: String,
@@ -175,6 +179,7 @@ pub struct Function {
 
 /// An option of a function or of a markup.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Setting {
     /// Its name.
     pub name: String,
@@ -186,6 +191,7 @@ pub struct Setting {
 
 /// Something said for people and tools, such as `@translate=no`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Attribute {
     /// Its name, without its `@`.
     pub name: String,
@@ -195,6 +201,7 @@ pub struct Attribute {
 
 /// A mark in the text, such as where a link starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Markup {
     /// What it does.
     pub kind: MarkupKind,
@@ -234,6 +241,7 @@ impl MarkupKind {
 
 /// One of several patterns, by the value of something.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Select {
     /// What it is chosen by.
     pub selectors: Vec<Expression>,
@@ -245,6 +253,7 @@ pub struct Select {
 
 /// A pattern, and the values it is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Variant {
     /// One key for each selector.
     pub keys: Vec<Key>,
