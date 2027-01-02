@@ -237,7 +237,7 @@ judged, here as cURL's `CURLOPT_RESOLVE` takes them:
 <!-- from: bindings/php/tests/EgressDialingTest.php -->
 
 ```php
-$dial = Dial::tls('hooks.example.com', 443);
+$dial = Dial::tls('hooks.out-there', 443);
 $judged = new Policy()->dialing($dial, $lookup);
 $addresses = implode(',', $judged->addresses ?? []);
 $pinned = "{$judged->host}:{$judged->port}:{$addresses}";

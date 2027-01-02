@@ -68,7 +68,8 @@ final class EgressVectorsTest extends VectorsTestCase
         $lookup = static function (string $name) use ($answers, &$asked): array|false {
             $asked[] = $name;
 
-            return $answers[$name] ?? [];
+            // A name carries no case.
+            return $answers[strtolower($name)] ?? [];
         };
         try {
             $judged = $policy->dialing($dial, $lookup);

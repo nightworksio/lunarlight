@@ -20,7 +20,8 @@ use TypeError;
 /**
  * A dial a policy judges for the application's own client, past what the vectors under
  * `vectors/egress/dial/` ask: how the name is looked up, what a lookup may answer, and what is
- * thrown where it fails.
+ * thrown where it fails. No name here is under `example.com`, which is a special-use name, refused
+ * before it is looked up.
  */
 final class EgressDialingTest extends TestCase
 {
@@ -32,13 +33,13 @@ final class EgressDialingTest extends TestCase
 
             return ['192.88.99.10', '2000::7'];
         };
-        $dial = Dial::tls('hooks.example.com', 443);
+        $dial = Dial::tls('hooks.out-there', 443);
         $judged = new Policy()->dialing($dial, $lookup);
         $addresses = implode(',', $judged->addresses ?? []);
         $pinned = "{$judged->host}:{$judged->port}:{$addresses}";
 
-        self::assertSame('hooks.example.com:443:192.88.99.10,2000::7', $pinned);
-        self::assertSame(['hooks.example.com'], $asked);
+        self::assertSame('hooks.out-there:443:192.88.99.10,2000::7', $pinned);
+        self::assertSame(['hooks.out-there'], $asked);
         self::assertNull($dial->addresses, 'the dial handed over is left as it was');
     }
 
@@ -46,7 +47,7 @@ final class EgressDialingTest extends TestCase
     {
         $refused = Printing::thrown(
             static fn(): Dial => new Policy()->dialing(
-                Dial::tls('hooks.example.com', 443),
+                Dial::tls('hooks.out-there', 443),
                 static fn(): array => ['192.88.99.10', '10.0.0.5'],
             ),
         );
@@ -82,7 +83,7 @@ final class EgressDialingTest extends TestCase
         $failed = new RuntimeException('no nameserver answers');
         $refused = Printing::thrown(
             static fn(): Dial => new Policy()->dialing(
-                Dial::tls('hooks.example.com', 443),
+                Dial::tls('hooks.out-there', 443),
                 static fn(): array => throw $failed,
             ),
         );
@@ -99,7 +100,7 @@ final class EgressDialingTest extends TestCase
             'nothing' => [null],
             'one address alone' => ['192.88.99.10'],
             'an address that is no text' => [[Address::read('192.88.99.10')]],
-            'a text that is no address' => [['192.88.99.10', 'hooks.example.com']],
+            'a text that is no address' => [['192.88.99.10', 'hooks.out-there']],
         ];
     }
 
@@ -111,7 +112,7 @@ final class EgressDialingTest extends TestCase
         $this->expectException(TypeError::class);
         $this->expectExceptionMessage('a lookup answers false, or a list of addresses, each as a text');
 
-        $method->invoke(new Policy(), Dial::tls('hooks.example.com', 443), static fn(): mixed => $answered);
+        $method->invoke(new Policy(), Dial::tls('hooks.out-there', 443), static fn(): mixed => $answered);
     }
 
     public function testALookupThatIsNoCallableIsRefusedBeforeAnythingIsJudged(): void
@@ -127,7 +128,7 @@ final class EgressDialingTest extends TestCase
     public function testADialIsHeldToTheAddressesItIsGiven(): void
     {
         $address = Address::read('10.0.0.5');
-        $held = Dial::plain('db.example.com', 5432)->heldTo([$address]);
+        $held = Dial::plain('db.out-there', 5432)->heldTo([$address]);
         $judged = new Policy()->outward(Outward::InternalAllowed)->dialing($held);
 
         self::assertSame(['10.0.0.5'], array_map(strval(...), $judged->addresses ?? []));
@@ -139,6 +140,6 @@ final class EgressDialingTest extends TestCase
 
         $this->expectException(TypeError::class);
 
-        $method->invoke(Dial::plain('db.example.com', 5432), ['10.0.0.5']);
+        $method->invoke(Dial::plain('db.out-there', 5432), ['10.0.0.5']);
     }
 }
