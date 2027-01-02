@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/vectors"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -28,10 +29,18 @@ func text(given map[string]any, name string) string {
 	return held
 }
 
-// whole is what given holds under name, as a whole number.
-func whole(given map[string]any, name string) int64 {
-	held, _ := vectors.Int(given[name])
-	return held
+// judged is where the session given describes stands, each of its times the
+// instant the vector writes in RFC 3339.
+func judged(given map[string]any, limits session.Limits) (session.Standing, error) {
+	var times [3]time.Time
+	for at, name := range []string{"created", "seen", "now"} {
+		read, err := time.Parse(time.RFC3339Nano, text(given, name))
+		if err != nil {
+			return session.Standing{}, err
+		}
+		times[at] = read
+	}
+	return session.StandingOf(context.Background(), times[0], times[1], times[2], limits)
 }
 
 // header is a header a vector writes: null, a text or a list of them.
@@ -80,7 +89,7 @@ func answer(name string, given map[string]any) (any, error) {
 		idle, _ := vectors.Int(given["idle"])
 		absolute, _ := vectors.Int(given["absolute"])
 		limits := session.Limits{Idle: uint64(idle), Absolute: uint64(absolute)}
-		standing, err := session.StandingOf(context.Background(), whole(given, "created"), whole(given, "seen"), whole(given, "now"), limits)
+		standing, err := judged(given, limits)
 		var left any = standing.Left
 		if standing.Left >= largest {
 			left = map[string]any{"$integer": strconv.FormatUint(standing.Left, 10)}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -16,7 +17,7 @@ func TestACallGivenUpIsNoRefusalOfASession(t *testing.T) {
 	cancel()
 	_, errDrawn := session.Draw(ctx, make([]byte, 32))
 	_, errKey := session.Key(ctx, secret.New("an-id"))
-	_, errStanding := session.StandingOf(ctx, 0, 0, 60, session.Limits{})
+	_, errStanding := session.StandingOf(ctx, time.Unix(0, 0), time.Unix(0, 0), time.Unix(60, 0), session.Limits{})
 	for name, err := range map[string]error{"a draw": errDrawn, "a key": errKey, "a standing": errStanding} {
 		var refused *session.Error
 		if !errors.Is(err, lunarlight.ErrUnanswered) || !errors.Is(err, context.Canceled) || errors.As(err, &refused) {

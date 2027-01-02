@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/secret"
 	"github.com/nightworksio/lunarlight-go/session"
 )
@@ -47,7 +49,33 @@ func TestAHeaderSentMoreOftenIsNoneABrowserSent(t *testing.T) {
 }
 
 func TestLimitsNamedAreTheOnesASessionIsHeldTo(t *testing.T) {
-	if standing, err := session.StandingOf(context.Background(), 0, 0, 60, session.Limits{Idle: 7200, Absolute: 86400}); err != nil || standing.Stands != session.Touch {
+	created, now := time.Unix(0, 0), time.Unix(60, 0)
+	if standing, err := session.StandingOf(context.Background(), created, created, now, session.Limits{Idle: 7200, Absolute: 86400}); err != nil || standing.Stands != session.Touch {
 		t.Fatalf("a session a minute on stands %v: %v", standing, err)
+	}
+}
+
+// Each time is read to its whole second, cut down, before 1970 as well.
+func TestASessionIsJudgedAtTheWholeSecondsOfItsTimes(t *testing.T) {
+	created := time.Unix(-10, 999_999_999)
+	for _, each := range []struct {
+		now  time.Time
+		left uint64
+	}{{time.Unix(-1, 999_999_999), 91}, {time.Unix(0, 0), 90}} {
+		standing, err := session.StandingOf(t.Context(), created, created, each.now, session.Limits{Absolute: 100})
+		if err != nil || standing.Left != each.left {
+			t.Errorf("at %v there are %d seconds left, and not %d: %v", each.now, standing.Left, each.left, err)
+		}
+	}
+}
+
+func TestATimePastTheLastThereIsIsRefused(t *testing.T) {
+	now, past := time.Unix(0, 0), time.Date(10_000, 1, 1, 0, 0, 0, 0, time.UTC)
+	for name, times := range map[string][3]time.Time{
+		"signed in to": {past, now, now}, "last used": {now, past, now}, "judged": {now, now, past},
+	} {
+		if _, err := session.StandingOf(t.Context(), times[0], times[1], times[2], session.Limits{}); !errors.Is(err, lunarlight.ErrRequest) {
+			t.Errorf("a session %s past the year 9999 is answered %v", name, err)
+		}
 	}
 }

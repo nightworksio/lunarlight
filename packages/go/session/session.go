@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/lend"
 	"github.com/nightworksio/lunarlight-go/internal/native"
@@ -121,10 +122,15 @@ type Limits struct {
 }
 
 // StandingOf is where a session signed in to at created and last written
-// as used at seen stands at now, each in whole seconds since the Unix
-// epoch, against limits.
-func StandingOf(ctx context.Context, created, seen, now int64, limits Limits) (Standing, error) {
-	request := map[string]any{"created": created, "seen": seen, "now": now}
+// as used at seen stands at now, each read to its whole second, cut down,
+// against limits. It refuses a time before the year -9999 or past the year
+// 9999 with an error of kind [lunarlight.Request].
+//
+// [lunarlight.Request]: https://pkg.go.dev/github.com/nightworksio/lunarlight-go#Request
+func StandingOf(ctx context.Context, created, seen, now time.Time, limits Limits) (Standing, error) {
+	request := map[string]any{
+		"created": native.InstantAt(created), "seen": native.InstantAt(seen), "now": native.InstantAt(now),
+	}
 	if limits.Idle != 0 {
 		request["idle"] = limits.Idle
 	}

@@ -8,7 +8,8 @@
 // component reads no source of its own, and answers it as a
 // [secret.Secret] beside its key. [Key] keys the id a cookie presents and
 // [ReadKey] reads a kept key back. [StandingOf] says where a session
-// stands, and [Check] whether a request may change something.
+// stands, each of its times read to its whole second, cut down, and [Check]
+// whether a request may change something.
 //
 // A cookie's id and a form's tokens are credentials: they cross to the
 // engine as the library's secret handles, never as text. What the engine

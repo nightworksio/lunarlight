@@ -14,7 +14,7 @@ random := make([]byte, 32)
 _, _ = rand.Read(random)
 drawn, err := session.Draw(ctx, random) // set drawn.ID.Expose() as the cookie, keep the session under drawn.Key
 key, err := session.Key(ctx, secret.New(cookie))
-standing, err := session.StandingOf(ctx, created, seen, now, session.Limits{})
+standing, err := session.StandingOf(ctx, created, seen, time.Now(), session.Limits{})
 sent, err := session.Check(ctx, []string{"https://notes.example"}, session.Request{Method: "POST", Site: session.Header{site}})
 ```
 
@@ -23,7 +23,11 @@ source of its own, and answers it as a `secret.Secret` beside its key. `Key`
 keys whatever a cookie presented, and `ReadKey` reads a kept key back.
 
 `StandingOf` says whether a session is `live`, to be `touch`ed, `idle` or
-`expired`, and the seconds its cookie is kept for. `Check` takes a request's
+`expired`, and the seconds its cookie is kept for. Its times are `time.Time`s,
+each read to its whole second, cut down; `time.Unix(seconds, 0)` is one a store
+keeps in seconds.
+
+`Check` takes a request's
 `Sec-Fetch-Site` and `Origin`, and its form's tokens where the browser says
 neither.
 
