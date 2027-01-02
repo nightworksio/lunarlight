@@ -18,7 +18,7 @@ use crate::said::{Said, heard};
 /// How many times a change to a breaker is tried where another process
 /// changed it first. A change that keeps losing is to a breaker that many
 /// change at once, and the store is taken as unable to keep it.
-pub(crate) const TRIES: usize = 8;
+pub(crate) const MOST_TRIES: usize = 8;
 
 /// Any [`Http`], asking a service through a [`Breaker`]: after the
 /// [`Trip`]'s failures in a row it refuses every request for a pause,
@@ -252,7 +252,7 @@ impl<H, C: Clock, K: Kept> Breaking<H, C, K> {
     /// where it changed and the store still holds what was read; read again
     /// where another changed it first.
     async fn change<T>(&self, change: impl Fn(&mut Breaker) -> T) -> Result<T, KeptError> {
-        for _ in 0..TRIES {
+        for _ in 0..MOST_TRIES {
             let read = self.kept.read().await?;
             let mut breaker = read;
             let answer = change(&mut breaker);
@@ -261,7 +261,7 @@ impl<H, C: Clock, K: Kept> Breaking<H, C, K> {
             }
         }
         Err(KeptError::new(format!(
-            "the breaker was changed by another each of the {TRIES} times it was read"
+            "the breaker was changed by another each of the {MOST_TRIES} times it was read"
         )))
     }
 }

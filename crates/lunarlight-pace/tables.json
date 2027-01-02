@@ -18,6 +18,7 @@
     ]
   },
   "MOST_SENDINGS": 100,
+  "MOST_TRIES": 8,
   "RETRY": {
     "NEVER": {
       "attempts": 1,
@@ -33,6 +34,5 @@
       "timed_out": false,
       "wait_ms": 1000
     }
-  },
-  "TRIES": 8
+  }
 }
