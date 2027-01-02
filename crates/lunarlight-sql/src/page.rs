@@ -146,6 +146,7 @@ impl Offset {
 /// "total": 75, "more": true}`, with no `total` where none was counted;
 /// [`page_schema!`](crate::page_schema) is its JSON Schema.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Page<T> {
     /// The page's rows, in the statement's order.
     pub items: Vec<T>,
@@ -473,6 +474,7 @@ fn counted(body: &[u8]) -> Option<(&[u8], &[u8])> {
 /// on the last page; [`slice_schema!`](crate::slice_schema) is its JSON
 /// Schema.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Slice<T> {
     /// The page's rows, in the statement's order.
     pub items: Vec<T>,
