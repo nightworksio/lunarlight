@@ -11,6 +11,10 @@ import unittest
 
 PHP = pathlib.Path(__file__).resolve().parents[2] / "bindings/php"
 CONFIG = tomllib.loads((PHP / ".cargo/mutants.toml").read_text())
+FEATURES = tomllib.loads((PHP / "Cargo.toml").read_text())["features"]
+LAYERS = {"base", "values", "engines", "edges", "proof"}
+# What the extension carries, each a component or a part of one.
+CARRIED = {name for layer in LAYERS | {"default"} for name in FEATURES[layer]} - LAYERS
 SUITE = (PHP / "tests/suite.rs").read_text()
 
 # A PHP that says how it was started, and of what it is asked by `-r` that
@@ -53,12 +57,12 @@ class Vectors(unittest.TestCase):
 
     def setUp(self):
         self.root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-        script = (PHP / "vectors.sh").read_text()
         for name in ("tests", "packages/php/lunarlight", "bin"):
             (self.root / ("bindings/php/tests" if name == "tests" else name)).mkdir(parents=True)
         shutil.copy(PHP / "vectors.sh", self.root / "bindings/php/vectors.sh")
         (self.root / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
-        for component in re.search(r"(?m)^for component in (.*); do$", script).group(1).split():
+        shutil.copy(PHP / "Cargo.toml", self.root / "bindings/php/Cargo.toml")
+        for component in CARRIED:
             manifest = self.root / f"crates/lunarlight-{component}/Cargo.toml"
             manifest.parent.mkdir(parents=True)
             manifest.write_text("version.workspace = true\n")
