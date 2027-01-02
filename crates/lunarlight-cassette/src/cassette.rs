@@ -15,6 +15,7 @@ use crate::body::Body;
 /// body by its length: a cassette is scrubbed when it was recorded here, and
 /// one that was written elsewhere may not be.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct Cassette {
     /// When the recording was made, in whole seconds. A replay of what is
     /// valid for minutes sets its clock to it. Nothing where the file was
@@ -36,6 +37,7 @@ pub(crate) const FAILURES: [UnansweredKind; 4] = [
 
 /// One request, and what came of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Exchange {
     /// What was asked.
     pub request: Asked,
@@ -56,6 +58,7 @@ pub struct Exchange {
 
 /// A request, as the code that called the client sent it.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Asked {
     /// The method, as HTTP spells it: also one that
     /// [`Method`](lunarlight_http::Method) does not have.
@@ -70,6 +73,7 @@ pub struct Asked {
 
 /// A response, as the client handed it to the code that called it.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Answered {
     /// The status code.
     pub status: u16,
