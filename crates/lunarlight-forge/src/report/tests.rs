@@ -103,7 +103,7 @@ fn a_state_is_written_as_each_forge_names_it_or_not_at_all() {
             Some("canceled")
         ]
     );
-    assert_eq!(GITLAB_MOST_STATUS_TEXT, 255);
+    assert_eq!(MOST_GITLAB_STATUS_TEXT, 255);
     assert_eq!(most_status_text(Forge::GitLab), 255);
     assert_eq!(most_status_text(Forge::GitHub), MOST_NAME);
     assert_eq!(most_status_text(Forge::Forgejo), MOST_NAME);

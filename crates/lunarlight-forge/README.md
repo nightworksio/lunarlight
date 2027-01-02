@@ -161,7 +161,7 @@ What is here:
   GitHub documents, `MOST_CHECK_SUMMARY`, `MOST_CHECK_TEXT`,
   `MOST_ANNOTATION_MESSAGE`, `MOST_ANNOTATION_TITLE` and
   `MOST_ANNOTATION_DETAILS`, and a status's to `most_status_text`,
-  on GitLab `GITLAB_MOST_STATUS_TEXT`; a longer one is
+  on GitLab `MOST_GITLAB_STATUS_TEXT`; a longer one is
   `Kind::TooLong`.
 - A repository's contents and how it is kept: its `Details`, who may
   see it, its topics, its default branch and the `MergeMethods` it
@@ -209,7 +209,7 @@ What is here:
   header. A token of no scopes is told from one whose forge tells none,
   as a GitHub App's.
 - A pull request's commits: `Repository::pull_commits` lists them, and a
-  list as long as GitHub's longest, `GITHUB_MOST_PULL_COMMITS`, is never
+  list as long as GitHub's longest, `MOST_GITHUB_PULL_COMMITS`, is never
   whole. Whom a commit names as its author is what its maker typed.
 - An answer that is not the JSON it should be is refused with the member
   that did not read, `Error::detail`, by the name this crate reads it by

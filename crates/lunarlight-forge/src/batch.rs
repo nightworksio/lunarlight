@@ -25,7 +25,7 @@ use crate::answer::{at_any, checked, json};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
 use crate::graphql::{GITLAB_PROJECT, data, global_number, request};
-use crate::query::{GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, Unresolved, aliased, once};
+use crate::query::{MOST_GRAPHQL_FIRST, MOST_GRAPHQL_NODES, Unresolved, aliased, once};
 use crate::release::Release;
 use crate::repository::MOST_NUMBER;
 use crate::tag::{Tag, TagTarget, worded};
@@ -122,12 +122,12 @@ impl Api {
     /// [`Kind::BadName`] where a project id is none or larger than
     /// [`MOST_NUMBER`]; [`Kind::Empty`] where there are no members; and
     /// [`Kind::TooMany`] where there are more than GitLab lists of one
-    /// connection, [`GRAPHQL_MOST_FIRST`], or more than GitHub answers
-    /// nodes in one query, [`GRAPHQL_MOST_NODES`].
+    /// connection, [`MOST_GRAPHQL_FIRST`], or more than GitHub answers
+    /// nodes in one query, [`MOST_GRAPHQL_NODES`].
     pub fn batch(&self, members: &[Member<'_>]) -> Result<Batch, Error> {
         let (asked, most) = match self.forge() {
-            Forge::GitHub => (Asked::Named(self.named(members)?), GRAPHQL_MOST_NODES),
-            Forge::GitLab => (Asked::Projects(projects(members)?), GRAPHQL_MOST_FIRST),
+            Forge::GitHub => (Asked::Named(self.named(members)?), MOST_GRAPHQL_NODES),
+            Forge::GitLab => (Asked::Projects(projects(members)?), MOST_GRAPHQL_FIRST),
             Forge::Forgejo => return Err(Error::new(Kind::Unsupported)),
         };
         if asked.count() == 0 {
@@ -193,8 +193,8 @@ impl Batch {
     /// # Errors
     ///
     /// [`Kind::TooMany`] where `count` is more than one connection lists,
-    /// [`GRAPHQL_MOST_FIRST`], or the batch would ask GitHub for more nodes
-    /// than it answers in one query, [`GRAPHQL_MOST_NODES`].
+    /// [`MOST_GRAPHQL_FIRST`], or the batch would ask GitHub for more nodes
+    /// than it answers in one query, [`MOST_GRAPHQL_NODES`].
     pub fn releases(self, count: usize) -> Result<Self, Error> {
         let releases = within(count)?;
         Self { releases, ..self }.weighed()
@@ -229,7 +229,7 @@ impl Batch {
     fn weighed(self) -> Result<Self, Error> {
         let each = self.releases.saturating_add(self.tags).saturating_add(1);
         let members = u64::try_from(self.members.count()).unwrap_or(u64::MAX);
-        if members.saturating_mul(each) > GRAPHQL_MOST_NODES {
+        if members.saturating_mul(each) > MOST_GRAPHQL_NODES {
             return Err(Error::new(Kind::TooMany));
         }
         Ok(self)
@@ -337,11 +337,11 @@ impl Batch {
 ///
 /// # Errors
 ///
-/// [`Kind::TooMany`] where it is more than [`GRAPHQL_MOST_FIRST`].
+/// [`Kind::TooMany`] where it is more than [`MOST_GRAPHQL_FIRST`].
 fn within(count: usize) -> Result<u64, Error> {
     u64::try_from(count)
         .ok()
-        .filter(|count| *count <= GRAPHQL_MOST_FIRST)
+        .filter(|count| *count <= MOST_GRAPHQL_FIRST)
         .ok_or_else(|| Error::new(Kind::TooMany))
 }
 

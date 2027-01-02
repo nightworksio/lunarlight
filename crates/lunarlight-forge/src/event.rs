@@ -54,7 +54,7 @@ use crate::api::Forge;
 use crate::error::{Error, Kind};
 
 pub use alert::{AlertAction, AlertEvent};
-pub use check::{CheckEvent, CheckSuiteEvent, GITHUB_MOST_STATUS_BRANCHES};
+pub use check::{CheckEvent, CheckSuiteEvent, MOST_GITHUB_STATUS_BRANCHES};
 pub use comment::{CommentAction, CommentEvent, CommentOn};
 pub use deployment::DeploymentEvent;
 pub use issue::{IssueAction, IssueEvent};
@@ -70,11 +70,11 @@ pub use run::WorkflowRun;
 /// The most bytes of a delivery's body read, where the caller sets no
 /// other: GitHub delivers no payload larger than 25 MB, and the other
 /// forges send less.
-pub const MOST_EVENT_BYTES: usize = 25 << 20;
+pub const EVENT_BYTES: usize = 25 << 20;
 
 /// The most commits of a push read, where the caller sets no other: the
 /// most a GitHub push event lists, which is the most any forge lists.
-pub const MOST_PUSHED: usize = 2_048;
+pub const PUSHED: usize = 2_048;
 
 /// The most commits GitHub lists in a push, where the caller sets no
 /// other: "The array includes a maximum of 2048 commits", as GitHub's
@@ -294,7 +294,7 @@ pub struct EventLimits {
     github_pushed: usize,
 }
 
-/// [`MOST_EVENT_BYTES`], [`MOST_PUSHED`] and [`GITHUB_PUSHED`].
+/// [`EVENT_BYTES`], [`PUSHED`] and [`GITHUB_PUSHED`].
 impl Default for EventLimits {
     fn default() -> Self {
         Self::new()
@@ -302,14 +302,14 @@ impl Default for EventLimits {
 }
 
 impl EventLimits {
-    /// The reader's own limits: [`MOST_EVENT_BYTES`] of a body, and
-    /// [`MOST_PUSHED`] of a push's commits, a GitHub push of
+    /// The reader's own limits: [`EVENT_BYTES`] of a body, and
+    /// [`PUSHED`] of a push's commits, a GitHub push of
     /// [`GITHUB_PUSHED`] commits taken as cut short.
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            bytes: MOST_EVENT_BYTES,
-            commits: MOST_PUSHED,
+            bytes: EVENT_BYTES,
+            commits: PUSHED,
             github_pushed: GITHUB_PUSHED,
         }
     }

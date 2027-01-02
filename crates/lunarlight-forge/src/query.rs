@@ -8,8 +8,8 @@
 //! errors say, and the rate limit refuses a query whatever came with it.
 //!
 //! GitHub counts a query by the nodes it may answer, not as one request:
-//! a query asks for at most [`GRAPHQL_MOST_FIRST`] items of a connection
-//! and [`GRAPHQL_MOST_NODES`] nodes in all, and one that asks
+//! a query asks for at most [`MOST_GRAPHQL_FIRST`] items of a connection
+//! and [`MOST_GRAPHQL_NODES`] nodes in all, and one that asks
 //! [`GRAPHQL_RATE_LIMIT_FIELD`] beside its fields is told what it cost and what
 //! is left.
 
@@ -36,20 +36,20 @@ pub const GRAPHQL_RATE_LIMIT_FIELD: &str = "rateLimit { limit remaining used res
 
 /// The most items GitHub answers of one connection in one query: it
 /// refuses a `first` or `last` past it.
-pub const GRAPHQL_MOST_FIRST: u64 = 100;
+pub const MOST_GRAPHQL_FIRST: u64 = 100;
 
 /// The most nodes one GitHub query may answer, counted as each connection's
 /// `first` times the nodes of the one it is in: GitHub refuses a query that
 /// may answer more before it runs it.
-pub const GRAPHQL_MOST_NODES: u64 = 500_000;
+pub const MOST_GRAPHQL_NODES: u64 = 500_000;
 
 /// The `first` a GitHub query asks of a connection for `wanted` items: at
 /// least one, as GitHub refuses none, and at most
-/// [`GRAPHQL_MOST_FIRST`].
+/// [`MOST_GRAPHQL_FIRST`].
 #[must_use]
 pub fn graphql_first(wanted: usize) -> u64 {
-    u64::try_from(wanted).map_or(GRAPHQL_MOST_FIRST, |wanted| {
-        wanted.clamp(1, GRAPHQL_MOST_FIRST)
+    u64::try_from(wanted).map_or(MOST_GRAPHQL_FIRST, |wanted| {
+        wanted.clamp(1, MOST_GRAPHQL_FIRST)
     })
 }
 
@@ -471,7 +471,7 @@ pub(crate) fn aliased(
 
 /// The arrays and objects open at once that the reader of an answer takes,
 /// as serde's reader does: it refuses the 128th.
-const DEPTH: usize = 127;
+const MOST_DEPTH: usize = 127;
 
 /// That `body` is JSON with no object of a key more than once: data a
 /// caller reads as whatever JSON it is would be read as one value of the
@@ -481,7 +481,7 @@ pub(crate) fn once(body: &[u8]) -> Result<(), Error> {
     let text = std::str::from_utf8(body).map_err(|_| Error::new(Kind::Malformed))?;
     let limits = lunarlight_json::Limits::new()
         .bytes(usize::MAX)
-        .depth(DEPTH);
+        .depth(MOST_DEPTH);
     let options = lunarlight_json::Options::new().limits(limits);
     lunarlight_json::parse_unique(text, &options).map_err(malformed)?;
     Ok(())

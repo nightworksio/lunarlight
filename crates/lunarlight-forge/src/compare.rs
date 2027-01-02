@@ -287,7 +287,7 @@ impl LabDiff {
 
 /// The most files of a pull request that GitHub lists, however many it
 /// changes.
-pub const GITHUB_MOST_FILES: usize = 3_000;
+pub const MOST_GITHUB_FILES: usize = 3_000;
 
 /// The files one page of `forge`'s lists, and how many it lists in all.
 fn files(forge: Forge, body: &[u8]) -> Result<(Vec<ChangedFile>, usize), Error> {
@@ -352,7 +352,7 @@ impl Repository {
     /// pull request: GitLab's diffs of a merge request, read for their
     /// paths alone.
     ///
-    /// GitHub lists at most [`GITHUB_MOST_FILES`], so as many are never
+    /// GitHub lists at most [`MOST_GITHUB_FILES`], so as many are never
     /// [`whole`](crate::Listed::whole). GitLab lists no more than its
     /// operator's limits of a diff, and says nothing where it leaves some
     /// out.
@@ -371,7 +371,7 @@ impl Repository {
         };
         let list = List::new(self, &tail, files);
         Ok(match self.forge() {
-            Forge::GitHub => list.ending_at(GITHUB_MOST_FILES),
+            Forge::GitHub => list.ending_at(MOST_GITHUB_FILES),
             Forge::GitLab | Forge::Forgejo => list,
         })
     }

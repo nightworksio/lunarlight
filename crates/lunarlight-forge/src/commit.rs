@@ -23,7 +23,7 @@ use crate::single::Get;
 /// The most commits GitHub lists of a pull request, however many it has: of
 /// one with as many, a caller is not told whether there are more.
 /// (<https://docs.github.com/en/rest/pulls/pulls#list-commits-on-a-pull-request>)
-pub const GITHUB_MOST_PULL_COMMITS: usize = 250;
+pub const MOST_GITHUB_PULL_COMMITS: usize = 250;
 
 /// Who wrote or committed a commit, as git records them: the name and the
 /// address whoever made the commit typed, which nobody checked.
@@ -354,7 +354,7 @@ impl Repository {
     /// [`Listed::whole`](crate::Listed::whole) tells a whole list from one
     /// that is not, and a caller that judges a pull request by who added a
     /// commit to it takes no other. GitHub lists
-    /// [`GITHUB_MOST_PULL_COMMITS`] and says nothing of the rest, so a list
+    /// [`MOST_GITHUB_PULL_COMMITS`] and says nothing of the rest, so a list
     /// of as many is not whole. GitLab and Forgejo say how many there are,
     /// and a list of fewer is not whole. Nor is one cut at the
     /// [`Limits`](crate::Limits) it is read within.
@@ -383,7 +383,7 @@ impl Repository {
         Ok(match forge {
             Forge::GitHub => {
                 let tail = format!("/pulls/{number}/commits?per_page={size}");
-                List::stamped(self, &tail, page).ending_at(GITHUB_MOST_PULL_COMMITS)
+                List::stamped(self, &tail, page).ending_at(MOST_GITHUB_PULL_COMMITS)
             }
             Forge::GitLab => {
                 let tail = format!("/merge_requests/{number}/commits?per_page={size}");

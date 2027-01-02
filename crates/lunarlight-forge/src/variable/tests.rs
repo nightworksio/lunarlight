@@ -322,7 +322,7 @@ fn github_lists_no_more_than_thirty_variables_on_a_page() {
         shown(&first(small.variables())).0,
         "https://api.github.com/repos/a/b/actions/variables?per_page=10"
     );
-    assert_eq!(GITHUB_VARIABLES_PAGE, 30);
+    assert_eq!(MOST_GITHUB_VARIABLES_PAGE, 30);
 }
 
 #[test]
