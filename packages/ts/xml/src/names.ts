@@ -6,14 +6,14 @@
 import { lower } from '@nightworksio/lunarlight-shared';
 
 /** The longest name HTML treats apart, `annotation-xml`, with room to spare. */
-const LONGEST = 16;
+const MOST_NAME_BYTES = 16;
 
 /**
  * The name `written` stands for, whatever its case, `length` bytes of UTF-8 long: folded to ASCII
  * lower case, or the empty name, which no set holds, for one too long to be any of them.
  */
 export function folded(written: string, length: number): string {
-    return length > LONGEST ? '' : lower(written);
+    return length > MOST_NAME_BYTES ? '' : lower(written);
 }
 
 /**
