@@ -42,7 +42,7 @@ test('a stopped clock tells no time a Date cannot hold', () => {
     }).toThrow(RangeError);
     expect(() => {
         clock.advance(Number.NaN);
-    }).toThrow(RangeError);
+    }).toThrow(new RangeError('no clock tells NaN milliseconds since 1970'));
     expect(() => {
         clock.advance(8.64e15 + 1);
     }).toThrow(RangeError);
