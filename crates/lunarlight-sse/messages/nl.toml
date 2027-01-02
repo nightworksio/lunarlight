@@ -1,29 +1,29 @@
 [stream.line_too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{de stream heeft een regel die langer is dan 1 byte}}
-* {{de stream heeft een regel die langer is dan {$limit} bytes}}
+* {{de stream heeft een regel die langer is dan {$most} bytes}}
 """
 state = "reviewed"
 source = "5a23a2cb2bf6c6ad"
 
 [stream.event_too_large]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{de stream heeft een event dat groter is dan 1 byte}}
-* {{de stream heeft een event dat groter is dan {$limit} bytes}}
+* {{de stream heeft een event dat groter is dan {$most} bytes}}
 """
 state = "reviewed"
 source = "84d2690abee1d71c"
 
 [stream.held_too_much]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{de stream vraagt om meer dan 1 byte vast te houden}}
-* {{de stream vraagt om meer dan {$limit} bytes vast te houden}}
+* {{de stream vraagt om meer dan {$most} bytes vast te houden}}
 """
 state = "reviewed"
 source = "59aa4ada1813b738"

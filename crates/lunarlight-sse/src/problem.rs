@@ -56,9 +56,9 @@ mod tests {
     #[test]
     fn each_error_says_what_it_means_and_what_to_do() {
         let cases = [
-            (Error::LineTooLong { limit: 1 }, STOPPED, "Check that"),
-            (Error::EventTooLarge { limit: 1 }, STOPPED, "Check that"),
-            (Error::HeldTooMuch { limit: 1 }, STOPPED, "Check that"),
+            (Error::LineTooLong { most: 1 }, STOPPED, "Check that"),
+            (Error::EventTooLarge { most: 1 }, STOPPED, "Check that"),
+            (Error::HeldTooMuch { most: 1 }, STOPPED, "Check that"),
             (Error::IdBreaksLine, UNSENT, "Give the event an id"),
             (Error::IdHoldsNull, UNSENT, "Give the event an id"),
             (
@@ -82,7 +82,7 @@ mod tests {
             );
         }
         assert_eq!(
-            Error::LineTooLong { limit: 1 }.explain(NO_STREAM).what(),
+            Error::LineTooLong { most: 1 }.explain(NO_STREAM).what(),
             "The event stream is larger in one place than this application reads."
         );
         assert_eq!(
