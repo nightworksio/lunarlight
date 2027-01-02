@@ -35,9 +35,13 @@ impl Headers {
     #[php(sensitive(headers))]
     pub fn __construct(headers: Option<&ZendHashTable>) -> Result<Self, PhpException> {
         let mut held = lunarlight_http::Headers::new();
-        for (name, value) in headers.map(pairs_of).transpose()?.unwrap_or_default() {
+        let pair = |name: &Zval, value: &Zval| {
             let name = text_of(name)?;
             let value = header_value_of(&name, value)?;
+            Ok((name, value))
+        };
+        let pairs = headers.map(|headers| pairs_of(headers, pair)).transpose()?;
+        for (name, value) in pairs.unwrap_or_default() {
             held.add(name, value);
         }
         Ok(Self(held))
@@ -57,10 +61,7 @@ impl Headers {
         headers: &ZendHashTable,
         shown: Option<&ShownHeaders>,
     ) -> Result<Self, PhpException> {
-        let pairs = pairs_of(headers)?
-            .into_iter()
-            .map(|(name, value)| Ok((text_of(name)?, text_of(value)?)))
-            .collect::<Result<Vec<_>, PhpException>>()?;
+        let pairs = pairs_of(headers, |name, value| Ok((text_of(name)?, text_of(value)?)))?;
         let shown = shown_of(shown);
         Ok(Self(lunarlight_http::Headers::received_showing(
             pairs, &shown,
@@ -79,10 +80,9 @@ impl Headers {
         headers: &ZendHashTable,
         shown: Option<&ShownHeaders>,
     ) -> Result<Self, PhpException> {
-        let pairs = pairs_of(headers)?
-            .into_iter()
-            .map(|(name, value)| Ok((text_of(name)?, crate::php::text(value)?)))
-            .collect::<Result<Vec<_>, PhpException>>()?;
+        let pairs = pairs_of(headers, |name, value| {
+            Ok((text_of(name)?, crate::php::text(value)?))
+        })?;
         let shown = shown_of(shown);
         Ok(Self(lunarlight_http::Headers::received_bytes_showing(
             pairs, &shown,

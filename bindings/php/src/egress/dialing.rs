@@ -77,12 +77,8 @@ fn looked_up(at: At, host: &str) -> Option<Vec<IpAddr>> {
 
 /// The addresses `answered` lists, or none where it is no list of them.
 fn read(answered: &Zval) -> Option<Vec<IpAddr>> {
-    let listed = answered.array()?;
-    let addresses = listed.values().map(|address| {
-        let text = address.str()?;
-        lunarlight_ip::read(text).ok()
-    });
-    addresses.collect()
+    let address = |address: &Zval| lunarlight_ip::read(address.str()?).ok();
+    calling::array(answered, |listed| listed.values().map(address).collect())?
 }
 
 /// `dial`, as `policy` lets it be made, its name looked up by `lookup`, or by

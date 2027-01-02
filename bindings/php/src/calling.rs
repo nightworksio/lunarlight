@@ -13,11 +13,18 @@
 //! the frames the same way, so that no caller takes it for one.
 //! `lunarlight-arch` holds every file of
 //! the extension to these, as a call made another way is one a jump passes.
+//!
+//! What PHP runs may also let go of a value the extension reads meanwhile:
+//! an array within an argument is the application's to change where it is
+//! under a reference. So an array is held for as long as it is read, by
+//! `array`, in every file that has PHP run code of the application's.
 
 use std::panic::AssertUnwindSafe;
 
 use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::error::Result;
+#[cfg(calling_array)]
+use ext_php_rs::types::ZendHashTable;
 #[cfg(calling_method)]
 use ext_php_rs::types::ZendObject;
 use ext_php_rs::types::{ZendCallable, Zval};
@@ -58,6 +65,18 @@ pub(crate) fn method(
     arguments: Vec<&dyn IntoZvalDyn>,
 ) -> Result<Zval> {
     guarded(|| object.try_call_method(name, arguments))
+}
+
+#[cfg(calling_array)]
+/// What `read` answers for the array `value` is, or none where it is none.
+/// The array is held for as long as it is read, whatever PHP runs meanwhile.
+/// It is let go of where a fatal error is caught, as the last to hold an
+/// object has PHP run its destructor.
+pub(crate) fn array<T>(value: &Zval, read: impl FnOnce(&ZendHashTable) -> T) -> Option<T> {
+    let held = value.dereference().shallow_clone();
+    let answer = held.array().map(read);
+    guarded(|| drop(held));
+    answer
 }
 
 #[cfg(calling_class)]

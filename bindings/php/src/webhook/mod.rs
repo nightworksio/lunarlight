@@ -55,7 +55,7 @@ use serde_json::Value;
 
 use crate::identity::Classes;
 use crate::openid::{At, at_once, dumped, refusing, verifier};
-use crate::{failure, php, time};
+use crate::{calling, failure, php, time};
 
 pub(crate) use bot_framework::BotFramework;
 pub(crate) use endorsement::Endorsement;
@@ -370,14 +370,8 @@ fn received(headers: &ZendHashTable) -> Result<Headers, PhpException> {
             all.push((name.clone(), String::from_utf8_lossy(&value).into_owned()));
             Ok(())
         };
-        match values.array() {
-            Some(values) => {
-                for value in values.values() {
-                    add(value)?;
-                }
-            }
-            None => add(values)?,
-        }
+        let listed = calling::array(values, |values| values.values().try_for_each(&mut add));
+        listed.unwrap_or_else(|| add(values))?;
     }
     Ok(Headers::received(all))
 }

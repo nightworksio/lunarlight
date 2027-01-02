@@ -304,10 +304,7 @@ impl Cookies {
     /// member is no such pair.
     #[php(sensitive(pairs))]
     pub fn header(pairs: &ZendHashTable) -> Result<SecretText, PhpException> {
-        let given = pairs_of(pairs)?
-            .into_iter()
-            .map(|(name, value)| Ok((text_of(name)?, value_of(value)?)))
-            .collect::<Result<Vec<_>, PhpException>>()?;
+        let given = pairs_of(pairs, |name, value| Ok((text_of(name)?, value_of(value)?)))?;
         cookie::cookie_header(given.iter().map(|(name, value)| (name.as_str(), value)))
             .map(secret_text)
             .map_err(CookieError::thrown)

@@ -61,7 +61,7 @@ pub(crate) fn text(value: &Zval) -> Result<Vec<u8>, PhpException> {
 /// A `TypeError` that says `wanted` where it is neither, and what it throws
 /// as it is walked.
 pub(crate) fn walked(value: &Zval, wanted: &str) -> Result<Zval, PhpException> {
-    if value.array().is_none() && !value.is_traversable() {
+    if !value.dereference().is_array() && !value.is_traversable() {
         return Err(failure::type_error(wanted));
     }
     failure::call("iterator_to_array", vec![value, &false])

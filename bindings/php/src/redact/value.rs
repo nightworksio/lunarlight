@@ -110,7 +110,7 @@ impl<'a> Walk<'a> {
                 described = describe(thrown)?;
                 &described
             }
-            None if value.array().is_some() => value,
+            None if value.dereference().is_array() => value,
             // An object, or what is neither an object nor an array, such
             // as a resource, which JSON cannot write.
             _ => match json(value) {
@@ -128,20 +128,23 @@ impl<'a> Walk<'a> {
             let fields = self.fields(fields, depth.saturating_add(1))?;
             return object_of(&fields);
         }
-        let Some(array) = value.array() else {
-            // JSON wrote it as text, a number or nothing, which is read at
-            // any depth.
-            return self.redacted(value, depth);
-        };
+        let walked = calling::array(value, |array| self.array(array, depth.saturating_add(1)));
+        // JSON wrote what is no array as text, a number or nothing, which is
+        // read at any depth.
+        walked.unwrap_or_else(|| self.redacted(value, depth))
+    }
+
+    /// The items of a list, or the fields of a map.
+    fn array(&mut self, array: &ZendHashTable, depth: usize) -> Result<Zval, PhpException> {
         if array.has_sequential_keys() {
             let mut items = ZendHashTable::new();
             for item in array.values() {
                 self.another()?;
-                items.push(self.redacted(item, depth.saturating_add(1))?)?;
+                items.push(self.redacted(item, depth)?)?;
             }
             return items.into_zval(false).map_err(PhpException::from);
         }
-        self.fields(array, depth.saturating_add(1))?
+        self.fields(array, depth)?
             .into_zval(false)
             .map_err(PhpException::from)
     }
@@ -287,6 +290,19 @@ fn json(value: &Zval) -> Option<Zval> {
     read.ok()
 }
 
+/// Where `frame`, one of an exception's trace, was called: its file and its
+/// line, or nothing of either where PHP's own code called it.
+fn place(frame: &Zval) -> Result<Zval, PhpException> {
+    let place = calling::array(frame, |frame| {
+        let part = |name: &str| frame.get(name).map_or(Ok(Vec::new()), php::text);
+        let mut written = part("file")?;
+        written.push(b':');
+        written.extend(part("line")?);
+        php::string(written)
+    });
+    place.transpose().map(Option::unwrap_or_default)
+}
+
 /// An exception as its class, its message and where it was thrown, without
 /// the arguments of its trace, and the one before it.
 fn describe(object: &ZendObject) -> Result<Zval, PhpException> {
@@ -303,18 +319,13 @@ fn describe(object: &ZendObject) -> Result<Zval, PhpException> {
     let mut trace = ZendHashTable::new();
     // `getTrace` is final and answers a list.
     let frames = call("getTrace")?;
-    for frame in frames.array().into_iter().flat_map(ZendHashTable::values) {
-        let part = |name: &str| {
-            frame
-                .array()
-                .and_then(|frame| frame.get(name))
-                .map_or(Ok(Vec::new()), php::text)
-        };
-        let mut written = part("file")?;
-        written.push(b':');
-        written.extend(part("line")?);
-        trace.push(php::string(written)?)?;
-    }
+    let listed = calling::array(&frames, |frames| {
+        frames.values().try_for_each(|frame| {
+            trace.push(place(frame)?)?;
+            Ok::<_, PhpException>(())
+        })
+    });
+    listed.transpose()?;
     described.insert("trace", trace)?;
     let previous = call("getPrevious")?;
     if !previous.is_null() {
