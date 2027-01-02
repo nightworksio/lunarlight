@@ -4,7 +4,7 @@ import { Api, type HttpResponse, type Listed } from '@nightworksio/lunarlight-fo
 import { expect, test } from 'vitest';
 
 import { driven } from '../../tools/flows.ts';
-import { GITHUB_MOST_PULL_COMMITS, pullCommits } from '../src/index.ts';
+import { MOST_GITHUB_PULL_COMMITS, pullCommits } from '../src/index.ts';
 
 test('as many commits as GitHub lists are all of a merge request that has as many', () => {
     const gitlab = Api.gitlab();
@@ -22,6 +22,6 @@ test('as many commits as GitHub lists are all of a merge request that has as man
         const { came } = driven(pullCommits(wide, 5), [answered][Symbol.iterator]());
         return (came as { found: Listed<unknown> }).found.whole();
     };
-    expect(whole(GITHUB_MOST_PULL_COMMITS, GITHUB_MOST_PULL_COMMITS)).toBe(true);
-    expect(whole(GITHUB_MOST_PULL_COMMITS, GITHUB_MOST_PULL_COMMITS + 1)).toBe(false);
+    expect(whole(MOST_GITHUB_PULL_COMMITS, MOST_GITHUB_PULL_COMMITS)).toBe(true);
+    expect(whole(MOST_GITHUB_PULL_COMMITS, MOST_GITHUB_PULL_COMMITS + 1)).toBe(false);
 });

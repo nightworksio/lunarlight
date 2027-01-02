@@ -10,7 +10,7 @@ import { items, root } from '@nightworksio/lunarlight-forge/family/read';
  * caller is not told whether there are more.
  * (<https://docs.github.com/en/rest/pulls/pulls#list-commits-on-a-pull-request>)
  */
-export const GITHUB_MOST_PULL_COMMITS = 250;
+export const MOST_GITHUB_PULL_COMMITS = 250;
 
 /**
  * The flow that lists the commits of `repository`'s pull request `number`, in the order the forge
@@ -18,7 +18,7 @@ export const GITHUB_MOST_PULL_COMMITS = 250;
  * version. Nothing where there is no such pull request.
  *
  * `Listed.whole` tells a whole list from one that is not, and a caller that judges a pull request by
- * who added a commit to it takes no other. GitHub lists {@link GITHUB_MOST_PULL_COMMITS} and says
+ * who added a commit to it takes no other. GitHub lists {@link MOST_GITHUB_PULL_COMMITS} and says
  * nothing of the rest, so a list of as many is not whole. GitLab and Forgejo say how many there are,
  * and a list of fewer is not whole. Nor is one cut at the limits it is read within.
  *
@@ -47,5 +47,5 @@ export function pullCommits(repository: Repository, number: number): Listing<Com
         const commits = items(root(body)).map((node) => Commit.read(forge, node));
         return [commits, commits.length];
     });
-    return repository.forge() === 'github' ? listing.endingAt(GITHUB_MOST_PULL_COMMITS) : listing;
+    return repository.forge() === 'github' ? listing.endingAt(MOST_GITHUB_PULL_COMMITS) : listing;
 }
