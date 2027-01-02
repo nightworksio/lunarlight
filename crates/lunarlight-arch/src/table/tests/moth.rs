@@ -122,7 +122,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ("lunarlight-moth-webhook", &["http"][..]),
             ("lunarlight-moth-auth", &["http"][..]),
             ("lunarlight-moth-otel", &["http"][..]),
-            ("lunarlight-moth-contract", &["http"][..]),
+            ("lunarlight-moth-contract", &["http", "serde"][..]),
             ("lunarlight-moth-files", &["http"][..]),
             ("lunarlight-moth-spa", &["http"][..]),
             ("lunarlight-moth-locale", &["http"][..]),

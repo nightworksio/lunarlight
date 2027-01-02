@@ -50,7 +50,9 @@ pub(super) const MOTH: &[Component] = &[
         ..core("lunarlight-moth-otel", Layer::MothFeatures)
     },
     Component {
-        outside: Some(&["http"]),
+        // `serde`'s bound is on the type a body is read as, which an
+        // application derives it for.
+        outside: Some(&["http", "serde"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
     Component {
