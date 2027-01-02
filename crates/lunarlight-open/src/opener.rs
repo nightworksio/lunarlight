@@ -65,9 +65,9 @@ type Opener = (OsString, &'static [&'static str]);
 ///
 /// # Errors
 ///
-/// [`NoBrowser`], where there is none to open it in, or it was not opened:
+/// [`OpenError`], where there is none to open it in, or it was not opened:
 /// whoever asked shows [`Page::address`] in its place.
-pub fn open(page: &Page) -> Result<(), NoBrowser> {
+pub fn open(page: &Page) -> Result<(), OpenError> {
     opener(HERE, variable).and_then(|(program, before)| ran(&program, before, page, WAITS))
 }
 
@@ -83,10 +83,10 @@ fn variable(name: &str) -> Option<OsString> {
 fn opener(
     platform: Platform,
     read: impl Fn(&str) -> Option<OsString>,
-) -> Result<Opener, NoBrowser> {
+) -> Result<Opener, OpenError> {
     let set = |name: &&str| read(name).is_some_and(|value| !value.is_empty());
     if REMOTE.iter().any(set) {
-        return Err(NoBrowser::Remote);
+        return Err(OpenError::Remote);
     }
     match platform {
         Platform::Mac => Ok(("/usr/bin/open".into(), &[])),
@@ -99,14 +99,14 @@ fn opener(
             Ok((program, &["url.dll,FileProtocolHandler"]))
         }
         Platform::Desktop if DISPLAYS.iter().any(set) => Ok(("xdg-open".into(), &[])),
-        Platform::Desktop => Err(NoBrowser::NoDisplay),
+        Platform::Desktop => Err(OpenError::NoDisplay),
     }
 }
 
 /// How `program` went, run with `before` and the address of `page` as its
 /// arguments, and with nothing to read or write; one still running once
 /// `waits` is over opened it.
-fn ran(program: &OsStr, before: &[&str], page: &Page, waits: Duration) -> Result<(), NoBrowser> {
+fn ran(program: &OsStr, before: &[&str], page: &Page, waits: Duration) -> Result<(), OpenError> {
     let opening = Command::new(program)
         .args(before)
         .arg(page.address())
@@ -115,8 +115,8 @@ fn ran(program: &OsStr, before: &[&str], page: &Page, waits: Duration) -> Result
         .stderr(Stdio::null())
         .spawn()
         .map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound => NoBrowser::NoOpener,
-            _ => NoBrowser::Failed,
+            io::ErrorKind::NotFound => OpenError::NoOpener,
+            _ => OpenError::Failed,
         })?;
     let (tell, told) = mpsc::channel();
     let (hand, handed) = mpsc::channel::<Child>();
@@ -148,14 +148,14 @@ fn waited(
 
 /// How an opener went: still running once the wait was over is opened, and
 /// one nobody could wait for is failed.
-fn settled(ended: Result<io::Result<ExitStatus>, RecvTimeoutError>) -> Result<(), NoBrowser> {
+fn settled(ended: Result<io::Result<ExitStatus>, RecvTimeoutError>) -> Result<(), OpenError> {
     match ended {
         Err(RecvTimeoutError::Timeout) => Ok(()),
-        Err(RecvTimeoutError::Disconnected) => Err(NoBrowser::Failed),
+        Err(RecvTimeoutError::Disconnected) => Err(OpenError::Failed),
         Ok(ended) => match ended.map(|status| status.code()) {
             Ok(Some(0)) => Ok(()),
-            Ok(Some(NOTHING_OPENS)) => Err(NoBrowser::NoOpener),
-            _ => Err(NoBrowser::Failed),
+            Ok(Some(NOTHING_OPENS)) => Err(OpenError::NoOpener),
+            _ => Err(OpenError::Failed),
         },
     }
 }
@@ -182,7 +182,7 @@ fn looked_at(
 /// Why no page was opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum NoBrowser {
+pub enum OpenError {
     /// The command runs over SSH, so its person is at another machine, whose
     /// browser it cannot reach.
     Remote,
@@ -194,7 +194,7 @@ pub enum NoBrowser {
     Failed,
 }
 
-impl NoBrowser {
+impl OpenError {
     /// Its kind, in `snake_case`: `remote`, `no_display`, `no_opener` or
     /// `failed`.
     #[must_use]
@@ -208,7 +208,7 @@ impl NoBrowser {
     }
 }
 
-impl NoBrowser {
+impl OpenError {
     const fn message(self) -> Message<'static> {
         match self {
             Self::Remote => messages::browser_remote(),
@@ -219,9 +219,9 @@ impl NoBrowser {
     }
 }
 
-lunarlight_said::says!(NoBrowser);
+lunarlight_said::says!(OpenError);
 
-impl std::error::Error for NoBrowser {}
+impl std::error::Error for OpenError {}
 
 #[cfg(test)]
 mod tests;

@@ -26,7 +26,7 @@
 //! - [`open`], which hands it to `open` on macOS, to the shell library's own
 //!   handler of a URL through `rundll32` on Windows, and to `xdg-open`
 //!   anywhere else.
-//! - [`NoBrowser`], why none was opened. A command reached over SSH has no
+//! - [`OpenError`], why none was opened. A command reached over SSH has no
 //!   browser of the person's: one opened there would be on a screen they do
 //!   not see. A machine with no display has none either, and one with no
 //!   opener is told apart from one whose opener failed. Whoever asked prints
@@ -66,7 +66,7 @@ mod page;
 #[cfg(feature = "problem")]
 mod problem;
 
-pub use opener::{NoBrowser, open};
+pub use opener::{OpenError, open};
 pub use page::{Page, PageError};
 
 /// The files of this crate's catalog, each its name and its text, for
