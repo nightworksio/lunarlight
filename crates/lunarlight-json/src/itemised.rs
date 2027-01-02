@@ -149,7 +149,7 @@ impl<'t> Itemised<'t> {
     ) -> Result<Self, Error> {
         let most = options.limits.most_bytes();
         if bytes.len() > most {
-            return Err(Error::in_bytes(Kind::TooLarge { limit: most }, bytes, most));
+            return Err(Error::in_bytes(Kind::TooLarge { most }, bytes, most));
         }
         let depth = options.limits.most_depth();
         let mut itemised = Self {

@@ -229,7 +229,7 @@ pub(super) fn text<'t>(
     std::str::from_utf8(bytes).map_err(|wrong| {
         let most = limits.most_bytes();
         if bytes.len() > most {
-            Error::in_bytes(Kind::TooLarge { limit: most }, bytes, most)
+            Error::in_bytes(Kind::TooLarge { most }, bytes, most)
         } else {
             Error::in_bytes(Kind::Unexpected, bytes, wrong.valid_up_to())
         }

@@ -464,7 +464,7 @@ mod tests {
             (
                 Refusal::Json {
                     fault: lunarlight_json::Error::new(
-                        lunarlight_json::Kind::TooLarge { limit: 2 },
+                        lunarlight_json::Kind::TooLarge { most: 2 },
                         "[1]",
                         2,
                     ),

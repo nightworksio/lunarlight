@@ -214,7 +214,7 @@ fn an_edit_past_the_limits_is_refused_and_the_text_kept() {
     let error = edited
         .put(&keys(&["c"]), &New::number("3").unwrap())
         .expect_err("it would not fit");
-    assert_eq!(error.reason(), Kind::TooLarge { limit: 16 });
+    assert_eq!(error.reason(), Kind::TooLarge { most: 16 });
     assert_eq!(edited.text(), "{\"a\": 1,\"b\": 2}");
 }
 
@@ -303,7 +303,7 @@ fn a_key_renamed_to_fill_the_limits_fits() {
         .expect_err("it would not fit");
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooLarge { limit: 9 }, 2)
+        (Kind::TooLarge { most: 9 }, 2)
     );
 }
 

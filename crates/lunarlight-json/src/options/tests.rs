@@ -60,7 +60,7 @@ fn an_indent_is_at_most_sixteen_spaces() {
     assert_eq!(Indent::TAB.width(), None);
     for wide in [17, 1 << 40, usize::MAX] {
         let refused = Indent::spaces(wide).unwrap_err();
-        assert_eq!(refused.reason(), Kind::TooWide { limit: 16 });
+        assert_eq!(refused.reason(), Kind::TooWide { most: 16 });
         assert_eq!(
             (refused.kind(), refused.at(), refused.line()),
             ("too_wide", 0, 1)

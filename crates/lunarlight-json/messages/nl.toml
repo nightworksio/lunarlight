@@ -34,7 +34,7 @@ state = "reviewed"
 source = "e01aaa44b92bd6eb"
 
 [kind.too_wide]
-message = "een inspringing is breder dan {$limit :integer useGrouping=never} spaties"
+message = "een inspringing is breder dan {$most :integer useGrouping=never} spaties"
 state = "reviewed"
 source = "429887deaf288126"
 

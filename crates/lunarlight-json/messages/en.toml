@@ -30,8 +30,8 @@ message = "something follows the value"
 
 [kind.too_wide]
 note = "An indent is the space before a line of JSON, once for each level the line is nested in. JSON is the name of a format and stays as it is."
-message = "an indent is wider than {$limit :integer useGrouping=never} spaces"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "an indent is wider than {$most :integer useGrouping=never} spaces"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.no_path]
 note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."

@@ -58,7 +58,7 @@ impl Indent {
     /// let four = Indent::spaces(4)?;
     /// assert_eq!(New::Array(vec![New::Null]).indented(four, LineEnd::Lf), "[\n    null\n]");
     /// let wide = Indent::spaces(MOST_INDENT + 1).unwrap_err();
-    /// assert_eq!(wide.reason(), Kind::TooWide { limit: MOST_INDENT });
+    /// assert_eq!(wide.reason(), Kind::TooWide { most: MOST_INDENT });
     /// # Ok::<(), lunarlight_json::Error>(())
     /// ```
     ///
@@ -69,7 +69,7 @@ impl Indent {
     /// the allocator for more than any machine has.
     pub fn spaces(count: usize) -> Result<Self, Error> {
         if count > MOST_INDENT {
-            return Err(Error::new(Kind::TooWide { limit: MOST_INDENT }, "", 0));
+            return Err(Error::new(Kind::TooWide { most: MOST_INDENT }, "", 0));
         }
         Ok(Self(Step::Spaces(count)))
     }
