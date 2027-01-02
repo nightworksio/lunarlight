@@ -210,7 +210,7 @@ namespace Lunarlight\Http {
          * The same, and the header `name`, read in any case.
          *
          * @throws ShownHeadersError of `name` where it is no token of RFC 9110, and of `credential`
-         *     where a header of that name carries one
+         *                           where a header of that name carries one
          */
         public function with(#[SensitiveParameter] string $name): ShownHeaders
         {
