@@ -28,6 +28,8 @@ test('a text that is no JSON around its items is refused where it is wrong', () 
         ['{"list":[{}]}{"list":[]}', ['trailing', 13]],
         ['{"list":[{"a":1}] "b":1}', ['unexpected', 18]],
         ['{"list":[{}],"a":"\\', ['end', 19]],
+        // Placed in the text it was handed, whatever stands after the place.
+        ['{"a" 1,"list":[{"b":2}]}', ['unexpected', 5]],
     ] as const) {
         expect(refused(text), text).toEqual(expected);
     }
@@ -50,6 +52,7 @@ test('an item nested far past the stack costs no other', () => {
     expect(held).toHaveLength(3);
     const [first, second, third] = held.map((item) => read.item(item));
     expect(() => first?.read()).toThrow(JsonError);
+    expect(second?.bytes()).toEqual(utf8('{"b":1}'));
     expect(second?.read().root().children).toHaveLength(1);
     expect(second?.mostDepth()).toBe(127);
     expect(third).toBeUndefined();
@@ -70,8 +73,8 @@ test('the depth of an item in no depth at all is none', () => {
 
 test('nothing it holds is shown', () => {
     const read = itemised(utf8('[{"a":"hush"}]'));
-    expect(inspect(read)).not.toContain('hush');
+    expect(inspect(read)).toBe('Itemised { items: 1 }');
     expect(JSON.stringify(read)).toBe('{"items":1}');
     expect(JSON.stringify(read.items())).toBe('[{"bytes":12}]');
-    expect(inspect(read.items()[0])).not.toContain('hush');
+    expect(inspect(read.items()[0])).toBe('Item { bytes: 12 }');
 });

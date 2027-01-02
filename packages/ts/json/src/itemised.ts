@@ -134,7 +134,7 @@ export function itemised(
     bytes: Uint8Array,
     limits: Limits = new Limits(),
     way: readonly Toward[] = [],
-    beside: readonly string[] = [],
+    beside?: readonly string[],
 ): Itemised {
     const most = limits.mostBytes();
     if (bytes.length > most) {
@@ -148,7 +148,7 @@ export function itemised(
     const take = (
         span: Span,
         steps: readonly Toward[],
-        kept: readonly (string | undefined)[],
+        kept?: readonly (string | undefined)[],
     ): void => {
         const held = heldIn(bytes, span);
         const names = namesOf(bytes, span, held, depth);
@@ -159,8 +159,8 @@ export function itemised(
                 outer.put(utf8(`[${String(items.length)}]`), one[0]);
                 items.push(new Item(bytes.subarray(...one), within));
             } else if (steps[0] === undefined || steps[0] === names[place]) {
-                take(one, steps.slice(1), []);
-            } else if (kept.includes(names[place])) {
+                take(one, steps.slice(1));
+            } else if (kept?.includes(names[place]) === true) {
                 outer.copy(...one);
             } else {
                 // A number, which is no list and no object.
@@ -234,14 +234,14 @@ class Pieces {
  * its brackets do.
  */
 function heldIn(source: Uint8Array, [start, end]: Span): Span[] {
+    const value = source.subarray(start, end);
     const held: Span[] = [];
     let open = 0;
     let from = 0;
-    let at = start;
-    while (at < end) {
-        const byte = source[at];
+    let at = 0;
+    for (let byte = value[at]; byte !== undefined; byte = value[at]) {
         if (byte === QUOTE) {
-            at = closing(source, at, end);
+            at = closing(value, at);
         } else if (OPENS.has(byte)) {
             if (open === 1) {
                 from = at;
@@ -249,7 +249,7 @@ function heldIn(source: Uint8Array, [start, end]: Span): Span[] {
             open += 1;
         } else if (CLOSES.has(byte)) {
             if (open === 2) {
-                held.push([from, at + 1]);
+                held.push([start + from, start + at + 1]);
             }
             open = Math.max(open - 1, 0);
         }
@@ -259,13 +259,13 @@ function heldIn(source: Uint8Array, [start, end]: Span): Span[] {
 }
 
 /**
- * Where the string whose opening quote is at `start` of `source` closes: at its closing quote, or at
- * `end` where nothing before that closes it.
+ * Where the string whose opening quote is at `start` of `value` closes: at its closing quote, or
+ * past the last byte where none closes it.
  */
-function closing(source: Uint8Array, start: number, end: number): number {
+function closing(value: Uint8Array, start: number): number {
     let at = start + 1;
-    while (at < end && source[at] !== QUOTE) {
-        at += source[at] === BACKSLASH ? 2 : 1;
+    for (let byte = value[at]; byte !== undefined && byte !== QUOTE; byte = value[at]) {
+        at += byte === BACKSLASH ? 2 : 1;
     }
     return at;
 }
