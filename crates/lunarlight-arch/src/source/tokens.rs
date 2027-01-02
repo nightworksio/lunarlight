@@ -294,11 +294,11 @@ pub(super) fn type_end(tokens: &[TokenTree], from: usize) -> usize {
 /// empty, so a comma at the end opens no part.
 pub(crate) fn parts(tokens: &[TokenTree]) -> Vec<&[TokenTree]> {
     let mut parts = Vec::new();
-    let mut from = 0;
-    while from < tokens.len() {
-        let end = type_end(tokens, from);
-        parts.extend(tokens.get(from..end).filter(|part| !part.is_empty()));
-        from = end + 1;
+    let mut rest = Some(tokens);
+    while let Some(tokens) = rest {
+        let end = type_end(tokens, 0);
+        parts.extend(tokens.get(..end).filter(|part| !part.is_empty()));
+        rest = tokens.get(end + 1..);
     }
     parts
 }
