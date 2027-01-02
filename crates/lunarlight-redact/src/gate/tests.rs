@@ -399,7 +399,7 @@ fn a_secret_that_repeats_itself_is_looked_for_once_at_each_sign() {
         let text = format!("{} ", one.repeat(times)).repeat(lengths);
         let secret = one.repeat(times + 1).trim().to_owned();
         let gate = Gate::new(&[Secret::new(secret)]).unwrap();
-        looks(|| assert!(!gate.holds(text.as_bytes(), |_| true)))
+        looks(|| assert!(!gate.holds(text.as_bytes(), |_, _, _| true)))
     };
     for one in ["a", "a "] {
         let once = work(one, 200, 20);
@@ -409,7 +409,7 @@ fn a_secret_that_repeats_itself_is_looked_for_once_at_each_sign() {
 }
 
 #[test]
-fn a_short_secret_is_looked_for_over_breaks_only_where_each_is_read_alike() {
+fn a_short_secret_is_broken_at_its_own_blanks_or_with_each_break_read_alike() {
     let finds = |secret: &str, text: &str| {
         let gate = Gate::new(&[Secret::new(secret)]).unwrap();
         gate.finds(text.as_bytes())
@@ -417,6 +417,8 @@ fn a_short_secret_is_looked_for_over_breaks_only_where_each_is_read_alike() {
     let encoded = encode_base64(b"to\nbe");
     for (secret, text) in [
         ("to be", "to \n\nbe"),
+        ("to be", "to\n  be"),
+        ("日本 語日", "a\n日本\n語日\nb"),
         ("theme", "close the\n  menu"),
         ("to be", "to%20\nbe"),
         ("to be", &encoded),
@@ -427,9 +429,9 @@ fn a_short_secret_is_looked_for_over_breaks_only_where_each_is_read_alike() {
         assert!(finds(secret, text), "{text:?}");
     }
     for (secret, text) in [
-        ("to be", "to\nbe"),
-        ("to be", "to\n  be"),
-        ("日本 語日", "日本\n語日"),
+        ("to be", "to\nb\ne"),
+        ("to be", "to \n  b\n e"),
+        ("日本 語日", "日本\n語\n日"),
     ] {
         assert!(!finds(secret, text), "{text:?}");
     }
