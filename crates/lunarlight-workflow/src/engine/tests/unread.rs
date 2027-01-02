@@ -29,7 +29,7 @@ fn older(log: &Log) -> Workflows {
         async move {
             let charge = move |_: Attempt| {
                 log.lock().unwrap().push("older".to_owned());
-                std::future::ready(Ok::<Older, Failure>(Older))
+                std::future::ready(Ok::<Older, WorkError>(Older))
             };
             steps.run("charge", TRIES, charge).await?;
             Ok(())
@@ -173,7 +173,7 @@ fn an_instance_whose_every_record_was_asked_for_says_nothing_at_its_end() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let busy: fn() -> Failure = || Failure::after("busy", Duration::from_secs(90));
+    let busy: fn() -> WorkError = || WorkError::after("busy", Duration::from_secs(90));
     let workflows = workflows(&log, Duration::from_mins(1), Some(busy));
     assert_eq!(passed(&engine, &workflows).0.asleep, 1);
     shared.clock.advance(Duration::from_secs(90));

@@ -8,7 +8,7 @@ use lunarlight_moth::{Fired, Runs, Unheld};
 use lunarlight_moth_hyper::testing::{Errand, Kept, errand_queue, kept, redacted, said};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::{
-    AsideKind, Consumer, DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, Failure, Received, UNREAD,
+    AsideKind, Consumer, DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, Received, UNREAD, WorkError,
 };
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_schedule::{Cron, Schedule};
@@ -34,11 +34,11 @@ async fn stuck(_: Arc<Fires>, _: Fired) -> Result<(), io::Error> {
 
 /// Each errand's work: 1 is done, 2 may pass if tried again, and any other
 /// never will.
-async fn work(received: Received<Errand>) -> Result<(), Failure> {
+async fn work(received: Received<Errand>) -> Result<(), WorkError> {
     match received.message().0 {
         1 => Ok(()),
-        2 => Err(Failure::again("the service is down")),
-        _ => Err(Failure::never("there is no such errand")),
+        2 => Err(WorkError::again("the service is down")),
+        _ => Err(WorkError::never("there is no such errand")),
     }
 }
 

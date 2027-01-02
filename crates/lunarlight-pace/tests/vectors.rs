@@ -112,8 +112,8 @@ mod runner {
     use lunarlight_clock::Clock;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_pace::{
-        Allowance, Backoff, Budget, Currency, Failure, Heard, Hint, Jitter, Outcome, Pace, Rate,
-        Reserved, Retry, Retrying, Tries, outcome,
+        Allowance, Backoff, Budget, Currency, Heard, Hint, Jitter, Outcome, Pace, Rate, Reserved,
+        Retry, Retrying, Tries, WorkError, outcome,
     };
     use lunarlight_port::poll_once;
     use lunarlight_secret::SecretText;
@@ -544,17 +544,17 @@ mod runner {
     }
 
     /// The failure a case makes, as it says it was made.
-    fn made(made: Made) -> Failure {
+    fn made(made: Made) -> WorkError {
         let reason = made.reason;
         match (made.how.as_str(), made.after_ms, made.answer) {
-            ("again", None, None) => Failure::again(reason),
-            ("after", Some(after), None) => Failure::after(reason, Duration::from_millis(after)),
-            ("never", None, None) => Failure::never(reason),
+            ("again", None, None) => WorkError::again(reason),
+            ("after", Some(after), None) => WorkError::after(reason, Duration::from_millis(after)),
+            ("never", None, None) => WorkError::never(reason),
             ("answered", None, Some(answered)) => {
                 let answered = answer(answered).map_err(|kind| {
                     HttpError::new(kind, &SecretText::plain(URL), "the vector says so")
                 });
-                Failure::answered(reason, &answered, &retry(made.retry), &hints(made.hints))
+                WorkError::answered(reason, &answered, &retry(made.retry), &hints(made.hints))
             }
             (made, ..) => panic!("no such failure: {made}"),
         }

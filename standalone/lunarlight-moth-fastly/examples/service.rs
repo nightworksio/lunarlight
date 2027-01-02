@@ -35,7 +35,8 @@ mod service {
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_port::poll_once;
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit,
+        Consumer, Envelope, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit,
+        WorkError,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_secret::{Secret, Secrets as _};
@@ -241,7 +242,7 @@ mod service {
             let (notes, key) = (Arc::clone(&kept), [received.into_message().0]);
             async move {
                 let written = notes.set_if(&key, b"written later".to_vec(), None).await;
-                written.map(drop).map_err(Failure::again)
+                written.map(drop).map_err(WorkError::again)
             }
         };
         let health = Health::new("moth fastly doctor").ready(Store(asked));

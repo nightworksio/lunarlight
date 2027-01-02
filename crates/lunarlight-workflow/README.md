@@ -30,7 +30,7 @@ What is here:
   another version, a `Backoff`.
 - `Steps`, through which a body does its work: a step that is
   `run`, tried as `Tries` says, each try handed its
-  `Attempt` and failing as `Failure`, `pace`'s, says, and a
+  `Attempt` and failing as `WorkError`, `pace`'s, says, and a
   `sleep`. Where a run cannot go on it `Stop`s, as
   `StopKind` says.
 - `Journal`, the port a host records the steps of a run in, with
@@ -43,7 +43,7 @@ What is here:
 ```rust
 use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 use lunarlight_workflow::{
-    Attempt, Engine, Failure, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
+    Attempt, Engine, WorkError, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
     Stop, Workflow, WorkflowName, Workflows,
 };
 
@@ -51,7 +51,7 @@ let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
 let body = |steps: Steps, order: String| async move {
     let charge = move |_: Attempt| {
         let order = order.clone();
-        async move { Ok::<String, Failure>(format!("charged {order}")) }
+        async move { Ok::<String, WorkError>(format!("charged {order}")) }
     };
     steps.run("charge", STANDARD_TRIES, charge).await?;
     Ok::<(), Stop>(())

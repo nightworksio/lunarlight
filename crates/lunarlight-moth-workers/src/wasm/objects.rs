@@ -7,7 +7,7 @@ use std::marker::PhantomData;
 use std::pin::Pin;
 
 use js_sys::{Array, Function, Promise, Reflect};
-use lunarlight_queue::{Failure, Message};
+use lunarlight_queue::{Message, WorkError};
 use lunarlight_store_js::message;
 use lunarlight_withheld::Quoted;
 use send_wrapper::SendWrapper;
@@ -24,7 +24,7 @@ const METHOD: &str = "called";
 
 /// What an object does with a call or an alarm, which answers with `T` or why
 /// it was not done.
-pub type Working<'a, T = ()> = Pin<Box<dyn Future<Output = Result<T, Failure>> + 'a>>;
+pub type Working<'a, T = ()> = Pin<Box<dyn Future<Output = Result<T, WorkError>> + 'a>>;
 
 /// The calls a Worker makes to an object of its class `Held`: what one says,
 /// what it is answered, and what the object does for it.
@@ -85,16 +85,16 @@ pub trait Alarm: 'static {
     ///
     /// # Errors
     ///
-    /// A [`Failure`] says what comes next:
+    /// A [`WorkError`] says what comes next:
     ///
-    /// - one that may pass, `Failure::again`, has the platform fire the alarm
+    /// - one that may pass, `WorkError::again`, has the platform fire the alarm
     ///   again, after two seconds and then twice as long each time, six times
     ///   at most, as [`Woken::is_last`] tells. Cloudflare's documentation
     ///   does not say which stands where the work set an alarm before it failed so, so it sets the
     ///   next one last;
-    /// - one that names its wait, `Failure::after`, has the alarm set again for
+    /// - one that names its wait, `WorkError::after`, has the alarm set again for
     ///   then, its retries counted from none, unless the work set one;
-    /// - `Failure::never` ends it.
+    /// - `WorkError::never` ends it.
     ///
     /// Each is a line on the console.
     fn woken<'a>(&'a self, object: &'a Object, woken: Woken) -> Working<'a>;

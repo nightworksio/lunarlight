@@ -8,7 +8,7 @@ use lunarlight_testkit::{ScriptedSql, StoppedClock};
 use super::*;
 use crate::consumer::{Delivery, Received};
 use crate::testing::{Kept, Note, id, mail_queue, note, notes, now};
-use crate::{Failure, STANDARD_TRIES, Verdict};
+use crate::{STANDARD_TRIES, Verdict, WorkError};
 
 fn named(text: &str) -> QueueName {
     QueueName::new(text).unwrap()
@@ -20,9 +20,9 @@ fn receivers(done: &Arc<Mutex<Vec<String>>>) -> Receivers<Note> {
     let done = Arc::clone(done);
     let does = move |received: Received<Note>| {
         done.lock().unwrap().push(received.into_message().text);
-        async { Ok::<(), Failure>(()) }
+        async { Ok::<(), WorkError>(()) }
     };
-    let fails = |_: Received<Note>| async { Err::<(), Failure>(Failure::again("down")) };
+    let fails = |_: Received<Note>| async { Err::<(), WorkError>(WorkError::again("down")) };
     Receivers::new(notes())
         .with(named("mailing"), STANDARD_TRIES, does, Undrawn)
         .unwrap()
@@ -86,7 +86,7 @@ fn each_receiver_is_handed_the_event_and_decides_of_its_own() {
 
 #[test]
 fn a_receiver_listed_twice_is_refused() {
-    let does = |_: Received<Note>| async { Ok::<(), Failure>(()) };
+    let does = |_: Received<Note>| async { Ok::<(), WorkError>(()) };
     let doubled = receivers(&Arc::default())
         .with(named("mailing"), STANDARD_TRIES, does, Undrawn)
         .unwrap_err();
@@ -97,7 +97,7 @@ fn a_receiver_listed_twice_is_refused() {
 fn a_receiver_listed_later_is_no_part_of_a_topic_made_before() {
     let none = Receivers::<Note>::new(notes());
     let before = none.topic();
-    let does = |_: Received<Note>| async { Ok::<(), Failure>(()) };
+    let does = |_: Received<Note>| async { Ok::<(), WorkError>(()) };
     let one = none
         .with(named("mailing"), STANDARD_TRIES, does, Undrawn)
         .unwrap();

@@ -12,7 +12,7 @@ use lunarlight_port::Boxed;
 use lunarlight_rand::{Random, draw};
 use lunarlight_withheld::Quoted;
 
-use crate::Failure;
+use crate::WorkError;
 use crate::backlog::Claim;
 use crate::event::{held, opened};
 use crate::message::{Message, Unreadable};
@@ -182,7 +182,7 @@ pub trait Handler<M>: Sync {
     ///
     /// # Errors
     ///
-    /// [`Failure`] where the work was not done: whether trying again may
+    /// [`WorkError`] where the work was not done: whether trying again may
     /// do it, and why.
     fn handle(&self, received: Received<M>) -> Handling<'_>;
 }
@@ -190,7 +190,7 @@ pub trait Handler<M>: Sync {
 impl<M, F, Fut> Handler<M> for F
 where
     F: Fn(Received<M>) -> Fut + Sync,
-    Fut: Future<Output = Result<(), Failure>> + Send + 'static,
+    Fut: Future<Output = Result<(), WorkError>> + Send + 'static,
 {
     fn handle(&self, received: Received<M>) -> Handling<'_> {
         Handling::new(self(received))
@@ -206,18 +206,18 @@ where
 /// future is a type of its own, which a handler that borrows from itself
 /// makes as well as a closure does, and a consumer is held boxed whatever
 /// its handler is.
-pub struct Handling<'a>(Boxed<'a, Result<(), Failure>>);
+pub struct Handling<'a>(Boxed<'a, Result<(), WorkError>>);
 
 impl<'a> Handling<'a> {
     /// The work `future` does.
     #[must_use]
-    pub fn new(future: impl Future<Output = Result<(), Failure>> + Send + 'a) -> Self {
+    pub fn new(future: impl Future<Output = Result<(), WorkError>> + Send + 'a) -> Self {
         Self(Box::pin(future))
     }
 }
 
 impl Future for Handling<'_> {
-    type Output = Result<(), Failure>;
+    type Output = Result<(), WorkError>;
 
     fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         self.0.as_mut().poll(context)
@@ -301,7 +301,7 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
         if !self.queue.envelope().takes(event.event_type()) {
             let named = Quoted::excerpt(event.event_type(), MOST_SHOWN);
             let said = format!("its queue takes no event of the type {named}");
-            let failure = Failure::again(&said);
+            let failure = WorkError::again(&said);
             return match Verdict::decided(&tries, attempt, &failure, draw(&self.random)) {
                 Verdict::Aside(_) => Verdict::Aside(Aside::new(AsideKind::Unknown, said)),
                 again => again,

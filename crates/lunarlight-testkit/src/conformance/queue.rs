@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use lunarlight_json::{New, Node};
 use lunarlight_queue::{
-    Aside, AsideKind, Backlog, Claim, Consumer, Delivery, Envelope, Failure as Failed, Message,
-    MessageId, Outgoing, Polled, Queue, QueueName, Queues, Received, Sender, Unfit, Verdict,
+    Aside, AsideKind, Backlog, Claim, Consumer, Delivery, Envelope, Message, MessageId, Outgoing,
+    Polled, Queue, QueueName, Queues, Received, Sender, Unfit, Verdict, WorkError as Failed,
 };
 use lunarlight_rand::Undrawn;
 

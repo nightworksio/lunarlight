@@ -5,7 +5,7 @@
 use std::fmt;
 use std::time::{Duration, SystemTime};
 
-use lunarlight_queue::Failure;
+use lunarlight_queue::WorkError;
 use lunarlight_withheld::Quoted;
 
 /// How many times the platform fires an alarm again whose work failed, after
@@ -90,7 +90,7 @@ pub(crate) enum Then {
 }
 
 /// What `worked` has the host do, and the line it writes of it.
-pub(crate) fn decided(worked: Result<(), Failure>, woken: Woken) -> (Then, Option<String>) {
+pub(crate) fn decided(worked: Result<(), WorkError>, woken: Woken) -> (Then, Option<String>) {
     let Err(failure) = worked else {
         return (Then::Rest, None);
     };
@@ -199,24 +199,29 @@ mod tests {
         let wait = Duration::from_secs(90);
         for (failure, woken, then, said) in [
             (
-                Failure::again("busy"),
+                WorkError::again("busy"),
                 first,
                 Then::Throw,
                 "fires it again: busy",
             ),
             (
-                Failure::again("busy"),
+                WorkError::again("busy"),
                 last,
                 Then::Throw,
                 "no alarm is left: busy",
             ),
             (
-                Failure::after("busy", wait),
+                WorkError::after("busy", wait),
                 last,
                 Then::Again(wait),
                 "again in 90s: busy",
             ),
-            (Failure::never("gone"), first, Then::Rest, "for good: gone"),
+            (
+                WorkError::never("gone"),
+                first,
+                Then::Rest,
+                "for good: gone",
+            ),
         ] {
             let (decided, line) = decided(Err(failure), woken);
             assert_eq!(decided, then);

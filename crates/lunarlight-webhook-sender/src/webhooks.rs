@@ -9,7 +9,7 @@ use lunarlight_clock::{Clock, Timer};
 use lunarlight_egress::{Egress, Resolver};
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Http, Method, Request};
-use lunarlight_pace::Failure;
+use lunarlight_pace::WorkError;
 use lunarlight_queue::{Aside, AsideKind, Delivery, MessageId, Outgoing, SqlQueue, Tries, Verdict};
 use lunarlight_rand::{Random, draw};
 use lunarlight_said::Message;
@@ -148,7 +148,7 @@ pub enum RunError {
     Store(StoreError),
     /// The application could not tell of a subscriber, or take a
     /// [`Notice`].
-    Subscribers(Failure),
+    Subscribers(WorkError),
 }
 
 impl RunError {
@@ -181,8 +181,8 @@ impl From<StoreError> for RunError {
     }
 }
 
-impl From<Failure> for RunError {
-    fn from(failure: Failure) -> Self {
+impl From<WorkError> for RunError {
+    fn from(failure: WorkError) -> Self {
         Self::Subscribers(failure)
     }
 }

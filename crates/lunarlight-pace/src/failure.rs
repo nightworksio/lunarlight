@@ -31,12 +31,12 @@ enum Again {
 /// Its reason is kept, and shown where the work is given up, so every
 /// credential in it is withheld when it is made.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Failure {
+pub struct WorkError {
     reason: Quoted,
     again: Again,
 }
 
-impl Failure {
+impl WorkError {
     /// A failure that may pass, such as a service that did not answer:
     /// the work is tried again after the wait of whatever tries it.
     #[must_use]
@@ -202,15 +202,15 @@ impl GivenUp {
 
 lunarlight_said::says!(GivenUp);
 
-impl Failure {
+impl WorkError {
     fn message(&self) -> Message<'_> {
         messages::work_failed(self.reason())
     }
 }
 
-lunarlight_said::says!(Failure);
+lunarlight_said::says!(WorkError);
 
-impl std::error::Error for Failure {}
+impl std::error::Error for WorkError {}
 
 #[cfg(test)]
 mod tests {
@@ -224,9 +224,9 @@ mod tests {
     #[test]
     fn each_failure_has_its_kind_and_says_whether_it_passes() {
         let (down, busy, gone) = (
-            Failure::again("down"),
-            Failure::after("busy", SECOND),
-            Failure::never("gone"),
+            WorkError::again("down"),
+            WorkError::after("busy", SECOND),
+            WorkError::never("gone"),
         );
         assert_eq!(
             [down.kind(), busy.kind(), gone.kind()],
@@ -246,7 +246,7 @@ mod tests {
     #[test]
     fn a_reason_is_kept_with_its_credentials_withheld() {
         let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
-        let failure = Failure::again(said);
+        let failure = WorkError::again(said);
         assert!(!failure.reason().contains("hunter2"));
         assert!(!failure.to_string().contains("hunter2"));
         assert!(!format!("{failure:?}").contains("hunter2"));
@@ -265,7 +265,7 @@ mod tests {
     #[test]
     fn work_that_was_a_request_is_decided_as_its_retry_decides_the_request() {
         let retry = Retry::STANDARD;
-        let failure = |answer| Failure::answered("the request failed", &answer, &retry, &[]);
+        let failure = |answer| WorkError::answered("the request failed", &answer, &retry, &[]);
         let down = failure(Ok(answer(503, &[])));
         assert!(down.passes());
         assert_eq!(down.named(), None);
@@ -303,7 +303,7 @@ mod tests {
             ..Retry::NEVER
         };
         let timed_out = unanswered(UnansweredKind::TimedOut);
-        let failure = Failure::answered("slow", &timed_out, &retry, &[]);
+        let failure = WorkError::answered("slow", &timed_out, &retry, &[]);
         assert!(failure.passes());
         assert_eq!(failure.named(), None);
     }

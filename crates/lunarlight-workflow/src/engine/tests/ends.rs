@@ -66,7 +66,7 @@ fn a_failed_instance_is_forgotten_at_the_versionstamp_it_was_read_at() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let refused: fn() -> Failure = || Failure::never("refused");
+    let refused: fn() -> WorkError = || WorkError::never("refused");
     let workflows = workflows(&log, Duration::ZERO, Some(refused));
     assert_eq!(
         answered(engine.run_due(&workflows))
@@ -101,7 +101,7 @@ fn a_failed_instance_is_forgotten_at_the_versionstamp_it_was_read_at() {
 fn failed_once(shared: &Shared, log: &Log) {
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let refused: fn() -> Failure = || Failure::never("refused");
+    let refused: fn() -> WorkError = || WorkError::never("refused");
     let workflows = workflows(log, Duration::ZERO, Some(refused));
     let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
     assert_eq!(ran.failed, 1);
@@ -201,7 +201,7 @@ fn a_runner_whose_record_moved_on_as_it_failed_takes_its_failure_back() {
     let failing = Meddling::new(&shared.kv, "failed", moved_on)
         .on_write()
         .engine(&shared.clock);
-    let refused: fn() -> Failure = || Failure::never("refused");
+    let refused: fn() -> WorkError = || WorkError::never("refused");
     let workflows = workflows(&log, Duration::ZERO, Some(refused));
     let came = answered(failing.run(&workflows, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Elsewhere));
@@ -218,7 +218,7 @@ fn a_runner_whose_record_moved_on_as_it_failed_takes_its_failure_back() {
 fn settled_by(
     shared: &Shared,
     log: &Log,
-    first: Option<fn() -> Failure>,
+    first: Option<fn() -> WorkError>,
 ) -> impl FnOnce(&FakeKv) + Send + 'static {
     let (shared, workflows) = (shared.clone(), workflows(log, Duration::ZERO, first));
     move |_: &FakeKv| {
@@ -250,7 +250,7 @@ fn a_runner_whose_instance_another_settled_as_it_finished_keeps_its_mark() {
 fn a_runner_whose_instance_another_settled_as_it_failed_keeps_its_failure() {
     let (shared, log) = (Shared::new(), Log::default());
     started(&shared.engine("a"), "o-1");
-    let refused: fn() -> Failure = || Failure::never("refused");
+    let refused: fn() -> WorkError = || WorkError::never("refused");
     let failing = Meddling::new(
         &shared.kv,
         "failed",
@@ -357,7 +357,7 @@ fn an_instance_forgotten_and_started_again_keys_its_work_afresh() {
             async move {
                 let charge = move |attempt: Attempt| {
                     log.lock().unwrap().push(attempt.key().to_owned());
-                    std::future::ready(Err::<String, Failure>(Failure::never("refused")))
+                    std::future::ready(Err::<String, WorkError>(WorkError::never("refused")))
                 };
                 steps.run("charge", TRIES, charge).await?;
                 Ok(())

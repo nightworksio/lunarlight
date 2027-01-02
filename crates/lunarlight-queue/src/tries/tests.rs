@@ -16,7 +16,7 @@ fn aside(verdict: &Verdict) -> (AsideKind, &str) {
 #[test]
 fn a_failure_that_may_pass_waits_twice_as_long_each_try() {
     let tries = STANDARD_TRIES;
-    let down = Failure::again("the mail server did not answer");
+    let down = WorkError::again("the mail server did not answer");
     assert_eq!(Verdict::decided(&tries, 1, &down, None), again(30 * SECOND));
     assert_eq!(Verdict::decided(&tries, 2, &down, None), again(60 * SECOND));
     assert_eq!(
@@ -32,7 +32,7 @@ fn a_failure_that_may_pass_waits_twice_as_long_each_try() {
 #[test]
 fn a_wait_the_queue_chose_is_spread_by_the_draw() {
     let tries = STANDARD_TRIES;
-    let down = Failure::again("down");
+    let down = WorkError::again("down");
     assert_eq!(
         Verdict::decided(&tries, 1, &down, Some(0)),
         again(15 * SECOND)
@@ -60,7 +60,7 @@ fn the_wait_is_held_to_the_backoffs_longest() {
         attempts: 20,
         ..STANDARD_TRIES
     };
-    let down = Failure::again("down");
+    let down = WorkError::again("down");
     assert_eq!(
         Verdict::decided(&tries, 10, &down, None),
         again(Duration::from_mins(15))
@@ -69,7 +69,7 @@ fn the_wait_is_held_to_the_backoffs_longest() {
 
 #[test]
 fn the_last_try_that_fails_sets_the_message_aside_with_its_reason() {
-    let down = Failure::again("the mail server did not answer");
+    let down = WorkError::again("the mail server did not answer");
     let verdict = Verdict::decided(&STANDARD_TRIES, 5, &down, None);
     assert_eq!(
         aside(&verdict),
@@ -84,7 +84,7 @@ fn the_last_try_that_fails_sets_the_message_aside_with_its_reason() {
 
 #[test]
 fn a_failure_that_never_passes_is_set_aside_on_its_first_try() {
-    let gone = Failure::never("the account is gone");
+    let gone = WorkError::never("the account is gone");
     assert!(!gone.passes());
     let verdict = Verdict::decided(&STANDARD_TRIES, 1, &gone, None);
     assert_eq!(aside(&verdict), (AsideKind::Refused, "the account is gone"));
@@ -92,12 +92,12 @@ fn a_failure_that_never_passes_is_set_aside_on_its_first_try() {
 
 #[test]
 fn a_wait_the_failure_names_is_waited_unmoved() {
-    let busy = Failure::after("busy", Duration::from_hours(2));
+    let busy = WorkError::after("busy", Duration::from_hours(2));
     assert!(busy.passes());
     assert_eq!(busy.named(), Some(Duration::from_hours(2)));
     let verdict = Verdict::decided(&STANDARD_TRIES, 1, &busy, Some(0));
     assert_eq!(verdict, again(Duration::from_hours(2)));
-    let longest = Failure::after("busy", Duration::from_hours(12));
+    let longest = WorkError::after("busy", Duration::from_hours(12));
     assert_eq!(
         Verdict::decided(&STANDARD_TRIES, 4, &longest, None),
         again(Duration::from_hours(12))
@@ -106,7 +106,7 @@ fn a_wait_the_failure_names_is_waited_unmoved() {
 
 #[test]
 fn a_wait_longer_than_the_queue_waits_sets_the_message_aside() {
-    let busy = Failure::after("busy", Duration::from_hours(13));
+    let busy = WorkError::after("busy", Duration::from_hours(13));
     let verdict = Verdict::decided(&STANDARD_TRIES, 1, &busy, None);
     assert_eq!(
         aside(&verdict),
@@ -119,7 +119,7 @@ fn a_wait_longer_than_the_queue_waits_sets_the_message_aside() {
 
 #[test]
 fn a_named_wait_on_the_last_try_is_not_waited() {
-    let busy = Failure::after("busy", SECOND);
+    let busy = WorkError::after("busy", SECOND);
     let verdict = Verdict::decided(&STANDARD_TRIES, 5, &busy, None);
     assert_eq!(aside(&verdict).0, AsideKind::Spent);
 }
@@ -133,7 +133,7 @@ fn no_attempts_and_once_each_try_a_message_once() {
     assert_eq!(none.most(), 1);
     assert_eq!(STANDARD_TRIES.once().most(), 1);
     assert_eq!(STANDARD_TRIES.most(), 5);
-    let down = Failure::again("down");
+    let down = WorkError::again("down");
     assert_eq!(
         aside(&Verdict::decided(&none, 1, &down, None)).0,
         AsideKind::Spent
@@ -147,7 +147,7 @@ fn no_attempts_and_once_each_try_a_message_once() {
 #[test]
 fn a_reason_is_kept_with_its_credentials_withheld() {
     let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
-    let failure = Failure::again(said);
+    let failure = WorkError::again(said);
     let verdict = Verdict::decided(&STANDARD_TRIES.once(), 1, &failure, None);
     assert!(!aside(&verdict).1.contains("hunter2"));
     let kept = Aside::new(AsideKind::Refused, said);
@@ -161,7 +161,7 @@ fn a_reason_is_kept_to_a_bound_with_what_it_begins_with() {
     assert_eq!(kept.reason(), whole);
     let longer = Aside::new(AsideKind::Refused, format!("{whole}b"));
     assert_eq!(longer.reason(), whole);
-    let failure = Failure::again(format!("{whole}b"));
+    let failure = WorkError::again(format!("{whole}b"));
     let verdict = Verdict::decided(&STANDARD_TRIES.once(), 1, &failure, None);
     let (_, reason) = aside(&verdict);
     assert!(reason.starts_with("its last try, 1 of 1, failed: é"));

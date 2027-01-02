@@ -40,7 +40,7 @@ fn open(wake: i64) -> Kept {
 
 #[test]
 fn an_instance_has_one_entry_where_it_is_due_and_none_once_it_ended() {
-    let refused: fn() -> Failure = || Failure::never("refused");
+    let refused: fn() -> WorkError = || WorkError::never("refused");
     for (apart, first) in [
         (false, None),
         (true, None),

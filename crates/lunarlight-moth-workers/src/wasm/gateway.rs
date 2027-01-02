@@ -13,7 +13,7 @@ use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress::{Egress, NoResolver};
 use lunarlight_egress_workers::Workers;
 use lunarlight_gateway::discord::{self, Identify, Session, Settings};
-use lunarlight_queue::Failure;
+use lunarlight_queue::WorkError;
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::Secret;
 use send_wrapper::SendWrapper;
@@ -48,8 +48,8 @@ pub const DISCORD_WORK_WITHIN: Duration = WORK_WITHIN;
 
 /// Has the alarm of `object` come round within `every`, and answers whether
 /// a serving is to be begun: where `live` knows of none that runs.
-async fn lapsed(object: &Object, live: &Live, every: Duration) -> Result<bool, Failure> {
-    object.wake_within(every).await.map_err(Failure::again)?;
+async fn lapsed(object: &Object, live: &Live, every: Duration) -> Result<bool, WorkError> {
+    object.wake_within(every).await.map_err(WorkError::again)?;
     Ok(live.lapsed(SystemClock.now(), STALE))
 }
 
@@ -181,7 +181,7 @@ impl<H: discord::Handler + 'static> Alarm for DiscordGateway<H> {
             if !lapsed(object, &live, self.every).await? {
                 return Ok(());
             }
-            let unread = |said| Failure::again(Unkept::Unread(said));
+            let unread = |said| WorkError::again(Unkept::Unread(said));
             let storage = object.reached().map_err(unread)?;
             let kept = answered(storage.get(KEY)).await.map_err(unread)?;
             let kept = kept.as_string().and_then(|kept| read(&kept));

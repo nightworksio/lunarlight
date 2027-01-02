@@ -8,7 +8,7 @@ use lunarlight_clock::Clock;
 use lunarlight_store::marked::{marked, unmarked};
 use lunarlight_store::{Current, Kv, Stamped, StoreError, Together, Write};
 
-use crate::Failure;
+use crate::WorkError;
 use crate::consumer::Delivery;
 use crate::name::{MessageId, QueueName};
 use crate::queues::{Queues, Unconsumed};
@@ -278,7 +278,7 @@ impl<K: Kv + Current, C: Clock> Once<K, C> {
             Ok(false) => {}
             Err(error) => {
                 let unknown = format!("whether it was done is not known: {error}");
-                let failure = Failure::again(unknown);
+                let failure = WorkError::again(unknown);
                 return Ok(Verdict::decided(&tries, attempt, &failure, None));
             }
         }

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
 
-use crate::failure::{Failure, GivenUp, GivenUpKind};
+use crate::failure::{GivenUp, GivenUpKind, WorkError};
 use crate::messages;
 
 /// How many times a piece of work is tried in all, how long it waits
@@ -75,7 +75,7 @@ impl Tries {
     pub fn decide(
         &self,
         attempt: u32,
-        failure: &Failure,
+        failure: &WorkError,
         draw: Option<u16>,
     ) -> Result<Duration, GivenUp> {
         let reason = failure.reason();
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn a_failure_that_may_pass_waits_its_backoff_or_the_wait_it_names() {
-        let down = Failure::again("down");
+        let down = WorkError::again("down");
         assert_eq!(TRIES.decide(1, &down, None), Ok(30 * SECOND));
         assert_eq!(TRIES.decide(2, &down, None), Ok(60 * SECOND));
         let jittered = Tries {
@@ -148,26 +148,30 @@ mod tests {
             ..TRIES
         };
         assert_eq!(jittered.decide(1, &down, Some(0)), Ok(15 * SECOND));
-        let busy = Failure::after("busy", Duration::from_hours(12));
+        let busy = WorkError::after("busy", Duration::from_hours(12));
         assert_eq!(TRIES.decide(1, &busy, None), Ok(Duration::from_hours(12)));
     }
 
     #[test]
     fn work_is_given_up_where_it_never_passes_its_tries_are_spent_or_it_asks_too_long() {
-        let gone = TRIES.decide(1, &Failure::never("gone"), None).unwrap_err();
+        let gone = TRIES
+            .decide(1, &WorkError::never("gone"), None)
+            .unwrap_err();
         assert_eq!(
             (gone.kind(), gone.to_string().as_str()),
             (GivenUpKind::Refused, "gone")
         );
         assert_eq!(gone.said().id(), "pace.work.failed");
-        let spent = TRIES.decide(3, &Failure::again("down"), None).unwrap_err();
+        let spent = TRIES
+            .decide(3, &WorkError::again("down"), None)
+            .unwrap_err();
         assert_eq!(spent.kind(), GivenUpKind::Spent);
         assert_eq!(spent.to_string(), "its last try, 3 of 3, failed: down");
         assert_eq!(
             spent.said().json(),
             r#"{"id":"pace.work.spent","arguments":{"attempt":3,"most":3,"reason":null}}"#
         );
-        let year = Failure::after("busy", Duration::from_hours(24 * 365));
+        let year = WorkError::after("busy", Duration::from_hours(24 * 365));
         let too_long = TRIES.decide(1, &year, None).unwrap_err();
         assert_eq!(too_long.kind(), GivenUpKind::TooLong);
         assert_eq!(
@@ -188,7 +192,7 @@ mod tests {
                 longest_named,
                 ..TRIES
             };
-            let given_up = tries.decide(1, &Failure::after("busy", after), None);
+            let given_up = tries.decide(1, &WorkError::after("busy", after), None);
             given_up.unwrap_err().to_string()
         };
         let millis = Duration::from_millis;
@@ -219,7 +223,7 @@ mod tests {
             longest_named: millis(500),
             ..TRIES
         };
-        let busy = Failure::after("busy", millis(900));
+        let busy = WorkError::after("busy", millis(900));
         assert_eq!(
             short.decide(1, &busy, None).unwrap_err().said().json(),
             r#"{"id":"pace.work.too_long_millis","arguments":{"after":900,"longest":500,"reason":null}}"#
@@ -228,7 +232,7 @@ mod tests {
 
     #[test]
     fn a_failure_that_never_passes_is_given_up_whatever_its_try() {
-        let gone = Failure::never("gone");
+        let gone = WorkError::never("gone");
         for attempt in [1, 2, 3, 4] {
             let given_up = TRIES.decide(attempt, &gone, None).unwrap_err();
             assert_eq!(given_up.kind(), GivenUpKind::Refused, "{attempt}");
@@ -237,14 +241,16 @@ mod tests {
 
     #[test]
     fn a_try_past_the_last_is_spent_too() {
-        let spent = TRIES.decide(4, &Failure::again("down"), None).unwrap_err();
+        let spent = TRIES
+            .decide(4, &WorkError::again("down"), None)
+            .unwrap_err();
         assert_eq!(spent.to_string(), "its last try, 4 of 3, failed: down");
         let named = Tries {
             attempts: 4,
             longest_named: Duration::ZERO,
             ..TRIES
         };
-        let past = named.decide(5, &Failure::again("down"), None);
+        let past = named.decide(5, &WorkError::again("down"), None);
         assert_eq!(
             past.unwrap_err().to_string(),
             "its last try, 5 of 4, failed: down"
@@ -258,7 +264,7 @@ mod tests {
             ..TRIES
         };
         assert_eq!((none.most(), TRIES.once().most(), TRIES.most()), (1, 1, 3));
-        let spent = none.decide(1, &Failure::again("down"), None).unwrap_err();
+        let spent = none.decide(1, &WorkError::again("down"), None).unwrap_err();
         assert_eq!(spent.to_string(), "its last try, 1 of 1, failed: down");
         let once = TRIES.once();
         assert_eq!(once.attempts, 1);
@@ -273,7 +279,7 @@ mod tests {
         let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
         let spent = TRIES
             .once()
-            .decide(1, &Failure::again(said), None)
+            .decide(1, &WorkError::again(said), None)
             .unwrap_err();
         assert!(!spent.to_string().contains("hunter2"), "{spent}");
     }

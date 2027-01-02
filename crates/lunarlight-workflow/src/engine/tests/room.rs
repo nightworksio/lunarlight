@@ -232,7 +232,7 @@ fn answering(log: &Log, length: usize) -> Workflows {
         async move {
             let work = move |_: Attempt| {
                 works.lock().unwrap().push("worked".to_owned());
-                std::future::ready(Ok::<_, Failure>("x".repeat(length)))
+                std::future::ready(Ok::<_, WorkError>("x".repeat(length)))
             };
             steps.run("charge", TRIES, work).await.map(drop)
         }

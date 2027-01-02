@@ -6,7 +6,7 @@ use lunarlight_problem::{Code, Explain, Problem};
 use crate::allowance::Overdrawn;
 use crate::breaking::BreakingError;
 use crate::budget::BudgetError;
-use crate::failure::Failure;
+use crate::failure::WorkError;
 use crate::kept::KeptError;
 use crate::messages;
 
@@ -82,7 +82,7 @@ impl Explain for KeptError {
 
 /// A piece of work that failed, by whether trying again may do it; its
 /// reason is the detail.
-impl Explain for Failure {
+impl Explain for WorkError {
     fn explain(&self, code: Code) -> Problem {
         let means = if self.passes() {
             messages::explained_work_again()
@@ -211,12 +211,12 @@ mod tests {
 
     #[test]
     fn work_that_failed_says_whether_it_is_tried_again_with_its_reason_as_the_detail() {
-        let again = Failure::again("the service is down").explain(SPENT);
+        let again = WorkError::again("the service is down").explain(SPENT);
         assert_eq!(again.what(), "A piece of work was not done.");
         let means = again.means();
         assert!(means.starts_with("It is tried again"), "{means}");
         assert_eq!(again.detail(), Some("the service is down"));
-        let never = Failure::never("the account is gone").explain(SPENT);
+        let never = WorkError::never("the account is gone").explain(SPENT);
         let means = never.means();
         assert!(means.starts_with("It is given up at once"), "{means}");
         assert_eq!(never.detail(), Some("the account is gone"));

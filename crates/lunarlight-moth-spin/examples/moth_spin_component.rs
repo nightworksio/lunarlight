@@ -35,7 +35,8 @@ mod component {
     use lunarlight_moth_webhook::{AppWebhooks, Sending};
     use lunarlight_port::Boxed;
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Sender, Unfit,
+        Consumer, Envelope, Message, MessageId, Queue, QueueName, Received, Sender, Unfit,
+        WorkError,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
@@ -246,7 +247,7 @@ mod component {
         fn find(
             &self,
             id: &SubscriberId,
-        ) -> impl Future<Output = Result<Option<Subscriber>, Failure>> + Send {
+        ) -> impl Future<Output = Result<Option<Subscriber>, WorkError>> + Send {
             let address = if id.as_str().starts_with("in-") {
                 "https://10.0.0.5/marks"
             } else {
@@ -256,7 +257,7 @@ mod component {
             std::future::ready(Ok(Some(Subscriber::new(address, key))))
         }
 
-        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), Failure>> + Send {
+        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), WorkError>> + Send {
             std::future::ready(Ok(()))
         }
     }
@@ -348,7 +349,7 @@ mod component {
         let marking = sql.clone();
         let consumer = move |received: Received<Mark>| {
             let (sql, name) = (marking.clone(), received.message().0.clone());
-            async move { add(&sql, &name).await.map_err(Failure::again) }
+            async move { add(&sql, &name).await.map_err(WorkError::again) }
         };
         let hooks = hooks(host)?;
         let every = Cron::parse("* * * * *").map_err(|_| Unbuilt("the job's schedule"))?;

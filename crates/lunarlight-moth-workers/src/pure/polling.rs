@@ -28,7 +28,7 @@ mod tests {
     use std::time::Duration;
 
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
+        Consumer, Envelope, Message, MessageId, Queue, QueueName, Received, Unfit, WorkError,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_testkit::{FakeBacklog, StoppedClock, answered};
@@ -58,7 +58,7 @@ mod tests {
             let id = MessageId::new(id).unwrap();
             answered(nudges.send(&*queue, id, &Nudge)).unwrap().unwrap();
         }
-        let done = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
+        let done = |_: Received<Nudge>| async { Ok::<(), WorkError>(()) };
         let queues = Queues::new().with(Consumer::new(nudges.clone(), done, Undrawn));
         let queues = queues.unwrap();
         let polling = Polling {

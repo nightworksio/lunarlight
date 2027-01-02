@@ -20,7 +20,7 @@ fn delivery(text: &str, attempt: u32) -> Delivery {
 
 /// The queue `mail`, whose handler counts each note it is handed and
 /// answers `answer`.
-fn counting(handled: &'static AtomicU32, answer: Result<(), Failure>) -> Queues {
+fn counting(handled: &'static AtomicU32, answer: Result<(), WorkError>) -> Queues {
     let handle = move |_: Received<Note>| {
         handled.fetch_add(1, Ordering::SeqCst);
         let answer = answer.clone();
@@ -68,7 +68,7 @@ fn over_a_store_that_lags_a_message_that_was_done_is_handled_again() {
 #[test]
 fn a_message_that_failed_is_not_marked_and_is_handled_again() {
     static HANDLED: AtomicU32 = AtomicU32::new(0);
-    let queues = counting(&HANDLED, Err(Failure::again("down")));
+    let queues = counting(&HANDLED, Err(WorkError::again("down")));
     let once = Once::new(FakeKv::default(), StoppedClock::default(), prefix());
     let first = now(once.deliver(&queues, &mail(), delivery("n-1", 1))).unwrap();
     assert_eq!(first.name(), "again");

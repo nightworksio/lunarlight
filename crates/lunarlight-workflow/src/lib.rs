@@ -28,7 +28,7 @@
 //!   another version, a [`Backoff`].
 //! - [`Steps`], through which a body does its work: a step that is
 //!   [`run`](Steps::run), tried as [`Tries`] says, each try handed its
-//!   [`Attempt`] and failing as [`Failure`], `pace`'s, says, and a
+//!   [`Attempt`] and failing as [`WorkError`], `pace`'s, says, and a
 //!   [`sleep`](Steps::sleep). Where a run cannot go on it [`Stop`]s, as
 //!   [`StopKind`] says.
 //! - [`Journal`], the port a host records the steps of a run in, with
@@ -41,7 +41,7 @@
 //! ```
 //! use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 //! use lunarlight_workflow::{
-//!     Attempt, Engine, Failure, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
+//!     Attempt, Engine, WorkError, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
 //!     Stop, Workflow, WorkflowName, Workflows,
 //! };
 //!
@@ -49,7 +49,7 @@
 //! let body = |steps: Steps, order: String| async move {
 //!     let charge = move |_: Attempt| {
 //!         let order = order.clone();
-//!         async move { Ok::<String, Failure>(format!("charged {order}")) }
+//!         async move { Ok::<String, WorkError>(format!("charged {order}")) }
 //!     };
 //!     steps.run("charge", STANDARD_TRIES, charge).await?;
 //!     Ok::<(), Stop>(())
@@ -278,11 +278,11 @@ pub use lunarlight_backoff::Backoff;
 /// `lunarlight-named`'s, which every component holds a name it keeps to,
 /// so a caller names it from the crate it configures.
 pub use lunarlight_named::HeldKind;
-pub use lunarlight_pace::Failure;
 /// How many times a step is tried and how far apart: `pace`'s, which a
 /// queue's message is tried by too, so a caller names it from the crate it
 /// configures. [`STANDARD_TRIES`] are a step's own.
 pub use lunarlight_pace::Tries;
+pub use lunarlight_pace::WorkError;
 pub use lunarlight_store::{Record, Unfit};
 
 /// The files of this crate's catalog, each its name and its text, for

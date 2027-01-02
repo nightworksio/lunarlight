@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use jiff::Timestamp;
 use lunarlight_moth::Fired;
-use lunarlight_queue::{Consumer, Failure, MessageId, Received};
+use lunarlight_queue::{Consumer, MessageId, Received, WorkError};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::Schedule;
 use lunarlight_store::{Answer, Dialect, FailedKind, Statement, Value};
@@ -358,7 +358,7 @@ async fn a_job_of_an_interval_runs_once_for_the_last_instant_however_many_it_mis
 
 /// An application that consumes the queue `nudges`, each message done.
 fn nudged() -> App<Ran> {
-    let handler = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
+    let handler = |_: Received<Nudge>| async { Ok::<(), WorkError>(()) };
     App::new(Ran::default())
         .queue(Consumer::new(nudges(), handler, Undrawn))
         .unwrap()

@@ -1,12 +1,12 @@
 //! How often a step is tried unless it says otherwise, and what a try
-//! came to as its record keeps it. Why a try failed is `pace`'s `Failure`,
+//! came to as its record keeps it. Why a try failed is `pace`'s `WorkError`,
 //! and whether it is tried again `pace`'s [`Tries`] decide, as they do a
 //! queue's message.
 
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
-use lunarlight_pace::{Failure, Tries};
+use lunarlight_pace::{Tries, WorkError};
 
 /// The tries a step is held to unless it says otherwise: five, the second
 /// ten seconds after the first and each later one after twice the wait
@@ -63,7 +63,7 @@ impl Outcome {
     pub(crate) fn decided(
         tries: &Tries,
         attempt: u32,
-        failure: &Failure,
+        failure: &WorkError,
         draw: Option<u16>,
     ) -> Self {
         tries
@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn a_failure_that_may_pass_waits_the_doubling_wait_until_its_last_try() {
-        let failure = Failure::again("the service is down");
+        let failure = WorkError::again("the service is down");
         let waits = [1, 2].map(|attempt| Outcome::decided(&TRIES, attempt, &failure, None));
         let ten = Outcome::Again(Duration::from_secs(10));
         assert_eq!(waits, [ten, Outcome::Again(Duration::from_secs(20))]);
@@ -133,7 +133,7 @@ mod tests {
 
     #[test]
     fn a_wait_a_failure_names_is_waited_unmoved() {
-        let failure = Failure::after("busy", Duration::from_secs(90));
+        let failure = WorkError::after("busy", Duration::from_secs(90));
         let decided = Outcome::decided(&TRIES, 1, &failure, Some(0));
         assert_eq!(decided, Outcome::Again(Duration::from_secs(90)));
         assert_eq!(failure.kind(), "after");
@@ -142,20 +142,20 @@ mod tests {
 
     #[test]
     fn a_wait_a_failure_names_past_the_longest_fails_the_step() {
-        let year = Failure::after("busy", Duration::from_hours(24 * 365));
+        let year = WorkError::after("busy", Duration::from_hours(24 * 365));
         let said = "it asked to wait 31536000s, longer than the 43200s it may wait: busy";
         assert_eq!(
             Outcome::decided(&TRIES, 1, &year, None),
             Outcome::Spent(said.to_owned())
         );
-        let twelve = Failure::after("busy", Duration::from_hours(12));
+        let twelve = WorkError::after("busy", Duration::from_hours(12));
         let decided = Outcome::decided(&TRIES, 1, &twelve, None);
         assert_eq!(decided, Outcome::Again(Duration::from_hours(12)));
     }
 
     #[test]
     fn a_failure_that_never_passes_is_given_up_at_once_with_its_reason() {
-        let failure = Failure::never("the card was refused");
+        let failure = WorkError::never("the card was refused");
         let decided = Outcome::decided(&TRIES, 1, &failure, None);
         assert_eq!(decided, Outcome::Spent("the card was refused".to_owned()));
         assert_eq!((failure.kind(), failure.passes()), ("never", false));
@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn a_jittered_wait_is_spread_by_its_draw() {
         let tries = STANDARD_TRIES;
-        let failure = Failure::again("down");
+        let failure = WorkError::again("down");
         assert_eq!(failure.kind(), "again");
         let low = Outcome::decided(&tries, 1, &failure, Some(0));
         let high = Outcome::decided(&tries, 1, &failure, Some(u16::MAX));
@@ -181,7 +181,7 @@ mod tests {
             },
             ..STANDARD_TRIES
         };
-        let down = Failure::again("down");
+        let down = WorkError::again("down");
         let waits = [1, 2, 3, 4].map(|attempt| Outcome::decided(&steady, attempt, &down, None));
         let seconds = [10, 20, 40, 80].map(|wait| Outcome::Again(Duration::from_secs(wait)));
         assert_eq!(waits, seconds);
@@ -209,7 +209,7 @@ mod tests {
             (none.most(), STANDARD_TRIES.once().most(), TRIES.most()),
             (1, 1, 3)
         );
-        let spent = Outcome::decided(&none, 1, &Failure::again("down"), None);
+        let spent = Outcome::decided(&none, 1, &WorkError::again("down"), None);
         assert_eq!(
             spent,
             Outcome::Spent("its last try, 1 of 1, failed: down".to_owned())
@@ -219,7 +219,7 @@ mod tests {
     #[test]
     fn a_reason_is_kept_with_every_credential_withheld() {
         let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
-        let failure = Failure::again(said);
+        let failure = WorkError::again(said);
         let reason = failure.reason();
         assert!(!reason.contains("hunter2"), "{reason}");
         assert!(!format!("{failure:?}").contains("hunter2"));

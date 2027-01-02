@@ -30,7 +30,7 @@ mod served {
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_moth_tokio::{Backend, Config, Host, HostError, Protocols};
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, MessageId, Outbox, Queue, QueueName, Received, Sender as _,
+        Consumer, Envelope, MessageId, Outbox, Queue, QueueName, Received, Sender as _, WorkError,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -421,7 +421,7 @@ mod served {
     fn consuming(done: mpsc::UnboundedSender<u64>) -> App<()> {
         let handler = move |received: Received<Errand>| {
             done.send(received.message().0).ok();
-            async { Ok::<(), Failure>(()) }
+            async { Ok::<(), WorkError>(()) }
         };
         let consumer = Consumer::new(errand_queue(), handler, Undrawn);
         hello().queue(consumer).unwrap()

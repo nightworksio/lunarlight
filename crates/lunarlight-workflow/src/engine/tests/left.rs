@@ -71,7 +71,7 @@ fn the_steps_of_an_instance_that_ended_are_let_go_of_by_the_next_pass() {
 fn the_steps_of_an_instance_that_was_forgotten_are_let_go_of_by_the_next_pass() {
     let (shared, log) = (Shared::new(), Log::default());
     started(&shared.engine("b"), "o-1");
-    let refused: fn() -> Failure = || Failure::never("refused");
+    let refused: fn() -> WorkError = || WorkError::never("refused");
     let workflows = workflows(&log, Duration::ZERO, Some(refused));
     let ran = answered(shared.engine("b").run_due(&workflows)).unwrap();
     assert_eq!(ran.unwrap().failed, 1);

@@ -34,8 +34,8 @@ mod runner {
     use lunarlight_http::trace_context::SpanContext;
     use lunarlight_json::{New, Node};
     use lunarlight_queue::{
-        Aside, AsideKind, Consumer, DeadLetter, Envelope, Failure, Message, MessageId, Queue,
-        QueueName, Queues, Received, STANDARD_TRIES, Unfit, Verdict,
+        Aside, AsideKind, Consumer, DeadLetter, Envelope, Message, MessageId, Queue, QueueName,
+        Queues, Received, STANDARD_TRIES, Unfit, Verdict, WorkError,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_testkit::answered;
@@ -98,7 +98,7 @@ mod runner {
                 ok["trace"] = trace.traceparent().into();
             }
             *kept.lock().unwrap() = json!({ "ok": ok });
-            async { Ok::<(), Failure>(()) }
+            async { Ok::<(), WorkError>(()) }
         };
         let queue = queue(input);
         let name = queue.name().clone();

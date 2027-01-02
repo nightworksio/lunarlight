@@ -6,7 +6,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
-use lunarlight_pace::{Failure, GivenUpKind, Tries};
+use lunarlight_pace::{GivenUpKind, Tries, WorkError};
 use lunarlight_withheld::Quoted;
 
 /// The tries a queue holds a message to unless it says otherwise: five,
@@ -57,7 +57,7 @@ impl Verdict {
     /// names a wait longer than [`Tries::longest_named`] where it was not,
     /// as [`Tries::decide`] decides it.
     #[must_use]
-    pub fn decided(tries: &Tries, attempt: u32, failure: &Failure, draw: Option<u16>) -> Self {
+    pub fn decided(tries: &Tries, attempt: u32, failure: &WorkError, draw: Option<u16>) -> Self {
         match tries.decide(attempt, failure, draw) {
             Ok(after) => Self::Again { after },
             Err(given_up) => {

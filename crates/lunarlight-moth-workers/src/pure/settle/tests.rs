@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use lunarlight_json::{New, Node, Step};
 use lunarlight_queue::{
-    Consumer, Envelope, Failure, Message, Queue, Received, STANDARD_TRIES, Tries, Unfit,
+    Consumer, Envelope, Message, Queue, Received, STANDARD_TRIES, Tries, Unfit, WorkError,
 };
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeKv, StoppedClock, answered};
@@ -41,10 +41,10 @@ fn queues() -> Queues {
     let handler = |received: Received<Note>| async move {
         match received.message().0.as_str() {
             "done" => Ok(()),
-            "later" => Err(Failure::after("busy", Duration::from_secs(90))),
-            "days" => Err(Failure::after("closed", Duration::from_hours(48))),
-            "never" => Err(Failure::never("gone")),
-            _ => Err(Failure::again("down")),
+            "later" => Err(WorkError::after("busy", Duration::from_secs(90))),
+            "days" => Err(WorkError::after("closed", Duration::from_hours(48))),
+            "never" => Err(WorkError::never("gone")),
+            _ => Err(WorkError::again("down")),
         }
     };
     let queue = Queue::new(mail(), notes()).tries(Tries {
