@@ -106,7 +106,8 @@ func (s Secret) Name() (string, bool) {
 // instant is no secret, and [Secret.Expires] answers it, but the secret is
 // shown by its name alone, as every secret is. A caller that sends the
 // value asks [Secret.ExpiredAt] whether to renew it first, at the instant
-// its clock tells.
+// its clock tells. Values that are learned hold it to the end of the
+// millisecond it expires in.
 func (s Secret) WithExpires(at time.Time) Secret {
 	s.expires, s.timed = at, true
 	return s
