@@ -50,7 +50,8 @@ public struct QuietHours: Sendable, CustomStringConvertible {
 
     /// What the engine answers of each of `moments`.
     private static func asked(_ window: String, _ isWeekly: Bool, _ zone: Zone, _ moments: [Date]) throws -> JSON {
-        let asked: JSON = ["window": .text(window), "at": .texts(moments.map(Instant.written))]
+        let listed = try moments.map(Instant.written(at:))
+        let asked: JSON = ["window": .text(window), "at": .list(listed)]
         let given = asked.bytes
         return try refusing {
             try engine.json(zone.handle) { frame -> LunarlightStatus in

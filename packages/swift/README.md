@@ -81,6 +81,12 @@ Every `Refusal` has `said`, what its error said in no language: its
 message's `id` and its `arguments`, each private one `null`, or `nil` where
 it is said in words alone. A module's error keeps the engine's.
 
+An instant is a `Date`, of which the engine holds whole milliseconds from the
+year -9999 to the year 9999. What is finer is cut: an instant something is
+asked at toward the past, and one something is kept until, such as when a
+secret expires, to the next millisecond. Asking at an instant past either end
+is refused as `request`; what is kept until one is kept until that end.
+
 What the engine names, such as the rules of a report, is a `ByName`: a
 dictionary that tells two names apart by their bytes, where Swift's holds two
 spellings of one accented letter to be the same.

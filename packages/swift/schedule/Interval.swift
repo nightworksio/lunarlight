@@ -37,7 +37,7 @@ public struct Interval: Sendable, Hashable, CustomStringConvertible {
 
     private static func fires(every minutes: Int, after: Date, count: Int) throws -> [Date] {
         let asked: JSON = [
-            "minutes": .whole(minutes), "after": .text(Instant.written(after)), "count": .whole(max(count, 0)),
+            "minutes": .whole(minutes), "after": try Instant.written(at: after), "count": .whole(max(count, 0)),
         ]
         let given = asked.bytes
         let read = try refusing {
@@ -45,7 +45,7 @@ public struct Interval: Sendable, Hashable, CustomStringConvertible {
                 lunarlight_schedule_interval(given, given.count, &frame.buffer, &frame.failure)
             }
         }
-        return try read.needed(\.asTexts).map(moment)
+        return try read.needed(\.asInstants)
     }
 
     public var description: String { "Interval(\(minutes) minutes)" }

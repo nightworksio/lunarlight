@@ -68,7 +68,9 @@ public struct TraceOptions: Sendable {
     /// Whether a tracer begins a trace of its own for every request, which is
     /// a tracer's alone: a meter and a logger refuse it.
     public var isRestarting = false
-    /// Tells the time.
+    /// Tells the time, of which the milliseconds are read. What reads it is
+    /// refused, of kind `request`, where it is before the year -9999 or past
+    /// the year 9999.
     public var clock: @Sendable () -> Date = { Date() }
     /// Answers so many random bytes, which a span's ids are drawn from, `nil`
     /// where it has none.

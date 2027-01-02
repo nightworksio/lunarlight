@@ -64,14 +64,14 @@ public struct Schedule: Sendable, CustomStringConvertible {
     /// - Throws: ``EngineError`` of kind `request` for more than ``most``.
     public func fires(after: Date, count: Int) throws -> [Date] {
         let firing: JSON = [
-            "cron": .text(cron.description), "after": .text(Instant.written(after)), "count": .whole(max(count, 0)),
+            "cron": .text(cron.description), "after": try Instant.written(at: after), "count": .whole(max(count, 0)),
         ]
         let given = firing.bytes
         let read = try engine.json(zone.handle) { frame in
             lunarlight_schedule_fires(
                 frame.lend(zone.handle), given, given.count, &frame.buffer, &frame.failure)
         }
-        return try read.needed(\.asTexts).map(moment)
+        return try read.needed(\.asInstants)
     }
 
     public var description: String { "Schedule(\(cron))" }

@@ -231,7 +231,7 @@ final class ScheduleTests: XCTestCase {
         }
     }
 
-    private static func instants(_ dates: [Date]) -> JSON { .texts(dates.map(Instant.written)) }
+    private static func instants(_ dates: [Date]) -> JSON { .texts(dates.map(Moment.written)) }
 
     private static func stretches(_ hours: QuietHours, _ input: JSON) throws -> JSON {
         let moments = try input.strings("at").map(moment)
@@ -241,8 +241,8 @@ final class ScheduleTests: XCTestCase {
                 XCTAssertEqual(try hours.end(at: moments[place]), stretch.flatMap { $0.isHeld ? $0.end : nil })
                 return [
                     "holds": .bool(stretch?.isHeld ?? false),
-                    "start": .optional(stretch.map { Instant.written($0.start) }),
-                    "end": .optional(stretch.map { Instant.written($0.end) }),
+                    "start": .optional(stretch.map { Moment.written($0.start) }),
+                    "end": .optional(stretch.map { Moment.written($0.end) }),
                 ]
             })
     }
@@ -280,7 +280,7 @@ final class ScheduleTests: XCTestCase {
             return ["written": .text(hours.description), "stretches": try stretches(hours, input)]
         case "instant":
             guard let gap = Zone.Gap(rawValue: try input.string("gap")) else { throw Unanswerable("no gap") }
-            return .optional(try zone.instant(at: try input.string("wall"), gap).map(Instant.written))
+            return .optional(try zone.instant(at: try input.string("wall"), gap).map(Moment.written))
         default: throw Unanswerable("\(vector.name) is of no kind")
         }
     }

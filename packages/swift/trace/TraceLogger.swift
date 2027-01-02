@@ -48,7 +48,7 @@ public struct TraceLogger: Sendable, CustomStringConvertible {
             "context": context?.handed ?? JSON.null,
         ]
         let given = emitted.bytes
-        let now = Instant.millis(options.clock())
+        let now = try Instant.asked(at: options.clock())
         try engine.told(handle) { frame in
             lunarlight_trace_logger_emit(frame.lend(handle), given, given.count, now, &frame.failure)
         }
@@ -64,7 +64,7 @@ public struct TraceLogger: Sendable, CustomStringConvertible {
 
     /// Whether what is held is due to be sent.
     public func isDue() throws -> Bool {
-        let now = Instant.millis(options.clock())
+        let now = try Instant.asked(at: options.clock())
         return try engine.flag(handle) { frame in
             lunarlight_trace_logger_due(frame.lend(handle), now, &frame.flag, &frame.failure)
         }

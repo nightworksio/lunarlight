@@ -91,10 +91,10 @@ public struct IDTokenRules: Sendable, Redacting {
 
     /// `token` held to the rules at the instant `clock` tells, as the engine
     /// is handed it.
-    private func presenting(_ token: Secret, _ clock: Clock, into secrets: inout [Secret]) -> [JSON.Member] {
+    private func presenting(_ token: Secret, _ clock: Clock, into secrets: inout [Secret]) throws -> [JSON.Member] {
         var members: [JSON.Member] = [
             JSON.Member("token", secrets.place(token)), JSON.Member("issuers", .texts(issuers)),
-            JSON.Member("audiences", .texts(audiences)), JSON.Member("now", .text(Instant.written(clock()))),
+            JSON.Member("audiences", .texts(audiences)), JSON.Member("now", try Instant.written(at: clock())),
         ]
         for (name, text) in [("profile", profile?.rawValue), ("party", party)] {
             if let text { members.append(JSON.Member(name, .text(text))) }
@@ -129,7 +129,7 @@ public struct IDTokenRules: Sendable, Redacting {
     /// - Throws: ``OpenIDRefusal`` for one that is not accepted.
     public func screen(_ token: Secret, clock: Clock = { Date() }) throws -> Screened {
         var secrets: [Secret] = []
-        let given = JSON.object(presenting(token, clock, into: &secrets)).bytes
+        let given = JSON.object(try presenting(token, clock, into: &secrets)).bytes
         let credentials = secrets.credentials
         let read = try refusing {
             try engine.json { frame in
@@ -148,7 +148,7 @@ public struct IDTokenRules: Sendable, Redacting {
     /// - Throws: ``OpenIDRefusal`` for one that is not accepted.
     public func check(_ token: Secret, jwks: [UInt8]?, clock: Clock = { Date() }) throws -> IDToken {
         var secrets: [Secret] = []
-        let request = JSON.object(presenting(token, clock, into: &secrets))
+        let request = JSON.object(try presenting(token, clock, into: &secrets))
         let given = try jwks.map { try request.bytes(adding: "jwks", raw: $0) } ?? request.bytes
         let credentials = secrets.credentials
         let made = try refusing {
@@ -187,15 +187,16 @@ public struct IDToken: Sendable, Redacting {
     package init(made: Handle) throws {
         let read = try engine.json(of: made, lunarlight_id_token_said)
         let id = try engine.text(of: made, lunarlight_id_token_id)
-        let written = try engine.text(of: made, lunarlight_id_token_until)
-        guard let until = Instant.read(written) else {
-            throw EngineError.broken("the engine wrote an instant that is not RFC 3339")
+        let until = try engine.run(made) { frame -> Int64 in
+            try frame.done(
+                lunarlight_id_token_until(frame.lend(made), &frame.milliseconds, &frame.failure))
+            return frame.milliseconds
         }
         self.handle = made
         self.issuer = try read.needed("issuer", \.asText)
         self.subject = try read.nullable("subject", \.asText)
         self.id = id
-        self.until = until
+        self.until = Instant.date(until)
     }
 
     /// Its claim `name` as text, where it carries one a pattern reads.

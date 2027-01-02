@@ -232,9 +232,3 @@ extension JSON {
 
     static func headers(_ headers: [HeaderField]) -> JSON { .list(headers.map { [.text($0.name), .text($0.value)] }) }
 }
-
-/// The instant a vector writes.
-func moment(_ written: String) throws -> Date {
-    guard let read = Instant.read(written) else { throw Unanswerable("\(written) is no instant") }
-    return read
-}

@@ -44,7 +44,8 @@ public struct Tracer: Sendable, CustomStringConvertible {
         // Fewer bytes than the ids take are none: an id is never padded.
         let answered = options.random(Tracer.mostDrawn) ?? []
         let drawn = answered.count < Tracer.mostDrawn ? [] : Array(answered.prefix(Tracer.mostDrawn))
-        let now = Instant.millis(options.clock())
+        let began = options.clock()
+        let now = try Instant.asked(at: began)
         let span = try engine.run(handle) { frame -> Handle? in
             try frame.done(
                 lunarlight_trace_tracer_begin(
@@ -52,7 +53,7 @@ public struct Tracer: Sendable, CustomStringConvertible {
                     &frame.failure))
             return frame.takeHandle(lunarlight_trace_span_free)
         }
-        return span.map { TraceSpan($0, options.clock) }
+        return span.map { TraceSpan($0, began, options.clock) }
     }
 
     /// The context of the trace a request carries on, its headers in the
@@ -78,7 +79,7 @@ public struct Tracer: Sendable, CustomStringConvertible {
     /// Whether what is held is due to be sent: a whole batch, or a span that
     /// has waited as long as the limits let it.
     public func isDue() throws -> Bool {
-        let now = Instant.millis(options.clock())
+        let now = try Instant.asked(at: options.clock())
         return try engine.flag(handle) { frame in
             lunarlight_trace_tracer_due(frame.lend(handle), now, &frame.flag, &frame.failure)
         }
@@ -155,10 +156,12 @@ public struct TraceSpan: Sendable, CustomStringConvertible {
     }
 
     private let handle: Handle
+    private let began: Date
     private let clock: @Sendable () -> Date
 
-    fileprivate init(_ handle: Handle, _ clock: @escaping @Sendable () -> Date) {
+    fileprivate init(_ handle: Handle, _ began: Date, _ clock: @escaping @Sendable () -> Date) {
         self.handle = handle
+        self.began = began
         self.clock = clock
     }
 
@@ -203,11 +206,15 @@ public struct TraceSpan: Sendable, CustomStringConvertible {
     }
 
     /// Ends it now, keeping it to be sent where its trace is sampled. It is
-    /// ended once: what it is told after is not kept.
+    /// ended once: what it is told after is not kept. It lasted for as long as
+    /// the clock went on since it was begun, to the microsecond, and for no
+    /// time where the clock was set back.
     public func end() throws {
-        let now = Instant.millis(clock())
+        let micros = (clock().timeIntervalSince(began) * 1_000_000).rounded()
+        // More than are in a length of 64 bits, and not a number, are held too.
+        let nanoseconds = micros > 0 ? UInt64(min(micros, 1e16)) * 1000 : 0
         try engine.told(handle) { frame in
-            lunarlight_trace_span_end(frame.lend(handle), now, &frame.failure)
+            lunarlight_trace_span_end_ns(frame.lend(handle), nanoseconds, &frame.failure)
         }
     }
 

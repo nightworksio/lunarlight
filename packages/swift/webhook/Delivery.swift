@@ -64,7 +64,7 @@ public struct Delivery: Sendable, Redacting {
         let listed = keys.map { $0.written(into: &secrets) }
         var members: [JSON.Member] = [
             JSON.Member("headers", written(headers, into: &secrets)), JSON.Member("keys", .list(listed)),
-            JSON.Member("now", .text(Instant.written(clock()))), scheme.member,
+            JSON.Member("now", try Instant.written(at: clock())), scheme.member,
         ]
         if let method { members.append(JSON.Member("method", .text(method))) }
         if let url { members.append(JSON.Member("url", .text(url))) }
@@ -188,10 +188,10 @@ public struct Verified: Sendable, CustomStringConvertible {
     ///   unidentified for one nothing says which delivery it is of, and
     ///   unkept, with its cause, for one the store failed to keep.
     public func once(_ seen: some Seen, until moment: Date) async throws -> Verified {
-        let written = Array(Instant.written(moment).utf8)
+        let until = Instant.kept(until: moment)
         let read = try await kept { frame in
             lunarlight_verified_once(
-                frame.lend(handle), written, written.count, &frame.buffer, &frame.task, &frame.failure)
+                frame.lend(handle), until, &frame.buffer, &frame.task, &frame.failure)
         } by: { question in
             let id = try question.needed("id", \.asText)
             return .bool(try await seen.insert(id, until: try question.needed("until", \.asInstant)))
@@ -266,7 +266,7 @@ extension Delivery {
     ) throws -> [HeaderField] {
         var secrets: [Secret] = []
         var members: [JSON.Member] = [
-            JSON.Member("key", key.written(into: &secrets)), JSON.Member("at", .text(Instant.written(moment))),
+            JSON.Member("key", key.written(into: &secrets)), JSON.Member("at", try Instant.written(at: moment)),
             scheme.member,
         ]
         for (name, text) in [("id", id), ("method", method), ("url", url)] {

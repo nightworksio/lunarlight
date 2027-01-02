@@ -50,7 +50,7 @@ public struct PushedToken: Sendable, Hashable {
         var secrets: [Secret] = []
         var members: [JSON.Member] = [
             JSON.Member("headers", written(headers, into: &secrets)), JSON.Member("audience", .text(audience)),
-            JSON.Member("email", .text(email)), JSON.Member("now", .text(Instant.written(clock()))),
+            JSON.Member("email", .text(email)), JSON.Member("now", try Instant.written(at: clock())),
         ]
         if let issuers { members.append(JSON.Member("issuers", .texts(issuers))) }
         let given = try request(members, jwks)
@@ -100,7 +100,7 @@ public struct Bot: Sendable, Hashable {
         var secrets: [Secret] = []
         let members: [JSON.Member] = [
             JSON.Member("headers", written(headers, into: &secrets)), JSON.Member("app_id", .text(appID)),
-            JSON.Member("channel", .text(channel)), JSON.Member("now", .text(Instant.written(clock()))),
+            JSON.Member("channel", .text(channel)), JSON.Member("now", try Instant.written(at: clock())),
             JSON.Member("cloud", .text(cloud.rawValue)),
         ]
         let given = try request(members, jwks ?? Array("null".utf8))

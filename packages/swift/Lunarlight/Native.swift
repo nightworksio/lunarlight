@@ -84,8 +84,8 @@ package func wipe(_ bytes: inout [UInt8]) {
 }
 
 /// A secret as it crosses: its value and its name in UTF-8, and when it
-/// expires in milliseconds since the Unix epoch, as the library's own handle
-/// made for the call and never as text in a request.
+/// expires in whole milliseconds since the Unix epoch, as the library's own
+/// handle made for the call and never as text in a request.
 ///
 /// Its value lies in memory of its own, which 0 is written over as it is let
 /// go of.
@@ -111,10 +111,10 @@ package final class Credential: Redacting {
 
     fileprivate let value: UnsafeMutableBufferPointer<UInt8>
     fileprivate let name: [UInt8]?
-    fileprivate let expires: Double?
+    fileprivate let expires: Int64?
     fileprivate let binding: Binding?
 
-    package init(value: String.UTF8View, name: [UInt8]?, expires: Double?, binding: Binding?) {
+    package init(value: String.UTF8View, name: [UInt8]?, expires: Int64?, binding: Binding?) {
         // One byte more than there are, so an empty value has an address too.
         let held = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: value.count + 1)
         held.initialize(repeating: 0)
@@ -163,6 +163,8 @@ package final class Frame {
     package var byte: UInt8 = 0
     /// Where a call writes a count.
     package var count = 0
+    /// Where a call writes an instant, in milliseconds since the Unix epoch.
+    package var milliseconds: Int64 = 0
 
     private var lent: [Handle] = []
     private var secrets: [OpaquePointer?] = []
@@ -248,7 +250,7 @@ package final class Frame {
         }
         guard let expires = credential.expires else { return made }
         var timed: OpaquePointer?
-        try done(lunarlight_secret_with_expires(made, expires, &timed, &failure))
+        try done(lunarlight_secret_with_expires_ms(made, expires, &timed, &failure))
         secrets.append(timed)
         return timed
     }

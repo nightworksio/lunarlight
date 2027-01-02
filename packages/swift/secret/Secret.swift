@@ -129,7 +129,7 @@ public struct Secret: Sendable, Redacting {
     /// The secret as it crosses into the engine.
     package var credential: Credential {
         Credential(
-            value: expose().utf8, name: name.map { Array($0.utf8) }, expires: expires.map(Instant.millis),
+            value: expose().utf8, name: name.map { Array($0.utf8) }, expires: expires.map(Instant.kept(until:)),
             binding: bound?.binding)
     }
 }

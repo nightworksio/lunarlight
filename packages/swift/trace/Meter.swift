@@ -28,7 +28,7 @@ public struct Meter: Sendable, CustomStringConvertible {
     ) throws {
         let counting = JSON.Member("temporality", .text(temporality.rawValue))
         let given = options.described(service, [counting]).bytes
-        let now = Instant.millis(options.clock())
+        let now = try Instant.asked(at: options.clock())
         let rules = redactor.handle
         self.options = options
         self.temporality = temporality
@@ -77,7 +77,7 @@ public struct Meter: Sendable, CustomStringConvertible {
     /// Every metric as it stands now, written as the request that sends it to
     /// `endpoint`: `nil` where there is no point to send.
     public func take(for endpoint: Endpoint) throws -> Export? {
-        let now = Instant.millis(options.clock())
+        let now = try Instant.asked(at: options.clock())
         let address = endpoint.handle
         let held = try engine.run(handle, address) { frame -> Handle? in
             try frame.done(
@@ -115,7 +115,7 @@ public struct Meter: Sendable, CustomStringConvertible {
 
     /// Every metric as Prometheus' text, counted from when the meter started.
     public func prometheus() throws -> String {
-        let now = Instant.millis(options.clock())
+        let now = try Instant.asked(at: options.clock())
         return try engine.text(handle) { frame in
             lunarlight_trace_meter_prometheus(frame.lend(handle), now, &frame.buffer, &frame.failure)
         }

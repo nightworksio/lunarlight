@@ -15,9 +15,11 @@ public struct Learned: Sendable, CustomStringConvertible {
     public struct Options: Sendable {
         /// The fewest characters a value has: a shorter one is left alone.
         public var shortest: UInt32
-        /// How long a value is held past its expiry.
+        /// How long a value is held past its expiry, a part of a second cut
+        /// up to the next.
         public var margin: Duration
-        /// How long a value that was only sent is held after it last was.
+        /// How long a value that was only sent is held after it last was, a
+        /// part of a second cut up to the next.
         public var retained: Duration
         /// How many values are many.
         public var crowdedPast: UInt32
@@ -42,7 +44,8 @@ public struct Learned: Sendable, CustomStringConvertible {
 
     /// No values yet, for a redactor of `rules`, each let go of by `clock`,
     /// which is read before each call that may let one go. Where it is `nil`,
-    /// no value is let go.
+    /// no value is let go. Such a call is refused, of kind `request`, where
+    /// the clock tells an instant before the year -9999 or past the year 9999.
     ///
     /// - Throws: ``RedactError`` for rules that cannot be made, and
     ///   ``EngineError`` of kind `request` for a margin or a time retained
@@ -65,6 +68,8 @@ public struct Learned: Sendable, CustomStringConvertible {
                     &frame.failure)
             }
         }
+        let margin = try options.margin.heldSeconds()
+        let retained = try options.retained.heldSeconds()
         // Each setting answers the same values, holding what was set.
         if clock != nil {
             made = try Learned.set(made) { frame, from in
@@ -72,12 +77,10 @@ public struct Learned: Sendable, CustomStringConvertible {
             }
         }
         made = try Learned.set(made) { frame, from in
-            lunarlight_learned_margin(
-                frame.lend(from), options.margin.inSeconds, &frame.handle, &frame.failure)
+            lunarlight_learned_margin_seconds(frame.lend(from), margin, &frame.handle, &frame.failure)
         }
         made = try Learned.set(made) { frame, from in
-            lunarlight_learned_retained(
-                frame.lend(from), options.retained.inSeconds, &frame.handle, &frame.failure)
+            lunarlight_learned_retained_seconds(frame.lend(from), retained, &frame.handle, &frame.failure)
         }
         made = try Learned.set(made) { frame, from in
             lunarlight_learned_crowded_past(
@@ -101,10 +104,10 @@ public struct Learned: Sendable, CustomStringConvertible {
     /// is read before the engine is asked, so one that calls the engine
     /// itself is read as any other.
     private func run<Answer>(_ work: (Frame) throws -> Answer) throws -> Answer {
-        let now = clock.map { Instant.millis($0()) }
+        let now = try clock.map { try Instant.asked(at: $0()) }
         return try refusing {
             try engine.run(handle, told) { frame in
-                if let now { try frame.done(lunarlight_told_set(frame.lend(told), now, &frame.failure)) }
+                if let now { try frame.done(lunarlight_told_set_ms(frame.lend(told), now, &frame.failure)) }
                 return try work(frame)
             }
         }
@@ -124,10 +127,11 @@ public struct Learned: Sendable, CustomStringConvertible {
     /// valid.
     public func keep(_ secret: Secret, until expires: Date) throws {
         let credential = secret.credential
+        let until = Instant.kept(until: expires)
         try run { frame in
             try frame.done(
-                lunarlight_learned_keep_until(
-                    frame.lend(handle), try frame.lend(credential), Instant.millis(expires), &frame.failure))
+                lunarlight_learned_keep_until_ms(
+                    frame.lend(handle), try frame.lend(credential), until, &frame.failure))
         }
     }
 

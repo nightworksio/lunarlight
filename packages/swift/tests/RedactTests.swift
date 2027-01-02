@@ -351,6 +351,14 @@ final class RedactTests: XCTestCase {
         XCTAssertEqual(try learned.redactor().redact("a hunter2").text, "a hunter2")
     }
 
+    func testWhatIsKeptUntilAnInstantOutOfRangeIsKeptUntilTheEnd() throws {
+        let learned = try Learned(RedactRules(), Learned.Options(shortest: 4))
+        try learned.keep(Secret("hunter2"), until: Date(timeIntervalSince1970: 1e15))
+        try learned.keep(Secret("correct-horse"), until: Date(timeIntervalSince1970: 253_402_207_200))
+        XCTAssertEqual(
+            try learned.redactor().redact("a hunter2 and a correct-horse").text, "a [REDACTED] and a [REDACTED]")
+    }
+
     func testASecretIsSpelledAsOneSpellingAsked() throws {
         XCTAssertEqual(try Secret("a b").spelled("base64").expose(), "YSBi")
         XCTAssertThrowsError(try Secret("a b").spelled("url"))
