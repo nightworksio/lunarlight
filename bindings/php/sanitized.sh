@@ -144,6 +144,14 @@ built="${CARGO_TARGET_DIR:-bindings/php/target}/${host}/debug/liblunarlight.so"
 LUNARLIGHT_PHP_EXTENSION="$(cd "$(dirname "$built")" && pwd)/$(basename "$built")"
 export LUNARLIGHT_PHP_EXTENSION
 
+# What PHPUnit keeps to its end is let go of by then, so that an object that is
+# not is the extension's leak, and no list of PHP's functions hides one. PHP
+# reads the setting beside those it was built with; a PHP a test starts reads
+# none.
+mkdir "${scratch}/settings"
+echo "auto_prepend_file=${PWD}/bindings/php/tests/ended.php" > "${scratch}/settings/ended.ini"
+export PHP_INI_SCAN_DIR=":${scratch}/settings"
+
 export ASAN_OPTIONS="allocator_may_return_null=1:detect_leaks=1:log_path=${scratch}/told"
 export LSAN_OPTIONS="suppressions=${PWD}/bindings/php/tests/leaks.supp:print_suppressions=0"
 status=0
