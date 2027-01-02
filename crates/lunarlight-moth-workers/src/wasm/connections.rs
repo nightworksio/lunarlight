@@ -23,7 +23,7 @@ use wasm_bindgen_futures::JsFuture;
 use worker::web_sys::WebSocket;
 use worker::worker_sys::{DurableObjectState, DurableObjectStorage};
 
-use crate::pure::alarm::{AlarmError, set_for};
+use crate::pure::alarm::{AlarmError, moved, set_for};
 #[cfg(feature = "gateway")]
 use crate::pure::gateway::Live;
 use crate::pure::unsent::Unsent;
@@ -290,9 +290,9 @@ impl Object {
     /// it is set for.
     pub async fn wake_within(&self, wait: Duration) -> Result<(), AlarmError> {
         let at = now().checked_add(wait).ok_or(AlarmError::Untimed)?;
-        match self.wakes_at().await? {
-            Some(set) if set <= at => Ok(()),
-            _ => self.wake_at(at).await,
+        match moved(self.wakes_at().await?, at) {
+            Some(at) => self.wake_at(at).await,
+            None => Ok(()),
         }
     }
 

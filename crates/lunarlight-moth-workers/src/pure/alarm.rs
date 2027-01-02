@@ -24,6 +24,15 @@ pub(crate) fn set_for(at: SystemTime, now: SystemTime) -> Option<f64> {
     milliseconds(at.max(now.checked_add(Duration::from_millis(1))?))
 }
 
+/// The instant an alarm that is to fire by `at` is set for, where it is `set`
+/// already, or none where it is left as it is: it fires by then.
+///
+/// An object has one alarm, which may be several works' at once. One moved to
+/// a later instant would put off the work that set it for the sooner.
+pub(crate) fn moved(set: Option<SystemTime>, at: SystemTime) -> Option<SystemTime> {
+    set.is_none_or(|set| at < set).then_some(at)
+}
+
 /// The milliseconds after the Unix epoch that `at` is, as JavaScript's number,
 /// rounded up so that nothing fires before its instant. One before the epoch
 /// is the epoch, which has passed as well. None where `Date` holds no such
@@ -178,6 +187,17 @@ mod tests {
         let now = after(5_000, 0);
         for (at, set) in [(0, 5_001), (5_000, 5_001), (5_001, 5_001), (9_000, 9_000)] {
             assert_eq!(set_for(after(at, 0), now), milliseconds(after(set, 0)));
+        }
+    }
+
+    #[test]
+    fn an_alarm_is_moved_to_a_sooner_instant_and_put_off_to_none() {
+        let at = after(5_000, 0);
+        assert_eq!(moved(None, at), Some(at), "none is set");
+        assert_eq!(moved(Some(after(9_000, 0)), at), Some(at));
+        assert_eq!(moved(Some(after(5_000, 1)), at), Some(at));
+        for sooner in [at, after(4_999, 0), after(0, 0)] {
+            assert_eq!(moved(Some(sooner), at), None, "{sooner:?}");
         }
     }
 
