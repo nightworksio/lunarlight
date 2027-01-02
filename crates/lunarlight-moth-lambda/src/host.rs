@@ -18,13 +18,13 @@ use lunarlight_log::{LogForm, LogLines};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::StoreError;
-use lunarlight_store_dynamodb::{DynamoDb, Table};
+use lunarlight_store_dynamodb::{DynamoDbKv, Table};
 
 use crate::sqs::{SERVICE_ID, Sqs};
 
 /// The store a host makes, over the client, the clock and the source of
 /// random bytes it shares with every other port it makes.
-type Store<H, K, R> = DynamoDb<Arc<H>, Arc<K>, Arc<R>>;
+type Store<H, K, R> = DynamoDbKv<Arc<H>, Arc<K>, Arc<R>>;
 
 /// The files a host keeps in a bucket, over the client and the clock it
 /// shares with every other port it makes.
@@ -204,7 +204,7 @@ where
     /// [`StoreError`] where the region is not the name of one, or the
     /// endpoint named for `DynamoDB` is no base URL of a host.
     pub fn one_region_or_mrsc(&self, table: &str) -> Result<Store<H, K, R>, StoreError> {
-        DynamoDb::one_region_or_mrsc(
+        DynamoDbKv::one_region_or_mrsc(
             self.table(table),
             self.credentials.clone(),
             self.http(),

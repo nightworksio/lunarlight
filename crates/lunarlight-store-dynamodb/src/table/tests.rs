@@ -38,10 +38,10 @@ fn scripted(answers: &[(u16, Value)]) -> ScriptedHttp {
 
 /// The store whose requests are answered with `answers`, in order, which
 /// draws the versionstamps of eight writes.
-fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, StoppedClock, FakeRandom> {
+fn store(answers: &[(u16, Value)]) -> DynamoDbKv<ScriptedHttp, StoppedClock, FakeRandom> {
     let http = scripted(answers);
     let random = FakeRandom::of(vec![0xab; 128]);
-    DynamoDb::one_region_or_mrsc(
+    DynamoDbKv::one_region_or_mrsc(
         table(None),
         credentials(),
         http,
@@ -53,7 +53,7 @@ fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, StoppedClock, FakeR
 
 /// What `store` was sent: each action, and what was asked of it. Each but a
 /// transaction names the table, and a transaction names it in each item.
-fn sent<C, R>(store: &DynamoDb<ScriptedHttp, C, R>) -> Vec<(String, Value)> {
+fn sent<C, R>(store: &DynamoDbKv<ScriptedHttp, C, R>) -> Vec<(String, Value)> {
     store.http.finish().unwrap();
     let sent = store.http.sent().into_iter().map(|request| {
         assert!(request.sealed);
@@ -488,8 +488,8 @@ async fn an_error_is_told_by_its_side() {
     for (unanswered, failed) in unanswered {
         let http = ScriptedHttp::default().failing(Method::Post, URL, unanswered);
         let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
-        let kv =
-            DynamoDb::one_region_or_mrsc(table(None), credentials(), http, clock, random).unwrap();
+        let kv = DynamoDbKv::one_region_or_mrsc(table(None), credentials(), http, clock, random)
+            .unwrap();
         assert_eq!(kv.get(&a).await.unwrap_err().failed(), failed);
         // There is nothing left to draw a versionstamp from.
         let undrawn = kv.set_if(&a, vec![], None).await.unwrap_err();
@@ -502,7 +502,7 @@ async fn an_error_is_told_by_its_side() {
 fn opened(table: Table) -> Result<String, StoreError> {
     let http = ScriptedHttp::default();
     let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
-    let kv = DynamoDb::one_region_or_mrsc(table, credentials(), http, clock, random)?;
+    let kv = DynamoDbKv::one_region_or_mrsc(table, credentials(), http, clock, random)?;
     assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
     Ok(kv.endpoint.at("/"))
 }
@@ -620,7 +620,7 @@ async fn each_request_is_signed_with_what_the_provider_answers_then() {
     let http = scripted(&[(200, json!({})), (200, json!({}))]);
     let provider = FakeProvide::answering(Ok(lasting("first"))).then(Ok(lasting("second")));
     let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
-    let kv = DynamoDb::one_region_or_mrsc(table(None), &provider, http, clock, random).unwrap();
+    let kv = DynamoDbKv::one_region_or_mrsc(table(None), &provider, http, clock, random).unwrap();
     kv.get(&key(&["a"])).await.unwrap();
     kv.get(&key(&["a"])).await.unwrap();
     assert_eq!(kv.http.finish(), Ok(()));
@@ -647,7 +647,8 @@ async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind(
             FakeProvide::answering(Err(CredentialsError::new(kind, "the source failed")));
         let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
         let http = ScriptedHttp::default();
-        let kv = DynamoDb::one_region_or_mrsc(table(None), provider, http, clock, random).unwrap();
+        let kv =
+            DynamoDbKv::one_region_or_mrsc(table(None), provider, http, clock, random).unwrap();
         let error = kv.get(&key(&["a"])).await.unwrap_err();
         assert_eq!(error.failed(), failed, "{kind:?}");
         assert_eq!(kv.http.finish(), Ok(()));
@@ -657,7 +658,7 @@ async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind(
     let broken = Credentials::new(Secret::new("the\nid"), Secret::new("key"));
     let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
     let http = ScriptedHttp::default();
-    let kv = DynamoDb::one_region_or_mrsc(table(None), broken, http, clock, random).unwrap();
+    let kv = DynamoDbKv::one_region_or_mrsc(table(None), broken, http, clock, random).unwrap();
     let error = kv.get(&key(&["a"])).await.unwrap_err();
     assert_eq!(error.failed(), FailedKind::Refused);
     assert_eq!(kv.http.sent().len(), 0);
@@ -667,7 +668,7 @@ async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind(
 fn opened_privately(table: Table) -> Result<String, StoreError> {
     let http = ScriptedHttp::default();
     let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
-    let kv = DynamoDb::in_private_network(table, credentials(), http, clock, random)?;
+    let kv = DynamoDbKv::in_private_network(table, credentials(), http, clock, random)?;
     assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
     Ok(kv.endpoint.at("/"))
 }
@@ -701,7 +702,7 @@ fn nothing_prints_the_credentials() {
     let kv = store(&[]);
     let shown = format!("{kv:?} {:?}", credentials());
     assert!(
-        shown.starts_with("DynamoDb { table: \"notes\", region: \"eu-west-1\", .. }"),
+        shown.starts_with("DynamoDbKv { table: \"notes\", region: \"eu-west-1\", .. }"),
         "{shown}"
     );
     for secret in ["the id", "the secret", "the token"] {
@@ -715,9 +716,9 @@ fn nothing_prints_the_credentials() {
 fn nonced(
     nonce: &str,
     answers: &[(u16, Value)],
-) -> Result<DynamoDb<ScriptedHttp, StoppedClock, Undrawn>, StoreError> {
+) -> Result<DynamoDbKv<ScriptedHttp, StoppedClock, Undrawn>, StoreError> {
     let (http, clock) = (scripted(answers), StoppedClock::default());
-    DynamoDb::one_region_or_mrsc(table(None), credentials(), http, clock, Undrawn)?
+    DynamoDbKv::one_region_or_mrsc(table(None), credentials(), http, clock, Undrawn)?
         .with_nonce(nonce)
 }
 
