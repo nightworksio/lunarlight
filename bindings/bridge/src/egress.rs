@@ -71,8 +71,8 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use lunarlight_egress::{
-    Egress as Judge, Hosts, NotAHost, OneLabel, Outward, Resolver, SpecialUse, Unresolved,
-    outward::{self, Inward},
+    Egress as Judge, Hosts, NotAHost, OneLabel, Outward, Resolver, ResolverError, SpecialUse,
+    outward::{self, InwardError},
 };
 use lunarlight_secret::{SecretText, Segment};
 use lunarlight_socket::{Dial, Handshake};
