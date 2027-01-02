@@ -35,6 +35,14 @@ fn a_limit_that_was_passed_is_said() {
             "a map or an array is nested deeper than is read, which is 16 levels, at byte 7",
         ),
         (
+            Reason::Depth { most: 1 },
+            "a map or an array is nested deeper than is read, which is 1 level, at byte 7",
+        ),
+        (
+            Reason::Items { most: 4096 },
+            "the CBOR holds more items than are read, which is 4096 items, at byte 7",
+        ),
+        (
             Reason::Items { most: 1 },
             "the CBOR holds more items than are read, which is 1 item, at byte 7",
         ),
@@ -46,6 +54,6 @@ fn a_limit_that_was_passed_is_said() {
         assert!(message.starts_with(reason.says()), "{reason:?}");
     }
     let most = said.map(|(reason, _)| reason.most());
-    assert_eq!(most, [Some(65_536), Some(16), Some(1)]);
+    assert_eq!(most, [65_536, 16, 1, 4096, 1].map(Some));
     assert_eq!(Reason::Trailing.most(), None);
 }
