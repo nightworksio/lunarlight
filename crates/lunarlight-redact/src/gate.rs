@@ -24,6 +24,7 @@ use serde::{Serialize, Serializer};
 use crate::error::RuleError;
 use crate::redactor::Redactor;
 use crate::rules;
+use crate::scan::is_space;
 
 /// How often a text is decoded again, and read once more: a secret that is
 /// escaped in JSON that is Base64 in JSON is three deep.
@@ -298,11 +299,6 @@ const fn is_break(byte: u8) -> bool {
     matches!(byte, b'\r' | b'\n')
 }
 
-/// Whether `byte` is a blank within a line.
-const fn is_blank(byte: u8) -> bool {
-    matches!(byte, b' ' | b'\t')
-}
-
 /// `text` with its lines joined, as they are and without the blanks at the
 /// ends of each, for a secret a mail, a terminal or a document folded over
 /// them. Nothing where it is of one line.
@@ -315,8 +311,8 @@ fn unbroken(text: &[u8]) -> impl Iterator<Item = Vec<u8>> {
     let trimmed: [Kept; 2] = [
         |line| line,
         |line| {
-            let start = line.iter().position(|byte| !is_blank(*byte));
-            let end = line.iter().rposition(|byte| !is_blank(*byte));
+            let start = line.iter().position(|byte| !is_space(*byte));
+            let end = line.iter().rposition(|byte| !is_space(*byte));
             start
                 .zip(end)
                 .and_then(|(start, end)| line.get(start..=end))
@@ -431,7 +427,7 @@ fn printable(text: &[u8]) -> Escaped<'_> {
     {
         return Some((vec![u8::try_from(byte).ok()?], after));
     }
-    let blanks = written.iter().take_while(|byte| is_blank(**byte)).count();
+    let blanks = written.iter().take_while(|byte| is_space(**byte)).count();
     let broken = written.get(blanks..)?;
     let after = broken
         .strip_prefix(b"\r\n")
