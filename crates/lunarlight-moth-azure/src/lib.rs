@@ -26,9 +26,9 @@
 //!
 //! - [`Azure`], the handler, and [`handler_address`], where it listens, as
 //!   the setting [`PORT`] says.
-//! - [`Exposed`], why an application whose jobs a client could start is not
+//! - [`PrefixError`], why an application whose jobs a client could start is not
 //!   served.
-//! - With the `problem` feature, which is off by default, an `Exposed`
+//! - With the `problem` feature, which is off by default, a `PrefixError`
 //!   explains itself as a `lunarlight_problem::Problem`.
 //! - [`MESSAGE`] and [`ASIDE`], the names of the bindings a queue's
 //!   function hands its message through and sets one aside through.
@@ -84,4 +84,4 @@ mod problem;
 
 pub use azure::{Azure, PORT, handler_address};
 pub use invocations::{ASIDE, DUE_AFTER, DUE_BEFORE, MESSAGE};
-pub use prefix::Exposed;
+pub use prefix::PrefixError;

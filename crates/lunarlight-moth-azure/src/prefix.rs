@@ -61,7 +61,7 @@ const DEFAULT: &str = "api";
 /// Its words say what to change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Exposed {
+pub enum PrefixError {
     /// The route prefix is empty, or a parameter, which any path matches: a
     /// client's request to `/<name>` is forwarded as it is.
     Open,
@@ -72,7 +72,7 @@ pub enum Exposed {
     Unread,
 }
 
-impl Exposed {
+impl PrefixError {
     /// The kind of the error, in `snake_case`: `open`, `named` or `unread`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -84,7 +84,7 @@ impl Exposed {
     }
 }
 
-impl fmt::Display for Exposed {
+impl fmt::Display for PrefixError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Open => f.write_str(
@@ -108,24 +108,24 @@ impl fmt::Display for Exposed {
     }
 }
 
-impl Error for Exposed {}
+impl Error for PrefixError {}
 
 /// That `prefix` keeps a client off the path of each of `functions`.
 ///
 /// # Errors
 ///
-/// [`Exposed::Open`] or [`Exposed::Named`] where it does not.
+/// [`PrefixError::Open`] or [`PrefixError::Named`] where it does not.
 pub(crate) fn guarding<'a>(
     prefix: &str,
     mut functions: impl Iterator<Item = &'a str>,
-) -> Result<(), Exposed> {
+) -> Result<(), PrefixError> {
     let prefix = prefix.trim_matches(|c: char| c == '/' || c.is_whitespace());
     if prefix.is_empty() || prefix.contains('{') {
-        return Err(Exposed::Open);
+        return Err(PrefixError::Open);
     }
     // The Functions host matches a route whatever its letters' case.
     match functions.find(|name| name.eq_ignore_ascii_case(prefix)) {
-        Some(name) => Err(Exposed::Named(name.to_owned())),
+        Some(name) => Err(PrefixError::Named(name.to_owned())),
         None => Ok(()),
     }
 }
@@ -134,8 +134,8 @@ pub(crate) fn guarding<'a>(
 ///
 /// # Errors
 ///
-/// [`Exposed::Unread`] where nothing the handler can read says it.
-pub(crate) async fn found() -> Result<String, Exposed> {
+/// [`PrefixError::Unread`] where nothing the handler can read says it.
+pub(crate) async fn found() -> Result<String, PrefixError> {
     let text = |text: std::ffi::OsString| text.to_string_lossy().into_owned();
     let vars = std::env::vars_os().map(|(name, value)| (text(name), text(value)));
     told(&vars.collect::<Vec<_>>()).await
@@ -148,7 +148,7 @@ pub(crate) async fn found() -> Result<String, Exposed> {
 /// this where a variable says which directory it looked in. Where none does, one
 /// that is not here may be elsewhere, and the prefix is unknown, as it is where
 /// the file cannot be read.
-async fn told(vars: &[(String, String)]) -> Result<String, Exposed> {
+async fn told(vars: &[(String, String)]) -> Result<String, PrefixError> {
     if let Some(prefix) = only(named(vars, SETTING))? {
         return Ok(prefix.to_owned());
     }
@@ -160,7 +160,7 @@ async fn told(vars: &[(String, String)]) -> Result<String, Exposed> {
         Err(error) if error.kind() == ErrorKind::NotFound && root.is_some() => {
             written("{}", profile)
         }
-        Err(_) => Err(Exposed::Unread),
+        Err(_) => Err(PrefixError::Unread),
     }
 }
 
@@ -174,10 +174,10 @@ fn named<'a>(vars: &'a [(String, String)], name: &str) -> impl Iterator<Item = &
 
 /// The one of `said` there is. Of two, which the Functions host takes is its
 /// own affair, so neither is believed.
-fn only<T>(mut said: impl Iterator<Item = T>) -> Result<Option<T>, Exposed> {
+fn only<T>(mut said: impl Iterator<Item = T>) -> Result<Option<T>, PrefixError> {
     let first = said.next();
     match said.next() {
-        Some(_) => Err(Exposed::Unread),
+        Some(_) => Err(PrefixError::Unread),
         None => Ok(first),
     }
 }
@@ -187,12 +187,12 @@ fn only<T>(mut said: impl Iterator<Item = T>) -> Result<Option<T>, Exposed> {
 ///
 /// The Functions host reads its file with comments and with a comma after the
 /// last member, which are no part of JSON, so this does too.
-fn written(host: &str, profile: Option<&str>) -> Result<String, Exposed> {
+fn written(host: &str, profile: Option<&str>) -> Result<String, PrefixError> {
     let host = host.strip_prefix('\u{feff}').unwrap_or(host);
     let plain = blanked(host);
-    let document = parse(&plain, &Options::new()).map_err(|_| Exposed::Unread)?;
+    let document = parse(&plain, &Options::new()).map_err(|_| PrefixError::Unread)?;
     if !matches!(document.root().value(), Value::Object(_)) {
-        return Err(Exposed::Unread);
+        return Err(PrefixError::Unread);
     }
     if let Some(prefix) = member(&document, MEMBER)? {
         return Ok(prefix.to_owned());
@@ -213,12 +213,12 @@ fn written(host: &str, profile: Option<&str>) -> Result<String, Exposed> {
 
 /// The text `document` holds at `named`, its keys parted by `:`, where it holds
 /// anything there.
-fn member<'a>(document: &'a Document<'_>, named: &str) -> Result<Option<&'a str>, Exposed> {
+fn member<'a>(document: &'a Document<'_>, named: &str) -> Result<Option<&'a str>, PrefixError> {
     let found = document
         .nodes()
         .filter(|node| place(node).eq_ignore_ascii_case(named));
     match only(found)? {
-        Some(node) => node.as_str().map(Some).ok_or(Exposed::Unread),
+        Some(node) => node.as_str().map(Some).ok_or(PrefixError::Unread),
         None => Ok(None),
     }
 }
