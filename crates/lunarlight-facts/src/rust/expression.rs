@@ -220,7 +220,7 @@ impl Reader<'_> {
     /// is given. What is inside it may hold another macro, so each one may
     /// be half as deep as the one around it.
     pub(super) fn given(&self, tokens: TokenStream) -> Option<Punctuated<Expr, Token![,]>> {
-        let most = (depth::MOST / 4) >> self.given;
+        let most = (depth::MOST_WEIGHT / 4) >> self.given;
         if depth::too_deep(tokens.clone(), most).is_some() {
             return None;
         }

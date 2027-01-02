@@ -22,7 +22,7 @@ use php_lexer::{Lexer, TokenKind};
 /// kilobytes of stack for each, so this is a quarter of a megabyte, and what
 /// is left is for the reading of its tree: `tests/stack.rs` reads the deepest
 /// sources on a megabyte. Code that people write stays below twenty.
-pub(super) const MOST: usize = 128;
+pub(super) const MOST_BRACKETS: usize = 128;
 /// What code inside a string weighs, besides what is open in it. The parser
 /// reads such a string once more for each string around it, so this bounds
 /// the work as well.
@@ -163,7 +163,7 @@ impl Depth {
             }
             kind => self.word(kind, written),
         }
-        self.weight() <= MOST && self.inserted(kind, written)
+        self.weight() <= MOST_BRACKETS && self.inserted(kind, written)
     }
 
     /// What is open weighs.
@@ -402,7 +402,7 @@ impl Depth {
 /// inside what weighs `outer`.
 fn fits(source: &str, start: usize, outer: usize) -> bool {
     // Before the tokens, as a string among them makes this call itself.
-    if outer > MOST {
+    if outer > MOST_BRACKETS {
         return false;
     }
     let mut depth = Depth::new(outer);

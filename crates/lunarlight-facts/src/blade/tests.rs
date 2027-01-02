@@ -756,11 +756,11 @@ fn no_directive_is_read_in_the_arguments_of_one_that_is_text() {
 
 #[test]
 fn the_arguments_of_a_directive_blade_does_not_know_reach_a_kilobyte() {
-    let within = format!("@a('{}')", "b".repeat(FURTHEST - 4));
+    let within = format!("@a('{}')", "b".repeat(MOST_REACH - 4));
     assert_eq!(calls(&within).len(), 1);
-    let further = format!("@a('{}')", "b".repeat(FURTHEST - 3));
+    let further = format!("@a('{}')", "b".repeat(MOST_REACH - 3));
     assert_eq!(calls(&further), []);
-    let known = format!("@if('{}')", "b".repeat(FURTHEST));
+    let known = format!("@if('{}')", "b".repeat(MOST_REACH));
     assert_eq!(calls(&known).len(), 1);
 }
 

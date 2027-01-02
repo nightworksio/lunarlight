@@ -24,9 +24,9 @@ use self::reading::Reading;
 /// The weight a source may have. Reading it takes less than half a megabyte of
 /// stack, where a thread has two and a wasm module has one: `tests/stack.rs`
 /// reads the deepest sources on one.
-pub(super) const MOST: usize = 4096;
+pub(super) const MOST_WEIGHT: usize = 4096;
 /// How many readings are followed at once. Code as people write it has a few.
-const READINGS: usize = 32;
+const MOST_READINGS: usize = 32;
 
 /// How far the parser may read `source`: to its end, or to a token that is wrong
 /// and that the parser stops at too. The error is where the source weighs more
@@ -60,7 +60,7 @@ pub(super) fn safe(source: &str, jsx: bool, types: bool, most: usize) -> Result<
                 readings.push(reading);
             }
         }
-        if readings.len() > READINGS {
+        if readings.len() > MOST_READINGS {
             return Err(end);
         }
     }

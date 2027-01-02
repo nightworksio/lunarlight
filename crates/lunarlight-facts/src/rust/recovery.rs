@@ -11,7 +11,7 @@ use syn::visit::Visit;
 use syn::{Attribute, Block, Stmt};
 
 use super::{Reader, depth};
-use crate::place::FOLLOWED;
+use crate::place::MOST_FOLLOWED;
 use crate::{Error, ErrorKind, Reason};
 
 impl Reader<'_> {
@@ -48,7 +48,7 @@ impl Reader<'_> {
     fn tokens(&mut self, tokens: TokenStream) {
         let mut waiting = vec![(tokens, 0)];
         while let Some((tokens, followed)) = waiting.pop() {
-            let (kind, reason, span) = match depth::too_deep(tokens.clone(), depth::MOST) {
+            let (kind, reason, span) = match depth::too_deep(tokens.clone(), depth::MOST_WEIGHT) {
                 Some(span) => (ErrorKind::NestingTooDeep, Reason::TooDeep, span),
                 None => match statements.parse2(tokens.clone()) {
                     Ok(read) => {
@@ -134,7 +134,7 @@ fn split(tokens: TokenStream) -> Vec<TokenStream> {
 /// The blocks inside a statement, unless too many have been followed.
 fn blocks(tokens: TokenStream, followed: usize) -> Vec<(TokenStream, usize)> {
     let block = |token| match token {
-        TokenTree::Group(group) if followed < FOLLOWED => {
+        TokenTree::Group(group) if followed < MOST_FOLLOWED => {
             Some((group.stream(), followed.saturating_add(1)))
         }
         _ => None,
