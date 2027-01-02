@@ -17,7 +17,7 @@ import {
 } from '../src/index.ts';
 import { held } from '../src/json.ts';
 import { Own } from '../src/own.ts';
-import { READINGS, Rules } from '../src/rules.ts';
+import { MOST_READINGS, Rules } from '../src/rules.ts';
 import { Spared } from '../src/spared.ts';
 import { joined, known, utf8, whole } from './texts.ts';
 
@@ -900,7 +900,7 @@ test('a named marker already there is a wall, and one of a marker of its own is 
 
 test('a line left after the last reading is written as the marker', () => {
     const rules = new Rules('[X]', [{ value: 'hunter2', name: 'DB' }], [], [], true, unspared);
-    const written = rules.redacted(utf8('hunter2 and more'), READINGS, new Map());
+    const written = rules.redacted(utf8('hunter2 and more'), MOST_READINGS, new Map());
     expect(written).toEqual(utf8('[X]'));
 });
 

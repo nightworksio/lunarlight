@@ -7,8 +7,8 @@ import { type Beyond, beyond } from './beyond.ts';
 import {
     type Open,
     FULL,
-    LONGEST_EDGE,
-    RUN,
+    MOST_EDGE_BYTES,
+    MOST_RUN,
     bodyIn,
     bodyStart,
     firstEnd,
@@ -20,7 +20,7 @@ import {
 import { afterKey, runStart } from './body.ts';
 import { isBreak, isWithinLine, lines } from './breaks.ts';
 import { anyOf, isBlank } from './bytes.ts';
-import { LONGEST_ESCAPE, MOST_PER_BYTE, quiet, readings } from './decoded.ts';
+import { MOST_ESCAPE_BYTES, MOST_PER_BYTE, quiet, readings } from './decoded.ts';
 import { DRAWN, DRAWN_LENGTH, type MarkerKey, drawnAt } from './drawn.ts';
 import { RuleError } from './error.ts';
 import { Exact } from './exact.ts';
@@ -42,13 +42,13 @@ import { holdsWhole, meets, together, wholeLines } from './whole.ts';
  * How many times a text is read. A reading that removes something may leave something for the next,
  * and this is what keeps a text from being read once for everything in it. Few texts need a second.
  */
-export const READINGS = 8;
+export const MOST_READINGS = 8;
 
 /**
  * The most lines a stream holds back for an end still to come: those one end runs back over, and as
  * many again above an end that stands among them.
  */
-const MOST_HELD = 2 * RUN;
+const MOST_HELD = 2 * MOST_RUN;
 
 /**
  * The most bytes of the lines of a body a stream holds for an end still to come: as many lines as
@@ -210,9 +210,9 @@ export class Rules {
             Math.max(this.#marker.length, key === undefined ? 0 : DRAWN_LENGTH),
         );
         const written = ({ length }: Uint8Array): number =>
-            this.byLine ? length : length * MOST_PER_BYTE + LONGEST_ESCAPE;
+            this.byLine ? length : length * MOST_PER_BYTE + MOST_ESCAPE_BYTES;
         this.#reach = across.reduce((reach, value) => Math.max(reach, written(value) + wall), 0);
-        this.kept = Math.max(this.#reach, LONGEST_EDGE);
+        this.kept = Math.max(this.#reach, MOST_EDGE_BYTES);
         // A text that holds a known value would show it wherever it is written.
         for (const text of this.#replacements) {
             const bytes = utf8(text);
@@ -320,7 +320,7 @@ export class Rules {
         let next = until;
         // How many lines more the ends below may run back over, and whether the next is the nearest
         // to one of them, which alone may be short.
-        let left = RUN;
+        let left = MOST_RUN;
         let isNearest = true;
         // The words of the lines walked over above the last one held, which stand in for themselves
         // once one is too many bytes to hold.
@@ -344,7 +344,7 @@ export class Rules {
             }
             left = word.isTop ? 0 : left - 1;
             if (word.isEnd) {
-                left = RUN;
+                left = MOST_RUN;
             }
             isNearest = word.isEnd;
             next = start;
@@ -829,7 +829,7 @@ export class Rules {
      *
      * Read again until nothing is left to remove. Few texts leave something for a second reading. A
      * shape of the caller's may: one that asks for the end of a line finds one where a marker
-     * stands. What still has something in it after {@link READINGS} goes as a whole line, which
+     * stands. What still has something in it after {@link MOST_READINGS} goes as a whole line, which
      * leaves nothing.
      */
     redacted(
@@ -839,7 +839,7 @@ export class Rules {
         places?: Places,
     ): Uint8Array | undefined {
         let redacted: Uint8Array | undefined;
-        for (let reading = before; reading <= READINGS; reading++) {
+        for (let reading = before; reading <= MOST_READINGS; reading++) {
             const again = this.#reading(redacted ?? text, reading, report, places);
             if (!again) {
                 break;
@@ -862,7 +862,7 @@ export class Rules {
 
     /**
      * `text` with each match replaced once, or the line it is in where it was read
-     * {@link READINGS} times `before`, or nothing where there is none.
+     * {@link MOST_READINGS} times `before`, or nothing where there is none.
      */
     #reading(
         text: Uint8Array,
@@ -918,7 +918,7 @@ export class Rules {
         const out: Uint8Array[] = [];
         // A whole line holds more than a name could say.
         const found =
-            before === READINGS
+            before === MOST_READINGS
                 ? marked(wholeLines(text, spans), 0, () => 'plain')
                 : marked(spans, 0, (order) => this.#shownAs(order));
         this.#writeMarks(text, text.length, found, out, report);

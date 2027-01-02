@@ -1,7 +1,7 @@
 // Where each marker a redactor writes stands in the text it was given.
 //
-// A text is read again after what a reading removed, up to READINGS times, and a later reading may
-// take a marker of an earlier one into one of its own. So what a marker stands for is followed back
+// A text is read again after what a reading removed, up to MOST_READINGS times, and a later
+// reading may take a marker of an earlier one into one of its own. So what a marker stands for is followed back
 // through every reading to the text as it was given.
 
 import { type Range, firstOf } from './scan.ts';

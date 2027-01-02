@@ -4,18 +4,18 @@ import { Looked } from './above.ts';
 import { lastLine, lineEnd, lines } from './breaks.ts';
 import type { Stream as Public } from './engine.ts';
 import { type Report, inOrder } from './report.ts';
-import { type Carried, READINGS, Rules } from './rules.ts';
+import { type Carried, MOST_READINGS, Rules } from './rules.ts';
 import { type Range, firstOf } from './scan.ts';
 import { OVERLONG, type Span } from './span.ts';
 import type { LeftOpen, Places } from './taken.ts';
 import { meets } from './whole.ts';
 
 /** The longest line that is read whole, in bytes, unless the caller says otherwise. */
-export const LONGEST: number = 64 * 1024;
+export const LONGEST_LINE: number = 64 * 1024;
 
 /** What each reading after the first starts a text with. */
 function afresh(): Carried[] {
-    return Array.from({ length: READINGS }, () => ({}));
+    return Array.from({ length: MOST_READINGS }, () => ({}));
 }
 
 /**
@@ -79,7 +79,7 @@ export class Stream implements Public {
     #long: { lines: Range[]; from: number } = { lines: [], from: 0 };
 
     /** @internal */
-    constructor(rules: Rules, longest: number = LONGEST) {
+    constructor(rules: Rules, longest: number = LONGEST_LINE) {
         this.#rules = rules;
         this.#longest = longest;
     }

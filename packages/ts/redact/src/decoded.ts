@@ -12,7 +12,7 @@ import { type Like, noneOf } from './bytes.ts';
 import { type Range, run } from './scan.ts';
 
 /** The most bytes one escape is written in: a character past U+FFFF as JSON writes it, a pair. */
-export const LONGEST_ESCAPE = 12;
+export const MOST_ESCAPE_BYTES = 12;
 
 /** The most bytes a reading takes for one byte of a value: `\u00XX`. */
 export const MOST_PER_BYTE = 6;

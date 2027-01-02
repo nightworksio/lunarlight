@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
 
-import { LONGEST_EDGE, RUN } from '../src/block.ts';
+import { MOST_EDGE_BYTES, MOST_RUN } from '../src/block.ts';
 import { Redactor, shapes } from '../src/index.ts';
-import { MOST_HELD_BYTES, READINGS, Rules } from '../src/rules.ts';
+import { MOST_HELD_BYTES, MOST_READINGS, Rules } from '../src/rules.ts';
 import { Spared } from '../src/spared.ts';
 import { Compiled } from '../src/shape.ts';
 import { chunks, joined, known, streamed, together, utf8, whole } from './texts.ts';
@@ -204,13 +204,13 @@ test('the lines of a body are held until one that is not', () => {
     const stream = new Redactor().stream();
     const push = (text: string) => together([stream.push(utf8(joined(text)))]);
     expect(push('a b\n')).toBe('a b\n');
-    for (let line = 0; line < RUN; line++) {
+    for (let line = 0; line < MOST_RUN; line++) {
         expect(push(full)).toBe('');
     }
     expect(push(full)).toBe(full);
     // Any line that ends in a word may be the short last line of a body.
     expect(push('the log goes on\n')).toBe(full);
-    expect(push('and on.\n')).toBe(`${full.repeat(RUN - 1)}the log goes on\nand on.\n`);
+    expect(push('and on.\n')).toBe(`${full.repeat(MOST_RUN - 1)}the log goes on\nand on.\n`);
     const again = new Redactor().stream();
     expect(together([again.push(utf8(full))])).toBe('');
     const end = utf8(joined('-----END PRIV<>ATE KEY-----\n'));
@@ -263,7 +263,7 @@ test('a stream holds back the lines of a body an end could run back over, and no
     expect(held(`a b\nQUI=\n${full}\n`)).toBe(9);
     expect(held(`a b\n${full}\nQUI=\n${full}\n`)).toBe(74);
     expect(held(`1 w ${full}\n`)).toBe(0);
-    expect(held(`${full}\n`.repeat(RUN + 1))).toBe(full.length + 1);
+    expect(held(`${full}\n`.repeat(MOST_RUN + 1))).toBe(full.length + 1);
     // The end of a word may be of a body, once what is before it is taken, and then nothing above it
     // is. A quote written around what was taken is of the word too.
     expect(held(`a b\n-[X]${full}\n`)).toBe(4);
@@ -281,10 +281,10 @@ test('a stream holds back the lines of a body an end could run back over, and no
     expect(held(`a b\n${full}\nQUI=\n${ended}`)).toBe(4);
     expect(held(`a b\n${full}\n${end} next ${full}\n`)).toBe(4);
     expect(held(`a b\n${full}\n${end} QUI=\n${full}\n`)).toBe(100);
-    const many = `${full}\n`.repeat(RUN);
+    const many = `${full}\n`.repeat(MOST_RUN);
     expect(held(`a b\n${many}${ended}`)).toBe(4);
     expect(held(`a b\n${full}\n${many}${ended}`)).toBe(69);
-    expect(held(ended.repeat(2 * RUN + 1))).toBe(ended.length);
+    expect(held(ended.repeat(2 * MOST_RUN + 1))).toBe(ended.length);
     // The lines after a key that begins in a line are its own, but not those an end before it takes.
     const begin = joined(`-----BEGIN PRIV<>ATE KEY-----${full}\n`);
     expect(held(begin)).toBe(begin.length);
@@ -458,7 +458,7 @@ test('the last reading takes each line in which something starts, wherever it is
         unspared,
     );
     const last = (text: string) =>
-        together([rules.reading(utf8(text), READINGS, {}, new Map()) ?? new Uint8Array()]);
+        together([rules.reading(utf8(text), MOST_READINGS, {}, new Map()) ?? new Uint8Array()]);
     expect(last('Authorization: Bearer abcdef\nhunter2\n')).toBe('[X]\n[X]\n');
     // A value that starts with a break starts in the line before it.
     expect(last('a\nfoo\nb')).toBe('[X]\nfoo\nb');
@@ -502,7 +502,7 @@ test('a line too long to read is forgotten as it comes, but for what may begin a
     expect(together(out)).toBe('ok\n[X]\nok\n');
     // Long after the line became too long, what is held is what may begin a value, and a piece.
     const held = settled.mock.calls.slice(-100).map(([text]) => text.length);
-    expect(Math.max(...held)).toBeLessThanOrEqual(LONGEST_EDGE + piece.length);
+    expect(Math.max(...held)).toBeLessThanOrEqual(MOST_EDGE_BYTES + piece.length);
     settled.mockRestore();
 });
 
@@ -522,7 +522,7 @@ test('a word cut where a line too long is forgotten begins no body', () => {
     const redactor = new Redactor();
     // What is kept of the line starts at the `M`, which the `A` before it keeps from beginning a
     // body in the line as a whole.
-    const text = utf8(`${joined('a AMIIEvQIB<>AD ')}${'y'.repeat(LONGEST_EDGE)}\nb c`);
+    const text = utf8(`${joined('a AMIIEvQIB<>AD ')}${'y'.repeat(MOST_EDGE_BYTES)}\nb c`);
     const stream = () => redactor.stream({ longestLine: 24 });
     expect(streamed(stream(), [text])).toEqual(['[REDACTED]\nb c', { overlong: 1 }]);
     for (let at = 0; at <= text.length; at++) {
@@ -721,9 +721,9 @@ test('the lines an end runs back over go with it, though they are let go of befo
     const end = joined('-----END PRIV<>ATE KEY-----');
     // Two ends with a body after each on its line, and more lines than are held.
     const several = (before: string, after: string) =>
-        `ok\n[REDACTED]${lines(RUN)}${before}${end}${after}${lines(60)}${end}${after}${lines(RUN - 1)}`;
+        `ok\n[REDACTED]${lines(MOST_RUN)}${before}${end}${after}${lines(60)}${end}${after}${lines(MOST_RUN - 1)}`;
     expect(redactor.text(several('', '[REDACTED]') + end)).toBe(`ok\n${'[REDACTED]'.repeat(6)}`);
-    const worded = `a b c ${'QUJD'.repeat(16)}\n`.repeat(RUN);
+    const worded = `a b c ${'QUJD'.repeat(16)}\n`.repeat(MOST_RUN);
     for (const text of [
         several('', '[REDACTED]'),
         several('', ' next '),
@@ -746,11 +746,11 @@ test('an end is read with the lines before it only where it is a line the stream
     const lines = (count: number) => `${'QUJD'.repeat(16)}\n`.repeat(count);
     const end = joined('-----END PRIV<>ATE KEY-----');
     const long = `${end}${' .'.repeat(20)} ${lines(1)}`;
-    const text = `ok\n${lines(RUN)}${long}${lines(60)}${end} ${lines(RUN)}no.`;
+    const text = `ok\n${lines(MOST_RUN)}${long}${lines(60)}${end} ${lines(MOST_RUN)}no.`;
     for (const size of [1, 65, 4096]) {
         const stream = redactor.stream({ longestLine: 100 });
         const [shown] = streamed(stream, chunks(utf8(text), size));
-        expect(shown).toBe(`ok\n${lines(RUN)}[REDACTED]\n[REDACTED] ${lines(RUN)}no.`);
+        expect(shown).toBe(`ok\n${lines(MOST_RUN)}[REDACTED]\n[REDACTED] ${lines(MOST_RUN)}no.`);
     }
 });
 

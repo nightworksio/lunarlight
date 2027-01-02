@@ -5,7 +5,7 @@ import { lossy, lower } from '@nightworksio/lunarlight-shared';
 import { type Like, anyOf, has, members, noneOf } from './bytes.ts';
 import { type Entry, position } from './keys.ts';
 import { Pattern } from './pattern.ts';
-import { LOOK, type Range, back, run } from './scan.ts';
+import { MOST_LOOK, type Range, back, run } from './scan.ts';
 import { RANDOM } from './shape.ts';
 
 /** A place for a value, and not one: `$TOKEN`, `{token}`, `<token>`, `***`. */
@@ -40,7 +40,7 @@ export const ABOUT: readonly string[] = [
 export const SHORTEST_PASSWORD = 8;
 
 /** The longest key there is. What is before that belongs to something else. */
-export const LONGEST_NAME = 64;
+export const MOST_KEY_BYTES = 64;
 
 /**
  * A value, which of the keys it is under, and where the quote is that its marker is written between,
@@ -69,7 +69,7 @@ const random = new Pattern(RANDOM);
 
 /** Whether a value is there, and not a place for one, or a word about one, or nothing. */
 export function isReal(line: Uint8Array, [start, end]: Range): boolean {
-    if (end - start > LOOK) {
+    if (end - start > MOST_LOOK) {
         return true;
     }
     // `password=None):` is a parameter that has no value by default.
@@ -83,12 +83,12 @@ export function isReal(line: Uint8Array, [start, end]: Range): boolean {
  */
 export function isRandom(line: Uint8Array, [start, end]: Range, shortest = 0): boolean {
     const length = end - start;
-    return length > LOOK || (length >= shortest && random.test(line.subarray(start, end)));
+    return length > MOST_LOOK || (length >= shortest && random.test(line.subarray(start, end)));
 }
 
 /** The word that is there, in lower case. Nothing where it is longer than any word. */
 export function word(line: Uint8Array, [start, end]: Range): string {
-    return end - start > LOOK ? '' : lower(lossy(line.subarray(start, end)));
+    return end - start > MOST_LOOK ? '' : lower(lossy(line.subarray(start, end)));
 }
 
 /** Which of `keys` the name is that is there, and the name. */
@@ -97,7 +97,7 @@ export function named(
     [start, end]: Range,
     keys: readonly Entry[],
 ): readonly [key: number, name: string] | undefined {
-    return lookup(lossy(line.subarray(Math.max(start, end - LONGEST_NAME), end)), keys);
+    return lookup(lossy(line.subarray(Math.max(start, end - MOST_KEY_BYTES), end)), keys);
 }
 
 export function lookup(

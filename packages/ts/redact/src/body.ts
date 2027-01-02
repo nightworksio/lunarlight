@@ -1,7 +1,7 @@
 // The body of a private key whose end stands on a line with no beginning above it: the lines the end
 // runs back over, and those a stream holds as an end still to come may.
 
-import { type Line, type Open, FULL, RUN, keysIn, lineOf } from './block.ts';
+import { type Line, type Open, FULL, MOST_RUN, keysIn, lineOf } from './block.ts';
 import { isWithinLine, lines } from './breaks.ts';
 import { type Range, back } from './scan.ts';
 
@@ -26,7 +26,7 @@ export function afterKey(text: Uint8Array, open: Open): number {
 
 /**
  * Where the body of a key begins whose lines end right above the line at `at`, read back from it as
- * far as `floor` and as `RUN` lines: at the last word of the first of them. `body` is where that word
+ * far as `floor` and as `MOST_RUN` lines: at the last word of the first of them. `body` is where that word
  * is in a line that can be of one. The nearest may be of any length, as a key's last line is; the
  * others are full. Nothing where none is, as a word on a line of its own is no key.
  */
@@ -38,7 +38,7 @@ export function runStart(
 ): number | undefined {
     let first: number | undefined;
     let next = at;
-    for (let taken = 0; taken < RUN; taken++) {
+    for (let taken = 0; taken < MOST_RUN; taken++) {
         const line = previous(text, floor, next);
         const word = body(line);
         if (!word) {

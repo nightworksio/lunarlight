@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { fieldsIn } from '../src/fields.ts';
 import { listed } from '../src/keys.ts';
-import { LOOK } from '../src/scan.ts';
+import { MOST_LOOK } from '../src/scan.ts';
 import { utf8 } from './texts.ts';
 
 const keys = listed({
@@ -234,7 +234,7 @@ test('the header of a block opens the value below its key', () => {
         const { openers } = fieldsIn(utf8(line), keys, undefined, { starts: true, ends });
         return openers.find(({ header }) => header)?.indent;
     };
-    const long = 'a'.repeat(LOOK * 2);
+    const long = 'a'.repeat(MOST_LOOK * 2);
     for (const header of [
         ...['|', '>', '|-', '>+', '|2', '|2-', '>-9', '!!str |', '! |', '!a >-', '&a |'],
         ...['&a !!str >-', '!!str &a\t|', '!<tag:yaml.org,2002:str> |', `!${long} &${long} |`],
@@ -242,7 +242,7 @@ test('the header of a block opens the value below its key', () => {
         expect(opened(`token: ${header}`), header).toBe(0);
         // One that a marker follows is none, but where a comment does first.
         expect(opened(`token: ${header}`, false), header).toBeUndefined();
-        const commented = `  token: ${header}${' '.repeat(LOOK * 2)}# a |`;
+        const commented = `  token: ${header}${' '.repeat(MOST_LOOK * 2)}# a |`;
         expect(opened(commented), header).toBe(2);
         expect(opened(commented, false), header).toBe(2);
     }

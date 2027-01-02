@@ -4,7 +4,7 @@
 // a line of nothing but such places once for each of them. So whatever reads keys keeps to this:
 //
 // - a look back ends at the separator before it, so no two overlap;
-// - a look ahead that may answer "no value" ends where another start cannot be, or after `LOOK`
+// - a look ahead that may answer "no value" ends where another start cannot be, or after `MOST_LOOK`
 //   bytes;
 // - what is longer than that is a value. It is read to its end and removed, and nothing starts
 //   within it again.
@@ -23,7 +23,7 @@ export type Range = readonly [start: number, end: number];
  * The furthest a look may go and still find no value. No word, placeholder or note about a value
  * is as long.
  */
-export const LOOK = 128;
+export const MOST_LOOK = 128;
 
 const isBackslash = anyOf('\\');
 const isQuote = anyOf('"\'');
@@ -71,7 +71,7 @@ export function firstOf<T>(sorted: readonly T[], holds: (one: T) => boolean): nu
 
 /** As much from `from` on as a pattern may look at. */
 export function window(text: Uint8Array, from: number): Uint8Array {
-    return text.subarray(from, from + LOOK);
+    return text.subarray(from, from + MOST_LOOK);
 }
 
 const isApartSign = anyOf(' \t,;)]}&|<>');
