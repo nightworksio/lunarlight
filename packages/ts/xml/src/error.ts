@@ -14,17 +14,17 @@ import * as messages from './messages.ts';
 export type Kind = 'syntax' | 'too_deep';
 
 /** What each kind says of the limit it passed, as the Rust crate says it. */
-const SAID: Readonly<Record<Kind, (limit: number) => Message>> = {
+const SAID: Readonly<Record<Kind, (most: number) => Message>> = {
     syntax: () => messages.kindSyntax(),
-    too_deep: (limit) => messages.kindTooDeep(limit),
+    too_deep: (most) => messages.kindTooDeep(most),
 };
 
 /** Every kind, in the order the Rust crate declares them. */
 export const KINDS: readonly Kind[] = ['syntax', 'too_deep'];
 
 /** What `kind` says of `limit`. */
-export function kindSays(kind: Kind, limit = 0): string {
-    return SAID[kind](limit).english;
+export function kindSays(kind: Kind, most = 0): string {
+    return SAID[kind](most).english;
 }
 
 /**
@@ -36,15 +36,15 @@ export function kindSays(kind: Kind, limit = 0): string {
 export class XmlError extends Refusal<Kind> implements Says {
     override readonly name = 'XmlError';
     /** The deepest the reader reads, for `too_deep`, and 0 for `syntax`. */
-    readonly limit: number;
+    readonly most: number;
     /** What it says, in no language. */
     readonly said: Said;
 
     /** @internal */
-    constructor(kind: Kind, bytes: Uint8Array, at: number, limit = 0) {
-        const fault = SAID[kind](limit);
+    constructor(kind: Kind, bytes: Uint8Array, at: number, most = 0) {
+        const fault = SAID[kind](most);
         super(kind, fault.english, bytes, at, 'newline');
-        this.limit = limit;
+        this.most = most;
         this.said = onLine(this.line, fault).said;
     }
 }
