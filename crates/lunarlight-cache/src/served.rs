@@ -9,6 +9,7 @@ use lunarlight_store::{StoreError, Unfit};
 ///
 /// `Debug` does not show the value, which is the application's own.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Served<V, E> {
     /// The value.
     pub value: V,
