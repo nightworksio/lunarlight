@@ -7,7 +7,8 @@
 // own, and answers the options the browser is handed and the ceremony the
 // caller keeps until the browser answers. It finishes each against that
 // ceremony, every signature checked by the engine, and answers the
-// credential record the caller keeps.
+// credential record the caller keeps. The instant either is asked at is read
+// to the millisecond, cut down.
 //
 // A configuration, a ceremony, a credential record and a browser's
 // response are each the JSON text the crate reads and writes, kept byte

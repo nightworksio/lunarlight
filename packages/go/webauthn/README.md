@@ -21,7 +21,8 @@ A `RelyingParty` is read from the JSON text of its configuration, and a
 setting that cannot hold is refused as it is read. Each ceremony is begun
 with a challenge drawn from random bytes the caller hands, as a component
 reads no source of its own, and finished against the ceremony it began,
-every signature checked by the engine.
+every signature checked by the engine. The instant either is asked at is read
+to the millisecond, cut down.
 
 A configuration, a ceremony, a credential record and a browser's response
 are each the JSON text the crate reads and writes, kept byte for byte.

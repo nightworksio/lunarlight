@@ -30,12 +30,6 @@ func raised(err error) error {
 	return &Error{refusal: native.Refused(said)}
 }
 
-// millis is moment as the engine reads it: its milliseconds since the Unix
-// epoch.
-func millis(moment time.Time) int64 {
-	return moment.UnixMilli()
-}
-
 // bytesOf is b as the engine reads bytes in JSON: a list of numbers.
 func bytesOf(b []byte) []int {
 	listed := make([]int, 0, len(b))
@@ -146,7 +140,7 @@ func begun(ctx context.Context, name string, request map[string]any, random []by
 func (p *RelyingParty) BeginRegistration(ctx context.Context, user User, now time.Time, random []byte, excluded []string) (Begun, error) {
 	request := map[string]any{
 		"configuration": p.configuration,
-		"now":           millis(now),
+		"now":           native.InstantAt(now),
 		"user":          map[string]any{"id": bytesOf(user.ID), "name": user.Name, "display_name": user.DisplayName},
 		"excluded":      texts(excluded),
 	}
@@ -157,7 +151,7 @@ func (p *RelyingParty) BeginRegistration(ctx context.Context, user User, now tim
 // drawn from random, with the passkeys of the records allowed, or any
 // passkey the browser holds where it names none.
 func (p *RelyingParty) BeginAuthentication(ctx context.Context, now time.Time, random []byte, allowed []string) (Begun, error) {
-	request := map[string]any{"configuration": p.configuration, "now": millis(now), "allowed": texts(allowed)}
+	request := map[string]any{"configuration": p.configuration, "now": native.InstantAt(now), "allowed": texts(allowed)}
 	return begun(ctx, "lunarlight_webauthn_begin_authentication", request, random)
 }
 
@@ -174,7 +168,7 @@ func finish(ctx context.Context, name string, request map[string]any) (finished,
 // against the ceremony it answers at now.
 func (p *RelyingParty) FinishRegistration(ctx context.Context, ceremony, response string, now time.Time) (Registered, error) {
 	request := map[string]any{
-		"configuration": p.configuration, "ceremony": ceremony, "response": response, "now": millis(now),
+		"configuration": p.configuration, "ceremony": ceremony, "response": response, "now": native.InstantAt(now),
 	}
 	done, err := finish(ctx, "lunarlight_webauthn_finish_registration", request)
 	if err != nil {
@@ -189,7 +183,7 @@ func (p *RelyingParty) FinishRegistration(ctx context.Context, ceremony, respons
 func (p *RelyingParty) FinishAuthentication(ctx context.Context, ceremony, response, record string, now time.Time) (Authenticated, error) {
 	request := map[string]any{
 		"configuration": p.configuration, "ceremony": ceremony, "response": response,
-		"record": record, "now": millis(now),
+		"record": record, "now": native.InstantAt(now),
 	}
 	done, err := finish(ctx, "lunarlight_webauthn_finish_authentication", request)
 	if err != nil {
