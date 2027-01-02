@@ -1,5 +1,6 @@
 //! A store whose largest value is near a message's: what is refused as it is
-//! sent, a reason cut to what is left, and a message whose try is not counted.
+//! sent, a reason cut to what is left, and a message whose try is not counted;
+//! and a store that is out of reach for one write, which refuses nothing.
 
 use lunarlight_testkit::{KvCall, MeddledKv};
 
@@ -206,20 +207,63 @@ fn a_reason_a_store_that_names_no_bound_refuses_is_left_out() {
     assert_eq!(letter.aside().reason(), "");
 }
 
-#[test]
-fn a_reason_says_why_a_message_was_set_aside_where_there_is_room_for_it() {
-    let (kv, clock) = small();
-    // The store refuses the message as it is counted, whatever its length.
-    let claims = AtomicUsize::new(0);
-    let store = MeddledKv::over(&kv).before(|_, call, key| {
+/// A queue over `kv` whose store answers `error` to the first write of a
+/// message, and takes every other.
+fn failing_once<'a>(
+    kv: &'a FakeKv,
+    clock: &StoppedClock,
+    error: StoreError,
+) -> KvQueue<MeddledKv<'a, &'a FakeKv>, StoppedClock> {
+    let writes = AtomicUsize::new(0);
+    let store = MeddledKv::over(kv).before(move |_, call, key| {
         let of_it = call == KvCall::SetIf && key.iter().any(|part| part == HELD);
-        if of_it && claims.fetch_add(1, Ordering::Relaxed) == 0 {
-            return Err(StoreError::refused("not now"));
+        if of_it && writes.fetch_add(1, Ordering::Relaxed) == 0 {
+            return Err(error.clone());
         }
         Ok(())
     });
+    KvQueue::new(store, clock.clone(), HELD_FOR).unwrap()
+}
+
+#[test]
+fn a_store_out_of_reach_as_a_message_is_claimed_sets_none_aside_and_a_later_claim_has_them() {
+    let (kv, clock) = small();
+    let plain = queue(&kv, &clock, 5);
+    sent(&plain, &["a", "b"]);
+    let away = StoreError::unavailable("no answer");
+    let failing = failing_once(&kv, &clock, away.clone());
+    // `b` is not tried for: the store that is out of reach for `a` is for it.
+    assert_eq!(now(failing.claim(&mail())).unwrap_err(), away);
+    assert!(letters(&plain).is_empty());
+    assert_eq!(entries(&kv).len(), 2);
+    // Neither was counted a try it did not have.
+    let later = now(failing.claim(&mail())).unwrap();
+    let tries = later.iter().map(|one| (one.id().as_str(), one.attempt()));
+    assert_eq!(tries.collect::<Vec<_>>(), [("a", 1), ("b", 1)]);
+}
+
+#[test]
+fn a_store_out_of_reach_as_a_message_is_set_aside_costs_it_no_reason() {
+    let (kv, clock) = small();
+    let plain = queue(&kv, &clock, 5);
+    sent(&plain, &["a"]);
+    let claim = now(plain.claim(&mail())).unwrap().remove(0).claim();
+    let away = StoreError::unavailable("no answer");
+    let failing = failing_once(&kv, &clock, away.clone());
+    let aside = Verdict::Aside(Aside::new(AsideKind::Refused, "no such page"));
+    assert_eq!(now(failing.settle(&mail(), &claim, &aside)), Err(away));
+    assert!(letters(&plain).is_empty());
+    assert_eq!(now(failing.settle(&mail(), &claim, &aside)), Ok(true));
+    let [letter] = letters(&plain).try_into().unwrap();
+    assert_eq!(letter.aside().reason(), "no such page");
+}
+
+#[test]
+fn a_reason_says_why_a_message_was_set_aside_where_there_is_room_for_it() {
+    let (kv, clock) = small();
     sent(&queue(&kv, &clock, 5), &["a"]);
-    let refusing = KvQueue::new(store, clock, HELD_FOR).unwrap();
+    // The store refuses the message as it is counted, whatever its length.
+    let refusing = failing_once(&kv, &clock, StoreError::refused("not now"));
     assert_eq!(claimed(&refusing), Vec::<String>::new());
     let [letter] = now(refusing.aside(&mail(), 10))
         .unwrap()
