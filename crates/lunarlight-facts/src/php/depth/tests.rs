@@ -153,7 +153,7 @@ fn what_is_beside_the_one_before_it_does_not() {
         ("try {} catch (A $a) {} finally {} ", 1),
         ("function f(): A|B { return -1; } ", 4),
         ("$a = function() use ($b): ?A {}; ", 3),
-        ("function f(#[A] &$a = [1]) {} ", 4),
+        ("$a = fn(#[A] &$b = [1]) => 2; ", 5),
         ("#[A] #[B(1)] final class A extends B implements C {} ", 2),
     ] {
         assert_eq!(
@@ -162,6 +162,186 @@ fn what_is_beside_the_one_before_it_does_not() {
             "{part}"
         );
     }
+}
+
+#[test]
+fn a_head_that_comes_to_its_brace_leaves_nothing_open() {
+    for part in [
+        "function f() {} ",
+        "function _f($a) {} ",
+        "function &f($a, &$b, ...$c): ?A {} ",
+        "function match(?int $a, A|\\B\\C|null &$b, \\D ...$c): static|null {} ",
+        "function f($a = [1, 'a' => -2, \"b\" => C, ], $b = null,): \\A\\B {} ",
+        "function f($a = array(B::C, 'd' => !1 + 2.5), $e = \\F\\g(1, $h)->i[2]) {} ",
+        "function f($a = self::B, $c = [[]], $d = array(), &...$e): array {} ",
+        "$a = function () {}; ",
+        "$a = static function &(A $b) use ($c, &$d,): void {}; ",
+        "$a = function () use ($b) {}; ",
+        "f(function (): ?A { return function () {}; }); ",
+        "if (1) function f() {} ",
+        "if (1) {} else { function f() {} } ",
+        "if (1): function f() {} endif; ",
+        "switch (1) { case 1: function f() {} } ",
+        "?> a <?php function f() {} ",
+        "#[A(1)] function f() {} ",
+        "public function f() {} ",
+        "final static function f() {} ",
+        "switch ($a::$b) {} ",
+        "switch ($a = -f()) {} ",
+        "switch (f()) { default: } ",
+        "switch (1): endswitch; ",
+        "$a = match ($b instanceof C || $d?->e(1, 2) === static::F) {}; ",
+        "$a = match (true) { 1 => function () {} }; ",
+        "try {} catch (\\A\\B|C) {} catch (D $e) {} finally {} ",
+        "class A {} ",
+        "final readonly class A extends \\B\\C implements D, \\E {} ",
+        "#[A] #[B] abstract class C implements D {} ",
+        "$a = new class {}; ",
+        "$a = new readonly class extends B {}; ",
+        "$a = new #[A] class(1, $b, ) extends C implements D {}; ",
+        "interface A extends B, C {} ",
+        "trait A {} ",
+        "enum A {} ",
+        "enum A: ?int implements B {} ",
+        "enum::a(); ",
+        "$a = A\\match\\b(); ",
+        "use function a\\b; ",
+        "#[A(class: B::class)] function f() {} ",
+        "#[A(1, class: B::class)] class C {} ",
+        "class A { const TRY = 1; abstract function match(): int; function f() {} } ",
+        "interface A { function f($a); public function g(A $b = null); } ",
+        "class A { public function f() { try {} finally {} function g() {} } } ",
+    ] {
+        assert_eq!(added(part), 0, "{part}");
+    }
+}
+
+#[test]
+fn a_body_with_no_brace_is_open_from_its_head_on() {
+    // What the parser reads on in, for each place where it looks for a `{`.
+    for part in [
+        "function f() g(); ",
+        "$a = function () g(); ",
+        "switch (1) case 1: f(); ",
+        "switch (1); case 1: f(); ",
+        "switch (1) ?><?php case 1: f(); ",
+        "$a = match (1) 1 => 2; ",
+        "try f(); ",
+        "try; {} ",
+        "try {} catch (A $a) f(); ",
+        "try {} finally f(); ",
+        "class A f(); ",
+        "$a = new class f(); ",
+        "interface A f(); ",
+        "trait A f(); ",
+        "enum A f(); ",
+    ] {
+        assert!(added(part) > 0, "{part}");
+    }
+    // It looks for these only where the `{` is.
+    for part in [
+        "{} ",
+        "namespace A; ",
+        "namespace {} ",
+        "namespace A {} ",
+        "class A { function f(); } ",
+        "class A { public $b { get; set {} } } ",
+    ] {
+        assert_eq!(added(part), 0, "{part}");
+    }
+}
+
+#[test]
+fn a_head_that_is_wrong_opens_its_body_before_the_brace() {
+    for part in [
+        "function f g() {} ",
+        "function (f) {} ",
+        "function f($a $b) {} ",
+        "function f($a b) {} ",
+        "function f(A) {} ",
+        "function f(A B) {} ",
+        "function f(static $a) {} ",
+        "function f(?A|B $a) {} ",
+        "function f(&A $a) {} ",
+        "function f(...&$a) {} ",
+        "function f(&&$a) {} ",
+        "function f(, $a) {} ",
+        "function f($a = 1 2) {} ",
+        "function f($a = ) {} ",
+        "function f($a = [1 => 2 => 3]) {} ",
+        "function f($a = [1)) {} ",
+        "function f($a = g(1]) {} ",
+        "function f($a = g(1 => 2)) {} ",
+        "function f($a = [, 1]) {} ",
+        "function f($a = 1[2, 3]) {} ",
+        "function f($a = b::1) {} ",
+        "function f($a = \\1) {} ",
+        "function f($a = self\\b) {} ",
+        "function f($a = array 1) {} ",
+        "function f($a = * 1) {} ",
+        "function f(A\\ $a) {} ",
+        "function f(): A B {} ",
+        "function f(): {} ",
+        "function f() use ($a) {} ",
+        "$a = function () use () {}; ",
+        "$a = function () use (, $b) {}; ",
+        "$a = function () use ($b $c) {}; ",
+        "$a = function () use (&&$b) {}; ",
+        "$a = function () use $b {}; ",
+        "$a = function f() {}; ",
+        "$a = #[A] function f() {}; ",
+        "return function f() {}; ",
+        "static function f() {}; ",
+        "switch ($a ? 1 : 2) {} ",
+        "(int) function f() {}; ",
+        "1 ? 2 : function f() {}; ",
+        "$a = match (1) { function f() {} => 1 }; ",
+        "?><?= function f() {} ?><?php ",
+        "switch 1 {} ",
+        "switch () {} ",
+        "switch (1 2) {} ",
+        "$a = match (1, 2) {}; ",
+        "$a = match (1 => 2) {}; ",
+        "try {} catch A {} ",
+        "try {} catch (A B) {} ",
+        "try {} catch ($a) {} ",
+        "try {} catch (A $a $b) {} ",
+        "try {} catch (A, B $a) {} ",
+        "class A B {} ",
+        "class A: int {} ",
+        "class A extends B, C {} ",
+        "class A extends B C {} ",
+        "class A implements B extends C {} ",
+        "class A implements B|C {} ",
+        "$a = new class B {}; ",
+        "$a = new class(1 2) {}; ",
+        "interface A implements B {} ",
+        "interface A extends B, {} ",
+        "trait A extends B {} ",
+        "enum A extends B {} ",
+        "enum A: B C {} ",
+    ] {
+        assert!(added(part) > 0, "{part}");
+    }
+}
+
+#[test]
+fn the_code_in_a_string_begins_no_statement() {
+    // A function with a name is a statement, and no expression.
+    let open = |outer| {
+        let source = "function f() {}";
+        let mut depth = Depth::new(outer);
+        let mut lexer = Lexer::new_at(source, 0);
+        loop {
+            let token = lexer.next_token();
+            if token.kind == TokenKind::Eof {
+                return depth.open.len();
+            }
+            let bytes = token.span.start as usize..token.span.end as usize;
+            assert!(depth.take(token.kind, &source[bytes]));
+        }
+    };
+    assert_eq!([open(0), open(INSERTED)], [0, 1]);
 }
 
 #[test]
