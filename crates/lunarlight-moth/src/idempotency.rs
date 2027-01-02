@@ -41,7 +41,7 @@ use crate::wiring::Wiring;
 /// and the longest it waits between two times it asks. Each wait is twice the one
 /// before, so that one under way for long is not asked after for every moment.
 const FIRST_PAUSE: Duration = Duration::from_millis(50);
-const LONGEST_PAUSE: Duration = Duration::from_secs(1);
+const MOST_PAUSE: Duration = Duration::from_secs(1);
 
 /// The request's own timer, which its host hands over and one that waits for the
 /// first of its key waits by.
@@ -635,7 +635,7 @@ impl Idempotent {
             let length = pause.min(left).min(*wait);
             timer.sleep(length).await;
             left = left.saturating_sub(length);
-            pause = pause.saturating_mul(2).min(LONGEST_PAUSE);
+            pause = pause.saturating_mul(2).min(MOST_PAUSE);
             incoming = back;
         }
     }

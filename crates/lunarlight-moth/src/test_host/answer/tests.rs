@@ -400,7 +400,7 @@ fn a_long_body_is_shown_by_its_first_characters() {
             .answer()
             .to_owned()
     };
-    let whole = "\u{e9}".repeat(SHOWN);
+    let whole = "\u{e9}".repeat(MOST_SHOWN);
     assert_eq!(
         shown(whole.clone().into_bytes()),
         format!("200 OK\n\n{whole}")

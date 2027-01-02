@@ -19,7 +19,7 @@ use crate::Writing;
 use crate::{BodyFault, Response};
 
 /// The most characters of an answer's body an [`Unmet`] shows.
-const SHOWN: usize = 2048;
+const MOST_SHOWN: usize = 2048;
 
 /// The headers of an answer whose values an [`Unmet`] withholds: each
 /// carries a credential, or the challenge one is made for.
@@ -332,7 +332,7 @@ impl TestAnswer {
             shown.push('\n');
         }
         let body = String::from_utf8_lossy(self.0.body());
-        let cut: String = body.chars().take(SHOWN).collect();
+        let cut: String = body.chars().take(MOST_SHOWN).collect();
         let more = if cut.len() < body.len() {
             "\n[cut]"
         } else {
