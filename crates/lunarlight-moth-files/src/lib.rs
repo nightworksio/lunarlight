@@ -12,7 +12,7 @@
 //! - [`AppFiles`], through which an application serves a directory,
 //!   `app.serve_files("/files", Served::new(files, grants))`.
 //! - [`Served`], the files, what is checked and how they are kept.
-//! - [`FileRefused`], why a request was refused, by its kind.
+//! - [`FileError`], why a request was refused, by its kind.
 //! - [`conformance`], the directory of the application every host is held to.
 //!
 //! # A file is written
@@ -89,7 +89,7 @@
 //! | for a file, or a part, longer than the application's answers may be | `500`, `file` |
 //!
 //! Which of the reasons for a `403` it was is in the log alone. With the
-//! `problem` feature, on by default as Moth's core has it, a [`FileRefused`]
+//! `problem` feature, on by default as Moth's core has it, a [`FileError`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
 //! # Hosts
@@ -143,7 +143,7 @@ mod problem;
 mod refused;
 mod served;
 
-pub use refused::FileRefused;
+pub use refused::FileError;
 pub use served::{AppFiles, Served};
 
 /// The files of this crate's catalog, each its name and its text, for

@@ -20,7 +20,7 @@ const WAIT: &str = "5";
 /// log and not in its answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum FileRefused {
+pub enum FileError {
     /// The request has no grant that lets it: `403`.
     Ungranted(GrantError),
     /// The upload is not what its grant holds it to: `415` for its media
@@ -33,7 +33,7 @@ pub enum FileRefused {
     Failed(&'static str),
 }
 
-impl FileRefused {
+impl FileError {
     /// Its kind, in `snake_case`: what a caller matches on.
     #[must_use]
     pub const fn kind(self) -> &'static str {
@@ -107,47 +107,47 @@ impl FileRefused {
     }
 }
 
-lunarlight_said::says!(FileRefused);
+lunarlight_said::says!(FileError);
 
-impl std::error::Error for FileRefused {}
+impl std::error::Error for FileError {}
 
-impl From<GrantError> for FileRefused {
+impl From<GrantError> for FileError {
     fn from(refused: GrantError) -> Self {
         Self::Ungranted(refused)
     }
 }
 
-impl From<UploadError> for FileRefused {
+impl From<UploadError> for FileError {
     fn from(refused: UploadError) -> Self {
         Self::Upload(refused)
     }
 }
 
-impl From<&FilesError> for FileRefused {
+impl From<&FilesError> for FileError {
     fn from(refused: &FilesError) -> Self {
         Self::Failed(refused.kind())
     }
 }
 
-impl From<FileRefused> for FeatureRefusal {
-    fn from(refused: FileRefused) -> Self {
+impl From<FileError> for FeatureRefusal {
+    fn from(refused: FileError) -> Self {
         let feature = Self::new(refused, refused.kind(), refused.status())
             .because(Some(refused.cause()))
             .saying(refused.message(), refused.explained());
-        if let FileRefused::Crowded(_) = refused {
+        if let FileError::Crowded(_) = refused {
             return feature.header(RETRY_AFTER, HeaderValue::from_static(WAIT));
         }
         feature
     }
 }
 
-impl From<FileRefused> for Refusal {
-    fn from(refused: FileRefused) -> Self {
+impl From<FileError> for Refusal {
+    fn from(refused: FileError) -> Self {
         FeatureRefusal::from(refused).into()
     }
 }
 
-impl Answer for FileRefused {
+impl Answer for FileError {
     fn answer(self) -> Answered {
         Refusal::from(self).answer()
     }
@@ -167,7 +167,7 @@ mod tests {
         let failed = FilesError::new(FilesErrorKind::NotOwned, &Below::new("ada/a").unwrap(), "");
         for (refused, status, kind, cause) in [
             (
-                FileRefused::from(GrantError::Forged),
+                FileError::from(GrantError::Forged),
                 403,
                 "file_ungranted",
                 "forged",
@@ -185,7 +185,7 @@ mod tests {
                 "file_checksum",
                 "checksum",
             ),
-            (FileRefused::Crowded("full"), 503, "file_crowded", "full"),
+            (FileError::Crowded("full"), 503, "file_crowded", "full"),
             ((&failed).into(), 500, "file_failed", failed.kind()),
         ] {
             let answered = FeatureRefusal::from(refused);
@@ -206,15 +206,15 @@ mod tests {
             UploadError::MediaType,
             UploadError::Checksum,
         ] {
-            assert_eq!(FileRefused::from(upload).to_string(), upload.to_string());
+            assert_eq!(FileError::from(upload).to_string(), upload.to_string());
         }
-        let forged = FileRefused::from(GrantError::Forged).to_string();
-        assert_eq!(forged, FileRefused::from(GrantError::Expired).to_string());
+        let forged = FileError::from(GrantError::Forged).to_string();
+        assert_eq!(forged, FileError::from(GrantError::Expired).to_string());
     }
 
     #[test]
     fn a_handler_answers_with_a_refusal_as_it_is() {
-        let app = App::new(()).get("/", || async { FileRefused::Crowded("full") });
+        let app = App::new(()).get("/", || async { FileError::Crowded("full") });
         let host = answered(TestHost::start(app.unwrap())).unwrap().unwrap();
         let request = Request::get("/").header("host", "localhost");
         let refused = answered(host.answer(request.body(Vec::new()).unwrap())).unwrap();

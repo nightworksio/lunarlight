@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use lunarlight_crypto::Digest;
 
-use crate::FileRefused;
+use crate::FileError;
 
 /// How many uploads are under way at once unless the application says: half
 /// a gibibyte of files half written, where each is as long as an application
@@ -49,15 +49,15 @@ impl Places {
     ///
     /// One grant leaves a place for another wherever there are two, whatever
     /// it was said to have.
-    pub(crate) fn take(&self, grant: &str) -> Result<Place<'_>, FileRefused> {
+    pub(crate) fn take(&self, grant: &str) -> Result<Place<'_>, FileError> {
         let counted = *Digest::of(grant).as_bytes();
         let mut taken = self.taken();
         let own = taken.get(&counted).copied().unwrap_or_default();
         if taken.values().sum::<usize>() >= self.at_once {
-            return Err(FileRefused::Crowded("every_place_is_taken"));
+            return Err(FileError::Crowded("every_place_is_taken"));
         }
         if own >= self.of_a_grant.min(self.at_once.saturating_sub(1).max(1)) {
-            return Err(FileRefused::Crowded("its_grant_has_no_place_left"));
+            return Err(FileError::Crowded("its_grant_has_no_place_left"));
         }
         taken.insert(counted, own.saturating_add(1));
         Ok(Place {
@@ -107,15 +107,15 @@ mod tests {
     }
 
     /// Why `grant` is given none of `places`, where it is not.
-    fn refused(places: &Places, grant: &str) -> Option<FileRefused> {
+    fn refused(places: &Places, grant: &str) -> Option<FileError> {
         places.take(grant).err()
     }
 
     /// The refusal where no place is left at all.
-    const FULL: Option<FileRefused> = Some(FileRefused::Crowded("every_place_is_taken"));
+    const FULL: Option<FileError> = Some(FileError::Crowded("every_place_is_taken"));
 
     /// The refusal where the grant has as many as one may.
-    const ITS_OWN: Option<FileRefused> = Some(FileRefused::Crowded("its_grant_has_no_place_left"));
+    const ITS_OWN: Option<FileError> = Some(FileError::Crowded("its_grant_has_no_place_left"));
 
     #[test]
     fn as_many_as_there_are_have_a_place_and_each_is_given_back() {

@@ -16,7 +16,7 @@ use lunarlight_moth::{
     PieceWriter, Refusal, RouteError, Written,
 };
 
-use crate::FileRefused;
+use crate::FileError;
 use crate::asked::{Asked, template};
 use crate::places::Places;
 
@@ -70,7 +70,7 @@ impl<F, T> Served<F, T> {
     }
 
     /// The same, `most` uploads under way at once: 8 unless this says, and one
-    /// more is refused as [`FileRefused::Crowded`], a `503` with a
+    /// more is refused as [`FileError::Crowded`], a `503` with a
     /// `Retry-After`. With none, every upload is.
     ///
     /// Each is a file half written, of up to the size of its grant and of
@@ -129,7 +129,7 @@ impl Answer for Sent {
 /// request's.
 fn failed(error: &FilesError, logger: &Logger) -> Refusal {
     logger.error(&format!("a file could not be read or written: {error}"));
-    FileRefused::from(error).into()
+    FileError::from(error).into()
 }
 
 /// Writes the bytes of `opened` from `first` on to `writer`, as many as it
@@ -160,10 +160,10 @@ async fn written(
 
 impl<F: OpenedFiles + StagedFiles, T: Clock> Served<F, T> {
     /// What the grant of `asked` lets it do to the file it names.
-    fn granted(&self, asked: &Asked) -> Result<Granted, FileRefused> {
+    fn granted(&self, asked: &Asked) -> Result<Granted, FileError> {
         let grant = asked.grant.as_deref().unwrap_or_default();
         let granted = self.grants.check(grant, &asked.method, &asked.path);
-        granted.map_err(FileRefused::from)
+        granted.map_err(FileError::from)
     }
 
     /// The file `asked` names, whole or the range `part` asks of it.
@@ -203,10 +203,10 @@ impl<F: OpenedFiles + StagedFiles, T: Clock> Served<F, T> {
         logger: &Logger,
     ) -> Result<StatusCode, Refusal> {
         let Granted::Write(upload) = self.granted(asked)? else {
-            return Err(FileRefused::from(GrantError::Method).into());
+            return Err(FileError::from(GrantError::Method).into());
         };
         let receiving = upload.receiving(asked.sent_as.as_deref());
-        let receiving = receiving.map_err(FileRefused::from)?;
+        let receiving = receiving.map_err(FileError::from)?;
         // Dropped after what is staged below, so that a place is free once
         // what was written of the upload is let go of.
         let _place = self
@@ -242,12 +242,12 @@ async fn filled(
 ) -> Result<(), Refusal> {
     let mut next = first;
     while let Some(piece) = next.take() {
-        receiving.take(&piece).map_err(FileRefused::from)?;
+        receiving.take(&piece).map_err(FileError::from)?;
         let added = staged.add_boxed(piece).await;
         added.map_err(|error| failed(&error, logger))?;
         next = body.piece().await?;
     }
-    receiving.ended().map_err(FileRefused::from)?;
+    receiving.ended().map_err(FileError::from)?;
     Ok(())
 }
 
