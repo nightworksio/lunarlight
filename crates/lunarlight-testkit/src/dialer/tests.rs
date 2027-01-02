@@ -40,6 +40,7 @@ fn an_answer_of_nothing_is_no_step_and_reads_as_no_close() {
     let mut stream = finished(dialer.dial(submission())).unwrap();
     assert_eq!(read(&mut *stream, 64).unwrap(), b"220 mail.example\r\n");
     assert_eq!(read(&mut *stream, 64).unwrap(), b"", "closed");
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
