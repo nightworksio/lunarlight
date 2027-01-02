@@ -1,4 +1,4 @@
-"""The run of the tests past a crate whose own do not build (unbuilt.py), and
+"""The run of the tests past a crate whose own do not build (unbuilt.sh), and
 the run that only compiles (compile.sh), over a cargo that says what it is
 asked: python3 -m unittest discover .github/scripts"""
 import json
@@ -68,7 +68,7 @@ class Unbuilt(Scripts):
     def setUp(self):
         super().setUp()
         (self.top / "metadata").write_text(json.dumps({"packages": [
-            {"name": name, "id": f"path+{name}", "targets": targets} for name, targets in self.PACKAGES.items()]}))
+            {"name": name, "id": f"path+{name}", "targets": targets} for name, targets in self.PACKAGES.items()]}) + "\n")
         said = ["warning of a build script", json.dumps({"reason": "build-finished", "success": False})]
         for name, targets in self.PACKAGES.items():
             for each in targets:
@@ -78,7 +78,7 @@ class Unbuilt(Scripts):
         (self.top / "built").write_text("\n".join(said))
 
     def asked(self, *command: str, **env: str) -> tuple[subprocess.CompletedProcess, list[str]]:
-        return self.run_script(str(HERE / "unbuilt.py"), "cargo", *command, **env)
+        return self.run_script(str(HERE / "unbuilt.sh"), "cargo", *command, **env)
 
     def test_a_run_that_builds_is_the_command_and_nothing_else(self):
         for ends in ("0", "100", "4"):
@@ -90,8 +90,8 @@ class Unbuilt(Scripts):
         run, ran = self.asked(*self.ASKED, NEXTEST="101")
         self.assertEqual(run.returncode, 101)
         self.assertEqual(len(ran), 4)
-        self.assertEqual(ran[2], "build -p bare -p example -p file -p good -p lib -p program --all-features --locked "
-                                 "--bins --tests --examples --keep-going --message-format=json-render-diagnostics")
+        self.assertEqual(ran[2], "build --workspace --all-features --locked --bins --tests "
+                                 "--examples --keep-going --message-format=json-render-diagnostics")
         self.assertEqual(ran[3], "nextest run --all-features --locked --profile ci -p bare -p good")
         self.assertIn("::error::the tests of these do not build, and none of theirs ran: example file lib program\n",
                       run.stdout)
@@ -106,7 +106,7 @@ class Unbuilt(Scripts):
         self.assertEqual((run.returncode, len(ran)), (101, 3))
 
     def test_ci_runs_the_workspace_s_tests_so(self):
-        self.assertIn("        .github/scripts/over.sh .github/scripts/unbuilt.py cargo nextest run --workspace "
+        self.assertIn("        .github/scripts/over.sh .github/scripts/unbuilt.sh cargo nextest run --workspace "
                       "--all-features --locked --profile ci\n", CI)
 
 
