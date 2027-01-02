@@ -35,3 +35,9 @@ def test_what_tells_a_key_from_a_name_is_the_crates() -> None:
         prefix: {"joints": joints, "least": least} for prefix, (joints, least) in _withheld.KEY_PREFIXES.items()
     }
     assert tables("secret")["KEY_KINDED"] == list(_withheld.KEY_KINDED)
+
+
+def test_no_text_is_let_go_by_its_length_that_opens_as_a_key_does() -> None:
+    opened = [f"{prefix}{'a' * least}" for prefix, (_, least) in _withheld.KEY_PREFIXES.items()]
+    assert min(map(len, opened)) == _withheld._SHORTEST_KEY
+    assert KEY_LENGTH > _withheld._SHORTEST_KEY

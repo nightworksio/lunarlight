@@ -126,14 +126,12 @@ KEY_PIECES: Final = {"COMMIT": _COMMIT, "JOINTS": _JOINTS, "MOST_NUMBER": _MOST_
 _PASSED_OVER: Final = ("", ".", "..")
 """The segments that are none: a client takes the last two out of a path."""
 
-_KINDS: Final = ("digit", "capital", "small")
-
 KEY_LENGTH: Final = 20
 """The shortest run that reads as a key where it stands as a path segment of
 its own: longer than any word or version a path is built from, and shorter
 than the keys services put there."""
 
-_SMALL_HEX: Final = frozenset("0123456789abcdef")
+_A_COMMIT: Final = re.compile(f"[0-9a-f]{{{_COMMIT}}}")
 _FOREIGN: Final = re.compile(f"[^A-Za-z0-9{_JOINTS}]+")
 _FOREIGN_ESCAPE: Final = re.compile("%[89A-Fa-f][0-9A-Fa-f]")
 _PREFIXED: Final = re.compile(
@@ -148,25 +146,31 @@ _SHORTEST_KEY: Final = min(KEY_LENGTH, *(len(prefix) + least for prefix, (_, lea
 """The fewest characters of a text that reads as a key: of the shortest key a
 prefix opens, or of a run drawn at random."""
 
-_ONE_KIND: Final = tuple(map(re.compile, ("[0-9]", "[A-Z]", "[a-z]")))
+_KINDS: Final = tuple(map(re.compile, ("[0-9]", "[A-Z]", "[a-z]")))
 _PATH_OPENS: Final = re.compile(r"[/?#]")
+_PATH_OPENED: Final = re.compile("[^/?#]*/")
+"""An authority and the slash that opens its path: one in a query or a
+fragment opens none."""
 _HOST_ENDS: Final = re.compile(f"[/?#{re.escape(''.join(sorted(WHITE)))}]")
-_WHITE: Final = re.compile(f"[{re.escape(''.join(sorted(WHITE)))}]")
 _COLON: Final = re.compile(":")
 _NO_DIGIT: Final = re.compile(r"\D", re.ASCII)
-_CLOSES: Final = re.compile("@")
 _ADDRESS_OPENS: Final = re.compile("://")
+_WORD_ENDS: Final = re.compile(f"@|://|[{re.escape(''.join(sorted(WHITE)))}]")
+"""What closes a login cut short, or ends the word or the address it is in."""
+_SEPARATES: Final = re.compile("[:=]")
 _JOINT: Final = re.compile(f"[{_JOINTS}]")
 _NUMBERED: Final = re.compile(r"([A-Za-z]*)(\d*)", re.ASCII)
 _SCHEME_CUT: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:[/\\]+")
 _DIGEST: Final = re.compile(r"[0-9a-f]+")
-_HASH: Final = re.compile(r"sha\d+|md5", re.ASCII | re.IGNORECASE)
+_HASH: Final = re.compile(r"(?ai:sha\d+|md5)")
 _VERSION: Final = re.compile(r"v?\d+(?:\.[0-9A-Za-z+-]+)*", re.ASCII)
 _ADDRESS: Final = re.compile(r"\d+(?:\.\d+){3}", re.ASCII)
 _SCHEMED: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
-_OPENER: Final = re.compile(r";|%3[BbFf]|%23")
+_OPENER: Final = re.compile(r";|%3[BbFf]|(?P<fragment>%23)")
 _EQUALS: Final = re.compile(r"=|%3[Dd]")
 _ESCAPE: Final = re.compile(r"%[0-7][0-9A-Fa-f]")
+_STANDS_FOR_ONE: Final = re.compile(f"{_ESCAPE.pattern}|(?s:.)")
+"""What a text stands for one character by: an escape, or the character."""
 _SLASH: Final = re.compile(r"(/|%2[Ff])")
 
 
@@ -233,34 +237,29 @@ def _read(text: str) -> str:
     return _ESCAPE.sub(lambda escape: chr(int(escape.group()[1:], 16)), text)
 
 
-def _written_at(text: str, read_at: int, at: int = 0) -> int:
-    """Where in ``text`` the character stands that is ``read_at`` past the
-    one at ``at``, in what the text stands for."""
-    for _ in range(read_at):
-        at += 1 if _ESCAPE.match(text, at) is None else 3
-    return at
+def _places(text: str) -> list[int]:
+    """Where in ``text`` each character of what it stands for is written, and
+    behind them where it ends."""
+    return [*(one.start() for one in _STANDS_FOR_ONE.finditer(text)), len(text)]
 
 
 class _Ahead:
     """Where in a text the next match of a pattern is, asked for places that
     only grow, so no character is looked at twice however often it is asked."""
 
-    __slots__ = ("_at", "_pattern", "_text", "looked")
+    __slots__ = ("_at", "_pattern", "_text")
 
     def __init__(self, text: str, pattern: re.Pattern[str]) -> None:
         self._text = text
         self._pattern = pattern
-        self._at = -1
-        self.looked = 0
-        """How many characters were looked at."""
+        self._at: int | None = None
 
     def __call__(self, start: int) -> int:
         """Where the first match from ``start`` on is, or the length of the
         text where there is none."""
-        if self._at < start:
+        if self._at is None or self._at < start:
             found = self._pattern.search(self._text, start)
             self._at = len(self._text) if found is None else found.start()
-            self.looked += self._at - start + 1
         return self._at
 
 
@@ -268,20 +267,20 @@ class _LastAt:
     """Where the last ``@`` in front of an end is, looked for once for each
     end."""
 
-    __slots__ = ("_at", "_ends", "_text", "looked")
+    __slots__ = ("_found", "_text")
 
     def __init__(self, text: str) -> None:
         self._text = text
-        self._ends = self._at = -1
-        self.looked = 0
-        """How many characters were looked at."""
+        self._found: dict[int, int] = {}
+        """The last ``@`` by the end it stands in front of: of the end last
+        asked for alone, since the ends only grow."""
 
     def __call__(self, start: int, ends: int) -> int | None:
         """The last ``@`` from ``start`` to ``ends``, or nothing."""
-        if self._ends != ends:
-            self._ends, self._at = ends, self._text.rfind("@", start, ends)
-            self.looked += ends - start
-        return self._at if self._at >= start else None
+        if ends not in self._found:
+            self._found = {ends: self._text.rfind("@", start, ends)}
+        at = self._found[ends]
+        return at if at >= start else None
 
 
 class Logins:
@@ -294,36 +293,17 @@ class Logins:
     that opens in front of it is read on from there, so it may lose more than
     its login, and never less."""
 
-    __slots__ = (
-        "_address",
-        "_authority",
-        "_closes",
-        "_colon",
-        "_digits",
-        "_host",
-        "_host_ends",
-        "_text",
-        "_white",
-        "path",
-    )
+    __slots__ = ("_authority", "_colon", "_digits", "_host", "_host_ends", "_text", "_word_ends", "path")
 
     def __init__(self, text: str) -> None:
         self._text = text
         self.path = _Ahead(text, _PATH_OPENS)
         self._colon = _Ahead(text, _COLON)
         self._digits = _Ahead(text, _NO_DIGIT)
-        self._closes = _Ahead(text, _CLOSES)
-        self._address = _Ahead(text, _ADDRESS_OPENS)
-        self._white = _Ahead(text, _WHITE)
+        self._word_ends = _Ahead(text, _WORD_ENDS)
         self._host_ends = _Ahead(text, _HOST_ENDS)
         self._authority = _LastAt(text)
         self._host = _LastAt(text)
-
-    @property
-    def looked(self) -> int:
-        """How many characters were looked at."""
-        ahead = (self.path, self._colon, self._digits, self._closes, self._address, self._white, self._host_ends)
-        return sum(one.looked for one in ahead) + self._authority.looked + self._host.looked
 
     def ends(self, start: int) -> int | None:
         """Where the login ends in what follows an address's ``://``, from
@@ -341,16 +321,17 @@ class Logins:
         closes = self._authority(start, ends)
         if closes is not None:
             return closes
-        colon = self._colon(start)
-        if colon >= ends or self._text.startswith("[", start) or self._digits(colon + 1) >= ends:
+        # Where no colon stands in the authority, what is asked for after one
+        # is behind its end.
+        if self._text.startswith("[", start) or self._digits(self._colon(start) + 1) >= ends:
             return None
         # The `@` has to stand in the same word and in front of any other address.
-        at = self._closes(ends)
-        if at == len(self._text) or self._white(ends) < at or self._address(ends) < at:
+        at = self._word_ends(ends)
+        if not self._text.startswith("@", at):
             return None
-        # From there the host is read as an authority is, within the word.
-        more = self._host(at + 1, self._host_ends(at + 1))
-        return at if more is None else more
+        # From there the host is read as an authority is, within the word, and
+        # the last `@` may be this one.
+        return self._host(at, self._host_ends(at))
 
 
 def login(value: str) -> Login | None:
@@ -376,9 +357,9 @@ def _login_written(rest: str, read: str) -> int | None:
     at = Logins(read).ends(0)
     if at is None:
         return None
-    at = _written_at(rest, at)
+    at = _places(rest)[at]
     ends = _find(rest, lambda character: character in "/?#", at)
-    return None if _in_given(rest[:ends], at) else at
+    return None if _in_given(rest[:at], rest[at:ends]) else at
 
 
 def _login_without_scheme(url: str) -> str | None:
@@ -412,29 +393,28 @@ def _name_and_given(segment: str) -> tuple[str, str, str]:
     if opener is None:
         return segment, "", ""
     opens, given = opener.group(), segment[opener.end() :]
-    if _EQUALS.search(given) is None and not (opens == "%23" and _reads_as_key(_read(given))):
+    if _EQUALS.search(given) is None and not (opener["fragment"] is not None and _reads_as_key(_read(given))):
         return segment, "", ""
     return segment[: opener.start()], opens, given
 
 
-def _in_given(address: str, at: int) -> bool:
-    """Whether ``at`` is within the parameters of the last segment of
-    ``address``, which are withheld as such: an escaped ``@`` there closes no
-    login."""
-    starts = address.rfind("/", 0, at) + 1
-    name, _, _ = _name_and_given(address[starts:])
-    return at >= starts + len(name)
+def _in_given(front: str, rest: str) -> bool:
+    """Whether the ``@`` that ``rest`` opens with is within the parameters of
+    the last segment of the address of ``front`` and ``rest``, which are
+    withheld as such: an escaped ``@`` there closes no login."""
+    _, _, before = front.rpartition("/")
+    name, _, _ = _name_and_given(f"{before}{rest}")
+    return before.startswith(name)
 
 
 def _within_path(value: str, shown: Callable[[str], str]) -> str:
     """``value`` with its path as ``shown`` answers it, where it is an
     address with a path."""
     scheme, _, rest = value.partition("://")
-    authority, slash, path = rest.partition("/")
-    # A slash in a query or a fragment opens no path.
-    if not slash or "?" in authority or "#" in authority:
+    opens = _PATH_OPENED.match(rest)
+    if opens is None:
         return value
-    return f"{scheme}://{authority}/{shown(path)}"
+    return f"{scheme}://{opens.group()}{shown(rest[opens.end() :])}"
 
 
 def _before_a_commit(text: str) -> str:
@@ -445,11 +425,21 @@ def _before_a_commit(text: str) -> str:
     segment behind another alone, as what none is in front of is a login as
     likely."""
     name, _, digest = text.rpartition("@")
-    is_a_commit = len(digest) == _COMMIT and _SMALL_HEX.issuperset(digest)
-    return name if name and is_a_commit and not names.names_a_key(name) else text
+    return name if name and _A_COMMIT.fullmatch(digest) is not None and not names.names_a_key(name) else text
 
 
-def _reads_as_key(text: str, *, after_a_commit_word: bool = False) -> bool:
+def _around_tokens(text: str) -> list[str]:
+    """What stands in front of each JWT in ``text``, and behind the last."""
+    around: list[str] = []
+    at = 0
+    while (found := jwt_in(text, at)) is not None:
+        start, ends = found
+        around.append(text[at:start])
+        at = ends
+    return [*around, text[at:]]
+
+
+def _reads_as_key(text: str, after_a_commit_word: bool = False) -> bool:
     """Whether ``text`` reads as a key rather than as a name: it opens a word
     with what a vendor's keys open with, or a run of ASCII letters and digits
     in it, with ``-``, ``_``, ``:``, ``.``, ``=`` and ``+`` between them, is
@@ -466,12 +456,8 @@ def _reads_as_key(text: str, *, after_a_commit_word: bool = False) -> bool:
     text = _FOREIGN_ESCAPE.sub(" ", text)
     if _PREFIXED.search(text) is not None:
         return True
-    if sum(kind.search(text) is not None for kind in _ONE_KIND) < 2:
-        # Of one kind of characters, each piece is a word or a number.
-        return False
     runs = [run for run in _FOREIGN.split(text) if run]
-    whole = ["_".join(runs)] if len(runs) > 1 else []
-    return any(_is_drawn(run, after_a_commit_word) for run in (*runs, *whole))
+    return any(_is_drawn(run, after_a_commit_word) for run in (*runs, "_".join(runs)))
 
 
 def _is_drawn(run: str, after_a_commit_word: bool) -> bool:
@@ -490,10 +476,10 @@ def _is_drawn(run: str, after_a_commit_word: bool) -> bool:
     drawn = [piece for piece in pieces if not _is_words(piece)]
     if any(len(piece) >= KEY_LENGTH for piece in drawn):
         return True
-    kinds = {_kind(character) for piece in drawn for character in piece}
+    of_every_kind = all(kind.search("".join(drawn)) is not None for kind in _KINDS)
     keyed = any(len(piece) > _SHORT for piece in drawn)
     worded = any(len(piece) > _SHORT and _is_words(piece) for piece in pieces)
-    return len(kinds) == len(_KINDS) and (keyed or not worded)
+    return of_every_kind and (keyed or not worded)
 
 
 def _undigested(pieces: list[str], after_a_commit_word: bool) -> list[str]:
@@ -501,9 +487,9 @@ def _undigested(pieces: list[str], after_a_commit_word: bool) -> list[str]:
     commit's where a word in front says it is one."""
 
     def is_digest(before: str, piece: str) -> bool:
-        commit = after_a_commit_word and len(piece) == _COMMIT
-        hashed = commit or _HASH.fullmatch(before) is not None
-        return hashed and _DIGEST.fullmatch(piece) is not None
+        if after_a_commit_word and _A_COMMIT.fullmatch(piece) is not None:
+            return True
+        return _HASH.fullmatch(before) is not None and _DIGEST.fullmatch(piece) is not None
 
     return [piece for before, piece in zip(["", *pieces], pieces, strict=False) if not is_digest(before, piece)]
 
@@ -518,21 +504,15 @@ def _is_words(piece: str) -> bool:
         return False
     letters, number = numbered.groups()
     if not letters or not number:
-        return not letters or _joined(letters) or len(names.segment_words(letters)) == 1
+        return not letters or _joined(letters) or not names.segment_words(letters)[1:]
     return len(number) <= _MOST_NUMBER and _joined(letters)
 
 
 def _joined(letters: str) -> bool:
     """Whether ``letters``, of both cases, are words written together."""
-    cased = {_kind(character) for character in letters}
-    return len(cased) > 1 and len(letters) >= _SHORT * len(names.segment_words(letters))
-
-
-def _kind(character: str) -> str:
-    """Whether ``character`` is a digit, a capital or a small letter."""
-    if character <= "9":
-        return "digit"
-    return "capital" if character <= "Z" else "small"
+    if letters.islower() or letters.isupper():
+        return False
+    return len(letters) >= _SHORT * len(names.segment_words(letters))
 
 
 def _lines(text: str) -> list[str]:
@@ -565,15 +545,15 @@ _NOTHING: Final = _Announced(name=False, suspect=False, commit=False, owned=Fals
 _RUN: Final = re.compile(r"[0-9A-Za-z]{20,}")
 
 
+def _is_mixed(run: str) -> bool:
+    """Whether ``run``, of ASCII letters and digits, holds both."""
+    return not (run.isdigit() or run.isalpha())
+
+
 def _without_runs(text: str, marker: str) -> str:
     """``text`` with each run of 20 ASCII letters and digits or more that
     holds both as ``marker``."""
-
-    def shown(run: re.Match[str]) -> str:
-        written = run.group(0)
-        return written if written.isdigit() or written.isalpha() else marker
-
-    return _RUN.sub(shown, text)
+    return _RUN.sub(lambda run: marker if _is_mixed(run.group()) else run.group(), text)
 
 
 class Withholder:
@@ -694,17 +674,17 @@ class Withholder:
     def _holds_a_run(self, piece: str) -> bool:
         """Whether ``piece`` holds a run that a strict reading takes for a
         key."""
-        return self._strict and _without_runs(piece, "") != piece
+        return self._strict and any(map(_is_mixed, _RUN.findall(piece)))
 
     def _withheld_line(self, given: str, vouched_for: Callable[[str], bool]) -> str:
         """:meth:`withheld_by`, but for the runs a strict reading withholds."""
         # A JWT is known by its shape wherever it stands, before the line is
         # read for a name: no list vouches for one.
         line = self._without_tokens(given)
-        at = _find(line, lambda character: character in ":=")
-        if at == len(line):
+        found = _SEPARATES.search(line)
+        if found is None:
             return line
-        name, separator, value = line[:at], line[at], line[at + 1 :]
+        name, separator, value = line[: found.start()], found.group(), line[found.end() :]
         # A name with nothing after it opens a block, and a value an earlier
         # pass withheld has nothing left to take.
         if self._already_withheld(value):
@@ -766,24 +746,29 @@ class Withholder:
         be percent-encoded, and so may the ``@`` that closes a login, so each
         is found in what the value stands for, and what is not withheld is
         kept as it is written."""
-        shown: list[str] = []
         read = _read(value)
+        if "://" not in read:
+            return value
+        shown: list[str] = []
+        places = _places(value)
         written, standing = Logins(value), Logins(read)
-        kept = raw = stood = 0
-        while (found := read.find("://", stood)) >= 0:
-            raw, stood = _written_at(value, found + 3 - stood, raw), found + 3
+        kept = 0
+        for opens in _ADDRESS_OPENS.finditer(read):
+            raw = places[opens.end()]
+            if raw <= kept:
+                # It stands in the login of the address in front of it.
+                continue
             at = written.ends(raw)
-            if at is None and (ends := standing.ends(stood)) is not None:
-                at = _written_at(value, ends - stood, raw)
+            if at is None and (ends := standing.ends(opens.end())) is not None:
+                at = places[ends]
                 # Its segment is read up to the next address, whose own it is not.
-                following = read.find("://", ends)
-                stops = len(value) if following < 0 else _written_at(value, following - ends, at)
-                if _in_given(value[raw : min(stops, written.path(at))], at - raw):
+                following = _ADDRESS_OPENS.search(read, ends)
+                stops = len(value) if following is None else places[following.start()]
+                if _in_given(value[raw:at], value[at : min(stops, written.path(at))]):
                     at = None
             if at is not None:
                 shown += (value[kept:raw], self._marker)
-                stood += len(_read(value[raw:at]))
-                kept = raw = at
+                kept = at
         return "".join((*shown, value[kept:]))
 
     def _without_keys(self, path: str) -> str:
@@ -844,7 +829,7 @@ class Withholder:
     def _holds_key(self, name: str, announced: _Announced) -> bool:
         """Whether ``name`` reads as a key, or holds a JWT."""
         read = _before_a_commit(name) if announced.owned else name
-        return _reads_as_key(read, after_a_commit_word=announced.commit) or self._without_tokens(name) != name
+        return _reads_as_key(read, after_a_commit_word=announced.commit) or bool(_around_tokens(name)[1:])
 
     def _without_given(self, path: str) -> str:
         """``path``, with its query and its fragment, with the parameters of
@@ -932,14 +917,7 @@ class Withholder:
 
     def _without_tokens(self, text: str) -> str:
         """``text`` with each JWT in it as the marker."""
-        shown: list[str] = []
-        at = 0
-        while (found := jwt_in(text, at)) is not None:
-            start, end = found
-            shown.extend((text[at:start], self._marker))
-            at = end
-        shown.append(text[at:])
-        return "".join(shown)
+        return self._marker.join(_around_tokens(text))
 
 
 _STANDARD: Final = Withholder()
