@@ -8,14 +8,17 @@ use Closure;
 use Lunarlight\Locale\Range;
 use Lunarlight\Locale\Spelling;
 use Lunarlight\Locale\Tag;
+use Lunarlight\Locale\TagError;
 use Lunarlight\Tests\Support\Refusing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * No refusal of `Lunarlight\Locale\` shows a credential it was handed (AGENTS.md rule 3): neither
- * its message, nor its trace, nor the arguments of the extension's frames in it, as
- * {@see Refusing::showsNothing()} reads them. The credentials here are made up, and spelled in two
+ * No trace of a refusal of `Lunarlight\Locale\` shows what it was handed (AGENTS.md rule 3), nor
+ * do the arguments of the extension's frames in it, as {@see Refusing::tracesNothing()} reads them.
+ * Its message quotes the part of the tag that is wrong, escaped and of a tag's length at most: the
+ * exception ADR-0008 makes for `locale`. What the refusal says in no language, which is what goes
+ * on to others, keeps that part private. The credentials here are made up, and spelled in two
  * halves so that no scanner reads them as real ones.
  */
 final class LocaleNoTraceShowsTest extends TestCase
@@ -40,6 +43,11 @@ final class LocaleNoTraceShowsTest extends TestCase
     #[DataProvider('refusals')]
     public function testNoTraceShowsWhatItWasHanded(Closure $refused): void
     {
-        Refusing::showsNothing($refused, self::SECRET, self::SHOWN);
+        $thrown = Refusing::tracesNothing($refused, self::SECRET, self::SHOWN);
+
+        self::assertInstanceOf(TagError::class, $thrown);
+        $said = $thrown->said();
+        self::assertNotNull($said);
+        self::assertSame([null], array_values($said['arguments']));
     }
 }
