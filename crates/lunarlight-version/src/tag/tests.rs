@@ -184,7 +184,7 @@ fn only_what_a_registry_takes_is_a_tag() {
     assert_eq!(refused(&longer), Err(Error::Syntax { at: 128 }));
     assert_eq!(
         Tag::read("1.0.0", &Limits::default().length(4)),
-        Err(Error::TooLong { limit: 4 })
+        Err(Error::TooLong { most: 4 })
     );
 }
 

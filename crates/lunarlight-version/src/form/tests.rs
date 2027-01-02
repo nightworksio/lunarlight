@@ -131,7 +131,7 @@ fn a_form_is_no_longer_than_a_tag() {
     assert_eq!(form(&longest).as_str(), longest);
     assert_eq!(
         TagForm::new(&format!("a{longest}")),
-        Err(TagFormError::TooLong { limit: 128 })
+        Err(TagFormError::TooLong { most: 128 })
     );
 }
 
@@ -139,7 +139,7 @@ fn a_form_is_no_longer_than_a_tag() {
 fn each_error_has_a_kind_and_a_message_without_the_text() {
     for (error, kind, message) in [
         (
-            TagFormError::TooLong { limit: 128 },
+            TagFormError::TooLong { most: 128 },
             "too_long",
             "the form of a tag is longer than 128 bytes",
         ),

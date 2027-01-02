@@ -108,7 +108,7 @@ fn the_limit_is_on_the_bytes_read() {
     ] {
         assert_eq!(
             Version::read(scheme, "1.0.0", &Limits::default().length(4)),
-            Err(Error::TooLong { limit: 4 })
+            Err(Error::TooLong { most: 4 })
         );
         assert!(Version::read(scheme, "1.0.0", &Limits::default().length(5)).is_ok());
         assert_eq!(

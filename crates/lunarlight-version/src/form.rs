@@ -85,7 +85,7 @@ impl TagForm {
     pub fn new(written: &str) -> Result<Self, TagFormError> {
         if written.len() > MOST_TAG_BYTES {
             return Err(TagFormError::TooLong {
-                limit: MOST_TAG_BYTES,
+                most: MOST_TAG_BYTES,
             });
         }
         let mut parts: Vec<Part> = Vec::new();
@@ -228,7 +228,7 @@ pub enum TagFormError {
     /// The form is longer than `limit` bytes, which is a whole tag's.
     TooLong {
         /// The most bytes a form may have.
-        limit: usize,
+        most: usize,
     },
     /// It holds no `{version}`, so it is the form of no whole tag: that of a
     /// suffix, as `ls{build}` is, or of none.
@@ -264,7 +264,7 @@ impl TagFormError {
 impl TagFormError {
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLong { limit } => messages::form_too_long(limit),
+            Self::TooLong { most } => messages::form_too_long(most),
             Self::NoVersion => messages::form_no_version(),
             Self::Ambiguous { at } => messages::form_ambiguous(at),
             Self::Syntax { at } => messages::form_syntax(at),

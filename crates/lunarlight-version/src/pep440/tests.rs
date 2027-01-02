@@ -121,7 +121,7 @@ fn what_pep_440_does_not_write_is_refused() {
     );
     assert_eq!(
         Pep440::read("1.0.0", &Limits::default().length(4)),
-        Err(Error::TooLong { limit: 4 })
+        Err(Error::TooLong { most: 4 })
     );
 }
 

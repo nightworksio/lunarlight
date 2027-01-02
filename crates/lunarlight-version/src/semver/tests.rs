@@ -127,7 +127,7 @@ fn what_the_grammar_does_not_allow_is_refused_and_where() {
     }
     assert_eq!(
         SemVer::read("1.2.3", &Limits::default().length(4)),
-        Err(Error::TooLong { limit: 4 })
+        Err(Error::TooLong { most: 4 })
     );
 }
 

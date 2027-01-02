@@ -46,7 +46,7 @@ pub const MOST_PATTERN_BYTES: usize = 1024;
 
 /// Why a pattern past [`MOST_PATTERN_BYTES`] is refused.
 const TOO_LONG: PatternError = PatternError::TooLong {
-    limit: MOST_PATTERN_BYTES,
+    most: MOST_PATTERN_BYTES,
 };
 
 /// The placeholders a pattern names, each as it writes it.
@@ -99,7 +99,7 @@ pub enum PatternError {
     /// The pattern is longer than `limit` bytes.
     TooLong {
         /// The most bytes a pattern may have.
-        limit: usize,
+        most: usize,
     },
     /// It opens a placeholder with `{` that no `}` closes.
     Unclosed,
@@ -136,7 +136,7 @@ impl PatternError {
 impl PatternError {
     fn message(&self) -> Message<'_> {
         match self {
-            Self::TooLong { limit } => messages::pattern_too_long(*limit),
+            Self::TooLong { most } => messages::pattern_too_long(*most),
             Self::Unclosed => messages::pattern_unclosed(),
             Self::Unknown { placeholder } => messages::pattern_unknown(placeholder),
             Self::Repeated { placeholder } => messages::pattern_repeated(placeholder),

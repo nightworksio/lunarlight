@@ -5,10 +5,10 @@ source = "6c73c25b84692aee"
 
 [version.too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{de versie is langer dan 1 byte}}
-* {{de versie is langer dan {$limit} bytes}}
+* {{de versie is langer dan {$most} bytes}}
 """
 state = "reviewed"
 source = "64582b2f0a0f0dc8"
@@ -29,7 +29,7 @@ state = "reviewed"
 source = "650218f568b459af"
 
 [pattern.too_long]
-message = "een bumppatroon is langer dan {$limit :integer useGrouping=never} bytes"
+message = "een bumppatroon is langer dan {$most :integer useGrouping=never} bytes"
 state = "reviewed"
 source = "e1ca08d98a5a256f"
 
@@ -54,7 +54,7 @@ state = "reviewed"
 source = "25ade74ff4697001"
 
 [form.too_long]
-message = "de vorm van een tag is langer dan {$limit :integer useGrouping=never} bytes"
+message = "de vorm van een tag is langer dan {$most :integer useGrouping=never} bytes"
 state = "reviewed"
 source = "f29776bf99eed565"
 

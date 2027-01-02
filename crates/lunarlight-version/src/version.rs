@@ -51,7 +51,7 @@ impl Limits {
     /// Whether `text` is within the limits and is not empty.
     pub(crate) fn hold(self, text: &str) -> Result<(), Error> {
         if text.len() > self.length {
-            return Err(Error::TooLong { limit: self.length });
+            return Err(Error::TooLong { most: self.length });
         }
         if text.is_empty() {
             return Err(Error::Empty);
