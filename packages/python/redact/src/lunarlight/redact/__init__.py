@@ -25,6 +25,7 @@ PHP extension and the TypeScript package to the cases of
 from __future__ import annotations
 
 import json
+import math
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -33,8 +34,8 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight.secret import REDACTED, Lent, Secret, SecretText, instant
-from lunarlight_native import Failed, Fault, Refusal, Refusing, shown, whole
+from lunarlight.secret import REDACTED, Lent, Secret, SecretText
+from lunarlight_native import Failed, Fault, Refusal, Refusing, asked_at, kept_until, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -648,25 +649,25 @@ class Alike:
         return pointers
 
 
-def _millis(moment: datetime) -> float:
-    """``moment`` as milliseconds since the Unix epoch, as the engine reads
-    an instant. A moment without an offset from UTC is refused, as
-    :func:`~lunarlight.secret.instant` refuses one: which instant it is
-    cannot be told."""
-    return instant(moment).timestamp() * 1000.0
-
-
-def _system_millis() -> float:
+def _system_millis() -> int:
     """The system's clock, as the engine reads an instant: what a
     :class:`Learned` lets values go by unless it is told otherwise."""
-    return time.time() * 1000.0
+    return time.time_ns() // 1_000_000
 
 
-def _expires(secret: Secret) -> float | None:
-    """When ``secret`` expires, as the engine reads an instant, where it
-    carries that."""
+def _expires(secret: Secret) -> int | None:
+    """When ``secret`` expires, as the engine reads an instant something is
+    kept until, where it carries that."""
     expires = secret.expires
-    return None if expires is None else _millis(expires)
+    return None if expires is None else kept_until(expires)
+
+
+def _held_seconds(seconds: float) -> int:
+    """The whole seconds that hold ``seconds``: a part of one is cut up to
+    the next, so that what is held for them is not let go early."""
+    if not 0 <= seconds < math.inf:
+        raise ValueError("the seconds are no duration")
+    return math.ceil(seconds)
 
 
 @final
@@ -733,10 +734,10 @@ class Learned:
         each call that may need the time, while nothing of the values is
         locked: a clock may call back into this ``Learned``. A clock that
         raises, tells no instant, or tells one past the last the engine
-        reads, late in the year 9999, is not raised: it reads as the first
-        instant there is, at which no value is let go."""
+        holds, late in the year 9999, is not raised: it tells no time, at
+        which no value is let go."""
         with _refusing:
-            return self._with(self._native.timed(lambda: _millis(clock())))
+            return self._with(self._native.timed(lambda: asked_at(clock())))
 
     def for_good(self) -> Learned:
         """The same values, let go by no clock: each is held for as long as
@@ -745,20 +746,22 @@ class Learned:
             return self._with(self._native.for_good())
 
     def margin(self, seconds: float) -> Learned:
-        """The same, holding a value ``seconds`` past its expiry.
+        """The same, holding a value ``seconds`` past its expiry, a part of
+        one cut up to the next.
 
         :raises ValueError: where ``seconds`` is below none, or is no
             number."""
         with _refusing:
-            return self._with(self._native.margin(seconds))
+            return self._with(self._native.margin(_held_seconds(seconds)))
 
     def retained(self, seconds: float) -> Learned:
-        """The same, holding a value that was only sent for ``seconds``.
+        """The same, holding a value that was only sent for ``seconds``, a
+        part of one cut up to the next.
 
         :raises ValueError: where ``seconds`` is below none, or is no
             number."""
         with _refusing:
-            return self._with(self._native.retained(seconds))
+            return self._with(self._native.retained(_held_seconds(seconds)))
 
     def crowded_past(self, many: int) -> Learned:
         """The same, taking ``many`` values for many."""
@@ -780,9 +783,9 @@ class Learned:
 
     def keep_until(self, secret: Secret, expires: datetime) -> None:
         """``secret``, which expires at ``expires``, held until it can no
-        longer be valid."""
+        longer be valid: a part of a millisecond is cut to the next."""
         self._known(secret)
-        until = _millis(expires)
+        until = kept_until(expires)
         with _refusing:
             self._native.keep_until(secret.expose_bytes(), secret.name, until)
 

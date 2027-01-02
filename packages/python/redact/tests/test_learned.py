@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -103,6 +103,26 @@ def test_a_length_of_time_below_none_or_of_no_number_is_refused(seconds: float) 
     for setting in (Learned(8).margin, Learned(8).retained):
         with pytest.raises(ValueError, match="the seconds are no duration"):
             setting(seconds)
+
+
+@pytest.mark.parametrize(("seconds", "held"), [(1, 1), (1.5, 2), (0, 0)])
+def test_a_part_of_a_second_is_cut_up_to_the_next(seconds: float, held: int) -> None:
+    expires = datetime(2026, 12, 14, 13, tzinfo=UTC)
+    now = [expires - timedelta(hours=1)]
+    learned = Learned(8).margin(seconds).timed(lambda: now[0])
+    learned.keep_until(Secret("hunter2hunter2"), expires)
+    now[0] = expires + timedelta(seconds=held, milliseconds=-1)
+    assert learned.redactor().text("hunter2hunter2") == "[REDACTED]"
+    now[0] = expires + timedelta(seconds=held, milliseconds=1)
+    assert learned.redactor().text("hunter2hunter2") == "hunter2hunter2"
+
+
+def test_what_is_kept_until_past_the_last_instant_is_kept_until_it() -> None:
+    learned = Learned(8)
+    last = datetime.max.replace(tzinfo=UTC)
+    learned.keep_until(Secret("hunter2hunter2"), last)
+    learned.sent(SecretText(["a ", Secret("swordfish-swordfish").with_expires(last)]))
+    assert learned.redactor().text("hunter2hunter2 swordfish-swordfish") == "[REDACTED] [REDACTED]"
 
 
 def test_values_are_let_go_by_the_system_s_clock_unless_held_for_good() -> None:

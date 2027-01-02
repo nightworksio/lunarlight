@@ -149,8 +149,8 @@ def test_a_uuid_and_a_moment_are_made_afresh_unless_it_is_said() -> None:
 
 
 def test_the_system_s_clock_is_read_in_milliseconds(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(time, "time", lambda: 1_700_000_000.25)
-    assert _system_millis() == 1_700_000_000_250.0
+    monkeypatch.setattr(time, "time_ns", lambda: 1_700_000_000_250_999_999)
+    assert _system_millis() == 1_700_000_000_250
 
 
 def test_a_learner_hands_out_a_gate_of_what_it_holds() -> None:
