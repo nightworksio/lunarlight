@@ -175,7 +175,7 @@ test('what is no sitemap is refused by what it is', () => {
     const deep = refused(
         utf8(`<urlset><url>${'<a>'.repeat(15)}${'</a>'.repeat(15)}</url></urlset>`),
     );
-    expect([deep.kind, deep.limit, deep.message]).toEqual([
+    expect([deep.kind, deep.most, deep.message]).toEqual([
         'too_deep',
         MOST_DEPTH,
         'line 1: the sitemap nests deeper than is read',
@@ -193,7 +193,7 @@ test('what is no sitemap is refused by what it is', () => {
 test('a sitemap past its limits is refused whole', () => {
     const text = '<urlset><url><loc>/a</loc></url><url><loc>/b</loc></url></urlset>';
     const large = refused(utf8(text), new Limits().sitemapBytes(text.length - 1));
-    expect([large.kind, large.limit, large.at]).toEqual([
+    expect([large.kind, large.most, large.at]).toEqual([
         'too_large',
         text.length - 1,
         text.length - 1,
@@ -201,7 +201,7 @@ test('a sitemap past its limits is refused whole', () => {
     const exact = new Limits().sitemapBytes(text.length);
     expect(Sitemap.read(utf8(text), exact).entries).toHaveLength(2);
     const many = refused(utf8(text), new Limits().entries(1));
-    expect([many.kind, many.limit, many.at]).toEqual(['too_many', 1, text.indexOf('<url><loc>/b')]);
+    expect([many.kind, many.most, many.at]).toEqual(['too_many', 1, text.indexOf('<url><loc>/b')]);
     // An entry with no address counts, and what is no entry does not.
     const one = new Limits().entries(1);
     const skipped = utf8('<urlset><url/><other/><url><loc>/a</loc></url></urlset>');
@@ -300,7 +300,7 @@ test('a character XML cannot hold is refused with its entry', () => {
             new Entry('https://e.example/b').withImage('\ufffe'),
         ]),
     );
-    expect([error.kind, error.entry, error.limit, error.message]).toEqual([
+    expect([error.kind, error.entry, error.most, error.message]).toEqual([
         'unwritable',
         2,
         undefined,
@@ -320,7 +320,7 @@ test("a sitemap past the protocol's entries or bytes is not written", () => {
     );
     const many = unwritten(Sitemap.urls(entries));
     expect(many.name).toBe('WriteError');
-    expect([many.kind, many.entry, many.limit, many.message]).toEqual([
+    expect([many.kind, many.entry, many.most, many.message]).toEqual([
         'too_many',
         undefined,
         MOST_ENTRIES,
@@ -333,7 +333,7 @@ test("a sitemap past the protocol's entries or bytes is not written", () => {
             Array.from({ length: 1000 }, (_, n) => new Entry(`https://e.example/${n}/${long}`)),
         ),
     );
-    expect([large.kind, large.limit, large.message]).toEqual([
+    expect([large.kind, large.most, large.message]).toEqual([
         'too_large',
         MOST_SITEMAP_BYTES,
         `a sitemap is at most ${MOST_SITEMAP_BYTES} bytes`,
