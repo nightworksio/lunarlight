@@ -31,6 +31,7 @@ pub trait Refusal: Sized {
 /// A text that is no frame: why, as its reader names it, and the byte it is
 /// wrong at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Refused<R> {
     /// Why, one of the reader's [`Refusal`]s.
     pub reason: R,
