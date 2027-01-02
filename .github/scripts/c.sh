@@ -20,6 +20,9 @@
 #           in target/linux/<target>, which swift.sh packs too.
 #   Without a step, every one but `write`, `apple` and `linux`.
 #
+# No step needs the one before it, so each runs whatever another said, and
+# the run ends red with a list of those that failed (steps.sh).
+#
 # `native`, `wasm`, `apple` and `linux` build every component, or those
 # LUNARLIGHT_C_FEATURES names, the crate's features with commas between
 # them, for a library that carries no more than its language or its
@@ -27,6 +30,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
+# shellcheck source=steps.sh
+. .github/scripts/steps.sh
 
 crate=bindings/c
 header="${crate}/lunarlight.h"
@@ -178,7 +183,7 @@ miri() {
   toolchain="$(.github/scripts/nightly.sh)"
   .github/scripts/nightly.sh --install miri
   cargo "+${toolchain}" miri setup
-  cargo "+${toolchain}" miri test --locked -p lunarlight-c --lib --test calls --test panic_hook --test freed
+  cargo "+${toolchain}" miri test --locked --no-fail-fast -p lunarlight-c --lib --test calls --test panic_hook --test freed
 }
 
 steps=("$@")
@@ -187,10 +192,10 @@ if [[ "${#steps[@]}" -eq 0 ]]; then
 fi
 for step in "${steps[@]}"; do
   case "$step" in
-    write) written "$header" ;;
+    write) try write written "$header" ;;
     header | native | wasm | miri | apple | linux)
       echo "c: ${step}"
-      "$step"
+      try "$step" "$step"
       ;;
     *)
       echo "c: there is no step ${step}; c.sh names them" >&2
@@ -198,3 +203,4 @@ for step in "${steps[@]}"; do
       ;;
   esac
 done
+tried c

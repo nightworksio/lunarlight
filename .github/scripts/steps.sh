@@ -1,8 +1,8 @@
 # shellcheck shell=bash
-# For a script that runs one check after another, none of which needs the
-# one before it, and sources this file: each is run whether or not another
-# failed, and the ones that did are named together at the end, so one run
-# names every fault there is. A run where nothing fails does what it would
+# For a script that runs one check after another and sources this file: each
+# is run whether or not another failed, but where it needs what that one
+# makes (`passed`), and the ones that failed are named together at the end,
+# so one run names every fault there is. A run where nothing fails does what it would
 # do without this, and no more.
 
 failed=()
@@ -26,6 +26,17 @@ try() {
   if [[ "$status" -ne 0 ]]; then
     failed+=("$name")
   fi
+}
+
+# passed <name>: whether neither a check of that name nor one of its parts,
+# `<name>, <part>`, failed: what a later one that needs it asks first.
+passed() {
+  local each
+  for each in ${failed[@]+"${failed[@]}"}; do
+    if [[ "$each" == "$1" || "$each" == "$1, "* ]]; then
+      return 1
+    fi
+  done
 }
 
 # tried <script>: ends the script, red and with the list, where any failed.

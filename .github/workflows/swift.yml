@@ -18,6 +18,7 @@ on:
       - packages/swift/**
       - bindings/c/**
       - .github/scripts/c.sh
+      - .github/scripts/steps.sh
       - .github/scripts/swift.sh
       - .github/scripts/swift_engine.py
       - .github/scripts/licences.py
