@@ -272,19 +272,38 @@ fn a_reason_says_why_a_message_was_set_aside_where_there_is_room_for_it() {
     assert_eq!(letter.aside().reason(), UNCOUNTED);
 }
 
-#[test]
-fn a_message_its_store_refuses_to_set_aside_too_is_told_of_and_holds_up_no_other() {
-    let (kv, clock) = small();
-    let store = MeddledKv::over(&kv).before(|_, call, key| {
-        let of_a = key.iter().any(|part| part == HELD) && key.iter().any(|part| part == "a");
-        if call == KvCall::SetIf && of_a {
+/// A queue over `kv` whose store refuses every write of the message `one`.
+fn refusing<'a>(
+    kv: &'a FakeKv,
+    clock: &StoppedClock,
+    one: &'static str,
+) -> KvQueue<MeddledKv<'a, &'a FakeKv>, StoppedClock> {
+    let store = MeddledKv::over(kv).before(move |_, call, key| {
+        let of_it = key.iter().any(|part| part == HELD) && key.iter().any(|part| part == one);
+        if call == KvCall::SetIf && of_it {
             return Err(StoreError::refused("never"));
         }
         Ok(())
     });
+    KvQueue::new(store, clock.clone(), HELD_FOR).unwrap()
+}
+
+#[test]
+fn a_message_its_store_refuses_to_set_aside_too_holds_up_none_of_its_claim() {
+    // The first of the claim, one in its midst and the last of it.
+    for (one, others) in [("a", ["b", "c"]), ("b", ["a", "c"]), ("c", ["a", "b"])] {
+        let (kv, clock) = small();
+        sent(&queue(&kv, &clock, 5), &["a", "b", "c"]);
+        assert_eq!(claimed(&refusing(&kv, &clock, one)), others, "{one}");
+    }
+}
+
+#[test]
+fn a_message_its_store_refuses_to_set_aside_too_is_told_of_and_holds_up_no_other() {
+    let (kv, clock) = small();
     let plain = queue(&kv, &clock, 5);
     sent(&plain, &["a"]);
-    let refusing = KvQueue::new(store, clock, HELD_FOR).unwrap();
+    let refusing = refusing(&kv, &clock, "a");
     let refused = now(refusing.claim(&mail())).unwrap_err();
     assert_eq!(refused, StoreError::refused("never"));
     assert_eq!(entries(&kv), Vec::<String>::new());
