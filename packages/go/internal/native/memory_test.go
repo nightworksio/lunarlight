@@ -1,6 +1,7 @@
 package native
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -54,5 +55,62 @@ func TestTheCeilingIsMemoryPages(t *testing.T) {
 	// The ceiling README.md names.
 	if memoryPages != MemoryPages || MemoryPages*page != 384<<20 {
 		t.Fatalf("the ceiling is %d pages", memoryPages)
+	}
+}
+
+func TestNumbersAreLentWithinTheBufferHandedOutWhereverItStarts(t *testing.T) {
+	// What stands around the buffer, and is to stand there after.
+	const around = 0xA5
+	numbers := []uint32{1, 1 << 31, 3}
+	for past := range uint32(word) {
+		var from, at, size uint32
+		_, err := scripting("lunarlight_buffer_new", "lunarlight_buffer_free",
+			func(f *Frame, params []uint64) []uint64 {
+				from, size = f.inst.scratch+page/2, uint32(params[0])
+				at = from + 4*word + past
+				f.inst.memory.Write(from, bytes.Repeat([]byte{around}, 16*word))
+				f.inst.memory.WriteUint32Le(uint32(params[1]), at)
+				f.inst.memory.WriteUint32Le(uint32(params[1])+word, size)
+				return []uint64{uint64(Done)}
+			},
+			func(f *Frame) (struct{}, error) {
+				lent := f.Numbers(numbers)
+				start, count := uint32(lent[0]), uint32(lent[1])
+				if count != 3 || start%word != 0 || start < at || start+count*word > at+size {
+					t.Errorf("%d numbers are lent at %d, in the %d bytes at %d", count, start, size, at)
+				}
+				for place, number := range numbers {
+					if read, _ := f.inst.memory.ReadUint32Le(start + uint32(place)*word); read != number {
+						t.Errorf("the number %d is lent as %d", number, read)
+					}
+				}
+				held, err := f.read(from, 16*word)
+				for place, one := range held {
+					outside := from+uint32(place) < at || from+uint32(place) >= at+size
+					if outside && one != around {
+						t.Errorf("the byte %d from a buffer of %d is written over", int64(from)+int64(place)-int64(at), size)
+					}
+				}
+				// The library never made the buffer, so it is not handed back.
+				f.lent = nil
+				return struct{}{}, errors.Join(err, f.err)
+			})
+		if err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestASizeIsLentByItsAddressInThePageOfOutParameters(t *testing.T) {
+	_, err := Run(context.Background(), "secret", func(f *Frame) (struct{}, error) {
+		at := uint32(f.Size(1 << 20)[0])
+		read, _ := f.inst.memory.ReadUint32Le(at)
+		if at != f.inst.scratch+slotNumber || read != 1<<20 {
+			t.Errorf("a size is lent at %d of the page as %d", int64(at)-int64(f.inst.scratch), read)
+		}
+		return struct{}{}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
