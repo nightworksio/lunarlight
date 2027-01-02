@@ -76,6 +76,8 @@ vai = "vai"
 # Dutch for a second, which catalog's tests expect a length of time said
 # in.
 seconde = "seconde"
+# Dutch for checks, which lunarlight-check says of a group of them.
+controles = "controles"
 # A word misspelled on purpose: a form a glob's slot may not name, which
 # glob reads strictly as refused, and a keyword JSON Schema does not have,
 # which schema refuses as one it does not take.
