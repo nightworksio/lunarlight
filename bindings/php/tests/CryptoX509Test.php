@@ -393,14 +393,14 @@ final class CryptoX509Test extends TestCase
         self::assertSame([Failure::Refused, 'EC_KEY'], [$signing->reason, $signing->name]);
 
         self::assertInstanceOf(ValueError::class, Printing::thrown(static fn(): mixed => Named::address('one')));
-        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         self::assertInstanceOf(
             TypeError::class,
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             Printing::thrown(static fn(): mixed => SelfSigned::of(['db.internal'])),
         );
-        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         self::assertInstanceOf(
             TypeError::class,
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             Printing::thrown(static fn(): mixed => $asked->forPurposes(['server'])),
         );
     }
@@ -450,9 +450,9 @@ final class CryptoX509Test extends TestCase
         self::assertInstanceOf(TypeError::class, Printing::thrown(static fn(): mixed => new Check(['root'])));
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         self::assertInstanceOf(TypeError::class, Printing::thrown(static fn(): mixed => new Check([], 'now')));
-        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         self::assertInstanceOf(
             TypeError::class,
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             Printing::thrown(static fn(): mixed => $check->accepting(['Ed25519'])),
         );
     }

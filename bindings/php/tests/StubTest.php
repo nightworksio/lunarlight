@@ -131,6 +131,7 @@ final class StubTest extends TestCase
                 $declared = $own[$method][$place] ?? null;
                 self::assertIsArray($types);
                 self::assertIsArray($declared, "{$class}::{$method}() {$place}");
+                self::assertContainsOnlyString($declared);
                 foreach ($declared === [] ? [] : $types as $type) {
                     self::assertIsString($type);
                     if (!self::within($class, $type, $declared)) {

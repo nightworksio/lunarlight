@@ -297,7 +297,9 @@ final class CryptoSealingTest extends TestCase
         }
 
         foreach ($fibers as $byte => $fiber) {
-            self::assertSame(str_repeat($byte, 16 + 12), substr($fiber->getReturn(), 1, 16 + 12));
+            $sealed = $fiber->getReturn();
+            self::assertIsString($sealed);
+            self::assertSame(str_repeat($byte, 16 + 12), substr($sealed, 1, 16 + 12));
         }
     }
 
@@ -541,7 +543,7 @@ final class CryptoSealingTest extends TestCase
     /**
      * A fiber that seals with a randomizer of `$byte` alone, which waits before each draw.
      *
-     * @return Fiber<mixed, mixed, string, mixed>
+     * @return Fiber<mixed, mixed, mixed, mixed>
      */
     private static function sealingInAFiber(string $byte): Fiber
     {
