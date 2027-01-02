@@ -174,7 +174,7 @@ state = "reviewed"
 source = "9ed316b10ecac9c2"
 
 [pins.too_large]
-message = "de lijst met pins is langer dan {$limit :integer useGrouping=never} bytes"
+message = "de lijst met pins is langer dan {$most :integer useGrouping=never} bytes"
 state = "reviewed"
 source = "cad1617da034f3f3"
 
@@ -189,7 +189,7 @@ state = "reviewed"
 source = "e6bd8193614ca9af"
 
 [pins.too_many]
-message = "de lijst bevat meer dan {$limit :integer useGrouping=never} pins"
+message = "de lijst bevat meer dan {$most :integer useGrouping=never} pins"
 state = "reviewed"
 source = "f6e1564a1ec5ad58"
 

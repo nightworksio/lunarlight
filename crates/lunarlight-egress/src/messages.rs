@@ -202,11 +202,11 @@ pub(crate) const fn login_control() -> Sentence<'static> {
 }
 
 /// A pin is the hash of a certificate a service may show.
-pub(crate) fn pins_too_large(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the list of pins is longer than {limit} bytes");
+pub(crate) fn pins_too_large(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("the list of pins is longer than {most} bytes");
     Sentence::new("egress.pins.too_large", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A pin is the hash of a certificate a service may show.
@@ -220,11 +220,11 @@ pub(crate) const fn pins_duplicate() -> Sentence<'static> {
 }
 
 /// A pin is the hash of a certificate a service may show.
-pub(crate) fn pins_too_many(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the list holds more than {limit} pins");
+pub(crate) fn pins_too_many(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("the list holds more than {most} pins");
     Sentence::new("egress.pins.too_many", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A pin is the hash of a certificate a service may show.
