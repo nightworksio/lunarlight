@@ -469,7 +469,8 @@ forgotten.
 The record of one that failed holds its input and why, in one value of the
 store. So a start whose input leaves less than 512 bytes of the largest is
 refused, a stop keeps 2048 characters of its words, and the reason is cut to
-what the store has left.
+what the store has left. A step whose record is more than the store holds is
+recorded as failed for good, so that its work is not done again.
 
 A runner whose record of its own start moved on as it wrote that end
 takes the mark or the failure back. One whose record is gone, let go of

@@ -15,6 +15,7 @@ use super::unasked::step_of;
 use super::{Unread, instant};
 use crate::journal::{Journal, Work};
 use crate::stop::Stop;
+use crate::tries::Outcome;
 
 /// `millis` as the text a record keeps it in.
 pub(super) fn millis_text(millis: i64) -> Vec<u8> {
@@ -145,7 +146,17 @@ impl<K: Kv + Current + Send + 'static, C: Clock + Send + 'static> Journal for Le
             return Ok(found.value);
         }
         self.renewed().await?;
-        let record = work.done().await;
+        let mut record = work.done().await;
+        let most = self.kv.most_value();
+        if record.len() > most {
+            // Its work is done, and a record the store refuses would have it
+            // done again at each pass: it is kept as failed for good.
+            let said = format!(
+                "what it came to is {} bytes, more than the {most} its store holds",
+                record.len()
+            );
+            record = Outcome::Spent(said).written();
+        }
         self.written(&key, record).await
     }
 

@@ -104,14 +104,11 @@ where
                 Ok(None) => return first,
                 Err(error) => return first.or(Some(Stop::unreached(error))),
             };
-            let came = self.entered(workflows, workflow, &under, &entry, say).await;
+            let came = self
+                .entered(workflows, workflow, [&under, &entry], say, &mut runs)
+                .await;
             match came {
-                Ok(came) => {
-                    *ran = ran.counted(came);
-                    if !matches!(came, Came::Idle | Came::Elsewhere) {
-                        runs = runs.saturating_add(1);
-                    }
-                }
+                Ok(came) => *ran = ran.counted(came),
                 Err(stop) => first = first.or(Some(stop)),
             }
         }
@@ -119,14 +116,15 @@ where
     }
 
     /// Runs the instance of `workflow` that the entry at `at`, under `under`,
-    /// leads to, and lets go of an entry that leads to none.
+    /// leads to, and lets go of an entry that leads to none. `runs` counts one
+    /// more where its body is run.
     async fn entered(
         &self,
         workflows: &Workflows,
         workflow: &WorkflowName,
-        under: &[String],
-        at: &[String],
+        [under, at]: [&[String]; 2],
         say: &(dyn Fn(&str) + Sync),
+        runs: &mut u32,
     ) -> Result<Came, Stop> {
         let id = match at.strip_prefix(under) {
             Some([_, id, _]) => InstanceId::new(id).ok(),
@@ -142,7 +140,9 @@ where
                 kept.is_none_or(|kept| entry(workflow.as_str(), id.as_str(), &kept) == at)
             };
             if let Some(found) = found.filter(leads) {
-                return self.passed(workflows, workflow, &id, found, say).await;
+                return self
+                    .passed(workflows, workflow, &id, found, say, runs)
+                    .await;
             }
         }
         due::let_go(&*self.kv, at).await;
