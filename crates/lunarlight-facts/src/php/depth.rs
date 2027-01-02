@@ -149,11 +149,13 @@ impl Depth {
                 self.expression();
                 self.last = Last::Start;
             }
-            TokenKind::Semicolon
-            | TokenKind::CloseTag
-            | TokenKind::InlineHtml
-            | TokenKind::OpenTag => {
+            TokenKind::Semicolon | TokenKind::CloseTag => {
                 self.expression();
+                self.last = Last::Ended;
+            }
+            // An `else` after these is of no `if` whose body was before them.
+            TokenKind::InlineHtml | TokenKind::OpenTag => {
+                self.statement();
                 self.last = Last::Ended;
             }
             TokenKind::Colon => self.colon(),
@@ -265,14 +267,16 @@ impl Depth {
     }
 
     /// Goes back to the `if` that an `else` or an `elseif` is of, whose body
-    /// is done. Answers whether it is one without braces, whose statements
-    /// go on up to the same `end`.
+    /// is done: the innermost that is open. Answers whether it is one without
+    /// braces, whose statements go on up to the same `end`; an `if` inside
+    /// those statements takes the `else` before it does.
     fn otherwise(&mut self, end: TokenKind) -> bool {
         while let Some(Open::Body(false)) = self.open.last() {
             self.open.pop();
         }
         if let Some(Open::Body(true)) = self.open.last() {
             self.open.pop();
+            return false;
         }
         self.open.last() == Some(&Open::Block(end))
     }

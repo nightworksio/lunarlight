@@ -52,6 +52,8 @@ fn what_is_inside_the_one_before_it_adds_up() {
         ("else if (1) {} ", 1),
         ("if (1) $a; else ", 1),
         ("if (1) {} elseif (1) ", 1),
+        ("if (1) if (1) $a; else $a; else ", 1),
+        ("if (1) if (1) $a; else $a; elseif (1) ", 1),
         ("if (1): ", 2),
         ("while (1): ", 2),
         ("for (;;): ", 2),
@@ -142,6 +144,8 @@ fn what_is_beside_the_one_before_it_does_not() {
             "if (1): foreach ($a as $b) {} elseif (1): $c; else: $d; endif; ",
             4,
         ),
+        ("if (1): if (1) $a; ?> <?php elseif (1): $b; endif; ", 4),
+        ("if (1): if (1) $a; ?> <?php else: $b; endif; ", 4),
         ("switch (1) { case -1: case -2: default: break; } ", 3),
         ("switch (1): case -1: endswitch; ", 3),
         ("foreach ($a as $b): endforeach; ", 2),
@@ -156,6 +160,16 @@ fn what_is_beside_the_one_before_it_does_not() {
             (0, most),
             "{part}"
         );
+    }
+}
+
+#[test]
+fn an_else_is_of_the_innermost_if_inside_a_block_too() {
+    // The block weighs two and the last parenthesis one, and each `else` is
+    // inside the one before it.
+    for often in [10, 20] {
+        let source = format!("if (1): {}$a; endif;", "if (1) $a; else ".repeat(often));
+        assert_eq!(heaviest(&source), 3 + often);
     }
 }
 
@@ -209,6 +223,20 @@ fn an_operator_ends_what_binds_tighter() {
         let row: Vec<String> = alike.split(' ').map(|one| format!("a {one} ")).collect();
         assert_eq!(heaviest(&row.concat()), 1, "{alike}");
     }
+}
+
+#[test]
+fn an_operand_goes_on_where_the_two_bind_alike() {
+    // The parser ends an operand at what binds looser than it and at nothing
+    // else, though no two of its numbers are the same.
+    let open = |before| {
+        let mut depth = Depth::new(0);
+        depth.open.push(Open::Operand(20));
+        depth.last = Last::Operand;
+        depth.infix(TokenKind::Pipe, before, Open::Operand(20));
+        depth.weight()
+    };
+    assert_eq!([open(19), open(20), open(21)], [1, 2, 2]);
 }
 
 /// Whether `source` is read whole.
