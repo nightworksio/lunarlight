@@ -99,7 +99,7 @@ use std::time::Duration;
 use lunarlight_clock::Clock;
 use lunarlight_store::due::{self, Reading, Stretch};
 use lunarlight_store::{
-    Current, FailedKind, Kv, MemoryKv, PageSize, Stamped, StoreError, Together, Versionstamp, Write,
+    Current, Kv, MemoryKv, PageSize, Stamped, StoreError, Together, Versionstamp, Write,
 };
 
 use crate::backlog::{Backlog, Claim};
@@ -159,11 +159,6 @@ struct Found {
     id: MessageId,
     row: Row,
     at: Versionstamp,
-}
-
-/// Whether the store answered a write, and the answer was no.
-fn is_refused<T>(wrote: &Result<T, StoreError>) -> bool {
-    matches!(wrote, Err(error) if error.failed() == FailedKind::Refused)
 }
 
 /// A queue kept in a key-value store, its time read through a [`Clock`]: what
@@ -483,7 +478,7 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         let key = self.key(HELD, queue, id);
         let value = row.fitted(self.kv.most_value());
         let wrote = self.kv.set_if(&key, value, Some(at.clone())).await;
-        if is_refused(&wrote) && !row.reason().is_empty() {
+        if wrote.as_ref().is_err_and(StoreError::is_refused) && !row.reason().is_empty() {
             return self.kv.set_if(&key, row.saying(""), Some(at)).await;
         }
         wrote
@@ -640,7 +635,7 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
             self.reindexed(queue, old.as_ref(), None).await;
         } else {
             let wrote = self.wrote(queue, &id, &next, at.clone()).await;
-            if is_refused(&wrote) {
+            if wrote.as_ref().is_err_and(StoreError::is_refused) {
                 // Shorter by a letter than it stands, so that it is held.
                 row.body = next.body;
                 row.state = State::Aside(self.now(), Aside::new(AsideKind::Lapsed, UNCOUNTED));
@@ -766,7 +761,7 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
                 Ok(Some(delivery)) => claimed.push((sent, delivery)),
                 Ok(None) => {}
                 // It is this message the store refuses, and none of the others.
-                Err(error) if error.failed() == FailedKind::Refused => {
+                Err(error) if error.is_refused() => {
                     refused = refused.or(Some(error));
                 }
                 Err(error) if claimed.is_empty() => return Err(error),
