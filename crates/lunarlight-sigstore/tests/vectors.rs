@@ -81,14 +81,14 @@ mod runner {
         all: &[T],
         named: impl Fn(T) -> &'static str,
     ) -> Vec<T> {
-        let Some(names) = input.get(name).and_then(Json::as_array) else {
+        let Some(list) = input.get(name).and_then(Json::as_array) else {
             return all.to_vec();
         };
         let held = |said: &Json| {
             let found = all.iter().find(|one| said == named(**one));
             *found.unwrap_or_else(|| panic!("{said} is none of {name}"))
         };
-        names.iter().map(held).collect()
+        list.iter().map(held).collect()
     }
 
     fn annotations(input: &Json) -> BTreeMap<String, String> {
