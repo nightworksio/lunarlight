@@ -74,18 +74,18 @@ state = "reviewed"
 source = "0f6e19aa11f74489"
 
 [index.moved]
-message = "de type van {$code} is anders dan gepubliceerd; houd de index waar die is gepubliceerd, of geef het probleem een eigen code"
-state = "draft"
+message = "het type van {$code} is anders dan gepubliceerd; houd de index waar die is gepubliceerd, of geef het probleem een eigen code"
+state = "reviewed"
 source = "e2c08d1f489ea014"
 
 [index.recast]
 message = "{$code} wordt met een andere HTTP-status beantwoord dan gepubliceerd; geef het probleem een eigen code"
-state = "draft"
+state = "reviewed"
 source = "65eeb4740b8de92d"
 
 [index.misplaced]
-message = "de type van {$code :lunarlight:quoted} eindigt niet op # en de code in kleine letters, waar de kop ervan op de pagina staat"
-state = "draft"
+message = "het type van {$code :lunarlight:quoted} eindigt niet op # en de code in kleine letters, waar de kop ervan op de pagina staat"
+state = "reviewed"
 source = "001dd827df7b6da4"
 
 [file.unread]
@@ -155,12 +155,12 @@ source = "c6930f15281e27f5"
 
 [secret.missing.what]
 message = "Een geheim dat dit nodig heeft, is niet ingesteld."
-state = "draft"
+state = "reviewed"
 source = "b010b76a2f78ba1e"
 
 [secret.missing.todo]
 message = "Stel het geheim uit het detail in op de plek waar dit platform zijn geheimen bewaart."
-state = "draft"
+state = "reviewed"
 source = "4221f2c84e8f084e"
 
 [secret.needed]
@@ -170,7 +170,7 @@ source = "cad50f9434a75c3c"
 
 [secret.clashing.what]
 message = "Een geheim dat dit nodig heeft, is op meer dan één manier opgegeven."
-state = "draft"
+state = "reviewed"
 source = "5c88823ca2a07850"
 
 [secret.clashing.means]
@@ -180,12 +180,12 @@ source = "6cfe30995e91aa24"
 
 [secret.clashing.todo]
 message = "Bewaar het geheim op één van de plekken uit het detail, en verwijder het van de andere."
-state = "draft"
+state = "reviewed"
 source = "a093563044f9ef87"
 
 [secret.unreadable.what]
 message = "Het bestand met een geheim dat dit nodig heeft, kon niet worden gelezen."
-state = "draft"
+state = "reviewed"
 source = "4bc95cc3186990e7"
 
 [secret.unreadable.todo]
@@ -195,7 +195,7 @@ source = "fda0ee3ce158168e"
 
 [secret.unavailable.what]
 message = "Een geheim dat dit nodig heeft, kon niet worden gelezen op de plek waar dit platform zijn geheimen bewaart."
-state = "draft"
+state = "reviewed"
 source = "094d4da316dc6686"
 
 [secret.unavailable.means]
@@ -205,7 +205,7 @@ source = "640c5a47b9b30e76"
 
 [secret.unavailable.todo]
 message = "Controleer of de geheimenopslag antwoordt, en of dit proces het geheim uit het detail daaruit mag lezen."
-state = "draft"
+state = "reviewed"
 source = "69af48286f8a7c1d"
 
 [secret.unbound.what]
@@ -264,13 +264,13 @@ state = "reviewed"
 source = "c0fb6513d747cafc"
 
 [bytes.detail.short]
-message = "er zijn minder bytes over dan een lezing noemt"
-state = "draft"
+message = "er zijn minder bytes over dan een leesactie noemt"
+state = "reviewed"
 source = "45861acc5dd57382"
 
 [bytes.detail.trailing]
 message = "er zijn bytes over na het einde van de structuur"
-state = "draft"
+state = "reviewed"
 source = "ccca1b89b51853f9"
 
 [cbor.what]
@@ -315,17 +315,17 @@ source = "8ca25cfaf6d61610"
 
 [clock.detail.untimed]
 message = "een time-out duurt langer dan geen tijd"
-state = "draft"
+state = "reviewed"
 source = "817471dff40f37c0"
 
 [clock.detail.millis]
 message = "een time-out duurt langer dan geen tijd en hoogstens {$most :integer useGrouping=never} ms"
-state = "draft"
+state = "reviewed"
 source = "21c7a8330a69dc67"
 
 [clock.detail.lasting]
 message = "een time-out duurt langer dan geen tijd en hoogstens {$most}"
-state = "draft"
+state = "reviewed"
 source = "bc5d2f70cff657d5"
 
 [glob.what]
@@ -455,7 +455,7 @@ source = "30848174ab62745a"
 
 [lock.detail]
 message = "er worden niet meer sleutels tegelijk vastgehouden of afgewacht dan {$most :integer useGrouping=never}"
-state = "draft"
+state = "reviewed"
 source = "3e99d32cfd84d7af"
 
 [rand.what]
