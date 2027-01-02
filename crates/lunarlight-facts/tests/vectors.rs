@@ -341,16 +341,24 @@ fn written(facts: &Facts) -> Json {
     ])
 }
 
+/// The stack the vectors are read on, as `tests/stack.rs` has it for an
+/// unoptimised build. Some vectors nest past what a reader takes, and the
+/// frames of such a build are several times as large as those the readers'
+/// bounds are measured with, so a test's own two megabytes do not hold them.
+const STACK: usize = 16 * 1024 * 1024;
+
 #[test]
 fn every_vector_is_answered_as_it_expects() {
-    let answered = lunarlight_testkit::vectors::answer_vectors(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/facts"),
-        "facts",
-        |vector: Vector<Input>| {
-            let answer = answer(&vector.input);
-            (vector.expect, answer)
-        },
-    )
-    .unwrap();
+    let answering = std::thread::Builder::new().stack_size(STACK).spawn(|| {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/facts"),
+            "facts",
+            |vector: Vector<Input>| {
+                let answer = answer(&vector.input);
+                (vector.expect, answer)
+            },
+        )
+    });
+    let answered = answering.unwrap().join().unwrap().unwrap();
     assert!(answered > 20, "{answered}");
 }
