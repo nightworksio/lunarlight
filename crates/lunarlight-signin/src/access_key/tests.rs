@@ -192,7 +192,7 @@ fn a_key_mistyped_is_told_without_the_store() {
         let refused = run(access.check(&counted, &held.clock, &headers));
         assert_eq!(refused, Err(fault(KeyFault::Mistyped)));
     }
-    assert!(counted.calls().is_empty());
+    assert_eq!(counted.calls(), []);
 }
 
 #[test]
