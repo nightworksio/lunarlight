@@ -364,14 +364,14 @@ impl<'t> Reader<'t, '_> {
             .and_then(|attribute| attribute.value.as_quoted());
         let addressed = tags::addresses(known, class);
         for (pair, attribute) in pairs.iter().zip(&attributes) {
-            let Some(named) = addressed.iter().find(|named| **named == attribute.name) else {
+            let Some(owner) = addressed.iter().find(|owner| **owner == attribute.name) else {
                 continue;
             };
             let Some(reference) = attribute.value.as_quoted() else {
                 return Err(self.error(Kind::UnquotedAddress, pair.value.start));
             };
             let inside = pair.value.start.saturating_add(1)..pair.value.end.saturating_sub(1);
-            let owner = Some((known.name, *named));
+            let owner = Some((known.name, *owner));
             self.found(line, inside, Role::Attribute, owner, reference.to_owned())?;
         }
         if known.name == DEFINE {
