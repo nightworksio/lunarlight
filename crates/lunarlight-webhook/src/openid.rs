@@ -78,6 +78,7 @@ pub(crate) const SKEW: i64 = 60;
 
 /// Who a token has to be from, and for.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct Expected<'a> {
     /// The names the issuer calls itself by.
     pub issuers: &'a [&'a str],
