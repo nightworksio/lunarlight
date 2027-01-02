@@ -10,7 +10,7 @@ test.each([
         messages.patternTooLong(3),
         'a bump pattern is longer than 3 bytes',
         'version.pattern.too_long',
-        { limit: 3 },
+        { most: 3 },
     ],
     [
         messages.patternUnclosed(),
