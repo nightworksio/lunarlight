@@ -874,6 +874,24 @@ test('a store is asked each question of the module, until it asks no more', asyn
     await release(verified, seen);
 });
 
+test('the module is told that a store failed, by its kind, and nothing of why', async () => {
+    const told: string[] = [];
+    await useWasm({
+        ...fake().module,
+        once: () => ({
+            asks: () => '{"call":"insert","id":"acme:1","until":{"milliseconds":0}}',
+            answer: (answer: string) => {
+                told.push(answer);
+                throw failed('unkept', 'the store did not answer');
+            },
+        }),
+    });
+    const verified = await verify('stripe', delivery);
+    const failing = { insert: () => Promise.reject(new Error('the cache is full')) };
+    await expect(once(verified, failing, NOW)).rejects.toMatchObject({ kind: 'unkept' });
+    expect(told).toEqual(['{"error":"unkept"}']);
+});
+
 test('a module that breaks off while the store is waited for is a fault, and never a wait', async () => {
     const { module } = fake();
     const trap = (): never => {
