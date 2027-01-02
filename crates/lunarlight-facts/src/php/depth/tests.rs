@@ -4,7 +4,7 @@ use super::*;
 
 /// The most that is open at once in `source`, which is PHP from its start.
 fn heaviest(source: &str) -> usize {
-    let mut depth = Depth::new(source, 0, 0);
+    let mut depth = Depth::new(source, 0);
     let mut lexer = Lexer::new_at(source, 0);
     let mut most = 0;
     loop {
@@ -24,6 +24,12 @@ fn added(part: &str) -> usize {
     let ten = twenty.checked_sub(ten).unwrap();
     assert_eq!(ten % 10, 0, "{part}");
     ten / 10
+}
+
+/// Whether a longer row of `part` after `before` weighs more.
+fn grows(before: &str, part: &str) -> bool {
+    let row = |often| heaviest(&format!("{before}{}", part.repeat(often)));
+    row(20) >= row(10) + 10
 }
 
 #[test]
@@ -124,7 +130,7 @@ fn what_is_beside_the_one_before_it_does_not() {
         ("A::b . ", 1),
         ("$a->{'b'} . ", 2),
         ("f(!1, -2, $a = 3), ", 2),
-        ("f(if: 1, else: 2, for: 3), ", 3),
+        ("f(if: 1, else: 2, for: 3); ", 3),
         ("[1 => !2, 3 => fn() => 4], ", 3),
         ("&$a, ", 1),
         ("yield 1; ", 1),
@@ -283,6 +289,121 @@ fn a_head_that_holds_more_leaves_nothing_open_either() {
 }
 
 #[test]
+fn a_name_leaves_nothing_open() {
+    for part in [
+        "foreach ($a->for as $b) {} ",
+        "foreach ($a->if as $b => $c) {} ",
+        "for ($a = $b->for; $c < $b->if; $c->while++) {} ",
+        "$a = match ($b->for) { 1 => $c->if, default => $c->switch }; ",
+        "$a = match ($b->try()) { A::IF, A::FOR => 1 }; ",
+        "$a = function ($b = A::FOR) {}; ",
+        "$a = function (A&B $b, C\\Function $c) {}; ",
+        "$a = fn ($b = A::FOR) => $b->if; ",
+        "$a = fn (A\\Function $b) => 1; ",
+        "list($a->for) = $b; ",
+        "[$a->for, $b->if] = $c; ",
+        "$a = new class(A::FOR) { public $b = A::IF; const IF = 1, FOR = A::IF; function f($a = A::IF) {} }; ",
+        "switch ($a->if) { case A::FOR: $b->if(); break; case A::IF: case B\\C::SWITCH: default: $c->for; } ",
+        "switch ($a->if): case A::FOR: $b->if; default: $c->for(); endswitch; ",
+        "switch ($a) { } ",
+        "switch ($a) { ; case 1: } ",
+        "switch ($a): endswitch; ",
+        "if ($a->if): echo $b->for; elseif ($c->while): $d->if; else: $e->for; endif; ",
+        "if ($a) $b->if; else $b->for; ",
+        "if ($a) {} elseif ($b->for) {} else if ($c->if) {} ",
+        "do $a->for; while ($a->if); ",
+        "class A { public ?array $b { get => $this->for; set(?array $c) { $this->if = $c; } } } ",
+        "class A { public array $b = B::FOR { get { return $this->b + $this->if; } set(array $c) => $this->try; } } ",
+        "class A { public ?array $b = null; private static array $c = [], $d; function f(?array $a = null, array|null &...$b): ?array {} } ",
+        "abstract class A { abstract function f(array $a): array|null; } ",
+        "$a = static fn (?array $b, array $c = []): ?array => $b; ",
+        "$a = function (array $b, ?A $c) use ($d): ?array {}; ",
+        "namespace A\\For {} ",
+        "use A\\For; ",
+        "use A\\{For\\B, C\\Switch}; ",
+        "$a = \\A\\for(1) + B\\Try::c(); ",
+        "function f() { yield $b->if; return $c->for; } ",
+        "enum A: int { case If = 1; case For = B::IF; const Switch = 2; const array TRY = []; } ",
+        "enum A { case Array; case List; case Empty; } ",
+        "class A { use B { f as array; if as for; B::try as switch; } } ",
+        "#[A(B::IF, for: 1)] function f(#[C(B::FOR)] $a) {} ",
+        "f(array: 1, list: 2, isset: 3, empty: 4, if: 5, switch: 6, do: 7, else: 8); ",
+        "$a = (array) $b + (array)$c; ",
+        "$a = array(1, array(2), list(, $c) = $d); ",
+        "$a->array()->list; A::ARRAY; $a::empty(); ",
+        "f(function () { g(); }, match: 1, if: $a->for); ",
+        "$a->b(function () { return 1; })->for($b)->try()->if; ",
+        "$a = match ($b) { 1 => match ($c) { 2 => 3 }, A::Function, 4 => match ($d) { A::Function => 5 } }; ",
+        "?> a <?php if ($a): ?> b <?php endif ?> c <?php ",
+        "while ($a->valid): $b->if; endwhile; ",
+        "f(...); ",
+        "$a = $b ? function (?A $c) {} : fn (): ?A => null; ",
+        "catchall: goto catchall; ",
+    ] {
+        assert_eq!(added(part), 0, "{part}");
+    }
+}
+
+#[test]
+fn a_word_counts_where_what_is_before_it_is_wrong() {
+    // The parser goes deeper with each of these.
+    for (before, part) in [
+        ("", "isset "),
+        ("", "empty "),
+        ("", "array "),
+        ("", "eval "),
+        ("", "list "),
+        ("", "( isset ) "),
+        ("", "? "),
+        ("", "$a = ? f "),
+        ("", "for ; "),
+        ("", "for : } "),
+        ("", "if : } "),
+        ("", "} while function "),
+        ("", "foreach function } "),
+        ("", "if ( a : 1 ) ) "),
+        ("", "fn ( ) "),
+        ("", "static fn ( ) : A "),
+        ("", "$ function : "),
+        ("", "] A :: try "),
+        ("", "] A -> function , "),
+        ("", "] \\ try "),
+        ("", "; elseif ( $a -> while ) : $b ; else : "),
+        ("", "; else A :: try "),
+        ("", "A :: try case 1 : "),
+        ("", "case A :: try "),
+        ("", "fn : endswitch "),
+        ("", ", 1 => A :: try "),
+        ("", "get => A :: try "),
+        ("", "const use function a b ; "),
+        ("", "use function a else ; use "),
+        ("", "} { , for ( "),
+        ("] match ( 1 ) { ", ", A :: try "),
+        ("] new class ( 1 ) { ", "try "),
+        ("1 + enum A { ", "try "),
+        ("switch ( 1 ) { a ; ", "case A :: try ; "),
+        ("switch ( 1 ) : a ; ", "case A :: try ; "),
+        ("if ( 1 ) : else : ", "; elseif ( $a -> while ) : "),
+        ("class A { use B public $a { get => ", "match "),
+        ("class A { use B const C ", "a match ( ) "),
+        ("class A { function f function } ", "try "),
+        ("class A { if 1 : } ", "try "),
+        ("$a = match ( 1 ) ", "( int ) "),
+        ("$a = function ( $a = C ? 1 : 2 ) ", "( int ) "),
+        ("while fn ) ", "( array $b , ? A $c ) "),
+        ("< ", "{ function f ( ) { } } "),
+        ("function use ", "isset , "),
+        ("$a = fn 1 ", "? array $b , "),
+        ("function ( ", "? "),
+        ("class A { use B function f() { ", "try "),
+        ("", "const public function f ( ) { } "),
+        ("if ) ", "( int ) "),
+    ] {
+        assert!(grows(before, part), "{before}{part}");
+    }
+}
+
+#[test]
 fn a_right_source_is_read_whole_however_many_heads_it_has() {
     for head in [
         "switch ((int) $a) { case 1: f(); }",
@@ -309,13 +430,15 @@ fn a_head_counts_one_more_until_its_brace_is_there() {
 }
 
 #[test]
-fn a_word_far_into_its_statement_counts_as_a_body() {
-    let after = |bytes: usize| added(&format!("f({}, match: 1); ", "1".repeat(bytes)));
-    // The `f(`, the comma, the blank and the word.
-    let most = MOST_STATEMENT - " f(, match".len();
-    assert_eq!(after(most), 0);
-    assert!(after(most + 1) > 0);
-    assert!(added("f(function () {}, match: 1); ") > 0);
+fn a_word_counts_as_a_body_where_too_much_is_asked_of_its_statement() {
+    let after = |bytes: usize| heaviest(&format!("f({}, match: 1);", "1".repeat(bytes)));
+    // What the parser reads besides the digits.
+    let most = MOST_ASKED - "f(, match: 1);".len();
+    assert_eq!(after(most), 1);
+    assert_eq!(after(most + 1), 2);
+    // Each of these is read up to, and a table of them is right.
+    let names = "A::IF, A::FOR, A::TRY, A::FUNCTION, ".repeat(64);
+    assert_eq!(heaviest(&format!("[{names}];")), 1);
 }
 
 #[test]
@@ -338,7 +461,7 @@ fn a_body_with_no_brace_is_open_from_its_head_on() {
         "trait A f(); ",
         "enum A f(); ",
     ] {
-        assert!(added(part) > 0, "{part}");
+        assert!(grows("", part), "{part}");
     }
     // It looks for these only where the `{` is.
     for part in [
@@ -422,16 +545,17 @@ fn a_head_that_is_wrong_opens_its_body_before_the_brace() {
         "enum A extends B {} ",
         "enum A: B C {} ",
     ] {
-        assert!(added(part) > 0, "{part}");
+        assert!(grows("", part), "{part}");
     }
 }
 
 #[test]
 fn the_code_in_a_string_begins_no_statement() {
-    // A function with a name is a statement, and no expression.
+    // A function with a name is a statement. In an expression it is one that
+    // has no body, and what is in its braces is an index there.
     let open = |outer| {
         let source = "function f() {}";
-        let mut depth = Depth::new(source, 0, outer);
+        let mut depth = Depth::new(source, outer);
         let mut lexer = Lexer::new_at(source, 0);
         loop {
             let token = lexer.next_token();
@@ -442,7 +566,7 @@ fn the_code_in_a_string_begins_no_statement() {
             assert!(depth.take(token.kind, bytes));
         }
     };
-    assert_eq!([open(0), open(INSERTED)], [0, 1]);
+    assert_eq!([open(0), open(INSERTED)], [0, 2]);
 }
 
 #[test]
@@ -512,7 +636,7 @@ fn an_operand_goes_on_where_the_two_bind_alike() {
     // The parser ends an operand at what binds looser than it and at nothing
     // else, though no two of its numbers are the same.
     let open = |before| {
-        let mut depth = Depth::new("", 0, 0);
+        let mut depth = Depth::new("", 0);
         depth.open.push(Open::Operand(20));
         depth.last = Last::Operand;
         depth.infix(TokenKind::Pipe, before, Open::Operand(20));

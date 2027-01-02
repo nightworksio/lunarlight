@@ -3,7 +3,8 @@
 //! The parser says something of every source that PHP refuses, so a piece it
 //! says nothing of is right. What is in a method may name its class, yield
 //! and return, so a piece is read in one, but for what stands outside them
-//! all. Nothing here nests deeper than its tokens were weighed.
+//! all. Every token of a piece has been weighed by then, so a piece nests no
+//! deeper than a source may, but for the few levels of what it is put in.
 
 use php_lexer::TokenKind;
 use php_rs_parser::{ParseOptions, bumpalo::Bump, parse_arena_with};
@@ -11,12 +12,20 @@ use php_rs_parser::{ParseOptions, bumpalo::Bump, parse_arena_with};
 use super::head::{Start, declares_class};
 
 /// What a word that may be a name is in.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub(super) enum Around {
     Statement,
+    /// The `case` or the `default` of a `switch`.
+    Case,
+    /// The names that a `use` brings in.
+    Import,
     Attribute,
     /// The arms of a `match`.
     Arms,
+    /// The members of a class.
+    Members,
+    /// The hooks of a property.
+    Hooks,
 }
 
 /// Whether `code` is right.
@@ -52,20 +61,56 @@ pub(super) fn head(start: Start, head: &str, plain: bool) -> bool {
     right_in_a_method(&code)
 }
 
-/// Whether the last word of `code`, which is `around` it, is a name there.
-/// What is open in `code` is closed again, and the word may be the first part
-/// of a name that is `parted`.
-pub(super) fn name(code: &str, around: Around, parted: bool) -> bool {
+/// Whether `code`, which begins with `use` among the members of a class, goes
+/// on with what is adapted of the traits.
+pub(super) fn adapts(code: &str) -> bool {
+    right(&format!("class A {{ {code} {{}} }}"))
+}
+
+/// Whether the last word of `code`, which is `around` it, is a name there,
+/// where `ends` closes what is open. At most the bytes that are `left` are
+/// read for that, and are taken from it.
+pub(super) fn name(code: &str, ends: &str, around: Around, left: &mut usize) -> bool {
+    // Each way to go on after the word, with each of these at the end.
+    let mut any = |ways: &[&str], tails: &[&str], reads: fn(&str) -> bool| {
+        ways.iter().any(|way| {
+            let mut tails = tails.iter();
+            tails.any(|tail| {
+                let piece = format!("{code}{way}{ends}{tail}");
+                let after = left.checked_sub(piece.len());
+                *left = after.unwrap_or_default();
+                after.is_some() && reads(&piece)
+            })
+        })
+    };
     match around {
+        Around::Import => any(&[""], &[";"], right),
         Around::Statement => {
-            let statement = format!("{code};");
-            right(&statement)
-                || right_in_a_method(&statement)
-                || (parted && right(&format!("{code} {{}}")))
+            any(&[""], &[";", " {}"], right)
+                || any(
+                    &["", " $a", " as $a", ";;"],
+                    &[";", " {}", " {};", " => 1;", " = 1;"],
+                    right_in_a_method,
+                )
         }
-        Around::Attribute => right_in_a_method(&format!("{code} function a() {{}}")),
-        Around::Arms => ["", " => 1"]
-            .iter()
-            .any(|rest| right_in_a_method(&format!("$a = match (1) {{ {code}{rest} }};"))),
+        Around::Case => any(&[""], &[":"], |code| {
+            right_in_a_method(&format!("switch (1) {{ {code} }}"))
+        }),
+        Around::Attribute => any(&[""], &[" function a() {}"], right_in_a_method),
+        Around::Arms => any(&[""], &["", " => 1"], |code| {
+            right_in_a_method(&format!("$a = match (1) {{ {code} }};"))
+        }),
+        Around::Members => {
+            any(&["", " $a"], &[";", " = A;", " {}"], |code| {
+                right(&format!("class A extends B {{ {code} }}"))
+            }) || any(&[""], &[";", " as a;"], |code| {
+                right(&format!("class A {{ use B {{ {code} }} }}"))
+            }) || any(&[""], &[";", " = A;"], |code| {
+                right(&format!("enum A: int {{ {code} }}"))
+            })
+        }
+        Around::Hooks => any(&[""], &[";", " {}"], |code| {
+            right(&format!("class A {{ public $a {{ {code} }} }}"))
+        }),
     }
 }
