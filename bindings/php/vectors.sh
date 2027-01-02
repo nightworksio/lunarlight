@@ -12,8 +12,8 @@
 # moment, are left out, and with `--slow` they are run alone, so that a run
 # for each mutant can leave them out: what they hold a quick test holds too.
 # With `--first`, the quick tests are run up to the first that fails, which
-# is the answer for a mutant; without it every test is run, and each that
-# fails is told.
+# is the answer for a mutant; without it every test is run, the adapters'
+# too where one of the extension's fails, and each that fails is told.
 # Beside the quick tests run those of nightworksio/lunarlight's adapters,
 # with the frameworks they adapt to, which tests/tools.sh installs from the
 # package's composer.lock.
@@ -105,12 +105,16 @@ XML
 # below it, every case of a component's vectors among them, past the memory
 # the tests are given. A test that reads the arguments turns them on itself.
 settings=(-d "extension=${library}" -d zend.exception_ignore_args=1)
-php "${settings[@]}" "${tools}/phpunit" -c "${build}/phpunit.xml" "${picked[@]}" ${until[@]+"${until[@]}"}
+php "${settings[@]}" "${tools}/phpunit" -c "${build}/phpunit.xml" "${picked[@]}" ${until[@]+"${until[@]}"} || failed="$?"
+if [[ "$failed" != 0 && "${1:-}" == --first ]]; then
+  exit "$failed"
+fi
 
 # The adapters of nightworksio/lunarlight, with the frameworks they adapt to,
 # over the same library. They are quick, so they run beside the quick tests.
 if [[ "${1:-}" != --slow ]]; then
   package="${PWD}/packages/php/lunarlight"
   adapters="$(bindings/php/tests/tools.sh "$package")"
-  php "${settings[@]}" "${adapters}/phpunit" -c "${package}/phpunit.xml.dist" ${until[@]+"${until[@]}"}
+  php "${settings[@]}" "${adapters}/phpunit" -c "${package}/phpunit.xml.dist" ${until[@]+"${until[@]}"} || failed="$?"
 fi
+exit "$failed"

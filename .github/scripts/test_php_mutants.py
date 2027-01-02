@@ -113,9 +113,12 @@ class Vectors(unittest.TestCase):
                     self.assertEqual({word for word in words if word.startswith("--stop")}, stopped)
         self.assertEqual(self.run_with("--all")[0].returncode, 2)
 
-    def test_the_suite_that_fails_ends_the_run(self):
-        run, ran = self.run_with("--first", FAILS="/own/bin/phpunit")
-        self.assertEqual((run.returncode, len(ran)), (1, 2))
+    def test_the_suite_that_fails_ends_a_mutant_s_run_alone(self):
+        for arguments, fails, started in [(["--first"], "/own/bin/phpunit", 2), ([], "/own/bin/phpunit", 3),
+                                          ([], "lunarlight/bin/phpunit", 3), (["--slow"], "/own/bin/phpunit", 2)]:
+            with self.subTest(arguments=arguments, fails=fails):
+                run, ran = self.run_with(*arguments, FAILS=fails)
+                self.assertEqual((run.returncode, len(ran)), (1, started))
 
 
 if __name__ == "__main__":
