@@ -381,23 +381,31 @@ public final class Withholder {
         return value.lastIndexOf("://", at - 3) >= 0 ? withoutParameters(value) : value;
     }
 
-    /**
-     * What follows a {@code #} withheld where it holds a parameter or is a key: not a place. Where
-     * it opens as a path it is read as one, as a page that is a whole application writes its
-     * routes there: {@code #/reset-token/<token>} or {@code #!/reset-token/<token>}.
-     */
+    /** What follows a {@code #} as {@link #shownBehind} shows it. */
     private String withoutParameters(String value) {
         int at = value.indexOf('#');
-        String standing = at < 0 ? "" : Escaped.read(value.substring(at + 1));
+        return at < 0
+                ? value
+                : value.substring(0, at + 1) + shownBehind(value.substring(at + 1));
+    }
+
+    /**
+     * What is shown of what follows the {@code ?} or the {@code #} of an address: nothing of it
+     * where it holds a parameter or is a key, and the rest of a path where it opens as one. A page
+     * that is a whole application writes its routes there: {@code #/reset-token/<token>} or
+     * {@code #!/reset-token/<token>}.
+     */
+    private String shownBehind(String behind) {
+        String standing = Escaped.read(behind);
         if (standing.contains("=") || Drawn.isKey(standing, false) || holdsARun(standing)) {
-            return value.substring(0, at + 1) + marker;
+            return marker;
         }
         if (!standing.startsWith("/") && !standing.startsWith("!/")) {
-            return value;
+            return behind;
         }
         // The `!` is no segment of the path.
-        int path = value.startsWith("!", at + 1) ? at + 2 : at + 1;
-        return value.substring(0, path) + withoutKeys(value.substring(path));
+        int path = behind.startsWith("!") ? 1 : 0;
+        return behind.substring(0, path) + withoutKeys(behind.substring(path));
     }
 
     private String addressed(String value) {
@@ -654,7 +662,23 @@ public final class Withholder {
         String paired = paired(set == null ? addressed : set);
         int query = paired.indexOf('?');
         boolean queried = query >= 0 && paired.substring(query).contains("=");
-        return withoutFragment(queried ? withoutQuery(paired) : paired);
+        return withoutAsked(withoutFragment(queried ? withoutQuery(paired) : paired));
+    }
+
+    /**
+     * One word with the query of an address in it as a fragment is shown, where no parameter says
+     * that it is one.
+     */
+    private String withoutAsked(String word) {
+        int at = word.indexOf('?');
+        if (at < 0 || !word.substring(0, at).contains("://")) {
+            return word;
+        }
+        int fragment = word.indexOf('#', at);
+        int ends = fragment < 0 ? word.length() : fragment;
+        return word.substring(0, at + 1)
+                + shownBehind(word.substring(at + 1, ends))
+                + word.substring(ends);
     }
 
     /** A word that is a whole setting, such as {@code api_key=…}, withheld, or none. */
