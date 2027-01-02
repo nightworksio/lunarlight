@@ -26,7 +26,7 @@
 //!   [`Place`], each list cited, and a name kept clear of them.
 //! - [`Scope`]: the names of one scope, each of its own. A name that is
 //!   taken is numbered as the generator numbers one, or a text is cased
-//!   and reported as a typed [`Unnamed`]: a text that gives no name, two
+//!   and reported as a typed [`ScopeError`]: a text that gives no name, two
 //!   sources that give one, a word the language keeps, a letter beyond
 //!   ASCII that a name would leave out.
 //! - [`Language::literal`]: a string literal that reads back as exactly its
@@ -90,7 +90,7 @@
 //! again with both and compares.
 //!
 //! With the `problem` feature, which is off by default, a [`Collided`], a
-//! [`Shown`], an [`Unread`], an [`Unkept`] and an [`Unnamed`] each explain themselves as
+//! [`Shown`], an [`Unread`], a [`GenerateError`] and a [`ScopeError`] each explain themselves as
 //! a `lunarlight_problem::Problem`.
 //!
 //! ```
@@ -139,14 +139,14 @@ mod writer;
 
 pub use doc::{inert, span};
 pub use generate::{
-    Collided, Collision, File, Generator, Objects, Opened, Shown, Unkept, Unread, WIDTHS,
+    Collided, Collision, File, GenerateError, Generator, Objects, Opened, Shown, Unread, WIDTHS,
     named_objects, names,
 };
 pub use language::Language;
 pub use literal::{Quote, Style};
 pub use property::property;
 pub use reserved::Place;
-pub use scope::{Named, Scope, Unnamed};
+pub use scope::{Named, Scope, ScopeError};
 pub use writer::{Indent, Writer};
 
 // What this crate's own signatures name of the crates below it, handed on

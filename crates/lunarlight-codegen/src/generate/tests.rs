@@ -26,7 +26,7 @@ fn files(language: Language, text: &str) -> Vec<File> {
 /// Each collision of the names of `text` in `language`, as it says itself.
 fn collisions(language: Language, text: &str) -> Vec<String> {
     let unkept = Generator::new(language).files(&model(text)).unwrap_err();
-    let Unkept::Collided(collided) = unkept else {
+    let GenerateError::Collided(collided) = unkept else {
         panic!("two names collide: {unkept}");
     };
     collided
@@ -188,7 +188,7 @@ fn a_file_its_grammar_does_not_read_is_never_kept() {
         .unwrap_err();
     assert_eq!(unkept.kind(), "unread");
     assert_eq!(unkept.to_string(), "pet.py is not read back: no");
-    let Unkept::Unread(refused) = unkept else {
+    let GenerateError::Unread(refused) = unkept else {
         panic!("a grammar refused it: {unkept}");
     };
     assert_eq!(refused.path(), "pet.py");
@@ -255,7 +255,7 @@ fn what_collides_is_answered_in_parts_and_said_in_one_line() {
     let refused = Generator::new(Language::Rust)
         .files(&model(schema))
         .unwrap_err();
-    let Unkept::Collided(collided) = refused else {
+    let GenerateError::Collided(collided) = refused else {
         panic!("two names collide: {refused}");
     };
     assert_eq!(collided.kind(), "collided");
@@ -282,7 +282,7 @@ fn what_collides_is_answered_in_parts_and_said_in_one_line() {
         .unwrap_err();
     assert_eq!(unkept.kind(), "collided");
     assert_eq!(unkept.to_string(), collided.to_string());
-    assert_eq!(unkept, Unkept::from(collided));
+    assert_eq!(unkept, GenerateError::from(collided));
 }
 
 #[test]
@@ -807,7 +807,7 @@ fn a_shape_that_would_print_a_secret_is_refused_and_each_that_would_is_named() {
             refused.to_string(),
             "`A`, `B`, `BC` would print a secret as a shape"
         );
-        let Unkept::Shown(shown) = refused else {
+        let GenerateError::Shown(shown) = refused else {
             panic!("a shape would show it: {refused}");
         };
         assert_eq!(shown.types(), ["A", "B", "BC"]);

@@ -5,7 +5,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_codegen::Unkept;
+use lunarlight_codegen::GenerateError;
 use lunarlight_schema::{Limits, Model, Schema};
 
 use super::{Collided, Language, Shown};
@@ -218,19 +218,19 @@ impl Generator {
 /// Why there is no file, to be thrown: a `ValueError` where the generator's
 /// language is one no types are written in, as it was handed wrong. A reason PHP has no class for is an
 /// `Error` that names it, which no build of the extension's own crate makes.
-fn unkept(unkept: Unkept) -> PhpException {
+fn unkept(unkept: GenerateError) -> PhpException {
     let kind = unkept.kind();
     let mut thrown = None;
-    if let Unkept::Unwritten(_) = &unkept {
+    if let GenerateError::Unwritten(_) = &unkept {
         thrown = Some(failure::value_error(unkept.to_string()));
     }
-    if let Unkept::Unread(unread) = &unkept {
+    if let GenerateError::Unread(unread) = &unkept {
         thrown = Some(super::thrown(unread.clone(), Unread));
     }
-    if let Unkept::Shown(shown) = &unkept {
+    if let GenerateError::Shown(shown) = &unkept {
         thrown = Some(super::thrown(shown.clone(), Shown));
     }
-    if let Unkept::Collided(collided) = unkept {
+    if let GenerateError::Collided(collided) = unkept {
         thrown = Some(Collided::thrown(collided));
     }
     thrown.ok_or(kind).unwrap_or_else(failure::uncased)

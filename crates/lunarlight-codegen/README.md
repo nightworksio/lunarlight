@@ -28,7 +28,7 @@ They are written once here, for `Language::Rust`,
   `Place`, each list cited, and a name kept clear of them.
 - `Scope`: the names of one scope, each of its own. A name that is
   taken is numbered as the generator numbers one, or a text is cased
-  and reported as a typed `Unnamed`: a text that gives no name, two
+  and reported as a typed `ScopeError`: a text that gives no name, two
   sources that give one, a word the language keeps, a letter beyond
   ASCII that a name would leave out.
 - `Language::literal`: a string literal that reads back as exactly its
@@ -92,7 +92,7 @@ as rustfmt or Prettier itself writes it. `just codegen-layout` makes it
 again with both and compares.
 
 With the `problem` feature, which is off by default, a `Collided`, a
-`Shown`, an `Unread`, an `Unkept` and an `Unnamed` each explain themselves as
+`Shown`, an `Unread`, a `GenerateError` and a `ScopeError` each explain themselves as
 a `lunarlight_problem::Problem`.
 
 ```rust

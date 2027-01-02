@@ -10,29 +10,29 @@ fn number(scope: &mut Scope, name: &str, casing: Casing) -> String {
     scope.numbered(name, casing, name).unwrap().into_name()
 }
 
-fn empty(source: &str) -> Unnamed {
-    Unnamed::Empty {
+fn empty(source: &str) -> ScopeError {
+    ScopeError::Empty {
         source: source.to_owned(),
     }
 }
 
-fn taken(name: &str, first: &str, source: &str) -> Unnamed {
-    Unnamed::Taken {
+fn taken(name: &str, first: &str, source: &str) -> ScopeError {
+    ScopeError::Taken {
         name: name.to_owned(),
         first: first.to_owned(),
         source: source.to_owned(),
     }
 }
 
-fn reserved(name: &str, source: &str) -> Unnamed {
-    Unnamed::Reserved {
+fn reserved(name: &str, source: &str) -> ScopeError {
+    ScopeError::Reserved {
         name: name.to_owned(),
         source: source.to_owned(),
     }
 }
 
-fn malformed(name: &str, source: &str) -> Unnamed {
-    Unnamed::Malformed {
+fn malformed(name: &str, source: &str) -> ScopeError {
+    ScopeError::Malformed {
         name: name.to_owned(),
         source: source.to_owned(),
         held: None,
@@ -40,24 +40,24 @@ fn malformed(name: &str, source: &str) -> Unnamed {
 }
 
 /// The refusal of a `text` that holds `held`, which a name would leave out.
-fn holding(text: &str, source: &str, held: char) -> Unnamed {
-    Unnamed::Malformed {
+fn holding(text: &str, source: &str, held: char) -> ScopeError {
+    ScopeError::Malformed {
         name: text.to_owned(),
         source: source.to_owned(),
         held: Some(held),
     }
 }
 
-fn long(name: &str, source: &str, most: usize) -> Unnamed {
-    Unnamed::Long {
+fn long(name: &str, source: &str, most: usize) -> ScopeError {
+    ScopeError::Long {
         name: name.to_owned(),
         source: source.to_owned(),
         most,
     }
 }
 
-fn full(source: &str, most: usize) -> Unnamed {
-    Unnamed::Full {
+fn full(source: &str, most: usize) -> ScopeError {
+    ScopeError::Full {
         source: source.to_owned(),
         most,
     }

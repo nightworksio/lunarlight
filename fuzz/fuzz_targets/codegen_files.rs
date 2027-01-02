@@ -23,7 +23,7 @@ use std::collections::BTreeSet;
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_codegen::{
-    Casing, File, Generator, Language, Place, Quote, Style, Unkept, Writer, inert, property,
+    Casing, File, GenerateError, Generator, Language, Place, Quote, Style, Writer, inert, property,
 };
 use lunarlight_schema::{Limits, Model, Schema};
 
@@ -87,14 +87,14 @@ fn files(model: &Model, language: Language, asked: u8, root: &str) {
         Err(refused) => {
             assert!(!refused.to_string().is_empty());
             match refused {
-                Unkept::Unwritten(unwritten) => {
+                GenerateError::Unwritten(unwritten) => {
                     assert_eq!(unwritten, language);
                     assert!(!Generator::LANGUAGES.contains(&language));
                 }
-                Unkept::Collided(collided) => {
+                GenerateError::Collided(collided) => {
                     assert!(asked & 1 == 0 && !collided.collisions().is_empty());
                 }
-                Unkept::Shown(shown) => {
+                GenerateError::Shown(shown) => {
                     assert!(asked & 0b1100 != 0 && !shown.types().is_empty());
                     assert!(matches!(language, Language::Php | Language::Python));
                 }

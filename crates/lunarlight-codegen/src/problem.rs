@@ -2,7 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Collided, Shown, Unkept, Unnamed, Unread};
+use crate::{Collided, GenerateError, ScopeError, Shown, Unread};
 
 /// A file the grammar did not read is the generator's fault, never the
 /// schema's: nothing was written, and the schema is what reproduces it.
@@ -48,7 +48,7 @@ impl Explain for Shown {
 }
 
 /// Each reason as it explains itself.
-impl Explain for Unkept {
+impl Explain for GenerateError {
     fn explain(&self, code: Code) -> Problem {
         match self {
             Self::Unwritten(_) => Problem::new(
@@ -67,7 +67,7 @@ impl Explain for Unkept {
 
 /// A name a scope does not take is the texts' to mend: nothing was named
 /// for the source, and the detail says which and why.
-impl Explain for Unnamed {
+impl Explain for ScopeError {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
             code,
