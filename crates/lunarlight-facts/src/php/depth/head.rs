@@ -4,22 +4,49 @@
 //! Where the parser comes to something else than that `{`, it reads the body
 //! without it, up to the next `}`. Where that is depends on all that is in
 //! the head, so a head is known to be right only where each of its tokens is
-//! one that may follow the last. What is told apart here is what heads are
-//! written with. One that holds more, as a closure in a default value, is not
-//! known to be right, and its body counts as one with no `{`.
+//! one that may follow the last. What is told apart here is what most heads
+//! are written with. Of one that holds more, as a closure in a default value,
+//! the parser is asked once its `{` is there.
 
 use php_lexer::TokenKind;
 
 use super::{Before, infix};
 
-/// A head that is right as far as it was read.
-pub(super) struct Head {
+/// Where a head begins, and with what.
+#[derive(Clone, Copy)]
+pub(super) struct Start {
     /// The word it begins with.
-    word: TokenKind,
+    pub(super) word: TokenKind,
+    /// The byte it begins at.
+    pub(super) at: usize,
     /// Where what it opens is among all that is open.
     pub(super) place: usize,
     /// Whether it may be of a declaration, which has a name.
-    declares: bool,
+    pub(super) declares: bool,
+}
+
+impl Start {
+    /// What the braces of its body hold.
+    pub(super) const fn holds(self) -> Before {
+        match self.word {
+            TokenKind::Match_ => Before::Arms,
+            word if declares_class(word) => Before::Members,
+            _ => Before::Nothing,
+        }
+    }
+}
+
+/// Whether `word` is that of a class or its like.
+pub(super) const fn declares_class(word: TokenKind) -> bool {
+    matches!(
+        word,
+        TokenKind::Class | TokenKind::Interface | TokenKind::Trait | TokenKind::Enum_
+    )
+}
+
+/// A head that is right as far as it was read.
+pub(super) struct Head {
+    pub(super) start: Start,
     /// Whether it is of a closure, which may have a `use`.
     closure: bool,
     next: Next,
@@ -129,23 +156,18 @@ enum Within {
 }
 
 impl Head {
-    /// The head that `word` begins, where it begins one. A `declares` one is
-    /// at the start of a statement.
-    pub(super) const fn of(word: TokenKind, place: usize, declares: bool) -> Option<Self> {
-        let next = match word {
+    /// The head that begins at `start`, where its word begins one.
+    pub(super) const fn of(start: Start) -> Option<Self> {
+        let next = match start.word {
             TokenKind::Try | TokenKind::Finally => Next::Body,
             TokenKind::Switch | TokenKind::Match_ | TokenKind::Catch => Next::Subject,
             TokenKind::Function => Next::Function { referenced: false },
-            TokenKind::Class if !declares => Next::Anonymous,
-            TokenKind::Class | TokenKind::Interface | TokenKind::Trait | TokenKind::Enum_ => {
-                Next::Class
-            }
+            TokenKind::Class if !start.declares => Next::Anonymous,
+            word if declares_class(word) => Next::Class,
             _ => return None,
         };
         Some(Self {
-            word,
-            place,
-            declares,
+            start,
             closure: false,
             next,
             within: Vec::new(),
@@ -155,19 +177,14 @@ impl Head {
     /// Goes past a token, which is `written` in the source.
     pub(super) fn take(&mut self, kind: TokenKind, written: &str) -> Read {
         if kind == TokenKind::LeftBrace && self.is_whole() {
-            return Read::Body(match self.word {
-                TokenKind::Match_ => Before::Arms,
-                TokenKind::Class | TokenKind::Interface | TokenKind::Trait | TokenKind::Enum_ => {
-                    Before::Members
-                }
-                _ => Before::Nothing,
-            });
+            return Read::Body(self.start.holds());
         }
         // The statements of a `switch` up to its `endswitch`.
-        let statements =
-            self.word == TokenKind::Switch && self.next == Next::Body && kind == TokenKind::Colon;
+        let statements = self.start.word == TokenKind::Switch
+            && self.next == Next::Body
+            && kind == TokenKind::Colon;
         // `enum` is a name itself, unless a word is after it but one of these.
-        let name = self.word == TokenKind::Enum_
+        let name = self.start.word == TokenKind::Enum_
             && self.next == Next::Class
             && (!is_word(written) || matches!(kind, TokenKind::Extends | TokenKind::Implements));
         if statements || name {
@@ -237,7 +254,7 @@ impl Head {
         if kind != TokenKind::LeftParen {
             return None;
         }
-        Some(if self.word == TokenKind::Catch {
+        Some(if self.start.word == TokenKind::Catch {
             Next::Name {
                 names: Names::Catch,
                 alone: false,
@@ -258,7 +275,7 @@ impl Head {
                 Some(Next::Parameter)
             }
             (Next::Function { .. }, _) => {
-                (self.declares && is_word(written)).then_some(Next::Parameters)
+                (self.start.declares && is_word(written)).then_some(Next::Parameters)
             }
             (Next::Parameters, TokenKind::LeftParen) | (Next::Taken, TokenKind::Comma) => {
                 Some(Next::Parameter)
@@ -304,7 +321,7 @@ impl Head {
                 Next::Name { names, alone }
             }
             (TokenKind::Comma, Names::Implements) => Next::Name { names, alone },
-            (TokenKind::Comma, Names::Extends) if self.word == TokenKind::Interface => {
+            (TokenKind::Comma, Names::Extends) if self.start.word == TokenKind::Interface => {
                 Next::Name { names, alone }
             }
             (TokenKind::Variable, Names::Parameter) => Next::Taken,
@@ -321,7 +338,7 @@ impl Head {
 
     /// What a class and its like go on with after their name.
     const fn parents(&self, kind: TokenKind) -> Option<Next> {
-        let names = match (kind, self.word) {
+        let names = match (kind, self.start.word) {
             (TokenKind::Extends, TokenKind::Class | TokenKind::Interface) => Names::Extends,
             (TokenKind::Implements, TokenKind::Class | TokenKind::Enum_) => Names::Implements,
             (TokenKind::Colon, TokenKind::Enum_) => return Some(Next::Type(Names::Backing)),

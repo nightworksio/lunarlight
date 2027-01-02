@@ -31,14 +31,13 @@ impl<'source> Tokens<'source> {
         let mut classes = Vec::new();
         let mut comments = Vec::new();
         let mut modifier = None;
-        let mut depth = Depth::new(0);
+        let mut depth = Depth::new(source, 0, 0);
         let mut lexer = Lexer::new(source);
         loop {
             let token = lexer.next_token();
             let start = token.span.start;
             let bytes = start as usize..token.span.end as usize;
-            let written = source.get(bytes.clone()).unwrap_or_default();
-            if !token.kind.is_comment() && !depth.take(token.kind, written) {
+            if !token.kind.is_comment() && !depth.take(token.kind, bytes.clone()) {
                 readable = source.get(..bytes.start).unwrap_or_default();
                 break;
             }

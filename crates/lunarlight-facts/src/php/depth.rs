@@ -11,16 +11,26 @@
 //! `$a . $b . $c` is no deeper than a short one. Where a source is wrong,
 //! what is open is counted for longer, and never for less long, than the
 //! parser holds it. What has a body between braces counts as open from its
-//! word on where its head is not known to come to its `{`.
+//! word on until its head is known to come to its `{`, so a right one counts
+//! for no longer than the parser holds it.
+//!
+//! One thing a right source may hold is counted for longer: a word such as
+//! `match` or `function` that is a name, as that of an argument, where a
+//! closure is before it in its statement, or more than `MOST_STATEMENT`
+//! bytes.
 
+mod asked;
 mod head;
 #[cfg(test)]
 mod tests;
 
+use std::ops::Range;
+
 use php_lexer::lexer::interpolation_end;
 use php_lexer::{Lexer, TokenKind};
 
-use self::head::{Head, Read};
+use self::asked::Around;
+use self::head::{Head, Read, Start};
 
 /// How much may be open at once. By the parser's own figure it takes about two
 /// kilobytes of stack for each, so this is a quarter of a megabyte, and what
@@ -31,6 +41,10 @@ pub(super) const MOST_BRACKETS: usize = 128;
 /// reads such a string once more for each string around it, so this bounds
 /// the work as well.
 const INSERTED: usize = 8;
+/// How many bytes of a statement or an attribute the parser is asked to read
+/// again to tell whether a word in it is a name. It reads them for each such
+/// word, so this bounds the work.
+const MOST_STATEMENT: usize = 1_024;
 
 /// How tight an operator before its operand binds. All of them are taken to
 /// bind as `!` does, the loosest of them.
@@ -117,13 +131,21 @@ enum Last {
 }
 
 /// What is open where the tokens of a source have been read up to.
-pub(super) struct Depth {
+pub(super) struct Depth<'source> {
+    source: &'source str,
     /// What everything around this source weighs.
     outer: usize,
     open: Vec<Open>,
     last: Last,
     /// The head that goes on, of what has a body between braces.
     head: Option<Head>,
+    /// The heads that hold what is not told apart, whose `{` may come. Each
+    /// counts as open at its place until then.
+    unknown: Vec<Start>,
+    /// The byte after the last `;`, `{` or `}`, where a statement may begin.
+    statement: usize,
+    /// The byte the last attribute begins at.
+    attribute: usize,
     /// What the next `{` holds, where a head came to it.
     holds: Before,
     /// The last token.
@@ -137,14 +159,18 @@ pub(super) struct Depth {
     method: bool,
 }
 
-impl Depth {
-    /// The start of a source that is inside what weighs `outer`.
-    pub(super) const fn new(outer: usize) -> Self {
+impl<'source> Depth<'source> {
+    /// Where `source` is read from `start` on, inside what weighs `outer`.
+    pub(super) const fn new(source: &'source str, start: usize, outer: usize) -> Self {
         Self {
+            source,
             outer,
             open: Vec::new(),
             last: Last::Ended,
             head: None,
+            unknown: Vec::new(),
+            statement: start,
+            attribute: start,
             holds: Before::Nothing,
             before: TokenKind::Semicolon,
             // The code in a string is an expression.
@@ -154,23 +180,36 @@ impl Depth {
         }
     }
 
-    /// Goes past a token, which is `written` in the source. Answers whether
+    /// Goes past a token, which is at `bytes` of the source. Answers whether
     /// it is read without nesting too deep.
-    pub(super) fn take(&mut self, kind: TokenKind, written: &str) -> bool {
-        self.go_on(kind, written);
+    pub(super) fn take(&mut self, kind: TokenKind, bytes: Range<usize>) -> bool {
+        let written = self.source.get(bytes.clone()).unwrap_or_default();
+        self.go_on(kind, written, bytes.start);
         if self.last == Last::Ended && !follows(kind) {
             self.statement();
             self.last = Last::Start;
         }
-        let member = self.last == Last::Member && written.starts_with(char::is_alphabetic);
-        if member {
+        let named =
+            (self.last == Last::Member || self.method) && written.starts_with(char::is_alphabetic);
+        if named {
             self.last = Last::Operand;
+            self.method = false;
         } else {
             let (begins, within) = (self.begins(), self.open.last().copied());
             self.go_past(kind, written);
-            self.begin(kind, begins, within);
+            self.begin(kind, bytes.start, begins, within);
         }
-        self.starts = !member && self.starts_after(kind, written);
+        self.starts = !named && self.starts_after(kind, written);
+        match kind {
+            // A `use` goes on between its braces.
+            TokenKind::LeftBrace if self.before == TokenKind::Backslash => {}
+            TokenKind::Semicolon
+            | TokenKind::LeftBrace
+            | TokenKind::RightBrace
+            | TokenKind::OpenTag => self.statement = bytes.end,
+            TokenKind::HashBracket => self.attribute = bytes.start,
+            _ => {}
+        }
         self.before = kind;
         self.weight() <= MOST_BRACKETS && self.inserted(kind, written)
     }
@@ -207,11 +246,12 @@ impl Depth {
         }
     }
 
-    /// Goes past a token in the head that goes on. Where that is not known to
-    /// be right, its body is open from here on, as if its `{` had been where
-    /// the head began.
-    fn go_on(&mut self, kind: TokenKind, written: &str) {
+    /// Goes past a token, which is at `at`, in the head that goes on. Where
+    /// that is not known to be right, its body is open from here on, as if
+    /// its `{` had been where the head began.
+    fn go_on(&mut self, kind: TokenKind, written: &str, at: usize) {
         let Some(mut head) = self.head.take() else {
+            self.settle(kind, at);
             return;
         };
         // The name of an argument, as in `#[A(class: B::class)]`. A class
@@ -229,25 +269,120 @@ impl Depth {
         match head.take(kind, written) {
             Read::On => self.head = Some(head),
             Read::Body(holds) => self.holds = holds,
-            Read::Done => {}
+            Read::Done => self.settle(kind, at),
             Read::Unknown => {
-                let place = head.place.min(self.open.len());
+                let function = head.start.word == TokenKind::Function;
+                if self.is_name(kind, written, at, function) {
+                    return;
+                }
+                let place = head.start.place.min(self.open.len());
                 let body = Open::Bracket(TokenKind::LeftBrace, Before::Nothing);
                 self.open.insert(place, body);
+                self.unknown.push(Start {
+                    place,
+                    ..head.start
+                });
+                self.settle(kind, at);
+            }
+        }
+    }
+
+    /// Asks the parser of the last head that is not known, where the token at
+    /// `at` may be its `{`. Where the head is right, its body is open from
+    /// that on, and not from the head.
+    fn settle(&mut self, kind: TokenKind, at: usize) {
+        let Some(start) = self.unknown.last().copied() else {
+            return;
+        };
+        let mut inside = self.open.iter().skip(start.place).skip(1);
+        if inside.any(|open| matches!(open, Open::Bracket(..) | Open::Block(_))) {
+            return;
+        }
+        let plain = kind == TokenKind::Colon
+            && start.word == TokenKind::Switch
+            && self.last == Last::Head(TokenKind::Switch);
+        if plain || kind == TokenKind::LeftBrace {
+            self.unknown.pop();
+            let head = self.source.get(start.at..at).unwrap_or_default();
+            if asked::head(start, head, plain) {
+                self.open.remove(start.place);
+                if !plain {
+                    self.holds = start.holds();
+                }
+            }
+        } else if matches!(kind, TokenKind::Semicolon | TokenKind::CloseTag) {
+            self.unknown.pop();
+        }
+    }
+
+    /// Whether the last word, which begins a head elsewhere, is a name: that
+    /// of an argument, the first part of one, or where a `function` is, that
+    /// of an import. The parser is asked to read what is before the token at
+    /// `at`, with what is open closed again.
+    fn is_name(&self, kind: TokenKind, written: &str, at: usize, function: bool) -> bool {
+        let after = match kind {
+            TokenKind::Colon => ": 1",
+            TokenKind::Backslash => "\\a",
+            TokenKind::Comma | TokenKind::RightBrace | TokenKind::As if function => "",
+            TokenKind::Identifier if function => written,
+            _ => return false,
+        };
+        let (mut from, mut around) = (self.statement, Around::Statement);
+        let mut ends = String::new();
+        for open in self.open.iter().rev() {
+            match open {
+                Open::Choice => ends.push_str(" : 1"),
+                Open::Bracket(TokenKind::LeftParen, _) => ends.push(')'),
+                Open::Bracket(TokenKind::LeftBracket, _) => ends.push(']'),
+                Open::Bracket(TokenKind::HashBracket, _) => {
+                    ends.push(']');
+                    (from, around) = (self.attribute, Around::Attribute);
+                    break;
+                }
+                Open::Bracket(_, before) => {
+                    if function && self.imports() {
+                        ends.push('}');
+                    } else if *before == Before::Arms {
+                        around = Around::Arms;
+                    }
+                    break;
+                }
+                _ => {}
+            }
+        }
+        if at.saturating_sub(from) > MOST_STATEMENT {
+            return false;
+        }
+        let code = self.source.get(from..at).unwrap_or_default();
+        let code = format!("{code}{after}{ends}");
+        asked::name(&code, around, kind == TokenKind::Backslash)
+    }
+
+    /// Whether the last statement begins with `use`.
+    fn imports(&self) -> bool {
+        let mut lexer = Lexer::new_at(self.source, self.statement);
+        loop {
+            let token = lexer.next_token();
+            if !token.kind.is_comment() {
+                return token.kind == TokenKind::Use;
             }
         }
     }
 
     /// Begins the head of what has a body between braces, where `kind` is its
-    /// word. It `begins` a statement or not, `within` what was open last.
-    fn begin(&mut self, kind: TokenKind, begins: bool, within: Option<Open>) {
+    /// word, at `at`. It `begins` a statement or not, `within` what was open
+    /// last.
+    fn begin(&mut self, kind: TokenKind, at: usize, begins: bool, within: Option<Open>) {
         let member = matches!(within, Some(Open::Bracket(_, Before::Members)));
-        let method = std::mem::replace(&mut self.method, member && kind == TokenKind::Function);
+        self.method = match kind {
+            TokenKind::Function => member,
+            TokenKind::Ampersand => self.method,
+            _ => false,
+        };
         // A method is read a body of only where it has a `{`. Any other word
-        // among members is a name, and so is the one after `function` there,
-        // after a `\`, and after `use function`.
+        // among members is a name, and so is the one after a `\` and after
+        // `use function`.
         let named = member
-            || method
             || self.before == TokenKind::Backslash
             || (self.before == TokenKind::Use && kind == TokenKind::Function);
         if self.head.is_some() || named {
@@ -255,8 +390,12 @@ impl Depth {
         }
         // These two are open themselves, inside their body.
         let opened = matches!(kind, TokenKind::Function | TokenKind::Switch);
-        let place = self.open.len().saturating_sub(usize::from(opened));
-        self.head = Head::of(kind, place, begins);
+        self.head = Head::of(Start {
+            word: kind,
+            at,
+            place: self.open.len().saturating_sub(usize::from(opened)),
+            declares: begins,
+        });
     }
 
     /// Whether a statement begins with the next token, where statements are.
@@ -431,6 +570,13 @@ impl Depth {
         let before = match self.last {
             Last::Control(control) => Before::Control(control),
             Last::Member => Before::Name,
+            // What a class takes of its traits, whose methods it names.
+            _ if kind == TokenKind::LeftBrace
+                && matches!(self.open.last(), Some(Open::Bracket(_, Before::Members)))
+                && self.imports() =>
+            {
+                Before::Members
+            }
             _ => std::mem::replace(&mut self.holds, Before::Nothing),
         };
         // After an operand, the brackets are those of a call.
@@ -460,6 +606,7 @@ impl Depth {
             return;
         }
         self.open.truncate(place);
+        self.unknown.retain(|start| start.place < place);
         match (before, last) {
             (Before::Control(control), _) => self.last = Last::Head(control),
             (Before::Name, _) => self.last = Last::Operand,
@@ -554,7 +701,7 @@ fn fits(source: &str, start: usize, outer: usize) -> bool {
     if outer > MOST_BRACKETS {
         return false;
     }
-    let mut depth = Depth::new(outer);
+    let mut depth = Depth::new(source, start, outer);
     let mut lexer = Lexer::new_at(source, start);
     loop {
         let token = lexer.next_token();
@@ -562,8 +709,7 @@ fn fits(source: &str, start: usize, outer: usize) -> bool {
             return true;
         }
         let bytes = token.span.start as usize..token.span.end as usize;
-        let written = source.get(bytes).unwrap_or_default();
-        if !token.kind.is_comment() && !depth.take(token.kind, written) {
+        if !token.kind.is_comment() && !depth.take(token.kind, bytes) {
             return false;
         }
     }

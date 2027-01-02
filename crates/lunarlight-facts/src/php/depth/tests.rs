@@ -4,13 +4,13 @@ use super::*;
 
 /// The most that is open at once in `source`, which is PHP from its start.
 fn heaviest(source: &str) -> usize {
-    let mut depth = Depth::new(0);
+    let mut depth = Depth::new(source, 0, 0);
     let mut lexer = Lexer::new_at(source, 0);
     let mut most = 0;
     loop {
         let token = lexer.next_token();
         let bytes = token.span.start as usize..token.span.end as usize;
-        assert!(depth.take(token.kind, &source[bytes]), "{source}");
+        assert!(depth.take(token.kind, bytes), "{source}");
         most = most.max(depth.weight());
         if token.kind == TokenKind::Eof {
             return most;
@@ -222,6 +222,103 @@ fn a_head_that_comes_to_its_brace_leaves_nothing_open() {
 }
 
 #[test]
+fn a_head_that_holds_more_leaves_nothing_open_either() {
+    for part in [
+        "switch ((int) $a) {} ",
+        "switch (($a)) {} ",
+        "switch ((int) $a): endswitch; ",
+        "switch ($a ? 1 : 2) { case 1: f(); } ",
+        "switch (isset($a[1]) && !empty($b)) {} ",
+        "switch (new A(1)) {} ",
+        "switch (@$a[0]) {} ",
+        "switch ($a++ <=> ~$b) {} ",
+        "switch ($a->{'b'}) {} ",
+        "switch (${'a'}) {} ",
+        "switch (f(...$a)) {} ",
+        "switch (f(a: 1)) {} ",
+        "switch (`ls`) {} ",
+        "switch ((fn(A&B $a) => $a)(1)) {} ",
+        "switch (f(function () { return function (A&B $a) { f(); }; }, 1)) { default: g(); } ",
+        "switch ((function () { switch ((int) $a) { case 1: try { f(); } finally {} } })()) {} ",
+        "switch (match ((int) $a) { 1, 2 => 3, default => 4 }) {} ",
+        "switch (new class((int) $a) extends B { function f() { g(); } }) {} ",
+        "$a = match ((string) $a) { 1 => function (A&B $b) {} }; ",
+        "$a = match (($a)) {}; ",
+        "$a = match ($a->case) {}; ",
+        "$a = function (A&B $a) {}; ",
+        "$a = function ((A&B)|null $a): (A&B)|null {}; ",
+        "$a = function (#[A] $a, #[B(1)] int $b = 2) {}; ",
+        "$a = function ($a = new B, $b = (1 + 2) * 3, $c = PHP_EOL . __DIR__) {}; ",
+        "$a = function ($a = C ? 1 : 2) {}; ",
+        "$a = function ($a = 0x1F, $b = <<<'X'\n a\n X) {}; ",
+        "$a = function (namespace\\A $a) {}; ",
+        "$a = function (Enum $a): Enum {}; ",
+        "function f(A&B $a) {} ",
+        "function f(#[A] $a): A&B {} ",
+        "function f($a /* b */ = /* { */ 1) // {\n {} ",
+        "try {} catch (Enum | namespace\\A $a) {} ",
+        "$a = new class(new B) {}; ",
+        "$a = new class(...$b, a: 1) {}; ",
+        "$a = new class(function () { return 1; }) extends B { function f($a = new C) { switch ((int) $a) {} } }; ",
+        "class A extends Enum {} ",
+        "class A extends Match\\B implements namespace\\C, Switch\\D {} ",
+        "interface A extends Trait\\B {} ",
+        "enum A: string implements Enum\\B {} ",
+        "f(match: 1); ",
+        "f(1, match: 2, try: [f(switch: 3)], function: 4); ",
+        "$a = $b ? f(function: 1) : 2; ",
+        "$a = match (1) { 1 => f(match: 1), 2 => 3 }; ",
+        "$a = match (1) { f(match: 1) => 1 }; ",
+        "#[A(match: false)] function f() {} ",
+        "#[A(1), B([1], try: false)] class C { #[D(match: false)] public $a; #[D(switch: 1)] function f() {} } ",
+        "use A\\{function b, const c, function d\\e as f}; ",
+        "use Trait\\A; ",
+        "new Match\\A; ",
+        "class A { use B, C { try as a; switch as private; B::match insteadof C; } } ",
+        "class A { function &match() {} function for(): A {} static function switch($a): int { return 1; } } ",
+        "interface A { function if(): A; function while(): int; } ",
+    ] {
+        assert_eq!(added(part), 0, "{part}");
+    }
+}
+
+#[test]
+fn a_right_source_is_read_whole_however_many_heads_it_has() {
+    for head in [
+        "switch ((int) $a) { case 1: f(); }",
+        "$a = function (A&B $b) { f(); };",
+        "$a = match (isset($b)) { true => new C };",
+        "f(match: 1);",
+    ] {
+        assert!(whole(&head.repeat(200)), "{head}");
+    }
+}
+
+#[test]
+fn a_head_counts_one_more_until_its_brace_is_there() {
+    for (source, most) in [
+        // The body, the `switch`, its parenthesis and that of the cast.
+        ("switch ((int) $a) {}", 4),
+        ("switch (($a", 4),
+        ("switch (($a)) { f(g(1)); }", 4),
+        ("switch (($a)): f(g(1)); endswitch;", 4),
+        ("switch (($a)); { f(g(h())); }", 5),
+    ] {
+        assert_eq!(heaviest(source), most, "{source}");
+    }
+}
+
+#[test]
+fn a_word_far_into_its_statement_counts_as_a_body() {
+    let after = |bytes: usize| added(&format!("f({}, match: 1); ", "1".repeat(bytes)));
+    // The `f(`, the comma, the blank and the word.
+    let most = MOST_STATEMENT - " f(, match".len();
+    assert_eq!(after(most), 0);
+    assert!(after(most + 1) > 0);
+    assert!(added("f(function () {}, match: 1); ") > 0);
+}
+
+#[test]
 fn a_body_with_no_brace_is_open_from_its_head_on() {
     // What the parser reads on in, for each place where it looks for a `{`.
     for part in [
@@ -297,7 +394,6 @@ fn a_head_that_is_wrong_opens_its_body_before_the_brace() {
         "$a = #[A] function f() {}; ",
         "return function f() {}; ",
         "static function f() {}; ",
-        "switch ($a ? 1 : 2) {} ",
         "(int) function f() {}; ",
         "1 ? 2 : function f() {}; ",
         "$a = match (1) { function f() {} => 1 }; ",
@@ -335,7 +431,7 @@ fn the_code_in_a_string_begins_no_statement() {
     // A function with a name is a statement, and no expression.
     let open = |outer| {
         let source = "function f() {}";
-        let mut depth = Depth::new(outer);
+        let mut depth = Depth::new(source, 0, outer);
         let mut lexer = Lexer::new_at(source, 0);
         loop {
             let token = lexer.next_token();
@@ -343,7 +439,7 @@ fn the_code_in_a_string_begins_no_statement() {
                 return depth.open.len();
             }
             let bytes = token.span.start as usize..token.span.end as usize;
-            assert!(depth.take(token.kind, &source[bytes]));
+            assert!(depth.take(token.kind, bytes));
         }
     };
     assert_eq!([open(0), open(INSERTED)], [0, 1]);
@@ -416,7 +512,7 @@ fn an_operand_goes_on_where_the_two_bind_alike() {
     // The parser ends an operand at what binds looser than it and at nothing
     // else, though no two of its numbers are the same.
     let open = |before| {
-        let mut depth = Depth::new(0);
+        let mut depth = Depth::new("", 0, 0);
         depth.open.push(Open::Operand(20));
         depth.last = Last::Operand;
         depth.infix(TokenKind::Pipe, before, Open::Operand(20));
