@@ -50,7 +50,7 @@ extern "C" {
 
 /// The most checks Deno takes in one atomic operation, one for each write of a
 /// batch.
-const CHECKED: usize = 100;
+const MOST_CHECKS: usize = 100;
 
 /// The most bytes of a value Deno holds.
 const MOST_VALUE: usize = 64 * 1024;
@@ -308,13 +308,13 @@ impl Kv for DenoKv {
     }
 
     fn together(&self) -> usize {
-        CHECKED
+        MOST_CHECKS
     }
 
     /// Every set of a committed batch is at the one versionstamp Deno gave
     /// the commit.
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
-        Write::checked(&writes, CHECKED)?;
+        Write::checked(&writes, MOST_CHECKS)?;
         Write::held(&writes, MOST_KEY_BYTES, MOST_VALUE)?;
         if writes.is_empty() {
             return Ok(Together::Written(Vec::new()));
