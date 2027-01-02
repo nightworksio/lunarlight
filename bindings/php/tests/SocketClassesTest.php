@@ -39,7 +39,8 @@ final class SocketClassesTest extends TestCase
     {
         $tables = Tables::of('socket');
 
-        self::assertSame([$tables['MOST_CONTROL_BYTES'], $tables['MESSAGE']], [Frame::MOST_CONTROL_BYTES, Handshake::MESSAGE]);
+        self::assertSame($tables['MOST_CONTROL_BYTES'], Frame::MOST_CONTROL_BYTES);
+        self::assertSame($tables['MESSAGE'], Handshake::MESSAGE);
         self::assertSame(Handshake::MESSAGE, new Handshake('wss://example.com/')->most);
     }
 
