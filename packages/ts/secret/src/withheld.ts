@@ -267,29 +267,34 @@ export class Withholder {
         return address.includes('://') ? this.withoutParameters(value) : value;
     }
 
-    /**
-     * The value with what follows its `#` withheld where it holds a parameter or a key, and read as
-     * a path where it opens as one: a page that is a whole application writes its routes there, as
-     * `#/reset-token/<token>` or `#!/reset-token/<token>`.
-     */
+    /** The value with what follows its `#` as {@link Withholder.shownBehind} shows it. */
     private withoutParameters(value: string): string {
         const parted = cut(value, '#');
         if (parted === undefined) {
             return value;
         }
         const [address, fragment] = parted;
-        const standing = read(fragment);
+        return `${address}#${this.shownBehind(fragment)}`;
+    }
+
+    /**
+     * What is shown of what follows the `?` or the `#` of an address: nothing of it where it holds a
+     * parameter or a key, and the rest of a path where it opens as one. A page that is a whole
+     * application writes its routes there, as `#/reset-token/<token>` or `#!/reset-token/<token>`.
+     */
+    private shownBehind(behind: string): string {
+        const standing = read(behind);
         const isCredential =
             standing.includes('=') || readsAsKey(standing) || this.holdsARun(standing);
         if (isCredential) {
-            return `${address}#${this.marker}`;
+            return this.marker;
         }
         if (!/^!?\//u.test(standing)) {
-            return value;
+            return behind;
         }
         // The `!` is no segment of the path.
-        const bang = fragment.startsWith('!') ? '!' : '';
-        return `${address}#${bang}${this.withoutKeys(fragment.slice(bang.length))}`;
+        const bang = behind.startsWith('!') ? '!' : '';
+        return `${bang}${this.withoutKeys(behind.slice(bang.length))}`;
     }
 
     /** The value with the login and the path keys of its addresses withheld. */
@@ -498,7 +503,7 @@ export class Withholder {
             const addressed = this.addressed(token);
             const set = this.joined(addressed) ?? addressed;
             const paired = this.paired(set);
-            const shown = this.withoutFragment(this.queried(paired) ?? paired);
+            const shown = this.withoutAsked(this.withoutFragment(this.queried(paired) ?? paired));
             if (shown !== token) {
                 safe.push(shown);
                 continue;
@@ -543,6 +548,19 @@ export class Withholder {
     /** One token carrying a query of parameters, with the query withheld wholesale. */
     private queried(token: string): string | undefined {
         return cut(token, '?')?.[1].includes('=') === true ? this.withoutQuery(token) : undefined;
+    }
+
+    /**
+     * One token with the query of an address in it as a fragment is shown, where no parameter says
+     * that it is one.
+     */
+    private withoutAsked(token: string): string {
+        const [address, rest] = cut(token, '?') ?? ['', ''];
+        if (!address.includes('://')) {
+            return token;
+        }
+        const query = String(rest.split('#', 1));
+        return `${address}?${this.shownBehind(query)}${rest.slice(query.length)}`;
     }
 }
 
