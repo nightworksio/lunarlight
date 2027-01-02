@@ -389,7 +389,7 @@ jobs:
   # the vectors inside workerd; `just ts` and `just ts workerd` run the same.
   # The mutants tier is Stryker, with the type checker on, over the lines
   # changed since the last commit where `ts / mutants` passed or a pull
-  # request's base (ts-mutants.sh), in 66 shards (ts-shards.py) of 75 minutes
+  # request's base (ts-mutants.sh), in 70 shards (ts-shards.py) of 75 minutes
   # at most, inside the 110 its command is given. A change runs the shards
   # that hold a line of it, and a pull request pushed again those no run of
   # it passed, where nothing since reaches the packages. whole.yml runs a
@@ -425,7 +425,7 @@ jobs:
         pnpm --dir packages/ts run sizes
         pnpm --dir packages/ts run workerd
       mutants: .github/scripts/ts-mutants.sh "$BASE"
-      mutants-shards: 66
+      mutants-shards: 70
       mutants-plan: .github/scripts/ts-mutants.sh --plan "$BASE"
       mutants-reached: .github/scripts/affected.py --mutants ts "$BASE"
 

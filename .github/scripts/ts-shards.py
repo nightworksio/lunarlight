@@ -60,7 +60,10 @@ TOKEN = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`
 # A shard that hit its job's limit is given the minutes its last progress
 # line foretold. They tell a package whose tests are slow, or reached by many
 # static mutants, from one whose tests are quick: a shard of redact's or
-# crypto's takes some six times one of the forge families'.
+# crypto's takes some six times one of the forge families'. Those of redact,
+# schema, secret, units and url are raised by the shards of a change that
+# touched most of their files and took up to twice what was foretold: mutants
+# that time out run a second time, alone.
 RATE = {
     "activitypub": 33, "backoff": 33, "browser": 10, "bytes": 40, "calendar": 40, "cassette": 30, "cbor": 8,
     "ci": 8, "clock": 8, "codegen": 20, "config": 18, "crawl": 23, "crypto": 51, "crypto-rustcrypto": 27,
@@ -68,9 +71,9 @@ RATE = {
     "forge-events": 7, "forge-graphql": 7, "forge-pulls": 7, "gateway": 10, "glob": 23, "handoff": 23,
     "hls": 23, "http": 25, "ical": 30, "ident": 40, "ip": 46, "json": 28, "jsonld": 20, "lines": 20,
     "locale": 18, "mail": 16, "messageformat": 21, "named": 13, "oauth": 13, "openid": 22, "pace": 30,
-    "problem": 30, "redact": 51, "schedule": 20, "schema": 18, "secret": 16, "shared": 40, "shown": 13, "sse": 13,
-    "statement": 13, "textmark": 12, "token": 13, "tools": 13, "trace": 29, "unicode": 30, "units": 15,
-    "url": 12, "version": 12, "webauthn": 22, "webhook": 22, "webpush": 23, "xml": 20, "yaml": 28,
+    "problem": 30, "redact": 65, "schedule": 20, "schema": 40, "secret": 28, "shared": 40, "shown": 13, "sse": 13,
+    "statement": 13, "textmark": 12, "token": 13, "tools": 13, "trace": 29, "unicode": 30, "units": 20,
+    "url": 18, "version": 12, "webauthn": 22, "webhook": 22, "webpush": 23, "xml": 20, "yaml": 28,
 }
 # The rate of a package `rates` has not measured, a new one: more than three
 # in four of those measured, so a new package is no shard's surprise.

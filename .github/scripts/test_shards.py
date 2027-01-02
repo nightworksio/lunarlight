@@ -197,7 +197,7 @@ class Workflows(unittest.TestCase):
         most = {name: [int(found) for found in re.findall(r"(?m)^      mutants-(?:most|shards): (\d+)$",
                                                           (ROOT / ".github/workflows" / name).read_text())]
                 for name in ["ci.yml", "php.yml", "python.yml"]}
-        self.assertEqual(most, {"ci.yml": [128, 66], "php.yml": [128], "python.yml": [128]})
+        self.assertEqual(most, {"ci.yml": [128, 70], "php.yml": [128], "python.yml": [128]})
         for name, counts in most.items():
             for count in counts:
                 self.assertLessEqual(count, shards.MATRIX, name)

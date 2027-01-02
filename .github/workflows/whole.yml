@@ -233,8 +233,8 @@ jobs:
           minutes: 340
 
   # Every mutant of the TypeScript packages, some 82,600, dealt over the
-  # shards ci.yml's `ts / mutants` cuts a change's into (ts-shards.py), nine
-  # or ten a night, each an hour or so and under two. Stryker fails a
+  # shards ci.yml's `ts / mutants` cuts a change's into (ts-shards.py), ten
+  # a night, each an hour or so and under two. Stryker fails a
   # shard with a mutant no test kills.
   ts-whole:
     name: ts whole ${{ matrix.shard }}
