@@ -36,9 +36,18 @@ fn took(front: &str, piece: &str, bytes: usize) -> Duration {
     took
 }
 
+/// Whether a text of `piece` behind `front` is read once, as one measure has it.
+///
 /// A busy machine takes longer for every text, so one that takes long is held
 /// to a text of a quarter of it: read once it takes four times that, and read
 /// for each piece sixteen times.
+fn read_once(front: &str, piece: &str) -> bool {
+    let whole = took(front, piece, BYTES);
+    whole <= LONG || whole < took(front, piece, BYTES / 4) * 8
+}
+
+/// A machine that pauses in one measure does not in each of three, and a text
+/// that is read for each piece is slow in all of them.
 #[test]
 fn a_long_text_is_read_once_whatever_it_repeats() {
     let vector: Value =
@@ -47,14 +56,10 @@ fn a_long_text_is_read_once_whatever_it_repeats() {
     assert!(pieces.len() > 1);
     for piece in pieces.iter().map(|piece| piece.as_str().unwrap()) {
         for front in ["", "a"] {
-            let whole = took(front, piece, BYTES);
-            if whole > LONG {
-                let quarter = took(front, piece, BYTES / 4);
-                assert!(
-                    whole < quarter * 8,
-                    "{piece:?} behind {front:?} took {whole:?}, and a quarter of it {quarter:?}"
-                );
-            }
+            assert!(
+                (0..3).any(|_| read_once(front, piece)),
+                "{piece:?} behind {front:?} is read again and again"
+            );
         }
     }
 }
