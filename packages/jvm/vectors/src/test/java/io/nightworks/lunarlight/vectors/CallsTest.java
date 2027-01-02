@@ -231,6 +231,21 @@ class CallsTest {
         assertThrows(LunarlightException.class, () -> Zone.ofFile(new byte[] {1}));
     }
 
+    @Test
+    void aTimeOnAWallClockIsOfAYearOfFourDigits() {
+        try (Zone zone = Zone.of(ZoneOffset.UTC)) {
+            LocalDateTime first = LocalDateTime.of(1, 1, 1, 0, 0);
+            assertEquals(Instant.parse("0001-01-01T00:00:00Z"), zone.instant(first, Zone.Gap.JUMP));
+            for (int year : new int[] {-10000, -1, 10000}) {
+                LunarlightException refused =
+                        assertThrows(
+                                LunarlightException.class,
+                                () -> zone.instant(first.withYear(year), Zone.Gap.JUMP));
+                assertEquals(LunarlightException.REQUEST, refused.kind());
+            }
+        }
+    }
+
     /**
      * Every zone the platform has is written as a file the engine reads the same time from: at
      * noon of each month, and to the second around each change of its offset, in years its changes
