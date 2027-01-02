@@ -100,16 +100,9 @@ pub enum Severity {
 crate::mirrored::mirrored!(
     Severity,
     lunarlight_problem::Severity,
-    read,
+    read and of,
     [Advisory, Warning, Error, Critical]
 );
-
-impl Severity {
-    /// The case the crate's severity is, by its word.
-    pub(crate) fn of(severity: lunarlight_problem::Severity) -> Self {
-        Self::try_from(severity.as_str()).unwrap_or(Self::Error)
-    }
-}
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
