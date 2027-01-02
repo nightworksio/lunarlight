@@ -39,8 +39,8 @@ mod runner {
             Some("jwt") => Rules::jwt(issuer, audience),
             Some(other) => panic!("{other} is no profile"),
         };
-        rules = issuers.fold(rules, Rules::with_issuer);
-        rules = audiences.fold(rules, Rules::with_audience);
+        rules = issuers.fold(rules, Rules::issuer);
+        rules = audiences.fold(rules, Rules::audience);
         if let Some(party) = given["party"].as_str() {
             rules = rules.party(party);
         }

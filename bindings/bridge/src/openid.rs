@@ -151,8 +151,8 @@ fn stated(request: &str, secrets: &[&Secret]) -> Result<Stated, Failure> {
         Profile::IdToken => Rules::new(issuer, audience),
         Profile::Jwt => Rules::jwt(issuer, audience),
     };
-    rules = issuers.fold(rules, Rules::with_issuer);
-    rules = audiences.fold(rules, Rules::with_audience);
+    rules = issuers.fold(rules, Rules::issuer);
+    rules = audiences.fold(rules, Rules::audience);
     if let Some(party) = presented.party {
         rules = rules.party(party);
     }

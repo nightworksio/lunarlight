@@ -535,7 +535,7 @@ fn a_token_of_another_issuer_is_refused() {
     }
     let other = with(&json!({ "iss": "https://other.example" }));
     assert_eq!(
-        refused(&rules().with_issuer("https://other.example"), &other),
+        refused(&rules().issuer("https://other.example"), &other),
         None
     );
 }
@@ -553,7 +553,7 @@ fn a_token_about_nobody_is_no_id_token() {
 #[test]
 fn a_token_is_for_audiences_accepted_here_and_no_other() {
     let second = "https://second.example";
-    let both = rules().with_audience(second);
+    let both = rules().audience(second);
     for (rules, changes, accepted) in [
         (rules(), json!({ "aud": [AUDIENCE] }), true),
         (both.clone(), json!({ "aud": second }), true),
