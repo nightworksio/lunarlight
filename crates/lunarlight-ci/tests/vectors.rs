@@ -189,7 +189,7 @@ mod runner {
             return json!({ "in_ci": in_ci, "job": null });
         };
         if let Some(event) = input["event"].as_str() {
-            job = job.with_event(event);
+            job = job.event(event);
         }
         let pull = job.pull_request().map(|pull: &PullRequest| {
             json!({ "number": pull.number(), "target": pull.target(), "fork": pull.fork() })

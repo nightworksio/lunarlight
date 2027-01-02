@@ -368,7 +368,7 @@ impl WorkflowRef {
 /// GitHub, Forgejo and Gitea name the default branch, and whether a pull
 /// request comes from a fork, only in the event that started the workflow,
 /// a file whose path is in `GITHUB_EVENT_PATH`. The caller reads it and
-/// hands its text to [`with_event`](Self::with_event).
+/// hands its text to [`event`](Self::event).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Job {
     ci: Ci,
@@ -516,7 +516,7 @@ impl Job {
     /// language is `None`: an event of a shape this crate does not know is
     /// never taken for a run of the repository's own.
     #[must_use]
-    pub fn with_event(mut self, event: &str) -> Self {
+    pub fn event(mut self, event: &str) -> Self {
         if !self.ci.speaks_github() || event.len() > MOST_EVENT_BYTES {
             return self;
         }
@@ -695,7 +695,7 @@ impl Job {
 
     /// The path of the file that holds the event that started the run, as
     /// GitHub, Forgejo and Gitea write it, whose text
-    /// [`with_event`](Self::with_event) reads.
+    /// [`event`](Self::event) reads.
     #[must_use]
     pub fn event_file(&self) -> Option<&str> {
         self.event_file.as_deref()
