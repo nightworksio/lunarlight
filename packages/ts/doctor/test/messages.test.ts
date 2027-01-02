@@ -20,7 +20,7 @@ test.each([
         messages.leftOut(7, 8, 9),
         'Left out to fit in 7 bytes: 8 of 9 checks.',
         'doctor.left_out',
-        { limit: 7, left: 8, total: 9 },
+        { most: 7, left: 8, total: 9 },
     ],
     [
         messages.lateWhat(7),
