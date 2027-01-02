@@ -161,10 +161,12 @@ const LOGINS: Readonly<Record<Forge, RegExp>> = {
  *   character no login of the forge has, a `/` among them
  */
 function loginSegment(forge: Forge, login: string): string {
+    // The length is asked first, so a login of millions of characters is never read.
+    const written = segment(login);
     if (!LOGINS[forge].test(login)) {
         throw new ForgeError('bad_name');
     }
-    return segment(login);
+    return written;
 }
 
 /**

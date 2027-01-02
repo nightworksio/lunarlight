@@ -5,6 +5,7 @@ import type { Node } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
+import { quick } from '../../tools/quick.ts';
 import {
     ALERT_STATES,
     ALERT_TOOLS,
@@ -257,6 +258,11 @@ describe('an owner', () => {
     ])('whose login would add to what is asked is refused (%#)', (api, login) => {
         expect(kindOf(() => api.organization(login))).toBe('bad_name');
         expect(kindOf(() => api.user(login))).toBe('bad_name');
+    });
+
+    test('whose login is of millions of characters is refused before it is read', () => {
+        const login = '\u4e00'.repeat(quick(10_000_000, 100_000));
+        expect(kindOf(() => Api.codeberg().user(login))).toBe('bad_name');
     });
 
     test('lists what each forge keeps of it, and refuses what it keeps not', () => {
