@@ -41,9 +41,9 @@ pub(crate) const MOST_TRIES: usize = 8;
 /// half-open, and refuse every request, until its hold ran out.
 ///
 /// A refused request is an [`HttpError`] of kind
-/// [`Refused`](UnansweredKind::Refused) whose reason is a [`Tripped`],
+/// [`Refused`](UnansweredKind::Refused) whose reason is a [`BreakingError`],
 /// which says nothing of the request; [`admit`](Self::admit) answers the
-/// `Tripped` itself, for a caller that asks before it builds a request. A
+/// `BreakingError` itself, for a caller that asks before it builds a request. A
 /// request no client sends, as [`Request::unsendable`] names it, is refused
 /// as every client refuses it before the breaker is read, so it takes no
 /// trial.
@@ -56,7 +56,7 @@ pub(crate) const MOST_TRIES: usize = 8;
 /// between them. [`Held`](crate::Held) keeps one in memory, for one process.
 ///
 /// A store that cannot be read or written refuses every request, as a
-/// [`Tripped::Unkept`]: without the breaker there is no telling whether the
+/// [`BreakingError::Unkept`]: without the breaker there is no telling whether the
 /// service may be asked, and a trial let through blind may be the second.
 /// A store outage is then an outage of every call through it. Where the
 /// store fails after a request went, the answer is the answer; a trial it
@@ -202,7 +202,7 @@ impl<H, C, K> Breaking<H, C, K> {
 impl<H, C: Clock, K: Kept> Breaking<H, C, K> {
     /// Whether a request may go now, with the breaker kept holding it where
     /// it is the trial; the admission is handed to [`settle`](Self::settle)
-    /// once the request is answered. A [`Tripped`] where it may not. A
+    /// once the request is answered. A [`BreakingError`] where it may not. A
     /// trial given up as it went is settled first, as saying nothing, in the
     /// same change to the breaker.
     ///
@@ -210,7 +210,7 @@ impl<H, C: Clock, K: Kept> Breaking<H, C, K> {
     ///
     /// Where the breaker is open, its trial is out, or the store cannot
     /// keep it.
-    pub async fn admit(&self) -> Result<Admission, Tripped> {
+    pub async fn admit(&self) -> Result<Admission, BreakingError> {
         // Where the store cannot keep this change, or this admission is
         // given up too, the trial is left for the admission after it.
         let given_up = Trial {
@@ -226,12 +226,12 @@ impl<H, C: Clock, K: Kept> Breaking<H, C, K> {
                 breaker.admit(&self.trip, now)
             })
             .await
-            .map_err(Tripped::Unkept)?;
+            .map_err(BreakingError::Unkept)?;
         given_up.settled();
         let until = admission.until().unwrap_or(now);
         match admission.kind() {
-            AdmissionKind::Open => Err(Tripped::Open { until }),
-            AdmissionKind::Trying => Err(Tripped::Trying { until }),
+            AdmissionKind::Open => Err(BreakingError::Open { until }),
+            AdmissionKind::Trying => Err(BreakingError::Trying { until }),
             _ => Ok(admission),
         }
     }
@@ -364,7 +364,7 @@ pub fn outcome(answer: &Result<Response, HttpError>, hints: &[Hint], reset: bool
 /// it can be shown and logged as it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Tripped {
+pub enum BreakingError {
     /// The breaker is open, until `until`.
     Open {
         /// When its pause ends.
@@ -379,7 +379,7 @@ pub enum Tripped {
     Unkept(KeptError),
 }
 
-impl Tripped {
+impl BreakingError {
     /// The kind's name, in `snake_case`: the same in every language,
     /// whatever the message is worded as.
     #[must_use]
@@ -392,7 +392,7 @@ impl Tripped {
     }
 }
 
-impl Tripped {
+impl BreakingError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Open { until } => messages::breaker_open(&until.to_string()).into_owned(),
@@ -402,9 +402,9 @@ impl Tripped {
     }
 }
 
-lunarlight_said::says!(Tripped);
+lunarlight_said::says!(BreakingError);
 
-impl std::error::Error for Tripped {}
+impl std::error::Error for BreakingError {}
 
 #[cfg(test)]
 mod tests;

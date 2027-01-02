@@ -4,8 +4,8 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::allowance::Overdrawn;
-use crate::breaking::Tripped;
-use crate::budget::Spent;
+use crate::breaking::BreakingError;
+use crate::budget::BudgetError;
 use crate::failure::Failure;
 use crate::kept::KeptError;
 use crate::messages;
@@ -13,7 +13,7 @@ use crate::messages;
 /// The same sentence as the error, with what to do about it. A spent budget
 /// is a limit the caller set, so what to do is to look at the run before
 /// raising it.
-impl Explain for Spent {
+impl Explain for BudgetError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Requests(_) => messages::explained_budget_requests_todo(),
@@ -45,7 +45,7 @@ impl Explain for Overdrawn {
 /// A breaker refused the request before it was sent, so nothing was changed
 /// there. An open one is waited out; one whose store failed is the store's
 /// to mend, and until it is, no request goes through it.
-impl Explain for Tripped {
+impl Explain for BreakingError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Open { .. } => (
@@ -115,17 +115,17 @@ mod tests {
         let until = jiff::Timestamp::UNIX_EPOCH;
         for (tripped, what, todo) in [
             (
-                Tripped::Open { until },
+                BreakingError::Open { until },
                 "The request was not sent: the service failed too often, and is not asked for a while.",
                 "Wait until the pause is over; a request then is let through to try the service.",
             ),
             (
-                Tripped::Trying { until },
+                BreakingError::Trying { until },
                 "The request was not sent: another request is trying whether the service is back.",
                 "Wait for that request's answer, and ask again.",
             ),
             (
-                Tripped::Unkept(crate::KeptError::new("gone")),
+                BreakingError::Unkept(crate::KeptError::new("gone")),
                 "The request was not sent: the breaker's state could not be read or written.",
                 "Check the store the breaker is kept in: until it answers, no request goes through it.",
             ),
@@ -186,12 +186,12 @@ mod tests {
     fn a_spent_budget_says_which_and_what_to_do() {
         for (spent, what, todo) in [
             (
-                Spent::Requests(200),
+                BudgetError::Requests(200),
                 "The request was not sent: the budget of 200 requests is spent.",
                 "Find out what asked for so many, and raise the budget if the run needs them.",
             ),
             (
-                Spent::Bytes(1),
+                BudgetError::Bytes(1),
                 "The request was not sent: the budget of 1 byte is spent.",
                 "Find out what read so much, and raise the budget if the run needs it.",
             ),

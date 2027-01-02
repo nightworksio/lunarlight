@@ -9,7 +9,7 @@ mod breaking {
     use jiff::Timestamp;
     use lunarlight_backoff::AdmissionKind;
     use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
-    use lunarlight_pace::{Backoff, Breaker, Breaking, KeptError, Outcome, Trip, Tripped};
+    use lunarlight_pace::{Backoff, Breaker, Breaking, BreakingError, KeptError, Outcome, Trip};
     use lunarlight_testkit::{FakeKept, ScriptedHttp, StoppedClock, answered};
 
     const NOTES: &str = "https://api.example/notes";
@@ -71,7 +71,7 @@ mod breaking {
         }
         let tripped = answered(breaking.admit()).unwrap().unwrap_err();
         assert_eq!(tripped.kind(), "unkept");
-        assert!(matches!(tripped, Tripped::Unkept(_)));
+        assert!(matches!(tripped, BreakingError::Unkept(_)));
         // Nothing was sent.
         http.finish().unwrap();
     }

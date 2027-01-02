@@ -57,10 +57,10 @@ impl Budget {
     /// The limit that is reached, by a run that has let `sent` requests
     /// through and read `read` bytes. The count of requests is told first,
     /// because it is the one a caller set out to keep.
-    pub(crate) fn spent(self, sent: u64, read: u64) -> Option<Spent> {
+    pub(crate) fn spent(self, sent: u64, read: u64) -> Option<BudgetError> {
         match (self.requests, self.bytes) {
-            (Some(most), _) if sent >= most => Some(Spent::Requests(most)),
-            (_, Some(most)) if read >= most => Some(Spent::Bytes(most)),
+            (Some(most), _) if sent >= most => Some(BudgetError::Requests(most)),
+            (_, Some(most)) if read >= most => Some(BudgetError::Bytes(most)),
             _ => None,
         }
     }
@@ -72,14 +72,14 @@ impl Budget {
 /// logged as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Spent {
+pub enum BudgetError {
     /// The run has let this many requests through.
     Requests(u64),
     /// The run has read at least this many bytes of answers.
     Bytes(u64),
 }
 
-impl Spent {
+impl BudgetError {
     /// The kind's name, in `snake_case`: the same in every language,
     /// whatever the message is worded as.
     #[must_use]
@@ -91,7 +91,7 @@ impl Spent {
     }
 }
 
-impl Spent {
+impl BudgetError {
     pub(crate) fn message(self) -> Sentence<'static> {
         match self {
             Self::Requests(most) => messages::budget_requests(most),
@@ -100,9 +100,9 @@ impl Spent {
     }
 }
 
-lunarlight_said::says!(Spent);
+lunarlight_said::says!(BudgetError);
 
-impl std::error::Error for Spent {}
+impl std::error::Error for BudgetError {}
 
 #[cfg(test)]
 mod tests {
@@ -140,18 +140,18 @@ mod tests {
     fn a_limit_is_spent_once_it_is_reached_and_not_before() {
         let budget = Budget::UNLIMITED.requests(3).bytes(10);
         assert_eq!(budget.spent(2, 9), None);
-        assert_eq!(budget.spent(3, 0), Some(Spent::Requests(3)));
-        assert_eq!(budget.spent(0, 10), Some(Spent::Bytes(10)));
-        assert_eq!(budget.spent(4, 11), Some(Spent::Requests(3)));
+        assert_eq!(budget.spent(3, 0), Some(BudgetError::Requests(3)));
+        assert_eq!(budget.spent(0, 10), Some(BudgetError::Bytes(10)));
+        assert_eq!(budget.spent(4, 11), Some(BudgetError::Requests(3)));
         assert_eq!(Budget::UNLIMITED.spent(u64::MAX, u64::MAX), None);
         assert_eq!(
             Budget::UNLIMITED.requests(0).spent(0, 0),
-            Some(Spent::Requests(0))
+            Some(BudgetError::Requests(0))
         );
         assert_eq!(Budget::UNLIMITED.bytes(10).spent(u64::MAX, 9), None);
         assert_eq!(
             Budget::UNLIMITED.bytes(10).spent(0, 11),
-            Some(Spent::Bytes(10))
+            Some(BudgetError::Bytes(10))
         );
     }
 
@@ -159,17 +159,25 @@ mod tests {
     fn a_spent_limit_names_itself_and_its_number_only() {
         for (spent, kind, shown) in [
             (
-                Spent::Requests(1),
+                BudgetError::Requests(1),
                 "requests",
                 "the budget of 1 request is spent",
             ),
             (
-                Spent::Requests(200),
+                BudgetError::Requests(200),
                 "requests",
                 "the budget of 200 requests is spent",
             ),
-            (Spent::Bytes(1), "bytes", "the budget of 1 byte is spent"),
-            (Spent::Bytes(0), "bytes", "the budget of 0 bytes is spent"),
+            (
+                BudgetError::Bytes(1),
+                "bytes",
+                "the budget of 1 byte is spent",
+            ),
+            (
+                BudgetError::Bytes(0),
+                "bytes",
+                "the budget of 0 bytes is spent",
+            ),
         ] {
             assert_eq!(spent.kind(), kind);
             assert_eq!(spent.to_string(), shown);
