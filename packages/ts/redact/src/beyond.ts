@@ -709,7 +709,9 @@ function isPadded(text: Uint8Array, from: number, end: number): boolean {
 /** Whether what ends at `end` does as a key or a flag does before its value, which is the next word. */
 function endsInKey(text: Uint8Array, from: number, end: number): boolean {
     const isKey = isKeySign(text[end - 1]) && !isPadded(text, from, end);
-    return end > from && (isKey || has(text, '--', back(text, isOfName, end, from)));
+    return (
+        end > from && (isKey || has(text.subarray(0, end), '--', back(text, isOfName, end, from)))
+    );
 }
 
 /** Whether the sign of a key, or a flag after a blank, is in `text` between `from` and `end`. */
