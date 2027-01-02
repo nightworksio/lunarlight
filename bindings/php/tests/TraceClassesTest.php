@@ -261,7 +261,7 @@ final class TraceClassesTest extends TestCase
             new Redactor(),
         );
         $tracer->begin('one')?->end();
-        $meter = new Meter('notes', new Redactor());
+        $meter = new Meter('notes', new Redactor(), 'cumulative');
         $meter->counter('requests')->add(1);
         $endpoint = Endpoint::json(new Secret('https://collector.example/v1/metrics'));
         $send = static function (Export $export): Answer {
