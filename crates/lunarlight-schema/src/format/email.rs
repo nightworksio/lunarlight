@@ -16,8 +16,8 @@ use super::idna;
 
 /// The most bytes of a local part and of a domain (RFC 5321, section
 /// 4.5.3.1).
-const LOCAL: usize = 64;
-const DOMAIN: usize = 255;
+const MOST_LOCAL_BYTES: usize = 64;
+const MOST_DOMAIN_BYTES: usize = 255;
 
 /// `Mailbox`: a local part, `@` and a domain or an address in brackets.
 /// With `international`, a character past ASCII that hides nothing is
@@ -26,8 +26,8 @@ pub(crate) fn email(text: &str, international: bool) -> bool {
     let Some((local, domain)) = text.rsplit_once('@') else {
         return false;
     };
-    local.len() <= LOCAL
-        && domain.len() <= DOMAIN
+    local.len() <= MOST_LOCAL_BYTES
+        && domain.len() <= MOST_DOMAIN_BYTES
         && local_part(local, international)
         && (literal(domain) || named(domain, international))
 }

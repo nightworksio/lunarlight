@@ -11,7 +11,7 @@ use crate::index::{Index, Place, Text, uri_of};
 use crate::keyword::KEYWORDS;
 use crate::limits::Limits;
 use crate::model::{Constant, Preset};
-use crate::number::{DIVISOR_DIGITS, Decimal};
+use crate::number::{Decimal, MOST_DIVISOR_DIGITS};
 use crate::regex::{Refused, Regex};
 use crate::value::Json;
 
@@ -533,10 +533,10 @@ impl Reader<'_, '_, '_> {
                 if divisor.is_zero() || divisor.is_negative() {
                     return Err(invalid());
                 }
-                if divisor.precision() > DIVISOR_DIGITS {
+                if divisor.precision() > MOST_DIVISOR_DIGITS {
                     let past = Kind::TooLarge {
                         what: Bound::Digits,
-                        limit: DIVISOR_DIGITS,
+                        limit: MOST_DIVISOR_DIGITS,
                     };
                     return Err(self.error(past, key, None));
                 }
