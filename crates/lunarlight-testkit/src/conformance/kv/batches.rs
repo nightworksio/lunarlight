@@ -21,7 +21,7 @@ const WHOLE: usize = 3;
 
 /// The most writes a store may make together for the case that gives it
 /// one more: past it, a store is taken to make as many as it is given.
-const TRIED: usize = 1000;
+const MOST_TRIED: usize = 1000;
 
 /// A write that makes `key` with `value`.
 fn making(key: &[String], value: &[u8]) -> Write {
@@ -322,7 +322,7 @@ pub(super) async fn a_batch_of_more_writes_than_the_store_makes_together_is_refu
 ) -> Result<(), Failure> {
     let root = cleared(kv, "batch-more").await?;
     let most = kv.together();
-    if most == 0 || most > TRIED {
+    if most == 0 || most > MOST_TRIED {
         return Ok(());
     }
     let keys = (0..=most).map(|number| under(&root, &[number.to_string().as_str()]));

@@ -14,7 +14,7 @@ use super::{Failure, cleared, ensure, made, under};
 
 /// The most pages a case reads of one listing before it says the listing
 /// has no end: several times what its keys fill, asked for one at a time.
-const PAGES: usize = 48;
+const MOST_PAGES: usize = 48;
 
 /// How many keys lie under the prefix [`reads_a_page_alone`] reads by pages
 /// of [`ALONE`]: several pages of them, so that a store that reads them all
@@ -33,7 +33,7 @@ async fn walked<K: Kv>(
     size: PageSize,
 ) -> Result<Vec<Page>, Failure> {
     let mut pages = Vec::new();
-    for _ in 0..PAGES {
+    for _ in 0..MOST_PAGES {
         let page = kv.page(prefix, after.take(), size).await?;
         ensure(
             page.keys.len() <= size.get(),
@@ -311,7 +311,7 @@ pub async fn reads_a_page_alone<K: Kv>(kv: &K, read: impl Fn() -> usize) -> Resu
     let size = PageSize::new(ALONE)?;
     let begun = read();
     let (mut paged, mut after) = (Vec::new(), None);
-    for _ in 0..PAGES {
+    for _ in 0..MOST_PAGES {
         let before = read();
         let page = kv.page(&root, after, size).await?;
         ensure(

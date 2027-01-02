@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime};
 
 /// How many names are drawn before no directory is made: another is drawn
 /// only where something already stands at one.
-const ATTEMPTS: u32 = 16;
+const MOST_ATTEMPTS: u32 = 16;
 
 /// How many hexadecimal digits are drawn for a name.
 const DIGITS: usize = 16;
@@ -126,7 +126,7 @@ impl Scratch {
     /// [`new`](Self::new), with digits that `draw` draws.
     fn drawn_by(name: &str, draw: &mut dyn FnMut() -> u64) -> io::Result<Self> {
         let parent = std::env::temp_dir();
-        for _ in 0..ATTEMPTS {
+        for _ in 0..MOST_ATTEMPTS {
             match Made::at(parent.join(format!("{name}-{:0DIGITS$x}", draw()))) {
                 Ok(mut made) => {
                     // Made, so it is removed where its path cannot be read.
@@ -142,7 +142,7 @@ impl Scratch {
         }
         Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            format!("something stood at each of {ATTEMPTS} names drawn for `{name}`"),
+            format!("something stood at each of {MOST_ATTEMPTS} names drawn for `{name}`"),
         ))
     }
 
@@ -386,10 +386,14 @@ mod tests {
         let mut draws = 0;
         let mut again = || {
             draws += 1;
-            if draws < ATTEMPTS { held } else { held ^ 1 }
+            if draws < MOST_ATTEMPTS {
+                held
+            } else {
+                held ^ 1
+            }
         };
         let made = Scratch::drawn_by(stem, &mut again).unwrap();
-        assert_eq!(draws, ATTEMPTS);
+        assert_eq!(draws, MOST_ATTEMPTS);
         assert_ne!(made.path(), taken.path());
         let error = Scratch::drawn_by(stem, &mut || held).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);

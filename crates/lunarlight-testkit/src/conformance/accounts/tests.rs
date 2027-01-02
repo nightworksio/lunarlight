@@ -86,7 +86,7 @@ impl Flawed {
 
     /// `hash` as it is written, where `cuts` is the flaw that cuts it.
     fn written(&self, hash: &Secret<String>, cuts: Flaw) -> Secret<String> {
-        let most = if self.is(cuts) { 255 } else { LONGEST };
+        let most = if self.is(cuts) { 255 } else { MOST_HASH_BYTES };
         Secret::new(hash.expose().chars().take(most).collect::<String>())
     }
 
