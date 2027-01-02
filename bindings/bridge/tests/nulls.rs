@@ -23,8 +23,8 @@
 
 use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::{
-    Failure, Step, cassette, cloudevents, egress, hls, messageformat, openid, problem, redact,
-    session, statement, token, trace, webhook,
+    Failure, Instant, Step, cassette, cloudevents, egress, hls, messageformat, openid, problem,
+    redact, session, statement, token, trace, webhook,
 };
 use serde_json::{Value, json};
 
@@ -274,7 +274,7 @@ fn a_bound_of_what_is_read_is_never_null() {
         "a meter",
         &service,
         &["limits", "scope", "temporality", "resource"],
-        |described| trace::Meter::new(described, &redactor, 0.0).map(drop),
+        |described| trace::Meter::new(described, &redactor, Instant::of(0).unwrap()).map(drop),
     );
     let members = [
         "records",
@@ -287,7 +287,7 @@ fn a_bound_of_what_is_read_is_never_null() {
     ];
     never_null("a meter's limits", &json!({}), &members, |limits| {
         let described = format!(r#"{{"service":"notes","temporality":"delta","limits":{limits}}}"#);
-        trace::Meter::new(&described, &redactor, 0.0).map(drop)
+        trace::Meter::new(&described, &redactor, Instant::of(0).unwrap()).map(drop)
     });
 }
 
@@ -308,6 +308,6 @@ fn a_request_that_states_nothing_is_still_an_object() {
     assert!(refused(messageformat::pseudo("a", "mf2", "[]").map(drop)));
     let redactor = redact::Redactor::new("{}", &[]).unwrap();
     let described = r#"{"service":"notes","temporality":"delta","limits":[]}"#;
-    let meter = trace::Meter::new(described, &redactor, 0.0);
+    let meter = trace::Meter::new(described, &redactor, Instant::of(0).unwrap());
     assert!(refused(meter.map(drop)));
 }
