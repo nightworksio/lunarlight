@@ -128,6 +128,7 @@ pub struct View {
 
 /// The rows to draw, and the room to leave for the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Drawn {
     /// The first row to draw, by its place.
     pub first: usize,
@@ -147,6 +148,7 @@ pub struct Drawn {
 
 /// The row that is gone to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Move {
     /// Its key.
     pub key: String,
@@ -186,6 +188,7 @@ impl Walked {
 
 /// What came of rows that changed.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Changed {
     /// How far the list is to be scrolled for what was seen to stay where it
     /// was.

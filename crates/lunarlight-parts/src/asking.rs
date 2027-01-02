@@ -43,6 +43,7 @@ lunarlight_named::named!(State);
 /// What is to be done. Whoever holds the [`Asking`] does it: nothing is
 /// sent, and no time is waited, here.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub struct Does {
     /// The question to drop, by its number: its answer is not wanted, and a
     /// client that can cancel it does.
