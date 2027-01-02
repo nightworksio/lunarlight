@@ -10,8 +10,8 @@ use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
 use super::*;
-use crate::Failure;
 use crate::STANDARD_TRIES;
+use crate::WorkError;
 use crate::engine::{Engine, LIFETIME};
 use crate::journal::{Journal, Work};
 use crate::stop::StopKind;
@@ -55,7 +55,7 @@ fn seeing(seen: &Arc<Mutex<Vec<String>>>) -> Workflow<String, impl Body<String> 
             let kept: String = steps
                 .run("see", STANDARD_TRIES.once(), move |_| {
                     let input = input.clone();
-                    async move { Ok::<String, Failure>(input) }
+                    async move { Ok::<String, WorkError>(input) }
                 })
                 .await?;
             seen.lock().unwrap().push(kept);

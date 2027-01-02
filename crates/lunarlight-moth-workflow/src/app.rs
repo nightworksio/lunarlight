@@ -30,7 +30,7 @@ pub const JOB: &str = "workflows";
 /// use lunarlight_testkit::schedule::utc;
 /// use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 /// use lunarlight_workflow::{
-///     Attempt, Engine, Failure, Flow, LIFETIME, STANDARD_TRIES, Steps, Stop, Workflow,
+///     Attempt, Engine, WorkError, Flow, LIFETIME, STANDARD_TRIES, Steps, Stop, Workflow,
 ///     WorkflowName, Workflows,
 /// };
 ///
@@ -39,13 +39,13 @@ pub const JOB: &str = "workflows";
 /// let body = |steps: Steps, order: String| async move {
 ///     let charge = move |_: Attempt| {
 ///         let order = order.clone();
-///         async move { Ok::<String, Failure>(format!("charged {order}")) }
+///         async move { Ok::<String, WorkError>(format!("charged {order}")) }
 ///     };
 ///     let receipt: String = steps.run("charge", STANDARD_TRIES, charge).await?;
 ///     steps.sleep("cool off", Duration::from_secs(60)).await?;
 ///     let send = move |_: Attempt| {
 ///         let receipt = receipt.clone();
-///         async move { Ok::<String, Failure>(receipt) }
+///         async move { Ok::<String, WorkError>(receipt) }
 ///     };
 ///     steps.run("send the receipt", STANDARD_TRIES, send).await?;
 ///     Ok::<(), Stop>(())

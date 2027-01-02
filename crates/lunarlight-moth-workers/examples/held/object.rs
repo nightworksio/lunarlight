@@ -9,7 +9,7 @@ use http::StatusCode;
 use lunarlight_json::{New, Node};
 use lunarlight_moth::{App, Hold, Param, Parameter};
 use lunarlight_moth_workers::{Alarm, CallError, Calls, Env, Object, Woken, Worker, Working};
-use lunarlight_queue::{Failure, Message, Unfit};
+use lunarlight_queue::{Message, Unfit, WorkError};
 use lunarlight_store::{Answer, Sql as _, Statement, Value};
 
 /// What a tally is asked.
@@ -80,9 +80,9 @@ impl Message for Told {
 struct Tallies;
 
 /// Adds `more` to the tally of `object`, and answers what it stands at.
-async fn added(object: &Object, more: i64) -> Result<i64, Failure> {
+async fn added(object: &Object, more: i64) -> Result<i64, WorkError> {
     let sql = object.sql();
-    let sql = sql.ok_or_else(|| Failure::again("the object has no storage"))?;
+    let sql = sql.ok_or_else(|| WorkError::again("the object has no storage"))?;
     let statements = vec![
         Statement::change(
             "CREATE TABLE IF NOT EXISTS tally (one INTEGER PRIMARY KEY, count INTEGER NOT NULL)",
@@ -94,12 +94,15 @@ async fn added(object: &Object, more: i64) -> Result<i64, Failure> {
         ),
         Statement::query("SELECT count FROM tally", Vec::new()),
     ];
-    let answers = sql.transaction(statements).await.map_err(Failure::again)?;
+    let answers = sql
+        .transaction(statements)
+        .await
+        .map_err(WorkError::again)?;
     let last = answers.into_iter().next_back();
     let rows = last.map_or_else(Vec::new, |answer: Answer| answer.rows);
     match rows.first().map(Vec::as_slice) {
         Some([Value::Integer(count)]) => Ok(*count),
-        _ => Err(Failure::never("the tally holds no count")),
+        _ => Err(WorkError::never("the tally holds no count")),
     }
 }
 
@@ -114,17 +117,17 @@ impl Calls for Tallies {
                 Ask::Read => 0,
                 Ask::Wake(after) => {
                     let after = Duration::from_millis(after);
-                    object.wake_after(after).await.map_err(Failure::again)?;
+                    object.wake_after(after).await.map_err(WorkError::again)?;
                     0
                 }
                 Ask::Clear => {
-                    object.wake_never().await.map_err(Failure::again)?;
+                    object.wake_never().await.map_err(WorkError::again)?;
                     0
                 }
-                Ask::Fail => return Err(Failure::after("busy", Duration::from_millis(1_500))),
+                Ask::Fail => return Err(WorkError::after("busy", Duration::from_millis(1_500))),
             };
             let count = added(object, more).await?;
-            let set = object.wakes_at().await.map_err(Failure::again)?.is_some();
+            let set = object.wakes_at().await.map_err(WorkError::again)?.is_some();
             Ok(Told(format!("{count} {set}")))
         })
     }
@@ -135,7 +138,7 @@ impl Alarm for Tallies {
     fn woken<'a>(&'a self, object: &'a Object, woken: Woken) -> Working<'a> {
         Box::pin(async move {
             if woken.retries() == 0 {
-                return Err(Failure::again("the first try of an alarm"));
+                return Err(WorkError::again("the first try of an alarm"));
             }
             added(object, 10).await.map(drop)
         })

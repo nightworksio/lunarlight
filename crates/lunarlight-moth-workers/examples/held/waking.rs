@@ -11,7 +11,7 @@ use lunarlight_json::{New, Node};
 use lunarlight_log::{Level, Log as _};
 use lunarlight_moth::{App, Hold, Param, Parameter, host_line};
 use lunarlight_moth_workers::{Calls, Console, Env, Object, Worker, Working};
-use lunarlight_queue::{Failure, Message, Unfit};
+use lunarlight_queue::{Message, Unfit, WorkError};
 use lunarlight_redact::Redactor;
 
 /// What an object is asked: to set its alarm, or when it is set for.
@@ -68,9 +68,9 @@ impl Calls for Bots {
         Box::pin(async move {
             if let Ask::Wake = call {
                 let soon = Duration::from_millis(100);
-                object.wake_after(soon).await.map_err(Failure::again)?;
+                object.wake_after(soon).await.map_err(WorkError::again)?;
             }
-            let at = object.wakes_at().await.map_err(Failure::again)?;
+            let at = object.wakes_at().await.map_err(WorkError::again)?;
             // The runtime's clock: `SystemTime::now` panics in a Worker.
             let now = SystemClock.now().as_millisecond();
             let left = at

@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lunarlight_http::{Headers, Method, Response};
-use lunarlight_queue::{Consumer, Failure, Received};
+use lunarlight_queue::{Consumer, Received, WorkError};
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeKv, ScriptedHttp, StoppedClock, answered};
 
@@ -15,11 +15,11 @@ const DEAD: &str = "https://sqs.eu-west-1.amazonaws.com/123456789012/app-mail-de
 
 /// Each chore's work: `done` is done, `again` may pass if tried again, and
 /// any other never will.
-async fn work(received: Received<Chore>) -> Result<(), Failure> {
+async fn work(received: Received<Chore>) -> Result<(), WorkError> {
     match received.message().0.as_str() {
         "done" => Ok(()),
-        "again" => Err(Failure::again("the service is down")),
-        _ => Err(Failure::never("there is no such chore")),
+        "again" => Err(WorkError::again("the service is down")),
+        _ => Err(WorkError::never("there is no such chore")),
     }
 }
 
@@ -275,7 +275,7 @@ fn a_message_done_before_is_not_done_again_where_marks_are_kept() {
     let counted = Arc::clone(&handled);
     let count = move |_: Received<Chore>| {
         counted.fetch_add(1, Ordering::SeqCst);
-        async { Ok::<(), Failure>(()) }
+        async { Ok::<(), WorkError>(()) }
     };
     let consumer = Consumer::new(crate::testing::chores(), count, Undrawn);
     let queues = Queues::new().with(consumer).unwrap();

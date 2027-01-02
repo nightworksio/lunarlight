@@ -6,7 +6,7 @@ use super::*;
 use crate::consumer::Received;
 use crate::sender::Queue;
 use crate::testing::{Note, event, id, mail, mail_queue, notes, now};
-use crate::{Failure, STANDARD_TRIES};
+use crate::{STANDARD_TRIES, WorkError};
 
 fn pages() -> QueueName {
     QueueName::new("pages").unwrap()
@@ -15,8 +15,8 @@ fn pages() -> QueueName {
 /// The queues `mail`, whose handler does every note, and `pages`, whose
 /// handler fails every one and tries it once.
 fn queues() -> Queues {
-    let done = |_: Received<Note>| async { Ok::<(), Failure>(()) };
-    let failing = |_: Received<Note>| async { Err::<(), Failure>(Failure::again("down")) };
+    let done = |_: Received<Note>| async { Ok::<(), WorkError>(()) };
+    let failing = |_: Received<Note>| async { Err::<(), WorkError>(WorkError::again("down")) };
     let pages = Queue::new(pages(), notes()).tries(STANDARD_TRIES.once());
     Queues::new()
         .with(Consumer::new(mail_queue(), done, Undrawn))
@@ -74,7 +74,7 @@ fn a_queue_with_no_consumer_is_the_hosts_to_hand_back() {
 
 #[test]
 fn a_second_consumer_of_a_queue_is_refused() {
-    let done = |_: Received<Note>| async { Ok::<(), Failure>(()) };
+    let done = |_: Received<Note>| async { Ok::<(), WorkError>(()) };
     let doubled = queues()
         .with(Consumer::new(mail_queue(), done, Undrawn))
         .unwrap_err();
@@ -89,7 +89,7 @@ fn a_second_consumer_of_a_queue_is_refused() {
 
 #[test]
 fn the_consumers_of_two_are_joined_where_no_queue_is_in_both() {
-    let done = |_: Received<Note>| async { Ok::<(), Failure>(()) };
+    let done = |_: Received<Note>| async { Ok::<(), WorkError>(()) };
     let of = |name: &str| {
         let queue = Queue::new(QueueName::new(name).unwrap(), notes());
         Queues::new()
@@ -149,7 +149,7 @@ fn what_is_no_event_is_set_aside_as_unreadable() {
 
 #[test]
 fn a_try_again_keeps_the_wait_its_consumer_chose() {
-    let failing = |_: Received<Note>| async { Err::<(), Failure>(Failure::again("down")) };
+    let failing = |_: Received<Note>| async { Err::<(), WorkError>(WorkError::again("down")) };
     let queues = Queues::new()
         .with(Consumer::new(mail_queue(), failing, Undrawn))
         .unwrap();

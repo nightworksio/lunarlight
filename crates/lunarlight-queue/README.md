@@ -32,7 +32,7 @@ What is here:
   a sending failed.
 - `Handler`, what does the work of a message, which any async
   closure over a `Received` message is, and `Handling`, the work
-  it is doing; `Failure`, `pace`'s, why it did not;
+  it is doing; `WorkError`, `pace`'s, why it did not;
   and `Consumer`, a queue and its handler, which takes a host's
   `Delivery` and answers a `Verdict`: done, tried again after a
   wait, or set aside, with an `Aside` that says why.
@@ -63,7 +63,7 @@ What is here:
 ```rust
 use lunarlight_json::{New, Node, Step};
 use lunarlight_queue::{
-    Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Queues, Received, Unfit,
+    Consumer, Envelope, WorkError, Message, MessageId, Queue, QueueName, Queues, Received, Unfit,
     Verdict,
 };
 use lunarlight_rand::Undrawn;
@@ -90,7 +90,7 @@ let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.r
 let pages = Queue::new(QueueName::new("pages")?, refetch);
 let fetch = |received: Received<Refetch>| async move {
     match received.into_message().url.as_str() {
-        "" => Err(Failure::never("it names no page")),
+        "" => Err(WorkError::never("it names no page")),
         _ => Ok(()),
     }
 };
@@ -163,7 +163,7 @@ trying again would only repeat.
 
 A handler whose work is a request decides between them as
 `lunarlight-pace` decides whether a request is sent again, through
-`Failure::answered`.
+`WorkError::answered`.
 
 A message is set aside after its last try, whatever that try came to,
 even where it stopped without an answer: work that stops every

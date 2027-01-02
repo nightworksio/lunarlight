@@ -84,7 +84,7 @@ where
 mod tests {
     use lunarlight_moth::{After, Feature, Then};
     use lunarlight_port::Boxed;
-    use lunarlight_queue::{Consumer, Failure, KvQueue, Received};
+    use lunarlight_queue::{Consumer, KvQueue, Received, WorkError};
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::EnvSecrets;
     use lunarlight_settings::Error;
@@ -121,7 +121,7 @@ mod tests {
         let sqlite = Arc::new(Sqlite::in_memory().unwrap());
         let app = App::new(());
         let app = if consumes {
-            let handler = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
+            let handler = |_: Received<Nudge>| async { Ok::<(), WorkError>(()) };
             app.queue(Consumer::new(nudges(), handler, Undrawn))
                 .unwrap()
         } else {

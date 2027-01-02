@@ -13,7 +13,7 @@ use lunarlight_moth_azure::{Azure, PORT, PrefixError, handler_address};
 use lunarlight_moth_hyper::testing::{Errand, errand_queue, kept, said};
 use lunarlight_moth_hyper::{Connections, HostError};
 use lunarlight_moth_queue::AppQueues as _;
-use lunarlight_queue::{Consumer, Failure, Received};
+use lunarlight_queue::{Consumer, Received, WorkError};
 use lunarlight_rand::Undrawn;
 use lunarlight_redact::Redactor;
 use lunarlight_schedule::{Cron, Schedule};
@@ -217,7 +217,7 @@ async fn an_application_whose_jobs_a_client_could_start_is_not_served() {
     let consuming = App::new(())
         .queue(Consumer::new(
             errand_queue().unwrap(),
-            |_: Received<Errand>| async { Ok::<(), Failure>(()) },
+            |_: Received<Errand>| async { Ok::<(), WorkError>(()) },
             Undrawn,
         ))
         .unwrap();

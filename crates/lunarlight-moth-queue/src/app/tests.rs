@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use lunarlight_json::{New, Node};
 use lunarlight_queue::{
-    Delivery, Envelope, Failure, MessageId, Queue, QueueName, Received, STANDARD_TRIES, SqlQueue,
-    Unfit, Verdict,
+    Delivery, Envelope, MessageId, Queue, QueueName, Received, STANDARD_TRIES, SqlQueue, Unfit,
+    Verdict, WorkError,
 };
 use lunarlight_rand::Undrawn;
 use lunarlight_store::Dialect;
@@ -38,7 +38,7 @@ fn queue(name: &str) -> Queue<Nudge> {
 
 /// A consumer of the queue `name` that does every message.
 fn consumer(name: &str) -> Consumer<Nudge, impl Handler<Nudge> + Send + 'static, Undrawn> {
-    let done = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
+    let done = |_: Received<Nudge>| async { Ok::<(), WorkError>(()) };
     Consumer::new(queue(name), done, Undrawn)
 }
 
@@ -79,7 +79,7 @@ fn a_host_that_owns_the_consumers_takes_them_out() {
 
 #[test]
 fn each_receiver_of_an_event_is_consumed_beside_the_queues() {
-    let done = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
+    let done = |_: Received<Nudge>| async { Ok::<(), WorkError>(()) };
     let receiving = |name: &str| {
         let envelope = Envelope::new("/nudges", "example.nudge.sent").unwrap();
         let name = QueueName::new(name).unwrap();

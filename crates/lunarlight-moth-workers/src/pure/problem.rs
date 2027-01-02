@@ -87,7 +87,7 @@ impl Explain for Unbound {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_queue::Failure;
+    use lunarlight_queue::WorkError;
     use lunarlight_withheld::Quoted;
 
     use super::*;
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn what_the_application_of_the_object_answered_is_explained_as_a_failure() {
-        let failure = || Failure::never("the order is closed");
+        let failure = || WorkError::never("the order is closed");
         assert_eq!(
             CallError::Failed(failure()).explain(HOST),
             failure().explain(HOST)

@@ -54,8 +54,8 @@ mod worker {
     };
     use lunarlight_moth_workflow::AppWorkflows;
     use lunarlight_queue::{
-        Consumer, Envelope, EventError, Failure, Message, MessageId, Outbox, Queue, QueueName,
-        Received, Receivers, STANDARD_TRIES, Sender as _, SqlQueue, Topic, Tries, UNREAD, Unfit,
+        Consumer, Envelope, EventError, Message, MessageId, Outbox, Queue, QueueName, Received,
+        Receivers, STANDARD_TRIES, Sender as _, SqlQueue, Topic, Tries, UNREAD, Unfit, WorkError,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -173,12 +173,12 @@ mod worker {
                 async move {
                     let attempt = received.attempt();
                     if busy && attempt == 1 {
-                        return Err(Failure::after("busy", Duration::from_secs(1)));
+                        return Err(WorkError::after("busy", Duration::from_secs(1)));
                     }
                     let word = received.into_message().0;
                     kept_said(&db, format!("{name}:{word}:{attempt}"))
                         .await
-                        .map_err(Failure::again)
+                        .map_err(WorkError::again)
                 }
             }
         };
@@ -646,7 +646,7 @@ mod worker {
         fn find(
             &self,
             id: &SubscriberId,
-        ) -> impl Future<Output = Result<Option<Subscriber>, Failure>> + Send {
+        ) -> impl Future<Output = Result<Option<Subscriber>, WorkError>> + Send {
             let address = match id.as_str() {
                 "hooked" => "https://hooked.out-there/words",
                 _ => "https://10.0.0.5/words",
@@ -656,7 +656,7 @@ mod worker {
             std::future::ready(Ok(Some(subscriber)))
         }
 
-        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), Failure>> + Send {
+        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), WorkError>> + Send {
             std::future::ready(Ok(()))
         }
     }
@@ -832,15 +832,15 @@ mod worker {
                     let attempt = received.attempt();
                     let word = received.into_message().0;
                     match word.as_str() {
-                        "never" => return Err(Failure::never("gone")),
+                        "never" => return Err(WorkError::never("gone")),
                         "again" if attempt == 1 => {
-                            return Err(Failure::after("busy", Duration::from_secs(3)));
+                            return Err(WorkError::after("busy", Duration::from_secs(3)));
                         }
                         _ => {}
                     }
                     kept_said(&db, format!("{word}:{attempt}"))
                         .await
-                        .map_err(Failure::again)
+                        .map_err(WorkError::again)
                 }
             }
         };
@@ -852,7 +852,7 @@ mod worker {
                     let word = received.into_message().0;
                     kept_said(&db, format!("dead:{word}"))
                         .await
-                        .map_err(Failure::again)
+                        .map_err(WorkError::again)
                 }
             }
         };

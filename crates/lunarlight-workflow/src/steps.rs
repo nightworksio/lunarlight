@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use lunarlight_backoff::Backoff;
-use lunarlight_pace::Failure;
+use lunarlight_pace::WorkError;
 use lunarlight_port::Boxed;
 use lunarlight_rand::{Random, draw};
 use lunarlight_store::Record;
@@ -346,7 +346,7 @@ impl Steps {
     where
         T: Record + Send + 'static,
         F: Fn(Attempt) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = Result<T, Failure>> + Send + 'static,
+        Fut: Future<Output = Result<T, WorkError>> + Send + 'static,
     {
         let base = self.asked(name).await?;
         let came = self.tried(name, &base, tries, work).await;
@@ -365,7 +365,7 @@ impl Steps {
     where
         T: Record + Send + 'static,
         F: Fn(Attempt) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = Result<T, Failure>> + Send + 'static,
+        Fut: Future<Output = Result<T, WorkError>> + Send + 'static,
     {
         let work = Arc::new(work);
         let mut number = 1;

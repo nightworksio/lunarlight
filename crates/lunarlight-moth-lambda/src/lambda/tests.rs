@@ -15,7 +15,7 @@ use lunarlight_moth::{Fired, Holds, Peer, Text};
 use lunarlight_moth_auth::{AppAuth, Bearer};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_moth_webhook::{AppWebhooks as _, JOB, Sending};
-use lunarlight_queue::{Consumer, Failure as Failed, MessageId, Queues, Received};
+use lunarlight_queue::{Consumer, MessageId, Queues, Received, WorkError as Failed};
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::Secret;

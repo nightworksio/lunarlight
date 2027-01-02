@@ -12,7 +12,7 @@ mod table {
     use lunarlight_backoff::Backoff;
     use lunarlight_json::{New, Node, Step};
     use lunarlight_queue::{
-        AsideKind, Consumer, DeadLetter, Delivery, Envelope, Failure, Message, MessageId, Polled,
+        AsideKind, Consumer, DeadLetter, Delivery, Envelope, WorkError, Message, MessageId, Polled,
         Queue, QueueName, Queues, Received, Receivers, STANDARD_TRIES, Sender, SqlQueue, Tries,
         Unfit, Verdict,
     };
@@ -87,7 +87,7 @@ mod table {
     /// The queue `jobs`, held to `tries`, whose handler logs each job it is
     /// handed in `log` and answers what `answer` says of it.
     /// What the handler answers of a job.
-    type Answer = fn(&Job) -> Result<(), Failure>;
+    type Answer = fn(&Job) -> Result<(), WorkError>;
 
     fn consuming(log: &Log, tries: Tries, answer: Answer) -> Queues {
         let log = Arc::clone(log);
@@ -106,8 +106,8 @@ mod table {
     /// Handles every job.
     const DONE: Answer = |_| Ok(());
 
-    fn down(_: &Job) -> Result<(), Failure> {
-        Err(Failure::again("the mail server did not answer"))
+    fn down(_: &Job) -> Result<(), WorkError> {
+        Err(WorkError::again("the mail server did not answer"))
     }
 
     /// The queue in `sqlite`, by `clock`, each message claimed for ten

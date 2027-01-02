@@ -3,7 +3,7 @@ use std::task::Poll;
 
 use jiff::Timestamp;
 use lunarlight_clock::Clock as _;
-use lunarlight_queue::{Consumer, Failure, Received, SqlQueue};
+use lunarlight_queue::{Consumer, Received, SqlQueue, WorkError};
 use lunarlight_rand::Undrawn;
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::{StoppedClock, StoppedTimer};
@@ -48,7 +48,7 @@ fn consuming() -> (Arc<Queues>, Handled) {
     let noted = Arc::clone(&handled);
     let note = move |received: Received<Errand>| {
         noted.lock().unwrap().push(received.message().0);
-        async { Ok::<(), Failure>(()) }
+        async { Ok::<(), WorkError>(()) }
     };
     let consumer = Consumer::new(errand_queue().unwrap(), note, Undrawn);
     (Arc::new(Queues::new().with(consumer).unwrap()), handled)
@@ -113,7 +113,7 @@ async fn a_poll_that_fails_is_noted_and_tried_again_after_the_pause() {
 }
 
 /// A handler that panics.
-async fn panicking(_: Received<Errand>) -> Result<(), Failure> {
+async fn panicking(_: Received<Errand>) -> Result<(), WorkError> {
     panic!("a handler of the test's")
 }
 
@@ -152,7 +152,7 @@ async fn a_message_claimed_again_before_its_verdict_is_noted() {
             later.advance(Duration::from_secs(11));
             let taken = other.claim(&errands().unwrap()).await.unwrap();
             assert_eq!(taken.len(), 1);
-            Ok::<(), Failure>(())
+            Ok::<(), WorkError>(())
         }
     };
     let consumer = Consumer::new(errand_queue().unwrap(), handler, Undrawn);

@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use lunarlight_pace::Failure;
+use lunarlight_pace::WorkError;
 use lunarlight_queue::{Aside, MessageId, QueueName, QueueNameError};
 use lunarlight_secret::{Secret, SecretText};
 
@@ -187,22 +187,22 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`Failure`] where it cannot be told. Nothing is tried meanwhile.
+        /// [`WorkError`] where it cannot be told. Nothing is tried meanwhile.
         fn find(
             &self,
             id: &SubscriberId,
-        ) -> impl Future<Output = Result<Option<Subscriber>, Failure>> + Send => find_boxed;
+        ) -> impl Future<Output = Result<Option<Subscriber>, WorkError>> + Send => find_boxed;
 
         /// Takes `notice`.
         ///
         /// # Errors
         ///
-        /// [`Failure`] where the application could not take it. The delivery
+        /// [`WorkError`] where the application could not take it. The delivery
         /// it came of is sent again, under its id, and it is told again.
         fn told(
             &self,
             notice: &Notice,
-        ) -> impl Future<Output = Result<(), Failure>> + Send => told_boxed;
+        ) -> impl Future<Output = Result<(), WorkError>> + Send => told_boxed;
     }
 
     /// [`Subscribers`] as a trait object: every `Subscribers` is one.

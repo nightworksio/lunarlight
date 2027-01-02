@@ -19,7 +19,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_json::{New, Node, Options, Step, parse_unique};
-use lunarlight_queue::{Failure, MOST_REASON_CHARS, Message};
+use lunarlight_queue::{MOST_REASON_CHARS, Message, WorkError};
 use lunarlight_withheld::Quoted;
 
 /// Why a call to an object was not answered with its reply.
@@ -32,7 +32,7 @@ pub enum CallError {
     Unreached(Quoted),
     /// The application's own answer: why it did not do it, and whether asking
     /// again may have it done.
-    Failed(Failure),
+    Failed(WorkError),
     /// The application did not do it either, and answered a failure this caller
     /// does not read, as an object of a later version may: its kind and its
     /// reason. Whether asking again may have it done is not known.
@@ -98,7 +98,7 @@ pub(crate) fn taken<M: Message>(asked: &str) -> Result<M, Quoted> {
 }
 
 /// What the application `answered`, as it crosses back.
-pub(crate) fn replied<M: Message>(answered: Result<M, Failure>) -> String {
+pub(crate) fn replied<M: Message>(answered: Result<M, WorkError>) -> String {
     match answered {
         Ok(reply) => {
             let reply = asked(&reply);
@@ -134,10 +134,10 @@ fn failure(kind: &str, node: Node<'_>) -> CallError {
     let reason = reason.and_then(|reason| reason.as_str());
     let wait = node.get(Step::Key("wait")).and_then(|wait| wait.as_u64());
     match (kind, reason, wait) {
-        ("again", Some(reason), _) => CallError::Failed(Failure::again(reason)),
-        ("never", Some(reason), _) => CallError::Failed(Failure::never(reason)),
+        ("again", Some(reason), _) => CallError::Failed(WorkError::again(reason)),
+        ("never", Some(reason), _) => CallError::Failed(WorkError::never(reason)),
         ("after", Some(reason), Some(wait)) => {
-            CallError::Failed(Failure::after(reason, Duration::from_millis(wait)))
+            CallError::Failed(WorkError::after(reason, Duration::from_millis(wait)))
         }
         (kind, reason, _) => {
             let reason = reason.unwrap_or("it gives no reason");
@@ -209,9 +209,9 @@ mod tests {
     #[test]
     fn a_failure_crosses_with_its_wait() {
         for failure in [
-            Failure::again("busy"),
-            Failure::after("busy", Duration::from_millis(1_500)),
-            Failure::never("gone"),
+            WorkError::again("busy"),
+            WorkError::after("busy", Duration::from_millis(1_500)),
+            WorkError::never("gone"),
         ] {
             let crossed = read::<Name>(&replied::<Name>(Err(failure.clone())));
             assert_eq!(crossed, Err(CallError::Failed(failure)));
@@ -222,16 +222,16 @@ mod tests {
     fn a_reason_of_any_length_is_read_as_why_it_was_not_done() {
         let long = "busy ".repeat(1 << 19);
         let cut = &long[..MOST_REASON_CHARS];
-        let crossed = read::<Name>(&replied::<Name>(Err(Failure::never(&long))));
-        assert_eq!(crossed, Err(CallError::Failed(Failure::never(cut))));
+        let crossed = read::<Name>(&replied::<Name>(Err(WorkError::never(&long))));
+        assert_eq!(crossed, Err(CallError::Failed(WorkError::never(cut))));
         let crossed = read::<Name>(&refused(&long));
         assert_eq!(crossed, Err(CallError::Refused(Quoted::new(cut))));
     }
 
     #[test]
     fn a_wait_without_end_crosses_as_the_longest_there_is() {
-        let forever = Failure::after("busy", Duration::MAX);
-        let longest = Failure::after("busy", Duration::from_millis(u64::MAX));
+        let forever = WorkError::after("busy", Duration::MAX);
+        let longest = WorkError::after("busy", Duration::from_millis(u64::MAX));
         let crossed = read::<Name>(&replied::<Name>(Err(forever)));
         assert_eq!(crossed, Err(CallError::Failed(longest)));
     }
@@ -283,12 +283,12 @@ mod tests {
         let tea = || Name("tea".to_owned());
         let answers = [
             Ok(tea()),
-            Err(CallError::Failed(Failure::again("busy"))),
-            Err(CallError::Failed(Failure::after(
+            Err(CallError::Failed(WorkError::again("busy"))),
+            Err(CallError::Failed(WorkError::after(
                 "busy",
                 Duration::from_millis(1_500),
             ))),
-            Err(CallError::Failed(Failure::never("gone"))),
+            Err(CallError::Failed(WorkError::never("gone"))),
             Err(CallError::Refused(Quoted::new("it takes no calls"))),
         ];
         for (kept, answer) in FIRST.into_iter().zip(answers) {
@@ -318,7 +318,7 @@ mod tests {
         for (error, kind) in [
             (CallError::Unreached(said()), "unreached"),
             (
-                CallError::Failed(Failure::again("password=hunter2")),
+                CallError::Failed(WorkError::again("password=hunter2")),
                 "failed",
             ),
             (CallError::Unknown(said()), "unknown"),

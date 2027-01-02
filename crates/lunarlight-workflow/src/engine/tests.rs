@@ -20,7 +20,7 @@ use lunarlight_testkit::{
 };
 
 use super::*;
-use crate::Failure;
+use crate::WorkError;
 use crate::steps::{Attempt, Steps};
 use crate::workflow::{Flow, Workflow};
 use crate::{STANDARD_TRIES, Tries};
@@ -108,8 +108,8 @@ type Log = Arc<Mutex<Vec<String>>>;
 fn logged(
     log: &Log,
     what: &'static str,
-    first: Option<fn() -> Failure>,
-) -> impl Fn(Attempt) -> std::future::Ready<Result<String, Failure>> + Send + Sync + use<> {
+    first: Option<fn() -> WorkError>,
+) -> impl Fn(Attempt) -> std::future::Ready<Result<String, WorkError>> + Send + Sync + use<> {
     let log = Arc::clone(log);
     move |attempt: Attempt| {
         log.lock()
@@ -124,7 +124,7 @@ fn logged(
 
 /// The tests' workflow: `charge`, then a sleep of `nap` where it is not
 /// zero, then `ship`, the charge failing its first try as `first` says.
-fn workflows(log: &Log, nap: Duration, first: Option<fn() -> Failure>) -> Workflows {
+fn workflows(log: &Log, nap: Duration, first: Option<fn() -> WorkError>) -> Workflows {
     let log = Arc::clone(log);
     let body = move |steps: Steps, _: String| {
         let log = Arc::clone(&log);
@@ -405,7 +405,7 @@ fn a_try_that_may_pass_sleeps_and_the_instance_goes_on_once_its_wait_is_over() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let busy: fn() -> Failure = || Failure::after("busy", Duration::from_secs(90));
+    let busy: fn() -> WorkError = || WorkError::after("busy", Duration::from_secs(90));
     let workflows = workflows(&log, Duration::ZERO, Some(busy));
     let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
     assert_eq!(
@@ -456,7 +456,7 @@ fn a_step_that_fails_for_good_fails_its_instance_which_keeps_why() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let refused: fn() -> Failure = || Failure::never("the card was refused");
+    let refused: fn() -> WorkError = || WorkError::never("the card was refused");
     let workflows = workflows(&log, Duration::ZERO, Some(refused));
     let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
     assert_eq!(

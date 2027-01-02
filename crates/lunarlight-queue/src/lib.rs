@@ -30,7 +30,7 @@
 //!   a sending failed.
 //! - [`Handler`], what does the work of a message, which any async
 //!   closure over a [`Received`] message is, and [`Handling`], the work
-//!   it is doing; [`Failure`], `pace`'s, why it did not;
+//!   it is doing; [`WorkError`], `pace`'s, why it did not;
 //!   and [`Consumer`], a queue and its handler, which takes a host's
 //!   [`Delivery`] and answers a [`Verdict`]: done, tried again after a
 //!   wait, or set aside, with an [`Aside`] that says why.
@@ -61,7 +61,7 @@
 //! ```
 //! use lunarlight_json::{New, Node, Step};
 //! use lunarlight_queue::{
-//!     Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Queues, Received, Unfit,
+//!     Consumer, Envelope, WorkError, Message, MessageId, Queue, QueueName, Queues, Received, Unfit,
 //!     Verdict,
 //! };
 //! use lunarlight_rand::Undrawn;
@@ -88,7 +88,7 @@
 //! let pages = Queue::new(QueueName::new("pages")?, refetch);
 //! let fetch = |received: Received<Refetch>| async move {
 //!     match received.into_message().url.as_str() {
-//!         "" => Err(Failure::never("it names no page")),
+//!         "" => Err(WorkError::never("it names no page")),
 //!         _ => Ok(()),
 //!     }
 //! };
@@ -162,7 +162,7 @@
 //!
 //! A handler whose work is a request decides between them as
 //! `lunarlight-pace` decides whether a request is sent again, through
-//! [`Failure::answered`].
+//! [`WorkError::answered`].
 //!
 //! A message is set aside after its last try, whatever that try came to,
 //! even where it stopped without an answer: work that stops every
@@ -304,11 +304,11 @@ pub use lunarlight_cloudevents::{Error as EventError, Event};
 /// which every component holds a name it keeps to, so a caller names it
 /// from the crate it configures.
 pub use lunarlight_named::HeldKind;
-pub use lunarlight_pace::Failure;
 /// How many times a message is tried and how far apart: `pace`'s, which a
 /// workflow's step is tried by too, so a caller names it from the crate it
 /// configures. [`STANDARD_TRIES`] are a queue's own.
 pub use lunarlight_pace::Tries;
+pub use lunarlight_pace::WorkError;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

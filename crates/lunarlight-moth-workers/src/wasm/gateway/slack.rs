@@ -14,7 +14,7 @@ use lunarlight_egress_fetch::{FetchHttp, FetchTimer};
 use lunarlight_egress_workers::Workers;
 use lunarlight_gateway::Error;
 use lunarlight_gateway::slack::{Driven, Handler, Session, Settings};
-use lunarlight_queue::Failure;
+use lunarlight_queue::WorkError;
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::Secret;
 use lunarlight_store_durable_object::DurableObject;
@@ -164,9 +164,9 @@ impl<H: Handler + 'static> Alarm for SlackGateway<H> {
                 return Ok(());
             }
             let sql = object.sql();
-            let sql = sql.ok_or_else(|| Failure::again("the object's storage is not reached"))?;
+            let sql = sql.ok_or_else(|| WorkError::again("the object's storage is not reached"))?;
             let session = Session::new(self.token.clone(), self.settings.clone(), SystemRandom);
-            let session = session.map_err(Failure::never)?;
+            let session = session.map_err(WorkError::never)?;
             let generation = live.begin(SystemClock.now());
             let reads = Reads::new(SystemClock, WorkersTimer, live, generation);
             let (sockets, http) = (self.sockets.clone(), self.http.clone());

@@ -242,7 +242,7 @@ mod tests {
 
     use lunarlight_rand::Undrawn;
     use lunarlight_workflow::{
-        Attempt, Failure, Flow, STANDARD_TRIES, Steps, StopKind, Workflow, Workflows,
+        Attempt, Flow, STANDARD_TRIES, Steps, StopKind, WorkError, Workflow, Workflows,
     };
 
     use super::*;
@@ -299,7 +299,7 @@ mod tests {
             async move {
                 let charge = move |attempt: Attempt| {
                     worked.lock().unwrap().push(attempt.key().to_owned());
-                    async { Ok::<String, Failure>("charged".to_owned()) }
+                    async { Ok::<String, WorkError>("charged".to_owned()) }
                 };
                 steps.run("charge", STANDARD_TRIES.once(), charge).await?;
                 Ok::<(), Stop>(())

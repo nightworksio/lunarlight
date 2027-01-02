@@ -326,7 +326,7 @@ mod tests {
         for one in ["a", "b", "c"] {
             now(mail_queue().send(&queue, id(one), &note(one))).unwrap();
         }
-        let done = |_: Received<Note>| async { Ok::<(), crate::Failure>(()) };
+        let done = |_: Received<Note>| async { Ok::<(), crate::WorkError>(()) };
         let consumer = Consumer::new(mail_queue(), done, Undrawn);
         let queues = Queues::new().with(consumer).unwrap();
         let mut polled = before;
@@ -368,7 +368,7 @@ mod tests {
                     kv.fail_next(error);
                 }
                 log.lock().unwrap().push(id);
-                async { Ok::<(), crate::Failure>(()) }
+                async { Ok::<(), crate::WorkError>(()) }
             }
         };
         let queues = Queues::new()
@@ -423,7 +423,7 @@ mod tests {
         for one in ["a", "b"] {
             now(mail_queue().send(&queue, id(one), &note(one))).unwrap();
         }
-        let done = |_: Received<Note>| async { Ok::<(), crate::Failure>(()) };
+        let done = |_: Received<Note>| async { Ok::<(), crate::WorkError>(()) };
         let older = Consumer::new(mail_queue(), done, Undrawn);
         let older = Queues::new().with(older).unwrap();
         let none = Polled::default();

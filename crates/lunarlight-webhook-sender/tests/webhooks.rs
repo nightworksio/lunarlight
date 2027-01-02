@@ -13,7 +13,7 @@ mod webhooks {
     use lunarlight_egress::{Egress, Outward, Policy};
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_json::{New, Node};
-    use lunarlight_pace::Failure;
+    use lunarlight_pace::WorkError;
     use lunarlight_queue::{AsideKind, Envelope, Message, MessageId, Outgoing, Tries, Unfit};
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::Secret;
@@ -647,11 +647,11 @@ mod webhooks {
         let webhooks = over(&sqlite, &clock, &subscribers, &http, out()).await;
         let webhooks = webhooks.at_once(1);
         write(&sqlite, &webhooks, &["one", "two"], "e-1").await;
-        subscribers.fail_next(Failure::again("busy"));
+        subscribers.fail_next(WorkError::again("busy"));
         let failed = webhooks.run().await.unwrap_err();
-        assert_eq!(failed, RunError::Subscribers(Failure::again("busy")));
+        assert_eq!(failed, RunError::Subscribers(WorkError::again("busy")));
         assert_eq!(http.sent().len(), 1, "the other subscriber was seen to");
-        subscribers.fail_next_notice(Failure::again("busy"));
+        subscribers.fail_next_notice(WorkError::again("busy"));
         assert!(webhooks.run().await.is_err());
         assert_eq!(
             http.sent().len(),

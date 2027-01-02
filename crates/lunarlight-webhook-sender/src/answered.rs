@@ -2,7 +2,7 @@
 //! it.
 
 use lunarlight_http::{HttpError, Response};
-use lunarlight_pace::{Failure, Retry};
+use lunarlight_pace::{Retry, WorkError};
 use lunarlight_withheld::Quoted;
 
 /// The most bytes of an answer's body that are read. A longer one is not
@@ -27,7 +27,7 @@ pub(crate) struct Answered {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Failed {
     /// Whether it is tried again, and after what wait.
-    pub(crate) failure: Failure,
+    pub(crate) failure: WorkError,
     /// Whether the subscriber itself is down, or asks for a pause, so that
     /// nothing else would be taken either.
     pub(crate) down: bool,
@@ -37,7 +37,7 @@ pub(crate) struct Failed {
 
 impl Failed {
     /// One delivery that no try would have taken.
-    const fn refused(failure: Failure) -> Self {
+    const fn refused(failure: WorkError) -> Self {
         Self {
             failure,
             down: false,
@@ -53,7 +53,7 @@ impl Answered {
         Self {
             status: None,
             answer: None,
-            failed: Some(Failed::refused(Failure::never(why))),
+            failed: Some(Failed::refused(WorkError::never(why))),
         }
     }
 
@@ -74,10 +74,10 @@ impl Answered {
                 let kind = error.unanswered();
                 let said = format!("it was not answered: {}", kind.name());
                 Some(if kind.refused_before_sending() {
-                    Failed::refused(Failure::never(said))
+                    Failed::refused(WorkError::never(said))
                 } else {
                     Failed {
-                        failure: Failure::again(said),
+                        failure: WorkError::again(said),
                         down: true,
                         gone: false,
                     }
@@ -101,7 +101,7 @@ fn refusal(status: u16, answer: &Result<Response, HttpError>) -> Option<Failed> 
     let said = format!("it was answered {status}");
     let gone = status == 410;
     let failure = if gone {
-        Failure::never(said)
+        WorkError::never(said)
     } else {
         // Whether a request is sent again is judged otherwise than whether
         // a webhook is, so the wait alone is taken of it: the one the answer
@@ -110,10 +110,10 @@ fn refusal(status: u16, answer: &Result<Response, HttpError>) -> Option<Failed> 
             .as_ref()
             .ok()
             .and_then(Response::retry_after)
-            .or_else(|| Failure::answered("", answer, &Retry::STANDARD, &[]).named());
+            .or_else(|| WorkError::answered("", answer, &Retry::STANDARD, &[]).named());
         match named {
-            Some(wait) => Failure::after(said, wait),
-            None => Failure::again(said),
+            Some(wait) => WorkError::after(said, wait),
+            None => WorkError::again(said),
         }
     };
     Some(Failed {

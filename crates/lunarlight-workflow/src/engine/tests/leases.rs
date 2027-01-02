@@ -77,7 +77,7 @@ fn slow(
                     .push(format!("charge {}", attempt.key()));
                 clock.advance(LEASE);
                 meanwhile();
-                std::future::ready(Ok::<String, Failure>(String::new()))
+                std::future::ready(Ok::<String, WorkError>(String::new()))
             };
             steps.run("charge", TRIES, charge).await?;
             Ok(())
@@ -227,7 +227,7 @@ fn a_runner_that_finds_a_step_recorded_by_another_goes_on_with_that_record() {
                         answered(kv.set_if(&at, b"dtheirs".to_vec(), None))
                             .unwrap()
                             .unwrap();
-                        std::future::ready(Ok::<String, Failure>(String::from("ours")))
+                        std::future::ready(Ok::<String, WorkError>(String::from("ours")))
                     }
                 };
                 let charged: String = steps.run("charge", TRIES, charge).await?;
@@ -288,7 +288,7 @@ fn stuck(log: &Log) -> Workflows {
         async move {
             let charge = move |_: Attempt| {
                 log.lock().unwrap().push(String::from("charge"));
-                std::future::pending::<Result<String, Failure>>()
+                std::future::pending::<Result<String, WorkError>>()
             };
             steps.run("charge", TRIES, charge).await?;
             Ok(())

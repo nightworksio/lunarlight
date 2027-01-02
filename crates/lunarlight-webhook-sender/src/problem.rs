@@ -60,7 +60,7 @@ impl Explain for RunError {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_pace::Failure;
+    use lunarlight_pace::WorkError;
     use lunarlight_said::{Said, Says as _};
     use lunarlight_store::StoreError;
 
@@ -99,7 +99,7 @@ mod tests {
             Some("webhook_sender.unsignable")
         );
         let store = RunError::from(StoreError::unavailable("down"));
-        let subscribers = RunError::from(Failure::again("down"));
+        let subscribers = RunError::from(WorkError::again("down"));
         assert_eq!((store.kind(), subscribers.kind()), ("store", "subscribers"));
         assert_ne!(store.to_string(), subscribers.to_string());
         // What the application says of a subscriber may name them.

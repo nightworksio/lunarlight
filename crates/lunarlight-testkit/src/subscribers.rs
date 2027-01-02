@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use lunarlight_pace::Failure;
+use lunarlight_pace::WorkError;
 use lunarlight_webhook_sender::{Notice, Subscriber, SubscriberId, Subscribers};
 
 use crate::awaited::awaited;
@@ -20,8 +20,8 @@ pub struct FakeSubscribers {
 struct Kept {
     subscribers: BTreeMap<SubscriberId, Subscriber>,
     told: Vec<Notice>,
-    fails: Option<Failure>,
-    fails_notice: Option<Failure>,
+    fails: Option<WorkError>,
+    fails_notice: Option<WorkError>,
 }
 
 impl FakeSubscribers {
@@ -33,12 +33,12 @@ impl FakeSubscribers {
     }
 
     /// Fails the next search for a subscriber with `failure`.
-    pub fn fail_next(&self, failure: Failure) {
+    pub fn fail_next(&self, failure: WorkError) {
         self.held.lock().fails = Some(failure);
     }
 
     /// Fails the next notice with `failure`, and does not keep it.
-    pub fn fail_next_notice(&self, failure: Failure) {
+    pub fn fail_next_notice(&self, failure: WorkError) {
         self.held.lock().fails_notice = Some(failure);
     }
 
@@ -48,7 +48,7 @@ impl FakeSubscribers {
         self.held.lock().told.clone()
     }
 
-    fn found(&self, id: &SubscriberId) -> Result<Option<Subscriber>, Failure> {
+    fn found(&self, id: &SubscriberId) -> Result<Option<Subscriber>, WorkError> {
         let mut held = self.held.lock();
         match held.fails.take() {
             Some(failure) => Err(failure),
@@ -56,7 +56,7 @@ impl FakeSubscribers {
         }
     }
 
-    fn take(&self, notice: &Notice) -> Result<(), Failure> {
+    fn take(&self, notice: &Notice) -> Result<(), WorkError> {
         let mut held = self.held.lock();
         if let Some(failure) = held.fails_notice.take() {
             return Err(failure);
@@ -67,11 +67,11 @@ impl FakeSubscribers {
 }
 
 impl Subscribers for FakeSubscribers {
-    async fn find(&self, id: &SubscriberId) -> Result<Option<Subscriber>, Failure> {
+    async fn find(&self, id: &SubscriberId) -> Result<Option<Subscriber>, WorkError> {
         awaited(|| self.found(id)).await
     }
 
-    async fn told(&self, notice: &Notice) -> Result<(), Failure> {
+    async fn told(&self, notice: &Notice) -> Result<(), WorkError> {
         awaited(|| self.take(notice)).await
     }
 }
@@ -92,7 +92,7 @@ mod tests {
     fn a_subscriber_is_found_by_its_id_and_a_search_can_fail() {
         let one = Subscriber::new("https://one.example/", Secret::new("whsec_AAAA"));
         let subscribers = FakeSubscribers::default().with(id("one"), one);
-        let down = Failure::again("down");
+        let down = WorkError::again("down");
         subscribers.fail_next(down.clone());
         assert_eq!(finished(subscribers.find(&id("one"))).unwrap_err(), down);
         assert!(finished(subscribers.find(&id("one"))).unwrap().is_some());
@@ -105,7 +105,7 @@ mod tests {
         let subscribers = FakeSubscribers::default();
         let (subscriber, why) = (id("one"), OffKind::Gone);
         let notice = Notice::SwitchedOff { subscriber, why };
-        let busy = Failure::again("busy");
+        let busy = WorkError::again("busy");
         subscribers.fail_next_notice(busy.clone());
         // The port's method, beside the fake's own of the same name.
         let told = || finished(Subscribers::told(&subscribers, &notice));
