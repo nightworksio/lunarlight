@@ -3,7 +3,7 @@
 
 use lunarlight_unicode::is_white_space;
 
-use super::{Withholder, is_secret, names};
+use super::{Withholder, is_secret, logins, names};
 
 impl Withholder<'_> {
     /// The words of `line`, where the marker is part of one word, white space
@@ -44,8 +44,8 @@ impl Withholder<'_> {
     /// A query string is taken wholesale, because that is where the key nobody
     /// spotted actually lives, riding inside something that reads as an
     /// address, and so is a fragment of parameters in an address, where a
-    /// sign-in hands a token back to a page. A fragment written as a path loses
-    /// its keys as a path does.
+    /// sign-in hands a token back to a page. A query or a fragment written as a
+    /// path loses its keys as a path does.
     ///
     /// Every address in a word also loses the login in front of its host and
     /// the keys in its path, whether or not it carries a query.
@@ -112,9 +112,9 @@ impl Withholder<'_> {
             let set = self.joined(&addressed).unwrap_or(addressed);
             let paired = self.paired(&set);
             let queried = self.queried(&paired).unwrap_or(paired);
-            let shown = self.without_fragment(&queried);
+            let shown = self.without_asked(&self.without_fragment(&queried));
             if shown != token {
-                safe.push(shown.into_owned());
+                safe.push(shown);
                 continue;
             }
             // `api_key: abc123`: the value is the next token along, and only
@@ -210,5 +210,17 @@ impl Withholder<'_> {
     fn queried(&self, token: &str) -> Option<String> {
         let (_, query) = token.split_once('?')?;
         query.contains('=').then(|| self.without_query(token))
+    }
+
+    /// One token with the query of an address in it as a fragment is shown,
+    /// where no parameter says that it is one.
+    fn without_asked(&self, token: &str) -> String {
+        match token.split_once('?') {
+            Some((address, rest)) if logins::address(address).is_some() => {
+                let (query, fragment) = rest.split_at(rest.find('#').unwrap_or(rest.len()));
+                format!("{address}?{}{fragment}", self.shown_behind(query))
+            }
+            _ => token.to_owned(),
+        }
     }
 }
