@@ -23,9 +23,9 @@ import {
     MOST_SUBJECT_BYTES,
     TOTP_DIGITS,
     TOTP_FEWEST_SECRET_BYTES,
-    TOTP_MOST_DIGITS,
-    TOTP_MOST_SECRET_BYTES,
-    TOTP_MOST_STEP,
+    MOST_TOTP_DIGITS,
+    MOST_TOTP_SECRET_BYTES,
+    MOST_TOTP_STEP,
 } from './bounds.ts';
 import * as messages from './messages.ts';
 
@@ -97,11 +97,11 @@ const SAID: Readonly<Record<Kind, (because?: Thrown) => Message>> = {
     bad_time: () => messages.unmadeBadTime(),
     bad_hash: () => messages.unmadeBadHash(),
     bad_digits: () =>
-        messages.unmadeBadDigits(FEWEST_DIGITS, MOST_DIGITS, TOTP_DIGITS, TOTP_MOST_DIGITS),
+        messages.unmadeBadDigits(FEWEST_DIGITS, MOST_DIGITS, TOTP_DIGITS, MOST_TOTP_DIGITS),
     bad_code: () => messages.unmadeBadCode(),
     bad_kept: () => messages.unmadeBadKept(),
-    bad_secret: () => messages.unmadeBadSecret(TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_SECRET_BYTES),
-    bad_step: () => messages.unmadeBadStep(TOTP_MOST_STEP),
+    bad_secret: () => messages.unmadeBadSecret(TOTP_FEWEST_SECRET_BYTES, MOST_TOTP_SECRET_BYTES),
+    bad_step: () => messages.unmadeBadStep(MOST_TOTP_STEP),
     bad_label: () => messages.unmadeBadLabel(MOST_SUBJECT_BYTES),
     crypto: (because) => (because === undefined ? messages.unmadeCrypto() : unsigned(because)),
     unrandom: (because) =>

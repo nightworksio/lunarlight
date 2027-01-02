@@ -107,7 +107,7 @@ export const TOTP_WINDOW = 1;
 export const TOTP_DIGITS = 6;
 
 /** The most digits a TOTP code has: RFC 6238 prints its codes in eight. */
-export const TOTP_MOST_DIGITS = 8;
+export const MOST_TOTP_DIGITS = 8;
 
 /** The bytes of a drawn secret: 160 bits, as RFC 4226 recommends. */
 export const TOTP_SECRET_BYTES = 20;
@@ -116,10 +116,10 @@ export const TOTP_SECRET_BYTES = 20;
 export const TOTP_FEWEST_SECRET_BYTES = 16;
 
 /** The most bytes of a secret: an HMAC-SHA-1 key's block, past which a key is only hashed first. */
-export const TOTP_MOST_SECRET_BYTES = 64;
+export const MOST_TOTP_SECRET_BYTES = 64;
 
 /**
  * The last step a code is worked out at or taken after: 2^53 − 1, the largest whole number every
  * language holds exactly, so a step one twin writes is the step another reads.
  */
-export const TOTP_MOST_STEP = 9_007_199_254_740_991;
+export const MOST_TOTP_STEP = 9_007_199_254_740_991;

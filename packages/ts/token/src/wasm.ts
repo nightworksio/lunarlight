@@ -365,7 +365,7 @@ export function totpCoded(
     step: number,
 ): Promise<string> {
     const secrets: string[] = [];
-    // `Totp.code` refused any step that is no whole number up to `TOTP_MOST_STEP` before asking.
+    // `Totp.code` refused any step that is no whole number up to `MOST_TOTP_STEP` before asking.
     const request = { ...totping(secret, digits, secrets), step };
     return settled(asked, () => asked.totpCode(JSON.stringify(request), secrets), refusal);
 }
@@ -380,7 +380,7 @@ export async function totpChecked(
     after: number | undefined,
 ): Promise<number | undefined> {
     const secrets: string[] = [];
-    // `Totp.check` refused any `after` that is no whole number up to `TOTP_MOST_STEP` before
+    // `Totp.check` refused any `after` that is no whole number up to `MOST_TOTP_STEP` before
     // asking, so no step taken is left out of the request, which would take every code again:
     // only one never taken is, as JSON writes nothing of what is undefined.
     const request = {
