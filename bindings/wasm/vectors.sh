@@ -68,8 +68,13 @@ fi
 
 # The package of every other engine is loaded from its source, to see that
 # it refuses a build without its engine, and the packages it depends on from
-# what they build to; so they are built first.
-pnpm --dir packages/ts --recursive run build > /dev/null
+# what they build to; so they are built first. tsc says what is wrong on its
+# standard output, which is long where nothing is, so it is printed where a
+# build fails and not otherwise.
+if ! said="$(pnpm --dir packages/ts --recursive run build 2>&1)"; then
+  printf '%s\n' "$said" >&2
+  exit 1
+fi
 
 failed=0
 for features in openid redact webhook webhook-id-token webhook-sign statement session token webauthn auth webhook-id-token,webhook-sign redact,webhook; do
