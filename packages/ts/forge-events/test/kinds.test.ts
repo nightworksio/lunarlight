@@ -11,6 +11,7 @@ import {
     type Push,
     type WorkflowRun,
 } from '../src/index.ts';
+import { quick } from '../../tools/quick.ts';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
@@ -237,4 +238,11 @@ test("a pull request's event names the accounts it asks to review", () => {
         }),
     ) as PullEvent;
     expect(read.reviewers()?.map((account) => account.login())).toEqual(['ana']);
+});
+
+test('a time of millions of characters is refused as any that is none', () => {
+    const time = '\u4e00'.repeat(quick(10_000_000, 100_000));
+    for (const written of [` ${time} UTC`, ` ${time} +0200`]) {
+        expect(kindOf(() => hookAt(written))).toBe('malformed');
+    }
 });
