@@ -15,6 +15,7 @@ import {
     type UseWasm,
     type WhyNot,
     handoff,
+    instantOf,
     opened,
     through,
 } from '@nightworksio/lunarlight-handoff';
@@ -123,14 +124,20 @@ export function keyed(
 export function stood(
     asked: Module,
     request: {
-        readonly created: number;
-        readonly seen: number;
-        readonly now: number;
+        readonly created: Date;
+        readonly seen: Date;
+        readonly now: Date;
         readonly idle: number;
         readonly absolute: number;
     },
 ): { readonly standing: Standing; readonly left: number } {
-    return asking(asked, () => asked.sessionStanding(JSON.stringify(request))) as {
+    const judged = {
+        ...request,
+        created: instantOf(request.created),
+        seen: instantOf(request.seen),
+        now: instantOf(request.now),
+    };
+    return asking(asked, () => asked.sessionStanding(JSON.stringify(judged))) as {
         readonly standing: Standing;
         readonly left: number;
     };

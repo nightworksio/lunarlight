@@ -3,7 +3,7 @@
 // reads the answers is then tested without a build of the module. Its code is a second load of the
 // package, which no module is handed to, so it never answers through itself. Each request it is
 // handed is kept.
-import type { Holding } from '@nightworksio/lunarlight-handoff';
+import { type Holding, type Instant, dateOf } from '@nightworksio/lunarlight-handoff';
 import { vi } from 'vitest';
 
 import { VERSION } from '../src/wasm.ts';
@@ -79,16 +79,16 @@ export function fake(version: string = VERSION): Fake {
         sessionStanding: (request) =>
             answering(() => {
                 const { created, seen, now, idle, absolute } = kept(request) as {
-                    created: number;
-                    seen: number;
-                    now: number;
+                    created: Instant;
+                    seen: Instant;
+                    now: Instant;
                     idle: number;
                     absolute: number;
                 };
                 const limits = own.Limits.of().idle(idle).absolute(absolute);
                 return {
-                    standing: limits.standing(created, seen, now),
-                    left: limits.left(created, now),
+                    standing: limits.standing(dateOf(created), dateOf(seen), dateOf(now)),
+                    left: limits.left(dateOf(created), dateOf(now)),
                 };
             }),
         sessionCheck: (request, secrets) =>

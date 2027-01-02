@@ -25,6 +25,8 @@ import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 import { fake } from './fake.ts';
 
+const EPOCH = new Date(0);
+
 afterEach(async () => {
     await useWasm(undefined);
 });
@@ -111,13 +113,13 @@ test('every part of a request is handed over, a form with its tokens and without
     expect(site.check('POST', ['same-origin'], 'https://elsewhere.example')).toBe('own');
     // What is handed beside a request is the form's tokens, each once, and nothing else.
     expect(lent).toEqual([['token', 'token'], ['token'], []]);
-    expect(Limits.of().left(0, 10)).toBe(86_390);
+    expect(Limits.of().left(EPOCH, new Date(10_999))).toBe(86_390);
     expect(module.asked.at(-1)).toEqual({
         idle: 7200,
         absolute: 86_400,
-        created: 0,
-        seen: 0,
-        now: 10,
+        created: { milliseconds: 0 },
+        seen: { milliseconds: 0 },
+        now: { milliseconds: 10_999 },
     });
     expect(SessionKey.read(SessionKey.of('id').toString()).equals(SessionKey.of('id'))).toBe(true);
     expect(() => SessionKey.read('sha256:no')).toThrow(new SessionError('bad_key'));
@@ -133,7 +135,7 @@ test("what is none of the module's kinds is not read as the package's", async ()
             },
         }),
     ).toBe(true);
-    expect(() => Limits.of().standing(0, 0, 0)).toThrow(other);
+    expect(() => Limits.of().standing(EPOCH, EPOCH, EPOCH)).toThrow(other);
 });
 
 test('a module that broke off draws and judges nothing more', async () => {
@@ -146,7 +148,7 @@ test('a module that broke off draws and judges nothing more', async () => {
     });
     expect(() => SessionKey.of('id')).toThrow(Fault);
     expect(() => SessionId.draw()).toThrow(Fault);
-    expect(() => Limits.of().standing(0, 0, 0)).toThrow(Fault);
+    expect(() => Limits.of().standing(EPOCH, EPOCH, EPOCH)).toThrow(Fault);
     expect(module.asked).toEqual([]);
     expect(whyNot()).toContain('the module broke off');
 });

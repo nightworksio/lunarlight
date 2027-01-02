@@ -14,12 +14,14 @@ import {
 } from '../src/index.ts';
 import { fake } from './fake.ts';
 
+const EPOCH = new Date(0);
+
 test('a module that is refused where one is required is thrown at, and so is every call', async () => {
     await expect(useWasm(fake('0.0.0-other'), { required: true })).rejects.toThrow(ModuleRequired);
     await expect(requireWasm(fake('0.0.0-other'))).rejects.toThrow(ModuleRequired);
     expect(() => SessionId.draw()).toThrow('the module is required for session');
     expect(() => SessionKey.of('id')).toThrow(ModuleRequired);
-    expect(() => Limits.of().standing(0, 0, 0)).toThrow(ModuleRequired);
+    expect(() => Limits.of().standing(EPOCH, EPOCH, EPOCH)).toThrow(ModuleRequired);
     expect(() => CrossSite.of(['https://notes.example']).check('POST', null, null)).toThrow(
         ModuleRequired,
     );
@@ -28,7 +30,7 @@ test('a module that is refused where one is required is thrown at, and so is eve
 test('a module that is taken answers every call', async () => {
     const module = fake();
     expect(await useWasm(module, { required: true })).toBe(true);
-    expect(Limits.of().standing(0, 0, 10)).toBe('live');
+    expect(Limits.of().standing(EPOCH, EPOCH, new Date(10_000))).toBe('live');
     expect(module.asked).toHaveLength(1);
 });
 
