@@ -1,6 +1,8 @@
 # cargo-mutants for this workspace. It has to run with `--in-place`, because
 # tests/rules.rs reads the files of the main workspace.
 test_tool = "nextest"
+# src/problem.rs is built with a feature that is off by default.
+all_features = true
 # These files compile for a Compute service alone, so no mutant of them is in what
 # is tested here: they hand calls on to Fastly's library. The example service,
 # which tests/viceroy.mjs serves in Viceroy, proves each.
