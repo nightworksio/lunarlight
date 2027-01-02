@@ -49,7 +49,7 @@ export type Kind =
 export type Name = Exclude<Kind, 'refused'> | TomlReason;
 
 /** What each kind says, with the limit it went past where it has one. */
-const SAID: Readonly<Record<Name, (limit: number) => Message>> = {
+const SAID: Readonly<Record<Name, (most: number) => Message>> = {
     too_large: refused.fileTooLong,
     too_many_lines: messages.kindTooManyLines,
     too_deep: () => messages.kindTooDeep(MOST_DEPTH),
@@ -117,7 +117,7 @@ export class TomlError extends KindedError<Name> {
     readonly #path: readonly string[] | undefined;
     readonly #place: Placed | undefined;
     /** The bound the file passed, for `too_large` and `too_many_lines`, and `MOST_DEPTH` for `too_deep`. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
     /** What it says, in no language: its key path is in none of it. */
     declare readonly said: Said;
     /**
@@ -133,7 +133,7 @@ export class TomlError extends KindedError<Name> {
      */
     constructor(name: Name, place?: Placed, path: readonly string[] = []) {
         const reader = reasoned(name);
-        const fault = SAID[name](place?.limit ?? 0);
+        const fault = SAID[name](place?.most ?? 0);
         const message =
             place === undefined ? fault : joined.atLine(place.line, place.column, fault);
         super(name, message);
@@ -143,7 +143,7 @@ export class TomlError extends KindedError<Name> {
         this.column = place?.column;
         this.#path = path.length === 0 ? undefined : [...path];
         this.#place = place;
-        this.limit = name === 'too_deep' ? MOST_DEPTH : place?.limit;
+        this.most = name === 'too_deep' ? MOST_DEPTH : place?.most;
         this.fix = reader ? TOML_FIXES[name]() : undefined;
     }
 
@@ -218,7 +218,7 @@ export class TomlError extends KindedError<Name> {
             return messageOf(this);
         }
         const place = this.#place;
-        const fault = SAID[this.kind](place?.limit ?? 0);
+        const fault = SAID[this.kind](place?.most ?? 0);
         const path = dotted(this.#path);
         return place === undefined
             ? messages.setting(path, fault)
