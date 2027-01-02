@@ -95,7 +95,7 @@ final class EgressVectorsTest extends VectorsTestCase
      * What a lookup answers for each name: its addresses, or `false` where a case gives a text, why
      * the name could not be looked up.
      *
-     * @return array<string, list<string>|false>
+     * @return array<list<string>|false>
      */
     private static function answers(mixed $names): array
     {

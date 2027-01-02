@@ -78,7 +78,7 @@ final class EveryClassTest extends TestCase
         $object = $made();
         $property = 'more';
         $refused = Printing::thrown(static function () use ($object, $property): void {
-            // @phpstan-ignore property.dynamicName (a property no class declares, written to be refused)
+            // @phpstan-ignore property.notFound (a property no class declares, written to be refused)
             $object->{$property} = 1;
         });
 
