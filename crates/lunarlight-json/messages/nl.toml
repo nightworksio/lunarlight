@@ -35,7 +35,7 @@ source = "e01aaa44b92bd6eb"
 
 [kind.too_wide]
 message = "een inspringing is breder dan {$limit :integer useGrouping=never} spaties"
-state = "draft"
+state = "reviewed"
 source = "429887deaf288126"
 
 [kind.no_path]
@@ -205,7 +205,7 @@ source = "b784e4bdc8cb25ca"
 
 [explained.unchanged.todo.too_wide]
 message = "Spring elk niveau in met 16 spaties of minder, of met een tab."
-state = "draft"
+state = "reviewed"
 source = "cd0f89fbbc1e9e78"
 
 [explained.repeated.what]
