@@ -58,6 +58,7 @@ def test_a_token_proves_a_delivery_of_its_id_and_its_until() -> None:
     seen = Store()
     verified.once(seen, AT)
     assert seen.held == {token.id: token.until}
+    again = Verified.of_token(token)
     with pytest.raises(Refused) as replayed:
-        Verified.of_token(token).once(seen, AT)
+        again.once(seen, AT)
     assert replayed.value.kind == "replayed"

@@ -66,8 +66,9 @@ def test_a_delivery_is_judged_at_the_time_its_clock_tells() -> None:
 
 def test_a_clock_that_tells_the_time_as_text_is_refused() -> None:
     told: Any = AT.isoformat()
+    headers = signed(AT)
     with pytest.raises(TypeError, match="an instant is a datetime"):
-        verify(body=BODY, headers=signed(AT), keys=[KEY], clock=lambda: told, vendor=VENDOR)
+        verify(body=BODY, headers=headers, keys=[KEY], clock=lambda: told, vendor=VENDOR)
 
 
 def test_the_hosts_clock_is_read_where_none_is_handed() -> None:
