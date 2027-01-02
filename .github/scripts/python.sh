@@ -246,7 +246,7 @@ step() {
       try "fmt of the Rust" cargo fmt --check "${manifest[@]}"
       try "fmt of the Python" inside uv run --locked --no-build --only-group lint ruff format --config pyproject.toml --check . ../../bindings/python/python
       ;;
-    clippy) try clippy cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings ;;
+    clippy) try clippy cargo clippy "${manifest[@]}" --all-targets --locked --keep-going -- -D warnings ;;
     deny) try deny cargo deny "${manifest[@]}" --locked check bans licenses sources ;;
     features) try features cargo hack clippy "${manifest[@]}" --each-feature --keep-going --all-targets --locked -- -D warnings ;;
     vectors) try vectors tested ;;

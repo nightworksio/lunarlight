@@ -93,8 +93,8 @@ step() {
     # path, which the main workspace's own gate holds.
     fmt) try fmt cargo fmt --check ;;
     clippy)
-      try clippy cargo clippy --all-targets --all-features --locked -- -D warnings
-      try "clippy for wasm32-wasip1" cargo clippy --all-targets --all-features --locked --target wasm32-wasip1 -- -D warnings
+      try clippy cargo clippy --all-targets --all-features --locked --keep-going -- -D warnings
+      try "clippy for wasm32-wasip1" cargo clippy --all-targets --all-features --locked --keep-going --target wasm32-wasip1 -- -D warnings
       ;;
     deny) try deny cargo deny --locked check bans licenses sources ;;
     test) try test cargo nextest run --all-features --locked --no-fail-fast ;;

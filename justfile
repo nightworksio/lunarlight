@@ -87,10 +87,10 @@ fmt:
 # well, on the stable toolchain, so a change that breaks one fails here and
 # not at the night's fuzzing.
 clippy:
-    cargo clippy --workspace --all-targets --locked -- -D warnings
-    cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-    cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
-    cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked
+    cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+    cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings
+    cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked --keep-going -- -D warnings
+    cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked --keep-going
 
 # nextest runs each test in a process of its own. It runs no doctest, so
 # cargo test runs those beside it: an example in a doc comment is a promise
@@ -134,7 +134,7 @@ msrv:
     set -euo pipefail
     declared="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
     echo "msrv: ${declared}"
-    RUSTUP_TOOLCHAIN="${declared}" cargo check --workspace --all-targets --locked --target-dir target/msrv
+    RUSTUP_TOOLCHAIN="${declared}" cargo check --workspace --all-targets --locked --keep-going --target-dir target/msrv
     RUSTUP_TOOLCHAIN="${declared}" cargo test --workspace --all-features --locked --target-dir target/msrv
 
 # Without FEATURES, the gate: every core crate and the layer features of
@@ -243,7 +243,7 @@ advisories:
 
 # Every crate's API documentation, with every warning an error.
 docs:
-    RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --all-features --locked
+    RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --all-features --locked --keep-going
 
 # Spelling.
 typos:
