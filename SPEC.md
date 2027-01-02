@@ -268,9 +268,14 @@ private bounds, `new()` and `Default` giving the reader's own limits, a
 setter named after each bound and a `most_<bound>()` that answers it;
 `lunarlight-arch` holds both.
 
-A default of a `Limits` that is public by itself has the bound's name
+A private constant is named so too, and `MOST` stands before a vendor's
+name, `MOST_GITHUB_FILES`. A type that is what it bounds has `MOST` alone,
+`PageSize::MOST`.
+
+A default of a `Limits` that is a constant by itself has the bound's name
 alone, `BYTES` or `DEPTH`, and the crate's `tables.json` holds them all
-under `LIMITS`.
+under `LIMITS`. One no caller can raise is a fixed bound, and keeps its
+`MOST_`, as does a default a caller sets on a type that is no `Limits`.
 
 One convention is kept by review, with no rule
 of its own: a reader of bytes checks its length bound before it decodes,
