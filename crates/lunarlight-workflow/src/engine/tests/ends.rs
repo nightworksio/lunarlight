@@ -485,7 +485,8 @@ fn a_start_that_finds_its_instance_ended_as_it_is_written_lets_its_record_go() {
     let starting = Meddling::new(&shared.kv, "instances", ended)
         .on_write()
         .engine(&shared.clock);
-    let created = starting.create(&name(), &id("o-1"), b"input".to_vec());
+    let (name, id) = (name(), id("o-1"));
+    let created = starting.create(&name, &id, b"input".to_vec());
     assert_eq!(answered(created).unwrap(), Ok(Started::Already));
     assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
 }
