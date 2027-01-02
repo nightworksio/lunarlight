@@ -56,10 +56,10 @@ pub const SUFFIX: &str = ".golden";
 
 /// How deep a directory of fixtures goes. A tree deeper than this is more
 /// likely a link that leads back up than fixtures.
-const DEEPEST: usize = 16;
+const MOST_DEPTH: usize = 16;
 
 /// How many files a directory of fixtures holds at most.
-const MOST: usize = 4096;
+const MOST_FILES: usize = 4096;
 
 /// How many failures are listed. A writer that breaks every file says so in the
 /// first few.
@@ -220,9 +220,9 @@ pub(crate) fn walk(
     depth: usize,
     files: &mut BTreeMap<String, PathBuf>,
 ) -> Result<(), String> {
-    if depth > DEEPEST {
+    if depth > MOST_DEPTH {
         return Err(format!(
-            "`{prefix}` is more than {DEEPEST} directories deep"
+            "`{prefix}` is more than {MOST_DEPTH} directories deep"
         ));
     }
     let entries = fs::read_dir(directory).map_err(|error| unreadable(directory, &error))?;
@@ -241,10 +241,10 @@ pub(crate) fn walk(
         let path = entry.path();
         if path.is_dir() {
             walk(&path, &name, depth.saturating_add(1), files)?;
-        } else if files.len() < MOST {
+        } else if files.len() < MOST_FILES {
             files.insert(name, path);
         } else {
-            return Err(format!("it holds more than {MOST} files"));
+            return Err(format!("it holds more than {MOST_FILES} files"));
         }
     }
     Ok(())
