@@ -12,16 +12,16 @@ What it takes of the answer is what gRPC says in the answer's trailers,
 `grpc-status` and `grpc-message`, which no client of HTTP/1.1 hands
 back.
 
-`Grpc` is the client that does: it speaks HTTP/2, and hands back an
+`GrpcHttp` is the client that does: it speaks HTTP/2, and hands back an
 answer's trailers among its headers, so a tracer, a meter and a logger
 send through it as they send through any other client.
 
 ```rust
 use lunarlight_native::Accepting;
 use lunarlight_trace::{Endpoint, Signal};
-use lunarlight_trace_grpc::Grpc;
+use lunarlight_trace_grpc::GrpcHttp;
 
-let grpc = Grpc::new(&Accepting::PUBLIC)?;
+let grpc = GrpcHttp::new(&Accepting::PUBLIC)?;
 let endpoint = Endpoint::grpc("https://collector.example:4317", Signal::Traces);
 ```
 
