@@ -68,6 +68,12 @@ fn a_script_that_is_only_slow_is_left_to_end() {
 
 #[test]
 #[ignore = "it needs node"]
+fn a_script_whose_cargo_waits_for_another_is_not_silent() {
+    ran("locked", &Scratch::new("limited-locked").unwrap(), WHOLE).unwrap();
+}
+
+#[test]
+#[ignore = "it needs node"]
 fn a_script_ends_where_what_runs_it_is_told_to() {
     ran("told", &Scratch::new("limited-told").unwrap(), WHOLE).unwrap();
 }
