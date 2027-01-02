@@ -48,7 +48,15 @@ const SIGNATURE = 'signature';
 const KEY = /^[a-z*][a-z0-9_\-.*]*$/;
 
 /** The components a request's method and target hold, each named by a word after `@`. */
-const DERIVED = ['@method', '@target-uri', '@authority', '@scheme', '@path', '@query', '@status'];
+const DERIVED: ReadonlySet<string> = new Set([
+    '@method',
+    '@target-uri',
+    '@authority',
+    '@scheme',
+    '@path',
+    '@query',
+    '@status',
+]);
 
 /**
  * One part of a request a signature covers: its name, with the dictionary member `key` it asks
@@ -226,12 +234,15 @@ function identifierOf(component: Component): Item {
     return { bare: { kind: 'string', value: component.name }, parameters };
 }
 
-/** The component an item names: nothing for a name RFC 9421 derives no value of, or a parameter it does not read. */
-function componentOf(item: Item): Component | undefined {
-    const { bare } = item;
-    if (bare.kind !== 'string') {
-        return undefined;
-    }
+/** What the parameters of an item that names a component ask of it. */
+interface Asked {
+    readonly key: string | undefined;
+    readonly bytes: boolean;
+    readonly requested: boolean;
+}
+
+/** What the parameters of `item` ask: nothing where one is a parameter RFC 9421 reads none of here. */
+function askedBy(item: Item): Asked | undefined {
     let key: string | undefined;
     let bytes = false;
     let requested = false;
@@ -246,9 +257,23 @@ function componentOf(item: Item): Component | undefined {
             return undefined;
         }
     }
+    return { key, bytes, requested };
+}
+
+/** The component an item names: nothing for a name RFC 9421 derives no value of, or a parameter it does not read. */
+function componentOf(item: Item): Component | undefined {
+    const { bare } = item;
+    if (bare.kind !== 'string') {
+        return undefined;
+    }
+    const asked = askedBy(item);
+    if (asked === undefined) {
+        return undefined;
+    }
+    const { key, bytes, requested } = asked;
     const name = bare.value;
     const derived = name.startsWith('@');
-    if (derived ? !DERIVED.includes(name) : !/^[a-z0-9!#$%&'*+\-.^_`|~]+$/.test(name)) {
+    if (derived ? !DERIVED.has(name) : !/^[a-z0-9!#$%&'*+\-.^_`|~]+$/.test(name)) {
         return undefined;
     }
     // A key and bytes are of a field alone, and never both.
@@ -294,8 +319,10 @@ function derivedOf(name: string, request: Target): string {
     }
     const target = targetOf(request.target);
     switch (name) {
-        case '@target-uri':
-            return `${target.scheme}://${target.authority}${target.path}${target.query === undefined ? '' : `?${target.query}`}`;
+        case '@target-uri': {
+            const query = target.query === undefined ? '' : `?${target.query}`;
+            return `${target.scheme}://${target.authority}${target.path}${query}`;
+        }
         case '@authority':
             return target.authority;
         case '@scheme':
@@ -413,7 +440,7 @@ function writeBare(bare: Bare): string {
             if (!/^[ -~]*$/.test(bare.value)) {
                 throw unwritable();
             }
-            return `"${bare.value.replaceAll(/["\\]/g, (found) => `\\${found}`)}"`;
+            return `"${bare.value.replaceAll(/["\\]/g, String.raw`\$&`)}"`;
         case 'token':
             if (!/^[a-zA-Z*][a-zA-Z0-9!#$%&'*+\-.^_`|~:/]*$/.test(bare.value)) {
                 throw unwritable();

@@ -40,7 +40,7 @@
 // changed its key since: fetch it again before the delivery is refused, unless it was fetched a
 // moment ago.
 
-import { type Bytes, lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-shared';
+import { append, type Bytes, lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Parts } from '@nightworksio/lunarlight-crypto';
 import { type Headers, type HttpRequest, headerValues } from '@nightworksio/lunarlight-http';
@@ -242,6 +242,7 @@ export class Inbox {
     ): Omit<message.Demands, 'skew'> {
         // The whole target holds its authority, its path and its query.
         const whole = input.covers({ name: '@target-uri' });
+        const target = (query ? ['@path', '@query'] : ['@path']).map((name) => ({ name }));
         const components: message.Component[] = [];
         let created = false;
         let expires = false;
@@ -250,10 +251,7 @@ export class Inbox {
                 case '(request-target)':
                     components.push({ name: '@method' });
                     if (!whole) {
-                        components.push({ name: '@path' });
-                        if (query) {
-                            components.push({ name: '@query' });
-                        }
+                        append(components, target);
                     }
                     break;
                 case 'host':

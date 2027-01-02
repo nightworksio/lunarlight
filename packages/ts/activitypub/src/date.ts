@@ -67,7 +67,7 @@ class Cursor {
         // A place past the end of the text holds no digit either.
         let whole = true;
         for (let index = 0; whole && index < count; index += 1) {
-            whole = isDigit(digits.charCodeAt(index));
+            whole = isDigit(digits.codePointAt(index));
         }
         if (!whole || value > most) {
             refuse();
