@@ -46,7 +46,7 @@ an application, and a program takes each with no crate of Moth, as
   `deadreason` among its extensions, so that moved back it is the message
   it was. A body that is no event is the data of one of the type
   `io.nightworks.lunarlight.queue.unread`, from its queue's name.
-- The handler answers that the work was done, or a `Failure` of `pace`'s:
+- The handler answers that the work was done, or a `WorkError` of `pace`'s:
   that it failed in a way that may pass, naming its wait or not, or that it
   never will. A handler whose work was a request answers as `pace` decides
   whether that request would be sent again.
@@ -548,7 +548,7 @@ bounds, the SMTP dialogue and each provider's request and answer are
   and never an address, a link or a server's words. It says whether the
   same mail may pass later, the wait a provider asked for, and whether
   the mail may have arrived all the same. `MailError::failure` answers it
-  as `pace`'s `Failure`.
+  as `pace`'s `WorkError`.
 - `testkit`'s `FakeTransport` keeps each mail it is handed.
 - What each refusal says is a message of the crate's catalog, with what
   `mail` said of it, or each provider, as a message within it.

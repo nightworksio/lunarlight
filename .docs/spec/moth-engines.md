@@ -9,7 +9,7 @@ Moth, and a feature crate joins it to an application
 
 | Component | Place | What it holds | The feature crate, and what it adds |
 |---|---|---|---|
-| `pace` | L3, rank 0 | `Failure`, why a piece of work was not done, and the rule that says whether and when it is tried again | none: `queue`, `workflow` and `mailer` answer with it |
+| `pace` | L3, rank 0 | `WorkError`, why a piece of work was not done, and the rule that says whether and when it is tried again | none: `queue`, `workflow` and `mailer` answer with it |
 | `queue` | L3, rank 1 | messages, consumers, tries, dead letters, the marks of work done and the queue in a table | `moth-queue`: `AppQueues`, an application's consumers |
 | `sql` | L3, rank 1 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts, and `AppRemoteSql`, the database answered to the application's other hosts |
 | `workflow` | L3, rank 1 | steps, their journal, the port of instances and the engine over a store | `moth-workflow`: `AppWorkflows`, an application's workflows and their job |
@@ -48,7 +48,7 @@ rank 0.
 - **A new component** where a program without Moth would take the part by
   itself. `queue`, `sql`, `workflow`, `mailer`, `signin`,
   `signin-mailer`, `webhook-sender`, `spa` and `contract` are each one.
-- **A component there is** where the type is its subject. `Failure` is
+- **A component there is** where the type is its subject. `WorkError` is
   read from an answer by `pace`'s own `Retry`, so it is `pace`'s, and no
   engine names another for it.
 - **The feature crate** for what names `App`, `Hold`, a start step, a job
@@ -65,7 +65,7 @@ share, as `moth-tokio` hands on `moth-hyper`'s `Server`. An application on
 that host then names one crate for it.
 
 An engine hands on of a crate below it only what its own signatures
-name, as `queue` does `Failure`, listed once in its `lib.rs`.
+name, as `queue` does `WorkError`, listed once in its `lib.rs`.
 
 An engine keeps its `problem` feature off, as every component does. The
 feature crate that joins it has the feature on, and turns on the

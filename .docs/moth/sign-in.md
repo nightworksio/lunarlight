@@ -44,7 +44,7 @@ Over a `Notices` you make an `Outbox`, which is what `Passwords`,
 
 Each port has a twin that is a trait object, `DynAccounts` and
 `DynNotices`, for an application that chooses one as it starts. An
-`Unkept` and an `Unsent` each explain themselves as a problem.
+`AccountsError` and a `NoticesError` each explain themselves as a problem.
 
 [`lunarlight-signin-mailer`](mail.md) is a `Notices` that mails each notice
 in your words, for an application that writes none of its own.
@@ -55,7 +55,7 @@ that a unique key refuses. Over a list in memory, as a test keeps them:
 <!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
-fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
     ready(self.read(|accounts| {
         let found = accounts.iter().find(|account| account.address == address);
         found.cloned()
@@ -70,7 +70,7 @@ fn add(
     &self,
     address: &str,
     hash: &Secret<String>,
-) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send {
     ready(self.write(|accounts| {
         if accounts.iter().any(|account| account.address == address) {
             return None;
@@ -96,7 +96,7 @@ const KEEP: &str = "UPDATE accounts SET hash = $1 \
 <!-- from: crates/lunarlight-moth-auth/tests/accounts.rs -->
 
 ```rust
-async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, Unkept> {
+async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, AccountsError> {
     let was = new.was().map(Secret::expose);
     let params = (new.hash().expose(), id(subject)?, was);
     let changed = self.0.change(KEEP, params).await.map_err(unkept)?;

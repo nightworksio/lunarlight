@@ -275,7 +275,7 @@ answer. [Sign-in](sign-in.md#what-a-person-is-sent) says the rest.
 ## When a mail is not sent
 
 `send` and `notify` answer a `MailError`. The port's `send` answers
-`Unsent`, which holds nothing; `telling` names what is told the notice's
+`NoticesError`, which holds nothing; `telling` names what is told the notice's
 kind and the error.
 
 | Kind | What happened |
