@@ -38,6 +38,12 @@ def refusal(found: Misdirected | None) -> Misdirected:
     return found
 
 
+@pytest.mark.parametrize("kind", list(MisdirectedKind))
+def test_a_refusal_is_read_as_the_engine_writes_one(kind: MisdirectedKind) -> None:
+    read = Misdirected.read({"reason": kind.value, "secret": "API_KEY", "host": "evil.example"})
+    assert read == Misdirected(kind, "API_KEY", "evil.example")
+
+
 def test_a_list_of_hosts_is_read_each_once_names_before_addresses() -> None:
     bound = Bound(["cdn.example.", "203.0.113.10", "API.example", "api.example", "[2001:db8:0::7]", "192.0.2.1"])
     assert bound.hosts == ("api.example", "cdn.example", "192.0.2.1", "203.0.113.10", "[2001:db8::7]")

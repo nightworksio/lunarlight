@@ -54,6 +54,16 @@ def test_a_text_whose_read_ends_in_white_space_keeps_its_last_word(space: str) -
     assert excerpt(f"{read}tail", 256) == f"refused https://{REDACTED}@host.example and"
 
 
+@pytest.mark.parametrize(("most", "ahead"), [(40, 1024), (256, 1024), (257, 1028), (300, 1200)])
+def test_an_excerpt_reads_four_times_as_far_and_1024_characters_at_the_least(most: int, ahead: int) -> None:
+    # The space after the address is the last character read, or the first not.
+    around = len("refused https://ana:@host.example ")
+    read = f"refused https://ana:{'x' * (ahead - around)}@host.example tail"
+    assert excerpt(read, most).rstrip() == f"refused https://{REDACTED}@host.example"[:most]
+    unread = f"refused https://ana:{'x' * (ahead - around + 1)}@host.example tail"
+    assert excerpt(unread, most) == f"refused {REDACTED}"
+
+
 def test_a_text_read_whole_keeps_its_last_word() -> None:
     ended = f"refused https://ana:{'x' * 900}@host.example tail"
     assert excerpt(ended, 256) == f"refused https://{REDACTED}@host.example tail"
