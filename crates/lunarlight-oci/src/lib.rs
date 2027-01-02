@@ -173,10 +173,9 @@ pub use read::{Blob, Exists, Fetch, Fetched, Resolve, Resolved, Tags};
 pub use reference::{DOCKER_HUB, LATEST, MOST_NAME, MOST_REFERENCE, Reference, repository_written};
 pub use referrers::{MOST_UNTYPED, Referrers};
 pub use registry::{
-    Answering, Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, ECR_PUBLIC,
-    ECR_PUBLIC_BLOBS, EntryReading, GHCR, GHCR_BLOBS, Limits, MCR, MCR_BLOBS_BELOW, MOST_BLOB,
-    MOST_PAGE_BYTES, MOST_REFERRERS, MOST_REPOSITORIES, MOST_TAGS, MOST_TOKEN, PAGE_TAGS, PageBy,
-    QUAY, QUAY_BLOBS, Registry,
+    Answering, BLOB, Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, ECR_PUBLIC,
+    ECR_PUBLIC_BLOBS, EntryReading, GHCR, GHCR_BLOBS, Limits, MCR, MCR_BLOBS_BELOW, MOST_TOKEN,
+    PAGE_BYTES, PAGE_TAGS, PageBy, QUAY, QUAY_BLOBS, REFERRERS, REPOSITORIES, Registry, TAGS,
 };
 pub use session::{Session, TOKEN_LASTS, TOKEN_MARGIN};
 pub use signatures::{MOST_SIGNATURES, MOST_SIGNATURES_BYTES, Signatures, Signed, SignedForm};
