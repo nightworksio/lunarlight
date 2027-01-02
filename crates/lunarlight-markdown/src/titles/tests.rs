@@ -366,6 +366,10 @@ fn a_title_in_an_image_s_description_is_refused() {
         "[c](d \"e \nf\") ![a](b \"g \nh\")",
         "[c](d (e \n![a](b (g \nh))",
         "![a ](b \"c ](d) \ne\")",
+        // The one in the description has no such blank, and another has.
+        "![[a](b \"c\")](e) [f](g \"h \ni\")",
+        // What may be one has such a blank, and ends past the image.
+        "![`](b \"c` ](d) e \nf\")",
     ] {
         read(text, &Options::new());
     }

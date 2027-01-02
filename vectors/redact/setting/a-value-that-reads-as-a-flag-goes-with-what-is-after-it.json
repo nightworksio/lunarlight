@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-that-reads-as-a-flag-goes-with-what-is-after-it",
+  "input": {
+    "text": "DB_PASSWORD: -h4nter<>2x-token one"
+  },
+  "expect": {
+    "ok": {
+      "text": "DB_PASSWORD: [REDACTED] [REDACTED]",
+      "report": {
+        "key:_password": 1,
+        "key:_token": 1
+      }
+    }
+  }
+}

@@ -47,6 +47,23 @@ describe("a token's scopes", () => {
         expect(kindOf(() => named('', 'repo'))).toBe('malformed');
     });
 
+    test('hold each character of ASCII that OAuth takes, and no other', () => {
+        for (let code = 0; code < 128; code++) {
+            const character = String.fromCharCode(code);
+            const written = `r${character}o`;
+            const taken = code > 0x20 && code < 0x7f && character !== '"' && character !== '\\';
+            if (taken) {
+                // A `,` is between two of them.
+                expect(named(written), written).toEqual(written.split(','));
+            } else {
+                expect(
+                    kindOf(() => named(written)),
+                    String(code),
+                ).toBe('malformed');
+            }
+        }
+    });
+
     test('are untold of a token that is no account, and refused with one that is refused', () => {
         const github = Api.github();
         expect(read(github, 200)).toBeUndefined();

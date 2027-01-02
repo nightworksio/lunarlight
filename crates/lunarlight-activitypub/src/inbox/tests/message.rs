@@ -164,17 +164,34 @@ fn an_rfc_9421_signature_says_its_key_and_an_algorithm_an_actor_signs_with() {
     assert_eq!(answer_to(&named, &body).unwrap().actor(), ANA);
     // An HMAC is keyed by a secret, and an actor publishes none: it is
     // refused before the key is fetched.
-    let mut keyed = signed_by(
-        &ed25519(),
-        &arriving(&body),
-        INBOX,
-        &covering(&body, now()),
-        "sig1",
-    );
-    let written = carried_input(&keyed).replace(";keyid", ";alg=\"hmac-sha256\";keyid");
-    keyed.set("Signature-Input", written.into());
-    let checked = answer(&Inbox::new(HOST), "/inbox", &keyed, &body).map(drop);
-    assert_eq!(checked.map_err(|error| error.kind()), Err("algorithm"));
+    // So is any other name but those an actor's key is used by.
+    for (alg, expected) in [
+        ("hmac-sha256", Err("algorithm")),
+        ("rot13", Err("algorithm")),
+        ("rsa-v1_5-sha256", Ok(())),
+        ("ed25519", Ok(())),
+        ("ecdsa-p256-sha256", Ok(())),
+        ("ecdsa-p384-sha384", Ok(())),
+    ] {
+        let mut keyed = signed_by(
+            &ed25519(),
+            &arriving(&body),
+            INBOX,
+            &covering(&body, now()),
+            "sig1",
+        );
+        let written = carried_input(&keyed).replace(";keyid", &format!(";alg=\"{alg}\";keyid"));
+        keyed.set("Signature-Input", written.into());
+        let delivery = Delivery {
+            method: "POST",
+            path: "/inbox",
+            headers: &keyed,
+            body: &body,
+        };
+        let checked = Inbox::new(HOST).check(delivery, &StoppedClock::at(now()));
+        let kind = checked.map(drop).map_err(|error| error.kind());
+        assert_eq!(kind, expected, "{alg}");
+    }
     // The algorithm it names is held to the key's once the key is known.
     let rsa_named = covering(&body, now()).with_alg("rsa-v1_5-sha256");
     let headers = signed_by(&rsa(), &arriving(&body), INBOX, &rsa_named, "sig1");
