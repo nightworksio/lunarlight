@@ -150,7 +150,7 @@ fn each_event_of_a_batch_is_answered_by_itself() {
         .iter()
         .map(|read| {
             read.as_ref()
-                .map(|event| event.id())
+                .map(Event::id)
                 .map_err(|error| (error.reason(), error.event()))
         })
         .collect();
