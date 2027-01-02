@@ -872,14 +872,16 @@ mod tests {
         use lunarlight_redact::Gate;
         use lunarlight_secret::Secret;
 
-        let gate = Gate::new(&[Secret::new(String::from("hunter2-hunter2"))]).unwrap();
+        let value = "hunter2-hunter2";
+        let gate = Gate::new(&[Secret::new(value.to_owned())]).unwrap();
         let mut report = Report::new("doctor");
         report
             .set_extension_checked(&gate, r#"{ "zone": "eu" }"#)
             .unwrap();
         assert_eq!(report.extension(), Some(r#"{"zone":"eu"}"#));
+        let named = format!(r#"{{"password":"{value}"}}"#);
         for text in [
-            r#"{"password":"hunter2-hunter2"}"#,
+            named.as_str(),
             r#"{"url":"https://a:hunter2%2Dhunter2@b"}"#,
             r#"{"key":"aHVudGVyMi1odW50ZXIy"}"#,
         ] {

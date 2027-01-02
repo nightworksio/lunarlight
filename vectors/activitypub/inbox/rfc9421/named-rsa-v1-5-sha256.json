@@ -1,0 +1,43 @@
+{
+  "case": "inbox/rfc9421/named-rsa-v1-5-sha256",
+  "component": "activitypub",
+  "expect": {
+    "ok": {
+      "actor": "https://keys.example/actors/ana",
+      "key_id": "https://keys.example/keys/7",
+      "name": "bdfb68caa117b91451340f0c8f377a4d9abd6ae18e6a419aa2f8745b6d8174d5",
+      "type": "Announce"
+    }
+  },
+  "input": {
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"actor\":\"https://keys.example/actors/ana\",\"object\":\"https://mastodon.example/users/ana/statuses/1\",\"type\":\"Announce\"}",
+    "headers": [
+      [
+        "Host",
+        "inbox.example"
+      ],
+      [
+        "Content-Type",
+        "application/activity+json"
+      ],
+      [
+        "Content-Digest",
+        "sha-256=:0FFVq0n+ifNeTfSBKisxVpyFpZRTj7VilzOK1V/j2+8=:"
+      ],
+      [
+        "Signature-Input",
+        "sig1=(\"@method\" \"@target-uri\" \"content-digest\");created=1800000000;keyid=\"https://keys.example/keys/7\";alg=\"rsa-v1_5-sha256\""
+      ],
+      [
+        "Signature",
+        "sig1=:fENXy5fQbZfwFgCtZ66V6bXDZsruX3PBc0wJweDPr6Ye6jHgMldvhO5wbBFXeBhc6V4ls4MvCfzmiq9nC3WCF3d4L6/TO4RFuK4U05s7SS3sAetjVduRshJZ4KtwKBWxQ8lHDqm67Yv5a2vjOotA4ADXFvnMe9aNcSAWyqsu9YyZhNJUhUNVxu1MTdqPP/xIwyJtREO6uWFZHsMTWjFLnGruPlLIWERsA/P/jzZHx7C0wKUAknJPimWWHNDaKadsCO4JntshMrn72IeevHsVoksLpyR1sox2wtEAhlaAAOjuYzFAxQ7StWIGsCuSs+2xUUS5JLQUTCOe33YHwsnFNQ==:"
+      ]
+    ],
+    "host": "inbox.example",
+    "key_document": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",\"https://w3id.org/security/v1\"],\"id\":\"https://keys.example/keys/7\",\"owner\":\"https://keys.example/actors/ana\",\"publicKeyPem\":\"-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAofgWCuLjybRlzo0tZWJj\\nNiuSfb4p4fAkd/wWJcyQoTbji9k0l8W26mPddxHmfHQp+Vaw+4qPCJrcS2mJPMEz\\nP1Pt0Bm4d4QlL+yRT+SFd2lZS+pCgNMsD1W/YpRPEwOWvG6b32690r2jZ47soMZo\\n9wGzjb/7OMg0LOL+bSf63kpaSHSXndS5z5rexMdbBYUsLA9e+KXBdQOS+UTo7WTB\\nEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6/I5IhlJH7aGhyxX\\nFvUK+DWNmoudF8NAco9/h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXp\\noQIDAQAB\\n-----END PUBLIC KEY-----\\n\",\"type\":\"Key\"}",
+    "method": "POST",
+    "now": "2027-01-15T08:00:00Z",
+    "owner_document": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",\"https://w3id.org/security/v1\"],\"id\":\"https://keys.example/actors/ana\",\"inbox\":\"https://keys.example/actors/ana/inbox\",\"publicKey\":[{\"id\":\"https://keys.example/keys/7\",\"owner\":\"https://keys.example/actors/ana\"}],\"type\":\"Application\"}",
+    "path": "/inbox"
+  }
+}
