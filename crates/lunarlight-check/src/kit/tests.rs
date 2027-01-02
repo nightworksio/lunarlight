@@ -83,7 +83,7 @@ fn every_name_taken_is_refused_and_nothing_of_it_removed() {
     assert!(
         error
             .to_string()
-            .contains(&format!("every one of {TRIES} names"))
+            .contains(&format!("every one of {MOST_TRIES} names"))
     );
     assert!(under.join(first).is_dir());
     assert!(under.join(format!("{first}-{:016x}", 3)).is_dir());
