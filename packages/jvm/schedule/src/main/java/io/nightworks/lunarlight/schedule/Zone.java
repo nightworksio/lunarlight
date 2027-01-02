@@ -87,8 +87,6 @@ public final class Zone implements AutoCloseable {
 
     /** Whether {@code at} is in the window of every day {@code window}. */
     public boolean isQuiet(String window, Instant at) {
-        Given.here(window, WINDOW);
-        Given.here(at, "at");
         return quiet(window, Collections.singletonList(at)).get(0).holds();
     }
 
