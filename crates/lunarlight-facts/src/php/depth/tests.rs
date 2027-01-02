@@ -20,7 +20,8 @@ fn heaviest(source: &str) -> usize {
 
 /// How much one more `part` adds to a row of them.
 fn added(part: &str) -> usize {
-    let ten = heaviest(&part.repeat(20)) - heaviest(&part.repeat(10));
+    let (ten, twenty) = (heaviest(&part.repeat(10)), heaviest(&part.repeat(20)));
+    let ten = twenty.checked_sub(ten).unwrap();
     assert_eq!(ten % 10, 0, "{part}");
     ten / 10
 }
