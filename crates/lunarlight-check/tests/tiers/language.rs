@@ -51,6 +51,9 @@ fn a_report_is_in_the_language_asked_for_and_reads_alike_to_a_program() {
     assert!(dutch.contains("`exit 3` mislukt"), "{dutch}");
     assert!(dutch.contains("zorg dat die slaagt"), "{dutch}");
     assert!(!dutch.contains("make it pass"), "{dutch}");
+    assert!(english.contains("  what:"), "{english}");
+    assert!(dutch.contains("  wat:"), "{dutch}");
+    assert!(!dutch.contains("  what:"), "{dutch}");
     assert!(sarif_told.contains("`exit 3` mislukt"), "{sarif_told}");
     assert!(quality_told.contains("`exit 3` mislukt"), "{quality_told}");
     assert_eq!((code, coded), (1, 1));
