@@ -194,7 +194,7 @@ impl SelfSigned {
     /// A `MadeError` of `MadeReason::CommonName` where it is empty, longer
     /// than `MOST_COMMON_NAME` characters, or holds a control character.
     pub fn with_common_name(&self, name: &str) -> Result<Self, PhpException> {
-        Self::made(self.asked()?.with_common_name(name))
+        Self::made(self.asked()?.common_name(name))
     }
 
     /// The same certificate, holding from the second `notBefore` to the
