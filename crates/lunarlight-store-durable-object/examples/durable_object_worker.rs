@@ -17,7 +17,7 @@ pub(crate) mod worker {
     /// Runs the suites over `storage`, in the object, and answers what failed.
     #[wasm_bindgen]
     pub async fn conformance(storage: JsValue) -> String {
-        suites(&DurableObjectSql::new(storage), "DurableObject").await
+        suites(&DurableObjectSql::new(storage), "DurableObjectSql").await
     }
 
     /// Runs the suites over the object `reached` of `namespace`, from the
@@ -31,7 +31,7 @@ pub(crate) mod worker {
             Ok(_) => Err("a stub calling a method its class lacks was answered".to_owned()),
             Err(_) => Ok(()),
         };
-        let ran = suites(&ReachedSql::new(namespace, "reached"), "Reached").await;
+        let ran = suites(&ReachedSql::new(namespace, "reached"), "ReachedSql").await;
         said(
             [called]
                 .into_iter()
