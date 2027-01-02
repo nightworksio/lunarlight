@@ -516,7 +516,7 @@ impl fmt::Debug for TunnelError {
                 .field("host", &format_args!("{REDACTED}"))
                 .field("port", port)
                 .finish(),
-            Self::Inward(inward) => f.debug_tuple("TunnelError").field(inward).finish(),
+            Self::Inward(inward) => f.debug_tuple("Inward").field(inward).finish(),
             Self::Unreached => f.write_str("Unreached"),
             Self::TimedOut => f.write_str("TimedOut"),
         }
