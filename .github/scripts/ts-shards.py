@@ -3,12 +3,12 @@ mutates, as ts-mutants.sh asks it:
 
   python3 .github/scripts/ts-shards.py files <shard> <shards>
       the shard's files, comma separated, as Stryker's --mutate takes them
-  python3 .github/scripts/ts-shards.py ranges <shard> <shards> <ranges>
-      those of <ranges>, `<file>:<first>-<last>` comma separated as
+  python3 .github/scripts/ts-shards.py ranges <shard> <shards> < <ranges>
+      those of the ranges on stdin, `<file>:<first>-<last>` comma separated as
       ts-mutants.sh --ranges writes them, that are on the shard's files
-  python3 .github/scripts/ts-shards.py plan <shards> [<ranges>]
+  python3 .github/scripts/ts-shards.py plan <shards> [- < <ranges>]
       the shards that have a line to mutate, a JSON list: those with a line
-      of <ranges> where it is given, every shard with a file where it is
+      of the ranges on stdin where it is given `-`, every shard with a file where it is
       not, and shard 0, which says there is nothing, where none has one
   python3 .github/scripts/ts-shards.py rates <shards> <minutes>
       the minutes of each package's 1,000 weight, a JSON object to write
@@ -36,12 +36,16 @@ package's rate, the minutes a runner takes over each 1,000 of the weight,
 which RATE holds as `rates` measured them. Paths are relative to
 packages/ts.
 
+The ranges come on stdin, as they grow with the change: Linux hands a
+program no argument of 131,072 bytes or more.
+
 It exits 2 when it is given what it cannot read."""
 import json
 import math
 import pathlib
 import re
 import sys
+from typing import TextIO
 
 PACKAGES = pathlib.Path(__file__).resolve().parents[2] / "packages/ts"
 # stryker.config.js's `mutate`, which test_ts_shards.py holds to it.
@@ -185,26 +189,26 @@ def split(ranges: str) -> list[tuple[str, str]]:
     return found
 
 
-def answer(argv: list[str], root: pathlib.Path = PACKAGES) -> str:
+def answer(argv: list[str], root: pathlib.Path = PACKAGES, given: TextIO = sys.stdin) -> str:
     match argv:
         case ["files", shard, shards]:
             total = count(shards)
             own = index(shard, total)
             return ",".join(name for name, owner in owners(total, root).items() if owner == own)
-        case ["ranges", shard, shards, ranges]:
+        case ["ranges", shard, shards]:
             total = count(shards)
             own = index(shard, total)
             owned = owners(total, root)
-            return ",".join(entry for name, entry in split(ranges) if owned.get(name) == own)
-        case ["plan", shards, *ranges] if len(ranges) <= 1:
+            return ",".join(entry for name, entry in split(given.read()) if owned.get(name) == own)
+        case ["plan", shards, *changed] if changed in ([], ["-"]):
             owned = owners(count(shards), root)
-            taken = set(owned.values()) if not ranges else {owned[name] for name, _ in split(ranges[0])
-                                                            if name in owned}
+            taken = set(owned.values()) if not changed else {owned[name] for name, _ in split(given.read())
+                                                             if name in owned}
             return json.dumps(sorted(taken) or [0], separators=(",", ":"))
         case ["rates", shards, minutes]:
             return json.dumps(rates(count(shards), spent(minutes), root), indent=4)
-    raise ValueError("usage: ts-shards.py files <shard> <shards> | ranges <shard> <shards> <ranges>"
-                     " | plan <shards> [<ranges>] | rates <shards> <minutes>")
+    raise ValueError("usage: ts-shards.py files <shard> <shards> | ranges <shard> <shards> < <ranges>"
+                     " | plan <shards> [- < <ranges>] | rates <shards> <minutes>")
 
 
 def main(argv: list[str]) -> int:

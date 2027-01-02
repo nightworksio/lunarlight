@@ -61,9 +61,10 @@ if [[ -z "${1:-}" ]]; then
 else
   changed="$(git diff -U0 "$1" HEAD -- packages/ts | ranges)"
   if [[ -n "$plan" ]]; then
-    exec python3 "${here}/ts-shards.py" plan "$shards" "$changed"
+    printf '%s' "$changed" | python3 "${here}/ts-shards.py" plan "$shards" -
+    exit
   fi
-  mutate="$(python3 "${here}/ts-shards.py" ranges "$shard" "$shards" "$changed")"
+  mutate="$(printf '%s' "$changed" | python3 "${here}/ts-shards.py" ranges "$shard" "$shards")"
   if [[ -z "$mutate" ]]; then
     echo "ts-mutants: no line Stryker mutates in shard ${shard} of ${shards} changed since $1, so there is no mutant to take"
     exit 0
