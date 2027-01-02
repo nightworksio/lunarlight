@@ -426,8 +426,8 @@ impl Sought {
             .iter()
             .map(|place| blanks(*place, place.saturating_add(1)));
         let stands = blanks(1, last) == own.sum::<usize>()
-            && self.fits(between, at, 0, |gap, front| gap.ends_with(front))
-            && self.fits(between, at, last, |gap, back| gap.starts_with(back));
+            && self.fits(between, at, 0, <[u8]>::ends_with)
+            && self.fits(between, at, last, <[u8]>::starts_with);
         (!stands).then_some(at)
     }
 }
@@ -643,7 +643,7 @@ fn gaps(text: &[u8]) -> impl Iterator<Item = &[u8]> {
 
 /// `text` with what each of `joins` makes of an escape a break, and the blanks beside
 /// it, stood in.
-fn mended<'t>(text: &'t [u8], joins: Escapes) -> Cow<'t, [u8]> {
+fn mended(text: &[u8], joins: Escapes) -> Cow<'_, [u8]> {
     let joins = joins.iter().filter(|_| is_broken(text));
     joins.fold(Cow::Borrowed(text), |text, (sign, one)| {
         Cow::Owned(decoded(&text, *sign, *one))
@@ -875,15 +875,15 @@ type Unit = fn([u8; 2]) -> u16;
 /// that its zeros allow. What is no character reads as U+FFFD, so what
 /// stands before or after the UTF-16 takes nothing from it.
 fn from_utf16(text: Rc<[u8]>) -> impl Iterator<Item = Vec<u8>> {
+    let looked_through = Rc::clone(&text);
     // The zero is the second byte of a character in the one order, and the
     // first in the other.
     let orders: [(usize, Unit); 2] = [(1, u16::from_le_bytes), (0, u16::from_be_bytes)];
     [0, 1]
         .into_iter()
         .flat_map(move |start| orders.map(|(other, unit)| (start, start ^ other, unit)))
-        .filter_map(move |(zeros, start, unit)| {
-            has_zeros(&text, zeros).then(|| units(&text, start, unit))
-        })
+        .filter(move |(zeros, _, _)| has_zeros(&looked_through, *zeros))
+        .map(move |(_, start, unit)| units(&text, start, unit))
 }
 
 /// Whether every other byte of `text` from `start` on is zero [`LATIN`] times in a
