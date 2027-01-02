@@ -277,6 +277,9 @@ alone, `BYTES` or `DEPTH`, and the crate's `tables.json` holds them all
 under `LIMITS`. One no caller can raise is a fixed bound, and keeps its
 `MOST_`, as does a default a caller sets on a type that is no `Limits`.
 
+A refusal says the bound that was passed as `most`, a field of its error
+and an argument of its message, in every language.
+
 One convention is kept by review, with no rule
 of its own: a reader of bytes checks its length bound before it decodes,
 while a reader of a header never refuses for its bytes but skips the entry.
