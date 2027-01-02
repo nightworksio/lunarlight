@@ -151,7 +151,7 @@ impl Cassette {
                 ),
                 Err(failure) => ("failure", failure.name().into()),
             };
-            let mut written = json!({
+            let written = json!({
                 "request": {
                     "method": request.method,
                     "url": request.url,
@@ -161,10 +161,13 @@ impl Cassette {
                 kind: answer,
                 "latency_ms": exchange.latency_ms,
             });
-            if let Some(why) = exchange.unconnected {
-                written["unconnected"] = why.name().into();
+            match (written, exchange.unconnected) {
+                (Value::Object(mut written), Some(why)) => {
+                    written.insert("unconnected".to_owned(), why.name().into());
+                    Value::Object(written)
+                }
+                (written, _) => written,
             }
-            written
         });
         written(&json!({
             "recorded_at": self.0.recorded_at.map(|at| at.to_string()),
