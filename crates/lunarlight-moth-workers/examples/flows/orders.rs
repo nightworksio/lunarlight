@@ -7,7 +7,7 @@ use lunarlight_moth_workers::d1::D1;
 use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_store::{Sql as _, Statement, Value};
 use lunarlight_workflow::{
-    Attempt, Doubled, Failure, Flow, STANDARD_TRIES, Steps, Stop, Workflow, Workflows,
+    Attempt, DoubledWorkflow, Failure, Flow, STANDARD_TRIES, Steps, Stop, Workflow, Workflows,
 };
 
 /// The bytes of the value of the charge of a `huge` order: past the
@@ -24,7 +24,7 @@ const HUGE: usize = 3 << 20;
 /// then fails for its charge. The charge of `beside` is asked for beside a sleep
 /// of a day, which its failure gives up. The body of `hushed`, whose charge is as
 /// long as a `huge` one's, ends as though nothing had stopped it.
-pub(crate) fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, Doubled> {
+pub(crate) fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, DoubledWorkflow> {
     let body = move |steps: Steps, word: String| {
         let db = Arc::clone(&db);
         async move {
