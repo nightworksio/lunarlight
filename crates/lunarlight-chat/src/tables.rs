@@ -106,10 +106,7 @@ fn the_tables_are_the_constants() {
     let rest = json!({
         "MOST_MATRIX_CONTENT_BYTES": MOST_MATRIX_CONTENT_BYTES,
         "MOST_MATRIX_TITLE_BYTES": MOST_MATRIX_TITLE_BYTES,
-        "LIMITS": {
-            "mentions": MENTIONS,
-            "parts": PARTS,
-        },
+        "LIMITS": { "mentions": MENTIONS, "parts": PARTS },
         "MOST_MENTION_NAME_CHARS": MOST_MENTION_NAME_CHARS,
         "MOST_NEEDED_BYTES": MOST_NEEDED_BYTES,
         "MOST_NOTICE_TITLE_BYTES": MOST_NOTICE_TITLE_BYTES,
