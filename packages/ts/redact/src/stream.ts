@@ -71,12 +71,6 @@ export class Stream implements Public {
      * again for each line let go of after it.
      */
     readonly #looked = new Looked();
-    /**
-     * The lines held that have ended and are too long to be read, and where the first line begins
-     * that is not looked through for its length yet: each is looked through for it once, and not
-     * again for each line let go of.
-     */
-    #long: { lines: Range[]; from: number } = { lines: [], from: 0 };
 
     /** @internal */
     constructor(rules: Rules, longest: number = LONGEST_LINE) {
@@ -156,13 +150,6 @@ export class Stream implements Public {
         this.#buffer.copyWithin(0, length, this.#length);
         this.#length -= length;
         this.#looked.forget(length);
-        // A line that has ended is let go of whole.
-        this.#long = {
-            lines: this.#long.lines
-                .filter(([start]) => start >= length)
-                .map(([start, end]): Range => [start - length, end - length]),
-            from: Math.max(this.#long.from - length, 0),
-        };
         this.#unbroken = Math.max(this.#unbroken - length, 0);
         // Looked for again in what is left, which reads back no further than its last line.
         this.#broken = lastLine(this.#held);
@@ -215,19 +202,19 @@ export class Stream implements Public {
         let last: Range = [this.#length, this.#length];
         for (const [start, end] of lines(
             this.#held,
-            Math.min(this.#long.from, this.#length),
+            Math.min(this.#looked.measured, this.#length),
             this.#length,
         )) {
             if (end < this.#length) {
                 if (end - start > this.#longest) {
-                    this.#long.lines.push([start, end]);
+                    this.#looked.long.push([start, end]);
                 }
             } else {
                 last = [start, end];
             }
         }
-        this.#long.from = last[0];
-        const unread = [...this.#long.lines];
+        this.#looked.measured = last[0];
+        const unread = [...this.#looked.long];
         if (last[1] - last[0] > this.#longest) {
             unread.push(last);
         }

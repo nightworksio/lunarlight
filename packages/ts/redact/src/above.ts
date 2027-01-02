@@ -27,6 +27,10 @@ export class Looked {
     ended = 0;
     /** What each line read for a body still to come is to it, by where the line after it begins. */
     above: [number, Above][] = [];
+    /** The lines that have ended and are too long to be read. */
+    long: Range[] = [];
+    /** Where the first line begins that is not looked through for its length yet. */
+    measured = 0;
 
     /** Holds `hit`, once however often it is found. */
     find(hit: Hit): void {
@@ -51,6 +55,11 @@ export class Looked {
             .map(([next, above]) => [next - length, { ...above, start: above.start - length }]);
         this.read = Math.max(this.read - length, 0);
         this.ended = Math.max(this.ended - length, 0);
+        // A line that has ended is let go of whole.
+        this.long = this.long
+            .filter(([start]) => start >= length)
+            .map(([start, end]) => [start - length, end - length]);
+        this.measured = Math.max(this.measured - length, 0);
     }
 }
 

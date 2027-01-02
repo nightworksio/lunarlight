@@ -22,6 +22,12 @@ test('what is let go of is forgotten, and the rest moves up by it', () => {
     ];
     looked.read = 25;
     looked.ended = 16;
+    looked.long = [
+        [0, 10],
+        [10, 20],
+        [24, 30],
+    ];
+    looked.measured = 31;
     looked.forget(10);
     // What starts right where the rest does is of the rest.
     expect([...looked.found.values()]).toEqual([
@@ -33,9 +39,17 @@ test('what is let go of is forgotten, and the rest moves up by it', () => {
         [10, { start: 6 }],
     ]);
     expect([looked.read, looked.ended]).toEqual([15, 6]);
+    expect([looked.long, looked.measured]).toEqual([
+        [
+            [0, 10],
+            [14, 20],
+        ],
+        21,
+    ]);
     // Past what was read, nothing is known of the rest, and it is read from its start.
-    looked.forget(20);
+    looked.forget(22);
     expect([looked.found.size, looked.above, looked.read, looked.ended]).toEqual([0, [], 0, 0]);
+    expect([looked.long, looked.measured]).toEqual([[], 0]);
 });
 
 test('a line is read for what it is to a body once, from any floor at its start or before it', () => {
