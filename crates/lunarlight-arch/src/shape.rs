@@ -378,13 +378,13 @@ const CLOSED: &[(&str, &str)] = &[("secret", "SecretError"), ("oauth", "TenantKi
 /// The framework's `Refusal` holds the wait of its own rate limit, which
 /// it writes into the `Retry-After` of the answer it is: its
 /// `retry_after()` is the whole seconds that header names, and the wait it
-/// is counted from is no service's word. So does the `SignInRefusal` of
+/// is counted from is no service's word. So does the `SignInError` of
 /// `signin`, for the limits of an address and of an account, and the
 /// framework's `AuthRefusal`, which answers it.
 const SERVED: &[(&str, &str)] = &[
     ("moth", "Refusal"),
     ("moth-auth", "AuthRefusal"),
-    ("signin", "SignInRefusal"),
+    ("signin", "SignInError"),
 ];
 
 /// What is wrong with the errors and the kinds among one crate's shipped
