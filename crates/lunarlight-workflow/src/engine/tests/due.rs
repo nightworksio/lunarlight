@@ -359,3 +359,31 @@ fn an_instance_that_ran_is_counted_whatever_became_of_the_store() {
     assert_eq!(stopped.unwrap_err().reason(), StopKind::Unreached);
     assert_eq!(*log.lock().unwrap(), ["ran"]);
 }
+
+#[test]
+fn a_look_passes_over_a_key_that_is_no_record_and_a_record_that_is_gone() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let (gone, kept) = (open(60_000), open(120_000));
+    let first = key("orders", "instances", "o-1");
+    put(&shared.kv, &first, &gone.written());
+    let mut deeper = key("orders", "instances", "o-2");
+    deeper.push("more".to_owned());
+    put(&shared.kv, &deeper, &gone.written());
+    let last = key("orders", "instances", "o-3");
+    put(&shared.kv, &last, &kept.written());
+    // The first is let go of once the look was told of its key.
+    let let_go = move |kv: &FakeKv| {
+        let there = kept_at(kv, &first).unwrap();
+        let deleted = answered(kv.delete_if(&first, there.versionstamp)).unwrap();
+        assert_eq!(deleted, Ok(true));
+    };
+    let engine = Meddling::new(&shared.kv, "instances", let_go)
+        .before()
+        .engine(&shared.clock);
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let ran = answered(engine.run_due(&workflows)).unwrap();
+    assert_eq!(ran, Ok(Ran::default()));
+    // The one that is there is given its entry all the same, and alone.
+    assert_eq!(entries(&shared.kv), [(120_000, "o-3".to_owned())]);
+    assert!(kept_at(&shared.kv, &deeper).is_some());
+}
