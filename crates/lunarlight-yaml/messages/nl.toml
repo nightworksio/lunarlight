@@ -100,7 +100,7 @@ source = "2b109f547103cde8"
 
 [kind.long_key]
 message = "een sleutel om toe te voegen is te lang om als een sleutel teruggelezen te worden"
-state = "draft"
+state = "reviewed"
 source = "5ae7278fe86189eb"
 
 [explained.what.syntax]
@@ -145,7 +145,7 @@ source = "a6564a01897403ea"
 
 [explained.what.long_key]
 message = "De naam van de instelling is te lang voor YAML om als sleutel te lezen."
-state = "draft"
+state = "reviewed"
 source = "e2bf1c0a3ba75b9b"
 
 [explained.todo.empty]
@@ -210,5 +210,5 @@ source = "3f82e8cd98322c81"
 
 [explained.todo.long_key]
 message = "Kies een kortere naam voor de instelling."
-state = "draft"
+state = "reviewed"
 source = "8a2c2b1a041f01c8"
