@@ -83,6 +83,7 @@ impl Mode {
 /// The headers and the body that carry events, for a request or a response
 /// alike.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Message {
     /// The headers: the media type of the body, and in the binary mode each
     /// attribute.
@@ -185,6 +186,7 @@ impl fmt::Debug for Message {
 
 /// The events a message carried, and how.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Received {
     /// How the message carried them.
     pub mode: Mode,
