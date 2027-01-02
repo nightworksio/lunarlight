@@ -56,9 +56,9 @@ pub const MOST_LAYERS: usize = 3;
 /// missed.
 ///
 /// A secret of fewer than six signs stands across the lines of a text by chance. So in a
-/// text that is not decoded it is looked for with a break at a blank of its own, and
-/// within a word only with each break taken alike: that a text passes proves less for
-/// such a secret, as it may be there folded.
+/// text of which no more than escapes were read it is looked for with a break at a blank
+/// of its own, and within a word only with each break taken alike: that a text passes
+/// proves less for such a secret, as it may be there folded.
 ///
 /// Its `Debug` says how many secrets it holds, and none of them.
 #[derive(Clone)]
@@ -119,12 +119,9 @@ impl Gate {
         PASSES.iter().zip(self.shortest).any(|(pass, shortest)| {
             shortest.is_some_and(|shortest| {
                 let mut read = Read::new(text.len());
-                // A few signs stand across the lines of a text by chance, and no one
-                // who records the text can take them out. So within a word of a short
-                // secret each break is read alike.
-                self.holds(&(pass.lines)(text).joined, |secret, _, _| secret.short)
-                    || self.holds(text, Sought::broken_at_blanks)
-                    || self.within(text, shortest, MOST_LAYERS, pass, &mut read)
+                let plain = self.sought.iter().any(|secret| secret.short);
+                self.found_in(text, plain)
+                    || self.within(text, shortest, MOST_LAYERS, pass, &mut read, plain)
             })
         })
     }
@@ -132,6 +129,9 @@ impl Gate {
     /// Whether a reading of `text`, or one of it in turn and so on `depth` deep, holds
     /// a secret, each read as `pass` does. Each reading is made when the ones before it
     /// found nothing, so no more than one a layer is held beside what was `read`.
+    ///
+    /// A text is `plain` where no more than escapes were read to come to it, and that
+    /// makes a difference.
     fn within(
         &self,
         text: &[u8],
@@ -139,26 +139,41 @@ impl Gate {
         depth: usize,
         pass: &Pass,
         read: &mut Read,
+        plain: bool,
     ) -> bool {
         let Some(left) = depth.checked_sub(1) else {
             return false;
         };
         let text = mended(text, pass.joins);
-        for reading in readings(&text, shortest, pass) {
+        for (reading, escaped) in readings(&text, shortest, pass) {
+            let plain = plain && escaped;
             looked(reading.len());
-            if read.holds(&reading, left) {
+            if read.holds(&reading, left, plain) {
                 continue;
             }
             // Before its escapes are joined: a break is free in what stands between two
             // signs, and what is decoded may look like an escape that is broken.
-            if self.holds(&reading, |_, _, _| true)
-                || self.within(&reading, shortest, left, pass, read)
+            if self.found_in(&reading, plain)
+                || self.within(&reading, shortest, left, pass, read, plain)
             {
                 return true;
             }
-            read.keep(reading, left);
+            read.keep(reading, left, plain);
         }
         false
+    }
+
+    /// Whether `text` holds a secret. In one that is `plain` a few signs stand across the
+    /// lines by chance, and no one who records it can take them out: so within a word of
+    /// a short secret each break is read alike.
+    fn found_in(&self, text: &[u8], plain: bool) -> bool {
+        if plain {
+            let mut passes = PASSES.iter();
+            passes.any(|pass| self.holds(&(pass.lines)(text).joined, |secret, _, _| secret.short))
+                || self.holds(text, Sought::broken_at_blanks)
+        } else {
+            self.holds(text, |_, _, _| true)
+        }
     }
 
     /// Whether `text` holds a secret, as it is or folded, where it `may` stand.
@@ -291,9 +306,10 @@ impl std::error::Error for Leak {}
 /// What is found in a text is settled by the text and by how deep it is read,
 /// and reading deeper finds no less. So a reading that held nothing holds
 /// nothing again as deep or less deep, and one that is to be read deeper is
-/// read again.
+/// read again. Less is looked for in a plain text than in what bytes say, so what held
+/// nothing as the one holds nothing as the other, and not the other way round.
 struct Read {
-    found_nothing: BTreeMap<Vec<u8>, usize>,
+    found_nothing: BTreeMap<Vec<u8>, Depths>,
     /// How many bytes more are kept. A reading past it is not kept, and is
     /// read again where it comes again, which costs time and loses nothing.
     room: usize,
@@ -310,20 +326,42 @@ impl Read {
         }
     }
 
-    /// Whether `reading` was read `depth` deep or deeper.
-    fn holds(&self, reading: &[u8], depth: usize) -> bool {
+    /// Whether `reading` was read `depth` deep or deeper, and for as much as one that is
+    /// `plain` or not.
+    fn holds(&self, reading: &[u8], depth: usize, plain: bool) -> bool {
         self.found_nothing
             .get(reading)
-            .is_some_and(|read| *read >= depth)
+            .is_some_and(|read| read.bytes >= Some(depth) || (plain && read.plain >= Some(depth)))
     }
 
     /// Keeps `reading`, read `depth` deep, which it does not hold as deep.
-    fn keep(&mut self, reading: Vec<u8>, depth: usize) {
+    fn keep(&mut self, reading: Vec<u8>, depth: usize, plain: bool) {
         if let Some(read) = self.found_nothing.get_mut(&reading) {
-            *read = depth;
+            read.set(depth, plain);
         } else if let Some(room) = self.room.checked_sub(reading.len()) {
+            let mut read = Depths::default();
+            read.set(depth, plain);
             self.room = room;
-            self.found_nothing.insert(reading, depth);
+            self.found_nothing.insert(reading, read);
+        }
+    }
+}
+
+/// How many layers below a reading were read, where any was.
+#[derive(Default)]
+struct Depths {
+    /// As what bytes say.
+    bytes: Option<usize>,
+    /// As a plain text.
+    plain: Option<usize>,
+}
+
+impl Depths {
+    fn set(&mut self, depth: usize, plain: bool) {
+        if plain {
+            self.plain = Some(depth);
+        } else {
+            self.bytes = Some(depth);
         }
     }
 }
@@ -568,8 +606,9 @@ const PASSES: [Pass; 2] = [STRICT, MENDED];
 /// `shortest` long.
 ///
 /// A reading that is what it was read from is left out: that was looked
-/// through, and is read deeper than the reading would be.
-fn readings(text: &[u8], shortest: usize, pass: &Pass) -> impl Iterator<Item = Vec<u8>> {
+/// through, and is read deeper than the reading would be. Each is with whether only an
+/// escape was read for it.
+fn readings(text: &[u8], shortest: usize, pass: &Pass) -> impl Iterator<Item = (Vec<u8>, bool)> {
     let mut lines = (pass.lines)(text);
     lines.hexadecimal.dedup();
     lines.utf16.dedup();
@@ -577,18 +616,19 @@ fn readings(text: &[u8], shortest: usize, pass: &Pass) -> impl Iterator<Item = V
         .escapes
         .iter()
         .filter(move |(sign, _)| text.contains(sign))
-        .map(move |(sign, reads)| decoded(text, *sign, *reads));
+        .map(move |(sign, reads)| (decoded(text, *sign, *reads), true));
     let base64 = runs(&lines.joined, shortest, base64_sign);
     let base64 = (0..4).map(move |skip| from_base64(&base64, skip));
     let digits = lines.hexadecimal.into_iter().flat_map(move |source| {
         let runs = runs(&source, shortest, hexadecimal);
         (0..2).map(move |skip| from_hex(&runs, skip))
     });
-    escapes
-        .chain(base64)
+    let bytes = base64
         .chain(digits)
-        .chain(lines.utf16.into_iter().flat_map(from_utf16))
-        .filter(move |reading| !reading.is_empty() && reading.as_slice() != text)
+        .chain(lines.utf16.into_iter().flat_map(from_utf16));
+    escapes
+        .chain(bytes.map(|reading| (reading, false)))
+        .filter(move |(reading, _)| !reading.is_empty() && reading.as_slice() != text)
 }
 
 /// What is kept of a line.
