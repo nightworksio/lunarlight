@@ -85,8 +85,9 @@ def test_a_secret_is_named_and_an_order_held_to_where_that_is_asked_for() -> Non
     replay = Replay(cassette)
     assert (replay.send(other).status, replay.send(SIGNED).status) == (200, 200)
     replay.finish()
+    ordered = Replay(cassette, in_order=True)
     with pytest.raises(Unanswered):
-        Replay(cassette, in_order=True).send(other)
+        ordered.send(other)
 
 
 def test_a_scrub_writes_what_it_is_told_in_place_of_a_secret() -> None:
@@ -308,8 +309,9 @@ def test_a_cassette_longer_than_is_read_is_not_written() -> None:
         '{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://api.example/","headers":[],'
         f'"body":{{"text":["{body}"]}}}},"failure":"broken"}}]}}'
     )
+    cassette = Cassette(text, most_bytes=2 * most)
     with pytest.raises(ReadError) as refused:
-        Cassette(text, most_bytes=2 * most).written()
+        cassette.written()
     assert refused.value.kind == "too_long"
 
 
