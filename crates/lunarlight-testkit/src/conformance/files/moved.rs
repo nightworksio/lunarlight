@@ -189,10 +189,10 @@ pub(super) async fn of_several_moving_to_one_name_at_once_one_does<F: Files>(
         written(files, &from, &[mover]).await?;
         movers.push((from, [mover]));
     }
-    let moves = movers
+    let asked = movers
         .iter()
         .map(|(from, _)| files.rename(from, &to, Kept::PRIVATE));
-    let answers = together(moves).await;
+    let answers = together(asked).await;
     let unmoved = answers
         .iter()
         .any(|answer| refused(answer, FilesErrorKind::Unsupported));
