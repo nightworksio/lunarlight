@@ -78,7 +78,7 @@ shared! {
         "schedule", "secret", "shown", "sse", "statement", "toml", "units", "yaml",
     ],
     failure_call: ["backoff", "clock", "ical", "named", "openid", "redact", "schedule", "secret"],
-    failure_cased: ["crypto", "ical", "mail", "toml", "webhook"],
+    failure_cased: ["codeowners", "crypto", "ical", "mail", "toml", "webhook"],
     failure_failed: [
         "backoff", "cbor", "clock", "codegen", "codeowners", "crawl", "csv", "glob",
         "ical", "ident", "ip", "json", "jsonld", "locale", "merge", "messageformat",
