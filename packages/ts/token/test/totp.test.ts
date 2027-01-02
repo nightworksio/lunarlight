@@ -10,7 +10,7 @@ import { expect, test, vi } from 'vitest';
 import {
     MOST_SUBJECT_BYTES,
     TOTP_DIGITS,
-    TOTP_MOST_STEP,
+    MOST_TOTP_STEP,
     TOTP_SECRET_BYTES,
     TokenError,
     Totp,
@@ -74,8 +74,8 @@ test('a step that is no whole number up to 2^53 - 1 is refused, and a code is ta
     expect(await totp.check(at(59), '94287082', undefined)).toBe(1);
     expect(await totp.check(at(59), '94287082', 0)).toBe(1);
     expect(await totp.check(at(59), '94287082', 1)).toBeUndefined();
-    expect(await totp.check(at(59), '94287082', TOTP_MOST_STEP)).toBeUndefined();
-    expect((await totp.code(TOTP_MOST_STEP)).expose()).toHaveLength(8);
+    expect(await totp.check(at(59), '94287082', MOST_TOTP_STEP)).toBeUndefined();
+    expect((await totp.code(MOST_TOTP_STEP)).expose()).toHaveLength(8);
 });
 
 test('a secret is read in either spelling and written in one', () => {

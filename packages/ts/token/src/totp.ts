@@ -12,8 +12,8 @@ import {
     MOST_SUBJECT_BYTES,
     TOTP_DIGITS,
     TOTP_FEWEST_SECRET_BYTES,
-    TOTP_MOST_DIGITS,
-    TOTP_MOST_SECRET_BYTES,
+    MOST_TOTP_DIGITS,
+    MOST_TOTP_SECRET_BYTES,
     TOTP_SECRET_BYTES,
     TOTP_STEP,
     TOTP_WINDOW,
@@ -53,11 +53,11 @@ export class Totp {
 
     /**
      * The codes of the bytes `secret` holds, of `TOTP_DIGITS` digits; refused as `bad_secret` where
-     * they are fewer than `TOTP_FEWEST_SECRET_BYTES` or more than `TOTP_MOST_SECRET_BYTES`.
+     * they are fewer than `TOTP_FEWEST_SECRET_BYTES` or more than `MOST_TOTP_SECRET_BYTES`.
      */
     static of(secret: SecretBytes): Totp {
         const length = secret.expose().length;
-        if (length < TOTP_FEWEST_SECRET_BYTES || length > TOTP_MOST_SECRET_BYTES) {
+        if (length < TOTP_FEWEST_SECRET_BYTES || length > MOST_TOTP_SECRET_BYTES) {
             throw new TokenError('bad_secret');
         }
         return new Totp(SharedKey.of(secret), TOTP_DIGITS);
@@ -99,7 +99,7 @@ export class Totp {
 
     /** The same secret, its codes of `digits` digits; refused as `bad_digits` outside 6 to 8. */
     digits(digits: number): Totp {
-        if (!(Number.isInteger(digits) && digits >= TOTP_DIGITS && digits <= TOTP_MOST_DIGITS)) {
+        if (!(Number.isInteger(digits) && digits >= TOTP_DIGITS && digits <= MOST_TOTP_DIGITS)) {
             throw new TokenError('bad_digits');
         }
         return new Totp(this.#secret, digits);
@@ -146,7 +146,7 @@ export class Totp {
     /**
      * The code of `step`: the HMAC-SHA-1 of the step's eight big-endian bytes under the secret,
      * truncated as RFC 4226 says, written in decimal with its leading zeros. Refused as
-     * `bad_step` where `step` is no whole number from 0 to `TOTP_MOST_STEP`.
+     * `bad_step` where `step` is no whole number from 0 to `MOST_TOTP_STEP`.
      */
     async code(step: number): Promise<Code> {
         stepped(step);
@@ -166,7 +166,7 @@ export class Totp {
      * constant time. A presented code that is not as many ASCII digits as the codes have holds
      * nothing and is no error: it is what a person typed.
      *
-     * An `after` that is no whole number from 0 to `TOTP_MOST_STEP`, `null`, text, a fraction or
+     * An `after` that is no whole number from 0 to `MOST_TOTP_STEP`, `null`, text, a fraction or
      * one below zero among them, is refused as `bad_step` before any code is worked out, here and
      * through the module alike: a step taken is never read as none or as another step, so no code
      * is taken twice.
@@ -224,7 +224,7 @@ function labelled(name: string): string {
     return percentEncode(name);
 }
 
-/** Refuses `step` as `bad_step` where it is no whole number from 0 to `TOTP_MOST_STEP`. */
+/** Refuses `step` as `bad_step` where it is no whole number from 0 to `MOST_TOTP_STEP`. */
 function stepped(step: unknown): asserts step is number {
     if (typeof step !== 'number' || !Number.isSafeInteger(step) || step < 0) {
         throw new TokenError('bad_step');
