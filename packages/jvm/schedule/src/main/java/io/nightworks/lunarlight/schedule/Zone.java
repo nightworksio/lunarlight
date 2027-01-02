@@ -103,13 +103,14 @@ public final class Zone implements AutoCloseable {
 
     /**
      * The instant a time on this zone's wall clock stands for, the first of two where the clocks go
-     * back over it, or none past the last instant there is. A fraction of a second is left out.
+     * back over it, or none past the last instant there is. A fraction of a second is left out. A
+     * year is one of four digits: one before the common era or past the year 9999 is refused.
      */
     public @Nullable Instant instant(LocalDateTime wall, Gap gap) {
         Given.here(wall, "wall");
         Given.here(gap, "gap");
         Map<String, Object> placed = new LinkedHashMap<>();
-        String second = written(wall.withNano(0));
+        String second = wall.withNano(0).toString();
         // Java leaves the seconds out where there are none.
         placed.put("wall", wall.getSecond() == 0 ? second + ":00" : second);
         placed.put("gap", gap == Gap.JUMP ? "jump" : "shift");
@@ -139,15 +140,6 @@ public final class Zone implements AutoCloseable {
         asked.put(WINDOW, window);
         asked.put("at", instants);
         return asked;
-    }
-
-    /**
-     * {@code wall} as the engine reads one. A year before the common era has six digits there,
-     * and as many as it needs in Java.
-     */
-    private static String written(LocalDateTime wall) {
-        String text = wall.toString();
-        return text.startsWith("-") && text.indexOf('-', 1) == 5 ? "-00" + text.substring(1) : text;
     }
 
     private static List<Stretch> stretches(@Nullable Object read, int asked) {
