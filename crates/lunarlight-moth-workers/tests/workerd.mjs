@@ -121,9 +121,15 @@ const member = (target, name) => {
   const value = Reflect.get(target, name, target);
   return typeof value === "function" ? value.bind(target) : value;
 };
-const message = (one) =>
+const message = (one, queue) =>
   new Proxy(one, {
     get(one, name) {
+      if (name === "ack") {
+        return () => {
+          said("ack", { queue, body: one.body });
+          return one.ack();
+        };
+      }
       if (name !== "retry") return member(one, name);
       return (options) => {
         said("retry", { body: one.body, attempts: one.attempts, options: delay(options) });
@@ -139,7 +145,7 @@ export class Flow extends Running {
     return super.run(event, step);
   }
 }
-const batch = (all) => new Proxy(all, { get: (all, name) => (name === "messages" ? all.messages.map(message) : member(all, name)) });
+const batch = (all) => new Proxy(all, { get: (all, name) => (name === "messages" ? all.messages.map((one) => message(one, all.queue)) : member(all, name)) });
 
 export default {
   // A request that says so goes straight to an object, past the Worker's own
@@ -224,12 +230,14 @@ try {
             DEAD: { queueName: "dead" },
             MAILING: { queueName: "mailing" },
             COUNTING: { queueName: "counting" },
+            ONCE: { queueName: "once" },
           },
           queueConsumers: {
             work: { maxBatchTimeout: 1, maxRetries: 5 },
             dead: { maxBatchTimeout: 1 },
             mailing: { maxBatchTimeout: 1, maxRetries: 5 },
             counting: { maxBatchTimeout: 1, maxRetries: 5 },
+            once: { maxBatchTimeout: 1, maxRetries: 5 },
           },
           compatibilityDate: "2026-07-01",
           outboundService: outside,
@@ -487,6 +495,19 @@ try {
       `the message tried again is retried at its first try after the three seconds named, not ${retriedWith}`,
       retriedWith === JSON.stringify([1, { delaySeconds: 3 }]),
     );
+    // The same message delivered twice, the second time once the first was
+    // acknowledged: both are acknowledged, and its work is done once.
+    const twice = sentOf("done")[0]?.body;
+    const once = await worker.getQueueProducer("ONCE", "app");
+    const acknowledged = () => watchedOf("ack").filter(({ queue, body }) => queue === "once" && body === twice).length;
+    for (const delivered of [1, 2]) {
+      await once.send(twice);
+      await eventually(() => acknowledged() >= delivered, 15000);
+      check(`delivery ${delivered} of the message is acknowledged, not ${acknowledged()}`, acknowledged() === delivered);
+    }
+    queued = await (await ask("/queued")).text();
+    const doneOnce = queued.split(",").filter((said) => said.startsWith("once:")).join();
+    check(`a message delivered twice is done once, not ${JSON.stringify(doneOnce)}`, doneOnce === "once:done");
 
     // A workflow: an order whose charge is busy at its first try and done at
     // its second, a second later, and which cools off three seconds before it

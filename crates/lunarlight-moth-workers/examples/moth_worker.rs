@@ -54,8 +54,9 @@ mod worker {
     };
     use lunarlight_moth_workflow::AppWorkflows;
     use lunarlight_queue::{
-        Consumer, Envelope, EventError, Message, MessageId, Outbox, Queue, QueueName, Received,
-        Receivers, STANDARD_TRIES, Sender as _, SqlQueue, Topic, Tries, UNREAD, Unfit, WorkError,
+        Consumer, Envelope, EventError, Message, MessageId, Once as Marks, Outbox, Queue,
+        QueueName, Received, Receivers, STANDARD_TRIES, Sender as _, SqlQueue, Topic, Tries,
+        UNREAD, Unfit, WorkError,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -187,6 +188,29 @@ mod worker {
         Ok(Receivers::new(envelope)
             .with(mailing, tries, receiving("mailing", false), Undrawn)?
             .with(counting, tries, receiving("counting", true), Undrawn)?)
+    }
+
+    /// `app`, whose queue `once` writes each of its words down.
+    fn written_once(app: App<Notes>, db: &Arc<D1Sql>) -> Result<App<Notes>, Box<dyn Error>> {
+        let queue = Queue::new(QueueName::new("once")?, words()?);
+        let db = Arc::clone(db);
+        let write = move |received: Received<Word>| {
+            let db = Arc::clone(&db);
+            async move {
+                let word = received.into_message().0;
+                kept_said(&db, format!("once:{word}"))
+                    .await
+                    .map_err(WorkError::again)
+            }
+        };
+        Ok(app.queue(Consumer::new(queue, write, Undrawn))?)
+    }
+
+    /// `worker`, each message of its queues done once by the marks it keeps
+    /// in `db`, in the table the sessions are kept in.
+    fn marking(worker: Worker<Notes, Held>, db: &Arc<D1Sql>) -> Worker<Notes, Held> {
+        let marks = SqlKv::new(Arc::clone(db), "queues");
+        worker.once(Marks::new(marks, SystemClock, vec!["done".to_owned()]))
     }
 
     /// The queues the Worker sends to, each by its producer binding.
@@ -865,6 +889,7 @@ mod worker {
         };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
         let (app, table) = polled(App::new(context), &db)?;
+        let app = written_once(app, &db)?;
         let app = signed_in(routed(app, env)?, bearers, sessions, &kv)?;
         let app = outboxed(hooked(checked(app, &db)?)?, outbox, receivers)?
             .log(Console)
@@ -898,8 +923,7 @@ mod worker {
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(queue, worked, Undrawn))?
             .queue(Consumer::new(dead, buried, Undrawn))?;
-        let app = finished(app)?;
-        let worker = Worker::new(app).cron("0 3 * * *", "nightly")?;
+        let worker = marking(Worker::new(finished(app)?), &db).cron("0 3 * * *", "nightly")?;
         let served = answering(worker)
             .polling(table, 5)
             .dead_letters("DEAD")
