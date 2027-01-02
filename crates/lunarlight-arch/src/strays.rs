@@ -14,7 +14,7 @@
 //! in a file that is. A function makes a fake where it names one's path,
 //! as `ScriptedSql::new` or `Replay::new`, or calls a helper of its package
 //! that hands one back: a function of test code whose return type names a
-//! fake, or `Self` in an `impl`. A helper is not held itself; what calls it
+//! fake, alone or in a tuple, or `Self` in an `impl`. A helper is not held itself; what calls it
 //! is. A function ends what it makes where it calls `.finish(` or
 //! `.strays_answered(`, or calls a function of its package that does. Whatever the `.finish(` is called on counts: a test that ends
 //! another fake of testkit's and not its client is not told apart.
@@ -272,10 +272,17 @@ fn function(
                 .checked_sub(2)
                 .is_some_and(|before| is_punct(tokens.get(before), '-'));
         hands_on |= returning
-            && (FAKES.iter().any(|fake| is_ident(Some(tree), fake))
-                || (place.owner.is_some() && is_ident(Some(tree), "Self")));
+            && (names_a_fake(tree) || (place.owner.is_some() && is_ident(Some(tree), "Self")));
     }
     next
+}
+
+/// Whether `tree`, of a return type, is a fake's name, or a tuple that holds
+/// one beside something else.
+fn names_a_fake(tree: &TokenTree) -> bool {
+    FAKES.iter().any(|fake| is_ident(Some(tree), fake))
+        || group(Some(tree), Delimiter::Parenthesis)
+            .is_some_and(|inner| inner.iter().any(names_a_fake))
 }
 
 /// How a call reaches a function named `name`, of `owner`'s `impl` where
