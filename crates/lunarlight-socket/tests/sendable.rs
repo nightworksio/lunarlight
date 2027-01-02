@@ -25,13 +25,17 @@ fn scripted() -> ScriptedWebSockets {
 
 #[test]
 fn a_future_that_holds_an_open_socket_is_send() {
-    let heard = answered(sendable(session(&scripted()))).unwrap();
+    let sockets = scripted();
+    let heard = answered(sendable(session(&sockets))).unwrap();
     assert!(matches!(heard, Ok(Received::Heard)));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
 fn a_future_over_sockets_chosen_at_run_time_is_send() {
-    let chosen: Box<dyn DynWebSockets> = Box::new(scripted());
+    let sockets = scripted();
+    let chosen: Box<dyn DynWebSockets + '_> = Box::new(&sockets);
     let heard = answered(sendable(session(&*chosen))).unwrap();
     assert!(matches!(heard, Ok(Received::Heard)));
+    assert_eq!(sockets.finish(), Ok(()));
 }
