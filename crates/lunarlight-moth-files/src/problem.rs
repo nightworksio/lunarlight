@@ -2,11 +2,11 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::FileRefused;
+use crate::FileError;
 
 /// In the words its answer has. Which of the reasons for a refused grant it
 /// was is in the log alone, so its sentence, the detail, does not say.
-impl Explain for FileRefused {
+impl Explain for FileError {
     fn explain(&self, code: Code) -> Problem {
         let [what, means, todo] = self.explained();
         Problem::saying(code, &what, &means, &todo).detailed(self)
@@ -27,7 +27,7 @@ mod tests {
 
     #[test]
     fn a_refusal_says_what_to_do_and_its_sentence_is_the_detail() {
-        let refused = FileRefused::from(GrantError::Expired);
+        let refused = FileError::from(GrantError::Expired);
         let problem = refused.explain(REFUSED);
         assert_eq!(problem.code(), REFUSED);
         assert_eq!(
