@@ -174,7 +174,7 @@ pub use launch::{
 pub use options::{Options, USAGE};
 pub use output::{Directory, Files, MANIFEST, Manifest, element_file, page_file, text_file};
 pub use steps::steps;
-pub use tab::{Tab, Untried};
+pub use tab::{Tab, TabError};
 
 /// The code of a run that shot and wrote every page.
 pub const SHOT: u8 = 0;

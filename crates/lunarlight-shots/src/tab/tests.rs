@@ -242,7 +242,7 @@ fn a_text_is_composed_and_written() {
         methods(&sent),
         ["Input.imeSetComposition", "Input.insertText"]
     );
-    let late = |tried: Result<(), Untried>| tried.unwrap_err().to_string();
+    let late = |tried: Result<(), TabError>| tried.unwrap_err().to_string();
     assert_eq!(
         late(tab.compose("に")),
         "the composition did not come in time"
