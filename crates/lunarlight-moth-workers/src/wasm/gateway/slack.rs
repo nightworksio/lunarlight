@@ -7,13 +7,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use lunarlight_apart::apart_in_object;
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_egress::{Egress, NoResolver, Timed};
 use lunarlight_egress_fetch::{FetchHttp, FetchTimer};
 use lunarlight_egress_workers::Workers;
 use lunarlight_gateway::Error;
 use lunarlight_gateway::slack::{Driven, Handler, Session, Settings};
-use lunarlight_moth_fetch_handler::apart_in_object;
 use lunarlight_queue::Failure;
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::Secret;

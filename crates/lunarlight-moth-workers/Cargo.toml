@@ -111,6 +111,8 @@ lunarlight-withheld.workspace = true
 lunarlight-workflow.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+# A future of an event run by its own request.
+lunarlight-apart.workspace = true
 # The kit's adapters for a Worker: egress through `fetch` and through
 # `cloudflare:sockets`, the server's end of a WebSocket a request is
 # upgraded to, and SQL in D1 and in a Durable Object.

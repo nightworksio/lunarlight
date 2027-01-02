@@ -16,12 +16,11 @@ use std::sync::PoisonError;
 use http::header::{CONNECTION, SEC_WEBSOCKET_ACCEPT, UPGRADE};
 use http::request::Parts;
 use js_sys::BigInt;
+use lunarlight_apart::{apart, apart_in_object};
 use lunarlight_http::isomorphic;
 use lunarlight_moth::handover::Unreceived;
 use lunarlight_moth::{Accepted, Events, Lasting, Response as Answer, Then, Wake};
-use lunarlight_moth_fetch_handler::{
-    Admits, Answered, Carried, Over, apart, apart_in_object, respond, woke,
-};
+use lunarlight_moth_fetch_handler::{Admits, Answered, Carried, Over, respond, woke};
 use lunarlight_secret::SecretText;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast, JsValue};

@@ -4,11 +4,10 @@ use std::rc::Rc;
 
 use http::request::Parts;
 use js_sys::Promise;
+use lunarlight_apart::apart_in_object;
 use lunarlight_http::isomorphic;
 use lunarlight_moth::{Events, Hold, Response as Answer, Wake};
-use lunarlight_moth_fetch_handler::{
-    Answered, Build, Erased, apart_in_object, fetched, instant, respond,
-};
+use lunarlight_moth_fetch_handler::{Answered, Build, Erased, fetched, instant, respond};
 use lunarlight_store_js::{member, message as thrown_message};
 use lunarlight_withheld::Quoted;
 use send_wrapper::SendWrapper;

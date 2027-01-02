@@ -4042,6 +4042,7 @@ dependencies = [
  "http",
  "jiff",
  "js-sys",
+ "lunarlight-apart",
  "lunarlight-clock",
  "lunarlight-contract",
  "lunarlight-crypto",
