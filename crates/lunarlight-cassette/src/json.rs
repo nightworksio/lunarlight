@@ -279,12 +279,11 @@ mod tests {
         let mut walk = Walk {
             rest: r#"["a\",b" ,["c,d]"], "e\\",{"f:}":1}] "#,
         };
-        let Holds::Items(items) = walk.value().holds else {
-            panic!("a list");
-        };
-        let raw: Vec<&str> = items.iter().map(|item| item.raw).collect();
         let cut = [r#""a\",b" "#, r#"["c,d]"]"#, r#" "e\\""#, r#"{"f:}":1}"#];
-        assert_eq!(raw, cut);
+        assert!(matches!(
+            walk.value().holds,
+            Holds::Items(items) if items.iter().map(|item| item.raw).eq(cut)
+        ));
         assert_eq!(walk.rest, "");
     }
 
@@ -320,8 +319,8 @@ mod tests {
             }
         }
         let mut told = Told(Vec::new());
-        rewritten(r#"{"a":{"b":1},"c":[2,"d"],"e":{}}"#, &mut told).unwrap();
-        assert_eq!(told.0, ["1", "b", "a", "2", "d", "c", "e"]);
+        rewritten(r#"{"a":{"b":1},"c":[2,"d"],"key":"e"}"#, &mut told).unwrap();
+        assert_eq!(told.0, ["1", "b", "a", "2", "d", "c", "e", "key"]);
     }
 
     /// As in an archive of requests, and in what an API tells of its own.
