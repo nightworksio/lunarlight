@@ -87,8 +87,9 @@ pub enum Rule {
     /// A quote withheld by hand in an error's code, held by
     /// [`crate::shape`].
     Quotes,
-    /// A fixed bound named as a maximum or a limit and not `MOST_…`, held
-    /// by [`crate::shape`].
+    /// A fixed bound that is not named `MOST_…`, a default of a `Limits`
+    /// that is, or a refusal that says its bound as its `limit`, held by
+    /// [`crate::shape`].
     Bounds,
     /// A `Limits` that is not of the one shape every `Limits` has, held by
     /// [`crate::shape`].
