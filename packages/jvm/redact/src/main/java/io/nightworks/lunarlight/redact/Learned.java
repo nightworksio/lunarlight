@@ -53,7 +53,6 @@ public final class Learned implements AutoCloseable {
 
     /** Holds {@code secret} as long as the process runs, or past its expiry where it has one. */
     public void keep(Secret secret) {
-        Given.here(secret, "secret");
         run(
                 frame -> {
                     int lent = Lent.handle(frame, secret);
@@ -64,7 +63,6 @@ public final class Learned implements AutoCloseable {
 
     /** Holds {@code secret}, which expires at {@code expires}, until it can no longer be valid. */
     public void keepUntil(Secret secret, Instant expires) {
-        Given.here(secret, "secret");
         Given.here(expires, "expires");
         run(
                 frame -> {
@@ -79,7 +77,6 @@ public final class Learned implements AutoCloseable {
      * other for the time retained after it was last sent.
      */
     public void sent(SecretText text) {
-        Given.here(text, "text");
         Lent lent = new Lent();
         String written = Json.write(lent.pieces(text));
         run(
