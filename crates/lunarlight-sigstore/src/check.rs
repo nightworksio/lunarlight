@@ -173,9 +173,9 @@ impl<'a> Check<'a> {
         let signed = encoded(kind, payload);
         let statement = stated(kind, payload, artifact);
         let amiss = statement.as_ref().err().copied();
-        let verified = self.signed(verifier, bundle, &signed, amiss).await?;
+        let proven = self.signed(verifier, bundle, &signed, amiss).await?;
         Ok(Attested {
-            verified,
+            verified: proven,
             statement: statement?,
         })
     }
