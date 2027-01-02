@@ -221,10 +221,10 @@ func tooLarge() error {
 // lend writes b into a buffer the library hands out, which the frame frees
 // at its End, and answers where it is.
 func (f *Frame) lend(b []byte) (uint32, error) {
-	if uint64(len(b)) > uint64(memoryPages)*page {
-		return 0, tooLarge()
-	}
-	size := uint32(len(b))
+	// No buffer is as large as all the engine is let hold, so what is larger
+	// still is asked for as that much, which 32 bits hold, and is refused as
+	// that is.
+	size := uint32(min(uint64(len(b)), uint64(memoryPages)*page))
 	_, err := f.Call("lunarlight_buffer_new", Arg{uint64(size)}, f.OutBuffer())
 	if errors.Is(err, lunarlight.ErrRequest) {
 		// The engine's memory is at its ceiling.
@@ -328,7 +328,9 @@ func (f *Frame) Numbers(numbers []uint32) Arg {
 	if len(numbers) == 0 {
 		return Arg{0, 0}
 	}
-	room := f.Bytes(make([]byte, len(numbers)*word+word-1))
+	// The library hands a buffer out at any address, so it is asked for a
+	// word more than the numbers take.
+	room := f.Bytes(make([]byte, (len(numbers)+1)*word))
 	if f.err != nil {
 		return Arg{0, 0}
 	}
