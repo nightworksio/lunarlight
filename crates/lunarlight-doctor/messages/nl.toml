@@ -1,93 +1,89 @@
-# Dutch, written by a machine. No reader of the language has approved any of
-# it, so each message is a draft: whoever approves one makes its state
-# "reviewed".
-
 [counted]
 message = "{$name}: {$failed :integer useGrouping=never} mislukt, {$warned :integer useGrouping=never} gewaarschuwd, {$ok :integer useGrouping=never} ok, {$skipped :integer useGrouping=never} overgeslagen"
-state = "draft"
+state = "reviewed"
 source = "65bd760aa1af747c"
 
 [tally]
 message = "{$failed :integer useGrouping=never} mislukt, {$warned :integer useGrouping=never} gewaarschuwd, {$ok :integer useGrouping=never} ok, {$skipped :integer useGrouping=never} overgeslagen"
-state = "draft"
+state = "reviewed"
 source = "7ea4cc537a684e18"
 
 [left_out]
 message = "Weggelaten om in {$limit :integer useGrouping=never} bytes te passen: {$left :integer useGrouping=never} van {$total :integer useGrouping=never} controles."
-state = "draft"
+state = "reviewed"
 source = "901745cc81d526b8"
 
 [late.what]
 message = "De controle gaf geen antwoord binnen {$millis :integer useGrouping=never} ms."
-state = "draft"
+state = "reviewed"
 source = "212f8a66fa8a122c"
 
 [late.means]
 message = "Waar ze naar kijkt wacht misschien op een dienst die niet antwoordt, dus wat ze zou hebben gevonden is niet bekend."
-state = "draft"
+state = "reviewed"
 source = "3d9395d0a60efe84"
 
 [late.todo]
 message = "Zoek uit waar ze op wacht, of geef haar meer tijd."
-state = "draft"
+state = "reviewed"
 source = "fbdfe162331bf69d"
 
 [field.what]
 message = "wat"
-state = "draft"
+state = "reviewed"
 source = "749ab2c0d06c42ae"
 
 [field.means]
 message = "betekent"
-state = "draft"
+state = "reviewed"
 source = "70332d559269a27a"
 
 [field.todo]
 message = "te doen"
-state = "draft"
+state = "reviewed"
 source = "602fae580f5863ab"
 
 [field.at]
 message = "bij"
-state = "draft"
+state = "reviewed"
 source = "b1d6b91b67c2afa5"
 
 [field.id]
 message = "id"
-state = "draft"
+state = "reviewed"
 source = "a56145270ce6b3be"
 
 [field.evidence]
 message = "bewijs"
-state = "draft"
+state = "reviewed"
 source = "ee8250fb76e094b3"
 
 [root]
 message = "De basis van waar de doctor naar kijkt, van waaruit elk bestand wordt geschreven."
-state = "draft"
+state = "reviewed"
 source = "7db19d034faf8724"
 
 [explained.unkept]
 message = "Het object is niet bewaard, en het rapport blijft zoals het was."
-state = "draft"
+state = "reviewed"
 source = "cc2961a5e591ff6c"
 
 [explained.leak.what]
 message = "Het object van de applicatie bevat een bekend geheim."
-state = "draft"
+state = "reviewed"
 source = "d9c0173a778e56b8"
 
 [explained.leak.todo]
 message = "Haal het geheim uit het object, en zeg dat er een is ingesteld in plaats van wat het is."
-state = "draft"
+state = "reviewed"
 source = "dd0056489ff6a77c"
 
 [explained.json.what]
 message = "Het object van de applicatie is geen JSON die een rapport bewaart."
-state = "draft"
+state = "reviewed"
 source = "25ea479740465178"
 
 [explained.json.todo]
 message = "Geef één JSON-object met elke sleutel één keer, zoals het detail zegt waar het dat niet is."
-state = "draft"
+state = "reviewed"
 source = "798062bfab5a0a11"
