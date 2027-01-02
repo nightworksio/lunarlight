@@ -43,7 +43,7 @@ What is here:
   certificate refused told from a time that ran out; `Head`, the head of an HTTP/1.1 answer, read
   without taking a byte past it; `BuildError`, why an
   adapter cannot be built for a policy, in the same words whichever it
-  is; and `SystemResolver`, the resolver this machine is configured
+  is; and `System`, the resolver this machine is configured
   with, as the policy's `Resolver`. An adapter that connects where no
   policy holds it leaves the feature off, and so brings in no part of
   the policy.

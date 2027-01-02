@@ -7,7 +7,7 @@ use std::io;
 use lunarlight_aws_lambda::{Failure, RunError, Runtime, RuntimeError, step, unstarted};
 use lunarlight_clock::{SystemClock, Timeout};
 use lunarlight_egress::{Egress, Outward, Policy};
-use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, SystemResolver, client};
+use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, System, client};
 use lunarlight_http::Http;
 use lunarlight_log::{Log as _, LogForm, LogLines};
 use lunarlight_moth::Then;
@@ -19,7 +19,7 @@ use crate::lambda::Lambda;
 
 /// The client an application's requests are sent through on Lambda: one
 /// of `egress-reqwest`'s, held to the application's policy.
-pub type Client = Egress<ReqwestHttp, SystemResolver>;
+pub type Client = Egress<ReqwestHttp, System>;
 
 /// What Lambda gives an application, as [`serve`] makes it.
 pub type LambdaHost = Host<Client, SystemClock, SystemRandom>;

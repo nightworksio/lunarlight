@@ -80,7 +80,7 @@ async fn no_more_clients_of_a_shorter_connect_are_kept_than_a_few_and_the_one_us
 #[tokio::test]
 async fn through_an_egress_a_steady_connect_of_the_caller_s_keeps_one_connection() {
     let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
-    let resolver = lunarlight_native::SystemResolver::within(policy.connect.get());
+    let resolver = lunarlight_native::System::within(policy.connect.get());
     let egress = lunarlight_egress::Egress::new(internal(), resolver, policy.clone());
     let (port, accepted) = keeping().await;
     let url = format!("http://127.0.0.1:{port}/");
