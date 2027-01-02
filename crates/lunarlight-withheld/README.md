@@ -47,6 +47,11 @@ guess about somebody else's words: a guess that fires wrongly destroys the
 one sentence the operator needed, so `withheld` fires only the narrow
 rules that read as configuration wherever they appear.
 
+A log line quotes a request by its path, so the query of a path is one of
+those places too: `GET /list?token%3Dx` keeps its path and loses the rest,
+and so does a query that is a key. One that holds no key, and a route in it,
+is kept, as a path in a sentence is.
+
 What a caller chooses is therefore the list and the marker, never the
 splitting: one line cannot be read as a setting on one surface and as a
 sentence on another. A rule each call site decides for itself is a rule most

@@ -45,6 +45,11 @@
 //! one sentence the operator needed, so [`withheld`] fires only the narrow
 //! rules that read as configuration wherever they appear.
 //!
+//! A log line quotes a request by its path, so the query of a path is one of
+//! those places too: `GET /list?token%3Dx` keeps its path and loses the rest,
+//! and so does a query that is a key. One that holds no key, and a route in it,
+//! is kept, as a path in a sentence is.
+//!
 //! What a caller chooses is therefore the list and the marker, never the
 //! splitting: one line cannot be read as a setting on one surface and as a
 //! sentence on another. A rule each call site decides for itself is a rule most
@@ -280,7 +285,17 @@ impl<'a> Withholder<'a> {
             .char_indices()
             .find(|(_, character)| *character == ':' || *character == '=')
         else {
-            return line.to_owned();
+            // Only a path's query can hold a key here, and a line that loses
+            // none is kept with its white space.
+            let asked = self
+                .words(line)
+                .into_iter()
+                .any(|word| self.without_asked(word) != word);
+            return if asked {
+                self.withheld_within(line)
+            } else {
+                line.to_owned()
+            };
         };
         let (name, rest) = line.split_at(at);
         let value = rest.get(separator.len_utf8()..).unwrap_or_default();

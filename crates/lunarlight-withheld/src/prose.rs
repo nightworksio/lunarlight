@@ -3,7 +3,7 @@
 
 use lunarlight_unicode::is_white_space;
 
-use super::{Withholder, is_secret, logins, names};
+use super::{Withholder, address, escaped, is_secret, key, logins, names};
 
 impl Withholder<'_> {
     /// The words of `line`, where the marker is part of one word, white space
@@ -46,6 +46,9 @@ impl Withholder<'_> {
     /// address, and so is a fragment of parameters in an address, where a
     /// sign-in hands a token back to a page. A query or a fragment written as a
     /// path loses its keys as a path does.
+    ///
+    /// The query of a path without its address, as a log writes a request, is
+    /// taken where it is a key or holds a parameter whose name is secret.
     ///
     /// Every address in a word also loses the login in front of its host and
     /// the keys in its path, whether or not it carries a query.
@@ -212,15 +215,40 @@ impl Withholder<'_> {
         query.contains('=').then(|| self.without_query(token))
     }
 
-    /// One token with the query of an address in it as a fragment is shown,
-    /// where no parameter says that it is one.
-    fn without_asked(&self, token: &str) -> String {
-        match token.split_once('?') {
-            Some((address, rest)) if logins::address(address).is_some() => {
-                let (query, fragment) = rest.split_at(rest.find('#').unwrap_or(rest.len()));
-                format!("{address}?{}{fragment}", self.shown_behind(query))
-            }
-            _ => token.to_owned(),
+    /// One token with its query shown as far as no parameter says that it is
+    /// one: of an address as a fragment of it is, and of a path, as a log
+    /// writes a request, whole but for a key.
+    ///
+    /// What stands in front of a path's query is a path alone, a host and a
+    /// path, or a name and a path in JSON, whose quote then ends the query. A
+    /// `\` past the last `/` makes source of it, such as a pattern, and no path.
+    /// A word without a `/` is a sentence's, whose `?` asks a question.
+    pub(super) fn without_asked(&self, token: &str) -> String {
+        let Some((front, rest)) = token.split_once('?') else {
+            return token.to_owned();
+        };
+        if logins::address(front).is_some() {
+            let (query, fragment) = rest.split_at(rest.find('#').unwrap_or(rest.len()));
+            return format!("{front}?{}{fragment}", self.shown_behind(query));
         }
+        let (query, behind) = rest.split_at(rest.find(['#', '"', '\\']).unwrap_or(rest.len()));
+        let is_path = front
+            .rsplit('\\')
+            .next()
+            .is_some_and(|last| last.contains('/'));
+        if is_path && self.asks_a_key(query) {
+            format!("{front}?{}{behind}", self.marker)
+        } else {
+            token.to_owned()
+        }
+    }
+
+    /// Whether `query`, of a path in prose, holds a parameter whose name is
+    /// secret, or is a key, read by what it stands for. A route in it is none,
+    /// as prose keeps a path.
+    fn asks_a_key(&self, query: &str) -> bool {
+        let standing = escaped::read(query);
+        self.paired(&standing) != standing
+            || (!address::is_a_route(query) && key::reads_as_key(&standing, false))
     }
 }
