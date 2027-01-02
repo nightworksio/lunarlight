@@ -305,9 +305,10 @@ fn processed(domain: &str, options: Options) -> Result<Vec<Vec<char>>, Error> {
     let mapping = Mapping::get();
     let mut mapped = Vec::with_capacity(domain.len());
     for written in domain.chars() {
-        let character = match written {
-            CAPITAL_SHARP_S if options.transitional_processing() => SHARP_S,
-            _ => written,
+        let character = if written == CAPITAL_SHARP_S {
+            SHARP_S
+        } else {
+            written
         };
         match mapping.status(character) {
             Status::Ignored => {}
