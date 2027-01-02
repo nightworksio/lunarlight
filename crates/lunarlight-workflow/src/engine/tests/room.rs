@@ -1,6 +1,7 @@
 //! A store whose largest value is near an instance's: an input that leaves no
 //! room, a reason cut to what is left, and an instance started with none; and
-//! a store that refuses a record and names no bound.
+//! a store that refuses a record and names no bound, or is out of reach for one
+//! write, which refuses nothing.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -213,11 +214,21 @@ fn over<K: Kv + Current + Send + 'static>(
 /// The store of `shared`, which refuses the first `times` writes of a key whose
 /// third part is `part`.
 fn refusing(shared: &Shared, part: &'static str, times: usize) -> MeddledKv<'static, Arc<FakeKv>> {
+    failing(shared, part, times, StoreError::refused("not this"))
+}
+
+/// The same, which answers `error` to those writes.
+fn failing(
+    shared: &Shared,
+    part: &'static str,
+    times: usize,
+    error: StoreError,
+) -> MeddledKv<'static, Arc<FakeKv>> {
     let asked = AtomicUsize::new(0);
     MeddledKv::over(Arc::clone(&shared.kv)).before(move |_, call, key| {
         let of_it = call == KvCall::SetIf && key.get(2).is_some_and(|one| one == part);
         if of_it && asked.fetch_add(1, Ordering::Relaxed) < times {
-            return Err(StoreError::refused("not this"));
+            return Err(error.clone());
         }
         Ok(())
     })
@@ -279,6 +290,38 @@ fn a_step_of_which_the_store_takes_no_record_fails_its_instance_in_the_same_run(
     let reason = failed_of(&shared, &engine, 1);
     let said = "what the step `charge-1/1` came to could not be recorded: ";
     assert!(reason.contains(said), "{reason}");
+}
+
+#[test]
+fn a_store_out_of_reach_as_a_step_is_recorded_fails_no_step_and_a_later_pass_does_it() {
+    let (shared, log) = (small(), Log::default());
+    let engine = over(&shared, failing(&shared, "steps", 1, away()));
+    started(&shared.engine("b"), "o-1");
+    let workflows = answering(&log, 1);
+    let stopped = answered(engine.run_due(&workflows)).unwrap().unwrap_err();
+    assert_eq!(stopped.reason(), StopKind::Unreached);
+    assert!(!shared.keys().iter().any(|key| key.contains("|steps|")));
+    assert_eq!(status(&shared.engine("b"), "o-1"), Some(Status::Running));
+    // Nothing says that the work was done, so it is done again.
+    let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!((ran.done, ran.failed), (1, 0));
+    assert_eq!(*log.lock().unwrap(), ["worked", "worked"]);
+}
+
+#[test]
+fn a_store_out_of_reach_as_an_instance_fails_costs_it_neither_its_input_nor_its_reason() {
+    let shared = small();
+    let engine = over(&shared, failing(&shared, "failed", 1, away()));
+    started(&shared.engine("b"), "o-1");
+    let workflows = at_once(|| Err(StopError::failed("the card expired")));
+    let stopped = answered(engine.run_due(&workflows)).unwrap().unwrap_err();
+    assert_eq!(stopped.reason(), StopKind::Unreached);
+    assert!(kept_at(&shared.kv, &key("orders", "failed", "o-1")).is_none());
+    let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!(ran.failed, 1);
+    let (_, record) = failed(&shared, "o-1");
+    assert_eq!(record.input, b"input");
+    assert!(record.failed.unwrap().contains("the card expired"));
 }
 
 #[test]
