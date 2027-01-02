@@ -30,10 +30,12 @@ def test_what_is_not_made_yet_is_shown_as_that() -> None:
 
 
 def test_a_bool_is_neither_a_number_nor_a_count() -> None:
+    rules = PluralRules.cardinal("en")
+    forms = PluralForms.parse("nplurals=2; plural=n!=1;")
     with pytest.raises(TypeError, match="a bool is no number"):
-        PluralRules.cardinal("en").category(True)
+        rules.category(True)
     with pytest.raises(TypeError, match="a bool is no count"):
-        PluralForms.parse("nplurals=2; plural=n!=1;").evaluate(True)
+        forms.evaluate(True)
 
 
 def test_a_float_is_read_by_its_shortest_text() -> None:
