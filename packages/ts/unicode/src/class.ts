@@ -103,7 +103,7 @@ export function capitalsOf(written: string): (readonly [number, number, number])
         const at = word.indexOf('=');
         const run = runOf(word.slice(0, at));
         const letter = pointOf(word.slice(at + 1));
-        return at < 0 || run === undefined || letter === undefined
+        return !word.includes('=') || run === undefined || letter === undefined
             ? []
             : [[run[0], run[1], letter] as const];
     });

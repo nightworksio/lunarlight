@@ -118,12 +118,13 @@ class Cluster {
         this.#take(first);
     }
 
-    /** Whether `next` is of the cluster, which then holds it. */
+    /**
+     * Whether `next`, which is its last character from here on, is of the cluster. One it is not of
+     * has ended the cluster, which is asked nothing more.
+     */
     takes(next: Break): boolean {
         const joined = this.#joins(next);
-        if (joined) {
-            this.#take(next);
-        }
+        this.#take(next);
         return joined;
     }
 
