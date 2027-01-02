@@ -456,3 +456,54 @@ fn a_step_another_let_go_of_as_the_instance_is_forgotten_is_passed_over() {
     assert_eq!(forgot, Ok(true));
     assert_eq!(shared.keys(), Vec::<String>::new());
 }
+
+#[test]
+fn a_runner_whose_record_moved_on_as_it_slept_leaves_it_to_the_other() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    let sleeping = Meddling::new(&shared.kv, "instances", moved_on)
+        .on_write()
+        .before()
+        .engine(&shared.clock);
+    let napping = workflows(&log, Duration::from_hours(1), None);
+    let came = answered(sleeping.run(&napping, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Elsewhere));
+    // It is due as the other wrote it, and not once this run's sleep is over.
+    assert_eq!(status(&shared.engine("b"), "o-1"), Some(Status::Running));
+}
+
+#[test]
+fn a_start_that_finds_its_instance_ended_as_it_is_written_lets_its_record_go() {
+    let shared = Shared::new();
+    // The mark of an end comes between this start's record and its reading of
+    // the marks.
+    let ended = |kv: &FakeKv| {
+        let done = key("orders", "done", "o-1");
+        let marked = answered(kv.set_if(&done, b"before".to_vec(), None)).unwrap();
+        assert!(marked.unwrap().is_some());
+    };
+    let starting = Meddling::new(&shared.kv, "instances", ended)
+        .on_write()
+        .engine(&shared.clock);
+    let created = starting.create(&name(), &id("o-1"), b"input".to_vec());
+    assert_eq!(answered(created).unwrap(), Ok(Started::Already));
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
+}
+
+#[test]
+fn a_record_beside_its_end_that_moved_on_is_left_with_its_steps() {
+    let (shared, log) = (Shared::new(), Log::default());
+    open_beside_its_end(&shared);
+    let mut step = steps("orders", "o-1", "s");
+    step.push("charge-1/1".to_owned());
+    let put = answered(shared.kv.set_if(&step, b"d".to_vec(), None)).unwrap();
+    assert!(put.unwrap().is_some());
+    // Another writes the record once this run read the mark beside it.
+    let settling = Meddling::new(&shared.kv, "done", moved_on).engine(&shared.clock);
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let came = answered(settling.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Idle));
+    assert!(kept_at(&shared.kv, &key("orders", "instances", "o-1")).is_some());
+    assert!(kept_at(&shared.kv, &step).is_some());
+    assert!(log.lock().unwrap().is_empty());
+}
