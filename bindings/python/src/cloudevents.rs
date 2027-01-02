@@ -26,7 +26,7 @@ fn cloudevents_received(headers: &str, body: &[u8], limits: &str) -> PyResult<St
 /// within the JSON `limits`, as JSON.
 #[pyfunction]
 fn cloudevents_each(document: &[u8], limits: &str) -> PyResult<String> {
-    guarded(|| bridge::each(document, limits))
+    guarded_over(document.len(), || bridge::each(document, limits))
 }
 
 /// The parts of the event the JSON `event` writes, each held to its rule,
