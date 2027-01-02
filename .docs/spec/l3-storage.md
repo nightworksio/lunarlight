@@ -47,7 +47,8 @@ in [L3 files](l3-files.md), and the others in [L3 edges](l3.md).
   parts' bytes and one for each part, and a store's `most_key` and
   `most_value` say its own bounds: `MOST_KEY_BYTES` on every store but
   `Pieced`, 28 bytes less, and Fastly's, 341, and the largest value as its
-  database or host documents it. Every store refuses to write a key or a value
+  database or host documents it: `Sealed`'s is what the seal leaves of it, and
+  a store that names none, as Spin's and Fastly's, answers `usize::MAX`. Every store refuses to write a key or a value
   past them before it is asked, in a batch as alone, through `key_held` and
   `value_held`, in one sentence and as `refused`, and a value's bound before its
   versionstamp is looked at.

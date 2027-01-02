@@ -483,8 +483,14 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
         self.kv.most_key().saturating_sub(PIECE_KEY_BYTES)
     }
 
-    /// As many pieces as it keeps, each full.
+    /// As many pieces as it keeps, each full; or, where the store beneath holds
+    /// no whole piece, what it holds of a value kept in its head alone, after
+    /// the byte that says it is.
     fn most_value(&self) -> usize {
+        let beneath = self.kv.most_value();
+        if beneath < self.piece {
+            return beneath.saturating_sub(1);
+        }
         self.piece
             .saturating_mul(usize::try_from(self.most).unwrap_or(usize::MAX))
     }

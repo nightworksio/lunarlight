@@ -237,6 +237,18 @@ mod pieced {
     }
 
     #[test]
+    fn a_piece_larger_than_the_store_beneath_holds_promises_no_more_than_it_does() {
+        for (beneath, most) in [(PIECE, PIECE * 4), (PIECE - 1, PIECE - 2)] {
+            let kv = FakeKv::keeping(beneath);
+            let store = Pieced::new(&kv, FakeRandom::seeded(7), PIECE, 4).unwrap();
+            assert_eq!(store.most_value(), most);
+            let whole = done(store.set_if(&key(), vec![1; most], None)).unwrap();
+            let over = done(store.set_if(&key(), vec![1; most + 1], whole)).unwrap_err();
+            assert_eq!(over.failed(), FailedKind::Refused);
+        }
+    }
+
+    #[test]
     fn the_keys_are_read_from_the_keys_of_the_heads_alone() {
         let small = Small::default();
         let store = pieced(&small, FakeRandom::seeded(7));
