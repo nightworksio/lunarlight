@@ -249,7 +249,7 @@ fn a_pattern_names_its_package_once_and_no_other_placeholder() {
     assert_eq!(
         refused(&"x".repeat(MOST_PATTERN_BYTES + 1)),
         PatternError::TooLong {
-            limit: MOST_PATTERN_BYTES
+            most: MOST_PATTERN_BYTES
         }
     );
     let longest = format!("{{package}}{}", "x".repeat(MOST_PATTERN_BYTES - 9));
@@ -261,7 +261,7 @@ fn a_pattern_names_its_package_once_and_no_other_placeholder() {
 fn each_refusal_has_a_kind_and_says_what_is_wrong() {
     let cases = [
         (
-            PatternError::TooLong { limit: 9 },
+            PatternError::TooLong { most: 9 },
             "too_long",
             "a bump pattern is longer than 9 bytes",
         ),

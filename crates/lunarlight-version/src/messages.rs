@@ -13,15 +13,15 @@ pub(crate) const fn version_empty() -> Message<'static> {
 }
 
 /// The text is one that should be a version, such as 1.2.3.
-pub(crate) fn version_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
+pub(crate) fn version_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
         String::from("the version is longer than 1 byte")
     } else {
-        format!("the version is longer than {limit} bytes")
+        format!("the version is longer than {most} bytes")
     };
     Message::new("version.version.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The text is one that should be a version, such as 1.2.3, and the byte where in it it stops being one, counted from 0.
@@ -49,11 +49,11 @@ pub(crate) fn version_too_large(at: impl Into<Whole>) -> Message<'static> {
 }
 
 /// A bump pattern says how the title of a proposal to change a package to another version is written.
-pub(crate) fn pattern_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("a bump pattern is longer than {limit} bytes");
+pub(crate) fn pattern_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("a bump pattern is longer than {most} bytes");
     Message::new("version.pattern.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A bump pattern says how the title of a proposal to change a package to another version is written. A placeholder is a name between braces, in the place of which something else stands.
@@ -81,11 +81,11 @@ pub(crate) const fn pattern_no_package() -> Message<'static> {
 }
 
 /// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}.
-pub(crate) fn form_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the form of a tag is longer than {limit} bytes");
+pub(crate) fn form_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the form of a tag is longer than {most} bytes");
     Message::new("version.form.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are.

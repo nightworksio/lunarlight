@@ -79,7 +79,7 @@ mod tests {
     fn each_error_says_what_to_do() {
         let cases = [
             (Error::Empty, "Give a version"),
-            (Error::TooLong { limit: 1 }, "Check that it is"),
+            (Error::TooLong { most: 1 }, "Check that it is"),
             (Error::LeadingZero { at: 0 }, "Write the number"),
             (Error::TooLarge { at: 0 }, "Check that the number"),
             (Error::Syntax { at: 0 }, "Write the version"),
@@ -102,7 +102,7 @@ mod tests {
     #[test]
     fn each_pattern_error_says_what_to_do() {
         let cases = [
-            (PatternError::TooLong { limit: 1 }, "Write a pattern"),
+            (PatternError::TooLong { most: 1 }, "Write a pattern"),
             (PatternError::Unclosed, "Close the placeholder"),
             (
                 PatternError::Unknown {
@@ -135,7 +135,7 @@ mod tests {
     fn each_error_of_a_form_says_what_to_do() {
         let cases = [
             (
-                TagFormError::TooLong { limit: 1 },
+                TagFormError::TooLong { most: 1 },
                 "Write the form of one tag",
             ),
             (TagFormError::NoVersion, "Write the form of the whole tag"),

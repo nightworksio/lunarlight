@@ -7,12 +7,12 @@ message = "the version is empty"
 [version.too_long]
 note = "The text is one that should be a version, such as 1.2.3."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{the version is longer than 1 byte}}
-* {{the version is longer than {$limit} bytes}}
+* {{the version is longer than {$most} bytes}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [version.syntax]
 note = "The text is one that should be a version, such as 1.2.3, and the byte where in it it stops being one, counted from 0."
@@ -35,8 +35,8 @@ arguments.at = { kind = "whole", shown = "public" }
 
 [pattern.too_long]
 note = "A bump pattern says how the title of a proposal to change a package to another version is written."
-message = "a bump pattern is longer than {$limit :integer useGrouping=never} bytes"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "a bump pattern is longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
 
 [pattern.unclosed]
 note = "A bump pattern says how the title of a proposal to change a package to another version is written. A placeholder is a name between braces, in the place of which something else stands."
@@ -62,8 +62,8 @@ message = "a bump pattern names the package as \\{package\\}"
 
 [form.too_long]
 note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}."
-message = "the form of a tag is longer than {$limit :integer useGrouping=never} bytes"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the form of a tag is longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
 
 [form.no_version]
 note = "A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are."

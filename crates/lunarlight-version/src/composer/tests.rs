@@ -158,7 +158,7 @@ fn what_composer_does_not_read_is_refused() {
     );
     assert_eq!(
         Composer::read("1.0.0", &Limits::default().length(4)),
-        Err(Error::TooLong { limit: 4 })
+        Err(Error::TooLong { most: 4 })
     );
 }
 
