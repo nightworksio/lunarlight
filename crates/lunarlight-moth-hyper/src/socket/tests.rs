@@ -690,3 +690,77 @@ async fn what_came_while_the_work_was_away_is_heard_before_its_silence() {
     running.await.unwrap();
     assert_eq!(*heard.lock().unwrap(), ["Ok(Text(4 bytes))"]);
 }
+
+/// A connection that keeps whether it was shut down.
+struct Watched {
+    io: DuplexStream,
+    shut: Arc<Mutex<bool>>,
+}
+
+impl AsyncRead for Watched {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+        buffer: &mut tokio::io::ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.io).poll_read(context, buffer)
+    }
+}
+
+impl AsyncWrite for Watched {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+        written: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.io).poll_write(context, written)
+    }
+
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.io).poll_flush(context)
+    }
+
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        *self.shut.lock().unwrap() = true;
+        std::pin::Pin::new(&mut self.io).poll_shutdown(context)
+    }
+}
+
+/// Over TLS a connection that ends without being shut down reads as one cut
+/// off, which one cut off in a frame is.
+#[tokio::test(start_paused = true)]
+async fn a_connection_is_shut_down_once_its_socket_closed_and_not_where_a_frame_was_cut_off() {
+    let heard = Heard::default();
+    let cut = noting(&heard, |mut socket, _| {
+        Box::pin(async move {
+            // Longer than the pipe holds, to a client that reads nothing.
+            let sending = socket.send_binary(vec![0; 1 << 20]);
+            let cut = tokio::time::timeout(Duration::from_millis(1), sending).await;
+            assert!(cut.is_err(), "the send was given up on");
+        })
+    });
+    let closed = noting(&heard, |_, _| Box::pin(async {}));
+    for (accepted, closes) in [(accepted(64, closed), true), (accepted(64, cut), false)] {
+        let (server, io) = duplex(64 << 10);
+        let mut client = Client {
+            io,
+            frames: Frames::new(1 << 20),
+        };
+        client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+        let shut = Arc::new(Mutex::new(false));
+        let watched = Watched {
+            io: server,
+            shut: Arc::clone(&shut),
+        };
+        let (_stopping, told) = watch::channel(false);
+        let place = SecretText::plain("/socket");
+        run(watched, accepted, told, message(), place).await;
+        assert_eq!(*shut.lock().unwrap(), closes);
+    }
+}
