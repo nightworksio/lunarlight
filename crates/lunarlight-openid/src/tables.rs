@@ -8,48 +8,48 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{ALGORITHMS, FEWEST_RSA_BITS, LEEWAY, MOST_TOKEN_BYTES, Refused, Timing};
+use crate::{ALGORITHMS, FEWEST_RSA_BITS, LEEWAY, MOST_TOKEN_BYTES, Timing, TokenError};
 
 /// Every refusal, in the order its variant is declared.
-fn refusals() -> Vec<Refused> {
+fn refusals() -> Vec<TokenError> {
     let what = || "{what}".to_owned();
     vec![
-        Refused::Malformed { what: what() },
-        Refused::WrongSignature,
-        Refused::OutsideTolerance {
+        TokenError::Malformed { what: what() },
+        TokenError::WrongSignature,
+        TokenError::OutsideTolerance {
             timing: Timing::Expired,
         },
-        Refused::UnusableKey,
-        Refused::UnknownKey,
-        Refused::Algorithm,
-        Refused::Critical,
-        Refused::UnfitKey,
-        Refused::WrongIssuer,
-        Refused::WrongAudience,
-        Refused::WrongNonce,
-        Refused::StaleSignIn,
-        Refused::WrongClaim { what: what() },
+        TokenError::UnusableKey,
+        TokenError::UnknownKey,
+        TokenError::Algorithm,
+        TokenError::Critical,
+        TokenError::UnfitKey,
+        TokenError::WrongIssuer,
+        TokenError::WrongAudience,
+        TokenError::WrongNonce,
+        TokenError::StaleSignIn,
+        TokenError::WrongClaim { what: what() },
     ]
 }
 
 /// Where the variant of `refused` is declared. The match names every
-/// variant, so one added to `Refused` does not build here until it has its
+/// variant, so one added to `TokenError` does not build here until it has its
 /// place, and the test asks that `refusals` puts it there.
-const fn place(refused: &Refused) -> usize {
+const fn place(refused: &TokenError) -> usize {
     match refused {
-        Refused::Malformed { .. } => 0,
-        Refused::WrongSignature => 1,
-        Refused::OutsideTolerance { .. } => 2,
-        Refused::UnusableKey => 3,
-        Refused::UnknownKey => 4,
-        Refused::Algorithm => 5,
-        Refused::Critical => 6,
-        Refused::UnfitKey => 7,
-        Refused::WrongIssuer => 8,
-        Refused::WrongAudience => 9,
-        Refused::WrongNonce => 10,
-        Refused::StaleSignIn => 11,
-        Refused::WrongClaim { .. } => 12,
+        TokenError::Malformed { .. } => 0,
+        TokenError::WrongSignature => 1,
+        TokenError::OutsideTolerance { .. } => 2,
+        TokenError::UnusableKey => 3,
+        TokenError::UnknownKey => 4,
+        TokenError::Algorithm => 5,
+        TokenError::Critical => 6,
+        TokenError::UnfitKey => 7,
+        TokenError::WrongIssuer => 8,
+        TokenError::WrongAudience => 9,
+        TokenError::WrongNonce => 10,
+        TokenError::StaleSignIn => 11,
+        TokenError::WrongClaim { .. } => 12,
     }
 }
 

@@ -21,13 +21,13 @@ let rules = Rules::new("https://accounts.example", "my-client")
 ```
 
 The issuer's keys are the caller's to fetch and keep. They change every
-few weeks, so `Refused::UnknownKey` is the sign to fetch them again, and
+few weeks, so `TokenError::UnknownKey` is the sign to fetch them again, and
 not more than once in a while: anyone can name a key that does not exist.
 
 The keys are a `JwkSet` of `crypto`, which passes over a key it cannot
 read, as RFC 7517 allows, so an issuer that publishes one of a new kind
 still has its others found; a token that names such a key is refused as
-`Refused::UnusableKey`. A token is read, its algorithm checked and its
+`TokenError::UnusableKey`. A token is read, its algorithm checked and its
 key looked up by `crypto::jws`.
 
 A token is signed with RS256, RS384, RS512 or RSASSA-PSS, by an RSA key
@@ -37,28 +37,28 @@ ES384, by a key of type `EC` on the curve `P-256` or `P-384`; or with
 Ed25519, by a key of type `OKP` on the curve `Ed25519`: `ALGORITHMS`.
 
 Every implementation refuses a key outside those bounds, as
-`Refused::UnusableKey`, and a key of another type than the algorithm the
+`TokenError::UnusableKey`, and a key of another type than the algorithm the
 token names, or one that says it is for another algorithm or use, as
-`Refused::UnfitKey`.
+`TokenError::UnfitKey`.
 
-A header that marks a member as critical is `Refused::Critical`: each
+A header that marks a member as critical is `TokenError::Critical`: each
 refusal of `crypto::jws` is one of its own here.
 
 A time a token says is a whole number of seconds from 1970, read by its
 value, so `1.0` and `1e9` are times and `-1` is not: a token issued
 before 1970 is one nobody issued. Each time that is not accepted is
-`Refused::OutsideTolerance` with the `Timing` that says which.
+`TokenError::OutsideTolerance` with the `Timing` that says which.
 
 A signature is checked through the `Verifier` of `crypto` the caller
 hands over, which takes RSA keys from `FEWEST_RSA_BITS` up, as
 `RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS)` of
 `lunarlight-crypto-rustcrypto` does. A verifier that takes fewer bits
 takes no key here that would be refused, and one that takes more refuses
-the keys between as `Refused::UnusableKey`.
+the keys between as `TokenError::UnusableKey`.
 
 A token's claims are read as one JSON document none of whose objects
 names a key twice: of two members with one key, some readers keep the
-first and others the last, so such a token is `Refused::Malformed`.
+first and others the last, so such a token is `TokenError::Malformed`.
 
 The token and its claims are credentials: `IdToken` shows neither, and
 no refusal quotes a claim.
@@ -67,7 +67,7 @@ A delivery that carries a token, such as a bot's activity, is
 `lunarlight-webhook`'s, which checks it under these rules; a sign-in
 with a provider is `lunarlight-signin`'s.
 
-With the `problem` feature, which is off by default, a `Refused`
+With the `problem` feature, which is off by default, a `TokenError`
 explains itself as a `lunarlight_problem::Problem`.
 
 The answers are shared with any other implementation in

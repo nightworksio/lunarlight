@@ -1,7 +1,7 @@
 use http::Uri;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::{Method, UnansweredKind};
-use lunarlight_openid::Refused;
+use lunarlight_openid::TokenError;
 use lunarlight_rand::Undrawn;
 use lunarlight_secret::Secret;
 use lunarlight_store::Kv;
@@ -148,7 +148,7 @@ fn an_id_token_of_another_sign_in_is_refused() {
     let begun = begun(&ports, &provider);
     let http = granting(&id_token(Some("another-sign-ins-nonce")));
     let refused = finished(&ports, &provider, &http, &returned(&begun));
-    let wrong = Refused::WrongNonce;
+    let wrong = TokenError::WrongNonce;
     assert_eq!(
         refused.unwrap_err(),
         SignInRefusal::IdToken { refused: wrong }

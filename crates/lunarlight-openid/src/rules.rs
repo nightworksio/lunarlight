@@ -47,7 +47,7 @@ use lunarlight_json::strict::{Mark, unique_bounded};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
-use crate::refused::{Refused, Timing};
+use crate::refused::{Timing, TokenError};
 use crate::{FEWEST_RSA_BITS, ID, MOST_TOKEN_BYTES, pattern, refused};
 
 /// What a refusal of a token that is not in its form names.
@@ -196,7 +196,7 @@ impl Rules {
     /// base64url, by the hash of the token's algorithm, and SHA-512 for
     /// Ed25519. A token that carries none is accepted, as one from the
     /// token endpoint may, unless [`Rules::require_hashes`] is stated; one
-    /// that names another access token is [`Refused::WrongClaim`] of
+    /// that names another access token is [`TokenError::WrongClaim`] of
     /// `at_hash`. It is compared in time that says nothing of where the two
     /// differ.
     #[must_use]
@@ -208,7 +208,7 @@ impl Rules {
     /// The authorization code issued with the ID token, which its `c_hash`
     /// names where it carries one (`OpenID` Connect Core 1.0, 3.3.2.11), as
     /// [`Rules::access_token`] holds `at_hash`: a token that names another
-    /// code is [`Refused::WrongClaim`] of `c_hash`.
+    /// code is [`TokenError::WrongClaim`] of `c_hash`.
     #[must_use]
     pub fn code(mut self, code: Secret<String>) -> Self {
         self.code = Some(code);
@@ -221,7 +221,7 @@ impl Rules {
     /// from the authorization endpoint (3.2.2.10 and 3.3.2.11), and a
     /// caller that knows its tokens come from there takes none that lacks
     /// one. A token without the hash of what is named is
-    /// [`Refused::WrongClaim`] of that hash; a hash of what is not named is
+    /// [`TokenError::WrongClaim`] of that hash; a hash of what is not named is
     /// still not asked.
     #[must_use]
     pub const fn require_hashes(mut self) -> Self {
@@ -231,7 +231,7 @@ impl Rules {
 
     /// The algorithms a token may be signed with, of [`ALGORITHMS`]. Rules
     /// that name any other cannot be read, and let nothing through: every
-    /// token is [`Refused::Algorithm`], at [`Rules::check`] and
+    /// token is [`TokenError::Algorithm`], at [`Rules::check`] and
     /// [`Rules::screen`] alike, where its algorithm is asked.
     #[must_use]
     pub fn algorithms(mut self, algorithms: &[Algorithm]) -> Self {
@@ -269,7 +269,7 @@ impl Rules {
     /// the module counts them. It only rises: a number below the bits
     /// already asked for leaves them as they are, and nothing takes a key
     /// below the floor every implementation keeps. A key above that floor
-    /// and below this one is [`Refused::UnfitKey`].
+    /// and below this one is [`TokenError::UnfitKey`].
     #[must_use]
     pub fn fewest_rsa_bits(mut self, bits: usize) -> Self {
         self.fewest_rsa_bits = self.fewest_rsa_bits.max(bits);
@@ -307,14 +307,14 @@ impl Rules {
     /// Why the token is refused, in the order the checks are made: its form,
     /// a critical member of its header, its algorithm, its key, its
     /// signature, and then what it says. A key the verifier refuses is
-    /// [`Refused::UnusableKey`].
+    /// [`TokenError::UnusableKey`].
     pub fn check(
         &self,
         verifier: &impl Verifier,
         token: &str,
         keys: &JwkSet,
         clock: &impl Clock,
-    ) -> impl Future<Output = Result<IdToken, Refused>> + Send {
+    ) -> impl Future<Output = Result<IdToken, TokenError>> + Send {
         self.checked(verifier, token, keys, clock)
     }
 
@@ -326,7 +326,7 @@ impl Rules {
         token: &str,
         keys: &JwkSet,
         clock: &impl Clock,
-    ) -> Result<IdToken, Refused> {
+    ) -> Result<IdToken, TokenError> {
         let (token, claims, algorithm) = self.read(token)?;
         token
             .verify_among(
@@ -376,7 +376,7 @@ impl Rules {
         &'a self,
         token: &'a str,
         clock: &impl Clock,
-    ) -> Result<Screened<'a>, Refused> {
+    ) -> Result<Screened<'a>, TokenError> {
         let (read, claims, _) = self.read(token)?;
         self.issued_by(&claims)?;
         self.meant(&claims)?;
@@ -400,11 +400,11 @@ impl Rules {
     fn read<'t>(
         &self,
         token: &'t str,
-    ) -> Result<(Compact<'t>, Map<String, Value>, Algorithm), Refused> {
+    ) -> Result<(Compact<'t>, Map<String, Value>, Algorithm), TokenError> {
         let token =
             Compact::read_within(token, MOST_TOKEN_BYTES).map_err(|error| refused(error, WHAT))?;
         let Ok(Value::Object(claims)) = unique_bounded(token.payload(), Mark::Refused) else {
-            return Err(Refused::Malformed {
+            return Err(TokenError::Malformed {
                 what: WHAT.to_owned(),
             });
         };
@@ -415,7 +415,7 @@ impl Rules {
             .iter()
             .all(|algorithm| ALGORITHMS.contains(algorithm))
         {
-            return Err(Refused::Algorithm);
+            return Err(TokenError::Algorithm);
         }
         let algorithm = token
             .algorithm(&self.algorithms)
@@ -424,7 +424,7 @@ impl Rules {
     }
 
     /// Whether one of the issuers named here issued the token.
-    fn issued_by(&self, claims: &Map<String, Value>) -> Result<(), Refused> {
+    fn issued_by(&self, claims: &Map<String, Value>) -> Result<(), TokenError> {
         if claims
             .get("iss")
             .and_then(Value::as_str)
@@ -432,7 +432,7 @@ impl Rules {
         {
             Ok(())
         } else {
-            Err(Refused::WrongIssuer)
+            Err(TokenError::WrongIssuer)
         }
     }
 
@@ -443,7 +443,7 @@ impl Rules {
         claims: &Map<String, Value>,
         algorithm: Algorithm,
         now: Timestamp,
-    ) -> Result<Timestamp, Refused> {
+    ) -> Result<Timestamp, TokenError> {
         self.issued_by(claims)?;
         // Every ID token names who it is about, and one that does not is
         // not one; a bearer token need not, and one that does names it as
@@ -453,7 +453,7 @@ impl Rules {
             Some(subject) => subject.as_str().is_some_and(|subject| !subject.is_empty()),
         };
         if !about {
-            return Err(Refused::Malformed {
+            return Err(TokenError::Malformed {
                 what: WHAT.to_owned(),
             });
         }
@@ -466,7 +466,7 @@ impl Rules {
                     .saturating_add(whole_seconds(self.leeway))
             });
             if latest.is_none_or(|latest| whole_second(now) > latest) {
-                return Err(Refused::StaleSignIn);
+                return Err(TokenError::StaleSignIn);
             }
         }
         if let Some(nonce) = &self.nonce {
@@ -479,7 +479,7 @@ impl Rules {
                 .and_then(Value::as_str)
                 .map(|nonce| Secret::new(nonce.to_owned()));
             if presented.as_ref() != Some(&held) {
-                return Err(Refused::WrongNonce);
+                return Err(TokenError::WrongNonce);
             }
         }
         for (name, issued) in [("at_hash", &self.access_token), ("c_hash", &self.code)] {
@@ -494,7 +494,7 @@ impl Rules {
                 .and_then(Value::as_str)
                 .map(|carried| Secret::new(carried.to_owned()));
             if named != Some(half_hash(algorithm, issued)) {
-                return Err(Refused::WrongClaim {
+                return Err(TokenError::WrongClaim {
                     what: name.to_owned(),
                 });
             }
@@ -502,26 +502,26 @@ impl Rules {
         match self.claims.iter().find(|(name, wanted)| {
             !claim(claims, name).is_some_and(|claim| pattern::matches(wanted, &claim))
         }) {
-            Some((name, _)) => Err(Refused::WrongClaim { what: name.clone() }),
+            Some((name, _)) => Err(TokenError::WrongClaim { what: name.clone() }),
             None => Ok(until),
         }
     }
 
     /// Whether the token is meant for an audience accepted here, and for no
     /// other, and issued to the party that is wanted.
-    fn meant(&self, claims: &Map<String, Value>) -> Result<(), Refused> {
+    fn meant(&self, claims: &Map<String, Value>) -> Result<(), TokenError> {
         let named: Vec<&str> = match claims.get("aud") {
             Some(Value::String(one)) => vec![one],
             Some(Value::Array(several)) => several
                 .iter()
                 .map(Value::as_str)
                 .collect::<Option<_>>()
-                .ok_or(Refused::WrongAudience)?,
-            _ => return Err(Refused::WrongAudience),
+                .ok_or(TokenError::WrongAudience)?,
+            _ => return Err(TokenError::WrongAudience),
         };
         let accepted = |audience: &str| self.audiences.iter().any(|ours| ours == audience);
         if named.is_empty() || !named.iter().all(|audience| accepted(audience)) {
-            return Err(Refused::WrongAudience);
+            return Err(TokenError::WrongAudience);
         }
         // A token for several audiences says which of them asked for it, and
         // a party that is wanted has to be the one that did.
@@ -534,7 +534,7 @@ impl Rules {
         if issued_to {
             Ok(())
         } else {
-            Err(Refused::WrongAudience)
+            Err(TokenError::WrongAudience)
         }
     }
 
@@ -543,8 +543,8 @@ impl Rules {
     /// `exp` is still ahead, any `nbf` and its `iat` are not, it expires
     /// after it was issued, and it lives no longer than it may. Each is
     /// asked in that order, and the first that fails is the timing.
-    fn timely(&self, claims: &Map<String, Value>, now: Timestamp) -> Result<Timestamp, Refused> {
-        let outside = |timing| Refused::OutsideTolerance { timing };
+    fn timely(&self, claims: &Map<String, Value>, now: Timestamp) -> Result<Timestamp, TokenError> {
+        let outside = |timing| TokenError::OutsideTolerance { timing };
         let leeway = whole_seconds(self.leeway);
         let now = whole_second(now);
         let expires = time(claims.get("exp"), Timing::NoExpiry).map_err(outside)?;
@@ -621,7 +621,7 @@ impl Screened<'_> {
         verifier: &impl Verifier,
         keys: &JwkSet,
         clock: &impl Clock,
-    ) -> impl Future<Output = Result<IdToken, Refused>> + Send {
+    ) -> impl Future<Output = Result<IdToken, TokenError>> + Send {
         self.rules.check(verifier, self.token, keys, clock)
     }
 }

@@ -50,7 +50,7 @@ use std::time::Duration;
 
 use lunarlight_crypto::{Algorithm, JwkSet};
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_openid::{ALGORITHMS, FEWEST_RSA_BITS, Refused, Rules, Timing};
+use lunarlight_openid::{ALGORITHMS, FEWEST_RSA_BITS, Rules, Timing, TokenError};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -228,7 +228,7 @@ pub fn check(request: &str, secrets: &[&Secret]) -> Result<IdToken, Failure> {
         clock,
     } = stated(request, secrets)?;
     let keys = JwkSet::read(jwks.unwrap_or_default().to_string().as_bytes())
-        .map_err(|_| refusal(&Refused::UnusableKey))?;
+        .map_err(|_| refusal(&TokenError::UnusableKey))?;
     let verifier = verifier();
     let checked = rules.check(&verifier, token.expose(), &keys, &clock);
     at_once(checked, |refused| refusal(&refused)).map(IdToken)
@@ -316,13 +316,13 @@ impl IdToken {
 /// A refusal, as the host is told it, with what it is about as `what`
 /// where it names that, and the time that is not accepted as `timing`. Its
 /// message names a claim at most, and never a value the token says.
-fn refusal(refused: &Refused) -> Failure {
+fn refusal(refused: &TokenError) -> Failure {
     let failure = Failure::new(refused.kind(), refused).said_by(refused);
     match refused {
-        Refused::Malformed { what } | Refused::WrongClaim { what } => {
+        TokenError::Malformed { what } | TokenError::WrongClaim { what } => {
             failure.with("what", what.as_str())
         }
-        Refused::OutsideTolerance { timing } => failure.with("timing", timing.name()),
+        TokenError::OutsideTolerance { timing } => failure.with("timing", timing.name()),
         _ => failure,
     }
 }
@@ -353,21 +353,21 @@ struct About {
 pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
     let About { what, timing } = read(about)?;
     let refused = match kind {
-        "malformed" => Refused::Malformed { what },
-        "wrong_signature" => Refused::WrongSignature,
-        "outside_tolerance" => Refused::OutsideTolerance {
+        "malformed" => TokenError::Malformed { what },
+        "wrong_signature" => TokenError::WrongSignature,
+        "outside_tolerance" => TokenError::OutsideTolerance {
             timing: timing.as_deref().map_or(Ok(Timing::Expired), timed)?,
         },
-        "unusable_key" => Refused::UnusableKey,
-        "unknown_key" => Refused::UnknownKey,
-        "algorithm" => Refused::Algorithm,
-        "critical" => Refused::Critical,
-        "unfit_key" => Refused::UnfitKey,
-        "wrong_issuer" => Refused::WrongIssuer,
-        "wrong_audience" => Refused::WrongAudience,
-        "wrong_nonce" => Refused::WrongNonce,
-        "stale_sign_in" => Refused::StaleSignIn,
-        "wrong_claim" => Refused::WrongClaim { what },
+        "unusable_key" => TokenError::UnusableKey,
+        "unknown_key" => TokenError::UnknownKey,
+        "algorithm" => TokenError::Algorithm,
+        "critical" => TokenError::Critical,
+        "unfit_key" => TokenError::UnfitKey,
+        "wrong_issuer" => TokenError::WrongIssuer,
+        "wrong_audience" => TokenError::WrongAudience,
+        "wrong_nonce" => TokenError::WrongNonce,
+        "stale_sign_in" => TokenError::StaleSignIn,
+        "wrong_claim" => TokenError::WrongClaim { what },
         _ => {
             return Err(Failure::new(
                 Failure::REQUEST,

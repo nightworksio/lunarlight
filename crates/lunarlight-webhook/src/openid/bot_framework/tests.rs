@@ -108,11 +108,11 @@ fn a_token_is_held_to_its_cloud_s_rules_for_the_bot() {
     assert_eq!(Verified::from(&accepted).proof(), ProofKind::Presented);
     assert_eq!(
         checked(BotFramework::UsGovernment, APP).unwrap_err(),
-        lunarlight_openid::Refused::WrongIssuer
+        lunarlight_openid::TokenError::WrongIssuer
     );
     assert_eq!(
         checked(BotFramework::Public, "another-bot").unwrap_err(),
-        lunarlight_openid::Refused::WrongAudience
+        lunarlight_openid::TokenError::WrongAudience
     );
     // Five minutes either way, and not a second more.
     let at = |seconds: i64| StoppedClock::at(Timestamp::from_second(seconds).unwrap());
@@ -123,7 +123,7 @@ fn a_token_is_held_to_its_cloud_s_rules_for_the_bot() {
     assert!(held(at(1_800_003_600 + 299)).is_ok());
     assert!(matches!(
         held(at(1_800_003_600 + 300)),
-        Err(lunarlight_openid::Refused::OutsideTolerance { .. })
+        Err(lunarlight_openid::TokenError::OutsideTolerance { .. })
     ));
     assert_eq!(BOT_FRAMEWORK_LEEWAY, Duration::from_secs(300));
 }

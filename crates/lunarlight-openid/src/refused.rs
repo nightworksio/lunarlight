@@ -15,7 +15,7 @@ use crate::messages;
 /// as with a 401, and keeps the reason for its own log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Refused {
+pub enum TokenError {
     /// The token, or a part of it, is not in its form.
     Malformed {
         /// The token, by its name in the protocol, such as `id_token`.
@@ -67,7 +67,7 @@ pub enum Refused {
 }
 
 /// Which of a token's times is not accepted, beside
-/// [`Refused::OutsideTolerance`].
+/// [`TokenError::OutsideTolerance`].
 ///
 /// They are asked in this order: what it lacks or does not write as a
 /// time, then its expiry, its `nbf`, its `iat`, and last how its times
@@ -142,7 +142,7 @@ impl Timing {
 
 lunarlight_said::says!(Timing);
 
-impl Refused {
+impl TokenError {
     /// The kind of the refusal, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as.
     #[must_use]
@@ -165,7 +165,7 @@ impl Refused {
     }
 }
 
-impl Refused {
+impl TokenError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Malformed { what } => messages::refused_malformed(what),
@@ -185,9 +185,9 @@ impl Refused {
     }
 }
 
-lunarlight_said::says!(Refused);
+lunarlight_said::says!(TokenError);
 
-impl std::error::Error for Refused {}
+impl std::error::Error for TokenError {}
 
 #[cfg(test)]
 mod tests {
@@ -195,12 +195,12 @@ mod tests {
 
     #[test]
     fn a_refusal_says_what_is_wrong_and_names_no_value() {
-        let malformed = Refused::Malformed {
+        let malformed = TokenError::Malformed {
             what: "id_token".to_owned(),
         };
         assert_eq!(malformed.to_string(), "the id_token is not in its form");
         assert_eq!(malformed.kind(), "malformed");
-        let late = Refused::OutsideTolerance {
+        let late = TokenError::OutsideTolerance {
             timing: Timing::Expired,
         };
         assert_eq!(
@@ -208,14 +208,14 @@ mod tests {
             "the token's time is not accepted: it has expired"
         );
         assert_eq!(late.kind(), "outside_tolerance");
-        let claim = Refused::WrongClaim {
+        let claim = TokenError::WrongClaim {
             what: "repository".to_owned(),
         };
         assert_eq!(
             claim.to_string(),
             "the token carries no accepted value of the claim repository"
         );
-        assert_eq!(Refused::WrongNonce.kind(), "wrong_nonce");
+        assert_eq!(TokenError::WrongNonce.kind(), "wrong_nonce");
     }
 
     #[test]

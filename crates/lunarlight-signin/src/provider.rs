@@ -21,7 +21,7 @@ use lunarlight_crypto::{JwkSet, Verifier};
 use lunarlight_http::{Http, SetCookie};
 use lunarlight_json::New;
 use lunarlight_oauth as oauth;
-use lunarlight_openid::{IdToken, Refused, Rules};
+use lunarlight_openid::{IdToken, Rules, TokenError};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Current, Kv, Limit, Rate};
@@ -731,10 +731,10 @@ impl Asking {
 fn unpublished(error: &oauth::Error) -> SignInRefusal {
     match error.reason() {
         oauth::Reason::UnknownKey => SignInRefusal::IdToken {
-            refused: Refused::UnknownKey,
+            refused: TokenError::UnknownKey,
         },
         oauth::Reason::UnfitKey => SignInRefusal::IdToken {
-            refused: Refused::UnfitKey,
+            refused: TokenError::UnfitKey,
         },
         oauth::Reason::Unanswered => SignInRefusal::Unreachable,
         reason => SignInRefusal::Keys {

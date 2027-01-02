@@ -187,9 +187,9 @@ impl From<KeyError> for Refused {
 /// rules, and refused as a delivery is: each of its refusals is the one of
 /// the same kind here, and each timing the one of the same name.
 #[cfg(feature = "id-token")]
-impl From<lunarlight_openid::Refused> for Refused {
-    fn from(refused: lunarlight_openid::Refused) -> Self {
-        use lunarlight_openid::Refused as Token;
+impl From<lunarlight_openid::TokenError> for Refused {
+    fn from(refused: lunarlight_openid::TokenError) -> Self {
+        use lunarlight_openid::TokenError as Token;
         match refused {
             Token::Malformed { what } => Self::Malformed { what },
             Token::WrongSignature => Self::WrongSignature,
