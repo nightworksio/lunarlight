@@ -317,6 +317,7 @@ test('a stream holds a body of long lines to a bound, and shows none of it', () 
     }
     const held = heldBack.mock.calls.map(([text]) => text.length);
     heldBack.mockRestore();
+    expect(Math.max(...held)).toBeGreaterThan(line.length);
     expect(Math.max(...held)).toBeLessThanOrEqual(MOST_HELD_BYTES + line.length);
     // What is let go of before the end arrives is the marker in place of each word.
     const early = Math.ceil(40 - MOST_HELD_BYTES / line.length);
@@ -502,6 +503,7 @@ test('a line too long to read is forgotten as it comes, but for what may begin a
     expect(together(out)).toBe('ok\n[X]\nok\n');
     // Long after the line became too long, what is held is what may begin a value, and a piece.
     const held = settled.mock.calls.slice(-100).map(([text]) => text.length);
+    expect(Math.max(...held)).toBeGreaterThanOrEqual(piece.length);
     expect(Math.max(...held)).toBeLessThanOrEqual(MOST_EDGE_BYTES + piece.length);
     settled.mockRestore();
 });

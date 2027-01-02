@@ -121,32 +121,20 @@ export interface Sought {
     readonly signs: string;
     /** What is before each of the signs, and after the last. */
     readonly gaps: readonly string[];
-    /** Before which of the signs, but for the first, it has a blank or a break of its own. */
-    readonly within: readonly number[];
     readonly short: boolean;
 }
 
 /** `value` as it is looked for. */
 export function sought(value: string): Sought {
     const { signs, gaps } = new Folded(binary(utf8(value)));
-    const within = gaps.flatMap((gap, place) =>
-        gap !== '' && place > 0 && place < signs.length ? [place] : [],
-    );
-    return { signs, gaps, within, short: signed(value) < LONG };
+    return { signs, gaps, short: signed(value) < LONG };
 }
 
-/** What stands between the signs of a text. */
-export interface Between {
-    readonly gaps: readonly string[];
-    /** How many of the gaps before each are of blanks alone. */
-    readonly blanks: readonly number[];
-}
-
-/** Whether a secret whose signs a text has from `at` on may be meant there. */
-type May = (secret: Sought, between: Between, at: number) => boolean;
+/** Whether a secret whose signs a text with these `gaps` has from `at` on may be meant there. */
+type May = (secret: Sought, gaps: readonly string[], at: number) => boolean;
 
 /** Whether `secret` is long, or the text has a break in it only where it has a blank of its own. */
-function brokenAtBlanks(secret: Sought, { gaps }: Between, at: number): boolean {
+function brokenAtBlanks(secret: Sought, gaps: readonly string[], at: number): boolean {
     const within = secret.gaps.slice(1, -1);
     return (
         !secret.short ||
@@ -172,29 +160,30 @@ export class Folded {
         return this.#whole.split(/[^ \t\r\n]/);
     }
 
-    /** Whether the text holds `secret`, as it is or folded, where it `may` stand. */
+    /**
+     * Whether the text holds `secret`, as it is or folded, where it `may` stand.
+     *
+     * A stranger may write both, so that the signs of a secret that repeats itself stand at nearly every
+     * place. What keeps the secret from standing at one is then in the text, or in the secret, and does
+     * so at the next place too: so the gap that was wrong is asked first, by where it is in either, and
+     * the whole secret only where both are right.
+     */
     holds(secret: Sought, may: May = () => true): boolean {
-        const first = this.signs.indexOf(secret.signs);
-        if (first < 0) {
+        if (!this.signs.includes(secret.signs)) {
             return false;
         }
         const { gaps } = this;
-        let blank = 0;
-        const blanks = gaps.map((gap) => {
-            const before = blank;
-            blank += Number(gap !== '' && !isBroken(gap));
-            return before;
-        });
-        const between = { gaps, blanks };
-        let wrong = 0;
-        for (const at of places(this.signs, secret.signs, first)) {
-            // Each place ends past the one before it, and so past that gap.
-            if (wrong <= at || fits(secret, between, at, wrong - at)) {
-                const found = wrongIn(secret, between, at);
-                if (found === undefined && may(secret, between, at)) {
+        let inText = 0;
+        let inSecret = 0;
+        for (const at of places(this.signs, secret.signs)) {
+            const isRight = (place: number): boolean => fits(secret, gaps, at, place);
+            if (isRight(inSecret) && isRight(inText - at)) {
+                const wrong = secret.gaps.findIndex((_, place) => !isRight(place));
+                if (wrong < 0 && may(secret, gaps, at)) {
                     return true;
                 }
-                wrong = found ?? at;
+                inText = at + wrong;
+                inSecret = wrong;
             }
         }
         return false;
@@ -207,77 +196,51 @@ function isBroken(gap: string): boolean {
 }
 
 /**
- * Each place `signs` has `secret` at, from the `first` on. A secret that repeats itself is at many, one
- * within another, and each sign is read once for all of them.
+ * Each place `signs` has `secret` at. A secret that repeats itself is at many, one within another, and
+ * each sign is read once for all of them (Knuth, Morris and Pratt).
  */
-function* places(signs: string, secret: string, first: number): Generator<number, void> {
-    // How many signs at the start of the secret end again at each of its signs.
-    const back: number[] = [0];
+export function* places(signs: string, secret: string): Generator<number, void> {
+    // For each count of signs that are matched, how many are where the next is another: one less than
+    // none, where it is the first that is.
+    const back = [-1];
     const next = (from: number, sign: string): number => {
         let matched = from;
-        while (matched > 0 && secret.charAt(matched) !== sign) {
-            matched = Number(back[matched - 1]);
+        while (matched >= 0 && secret.charAt(matched) !== sign) {
+            matched = Number(back[matched]);
         }
-        return secret.charAt(matched) === sign ? matched + 1 : 0;
+        return matched + 1;
     };
-    for (let at = 1; at < secret.length; at++) {
-        back.push(next(Number(back[at - 1]), secret.charAt(at)));
+    for (const sign of secret) {
+        back.push(next(Number(back.at(-1)), sign));
     }
-    let matched = 0;
-    for (let at = first; at < signs.length; at++) {
-        matched = next(matched, signs.charAt(at));
+    let [end, matched] = [0, 0];
+    for (const sign of signs) {
+        end++;
+        matched = next(matched, sign);
         if (matched === secret.length) {
-            yield at + 1 - matched;
-            matched = Number(back[matched - 1]);
+            yield end - matched;
         }
     }
 }
 
 /**
  * Whether the gap a text has at the `place` of `secret`, whose signs it has from `at` on, may be the
- * secret's: a gap with a break in it may be a fold, at a blank of the secret or within a word, a break
- * of the secret's own may be left out, as where a value a file ends is written in a line, and any other
- * gap is the secret's own.
+ * secret's, or is none of it: a gap with a break in it may be a fold, at a blank of the secret or within
+ * a word, a break of the secret's own may be left out, as where a value a file ends is written in a line,
+ * and any other gap is the secret's own, where what is before and after the secret may add to it.
  */
-function fits(
-    secret: Sought,
-    between: Between,
-    at: number,
-    place: number,
-    as = (gap: string, own: string): boolean => gap === own,
-): boolean {
-    const [gap, own] = [String(between.gaps[at + place]), String(secret.gaps[place])];
-    return isBroken(gap) || isBroken(own) || as(gap, own);
+function fits(secret: Sought, gaps: readonly string[], at: number, place: number): boolean {
+    const own = secret.gaps[place];
+    const gap = String(gaps[at + place]);
+    return (
+        own === undefined ||
+        gap === own ||
+        isBroken(gap) ||
+        isBroken(own) ||
+        (place === 0 && gap.endsWith(own)) ||
+        (place === secret.signs.length && gap.startsWith(own))
+    );
 }
-
-/**
- * Nothing where the signs of `secret`, which a text has from `at` on, are the secret, and otherwise the
- * gap of the text that is not the secret's, or `at` where it is none between the signs or not known.
- *
- * A stranger may write both the secret and the text, so that the signs stand at nearly every place. So
- * the blanks where the secret has none are counted and not looked for, which leaves a place to cost no
- * more than the secret has blanks; and the gap that was wrong is the first one looked at in the next.
- */
-export function wrongIn(secret: Sought, between: Between, at: number): number | undefined {
-    const last = secret.signs.length;
-    const wrong = secret.within.find((place) => !fits(secret, between, at, place));
-    if (wrong !== undefined) {
-        return at + wrong;
-    }
-    const before = (place: number) => Number(between.blanks[at + place]);
-    const own = secret.within.filter((place) => before(place + 1) > before(place));
-    return before(last) - before(1) === own.length &&
-        fits(secret, between, at, 0, (gap, front) => gap.endsWith(front)) &&
-        fits(secret, between, at, last, (gap, back) => gap.startsWith(back))
-        ? undefined
-        : at;
-}
-
-/** The blanks within a line. */
-const BLANKS = ' \t';
-
-/** What may be of a fold: a blank or a break. */
-const GAP = `${BLANKS}\r\n`;
 
 /** An escape's bytes, and how many it took. */
 type Escaped = readonly [said: string, length: number] | undefined;
@@ -396,13 +359,13 @@ const STRICT: Pass = {
  */
 const MENDED: Pass = {
     joins: [
-        ['\\', (text, at) => overBreaks(text, at, escape)],
-        ['%', (text, at) => overBreaks(text, at, written)],
-        ['&', (text, at) => overBreaks(text, at, entity)],
+        ['\\', joining(escape)],
+        ['%', joining(written)],
+        ['&', joining(entity)],
         [
             '=',
             (text, at) =>
-                pastBlanks(text, at + 1, GAP) > at + 1 ? undefined : overBreaks(text, at, written),
+                /[ \t\r\n]/.test(text.charAt(at + 1)) ? undefined : joining(written)(text, at),
         ],
     ],
     escapes: [...ESCAPES, ['=', broken], ['=', folded]],
@@ -446,9 +409,7 @@ export function* readings(
 
 function* everyReading(text: string, shortest: number, pass: Pass): Generator<Reading, void> {
     for (const [sign, reads] of pass.escapes) {
-        if (text.includes(sign)) {
-            yield [decoded(text, sign, reads), true];
-        }
+        yield [decoded(text, sign, reads), true];
     }
     const lines = pass.lines(text);
     const signs = lines.joined.replaceAll('-', '+').replaceAll('_', '/');
@@ -470,33 +431,12 @@ function* everyReading(text: string, shortest: number, pass: Pass): Generator<Re
 
 /** `text` with its lines joined, without the blanks beside each break. */
 function unfolded(text: string): string {
-    const lines = text.split(/[\r\n]/);
-    return lines.map((line) => line.slice(pastBlanks(line, 0), beforeBlanks(line))).join('');
+    return text.replaceAll(/[ \t\r\n]+/g, (gap) => (isBroken(gap) ? '' : gap));
 }
 
 /** `text` with what each of `joins` makes of an escape a break, and the blanks beside it, stood in. */
 function mended(text: string, joins: Escapes): string {
-    return /[\r\n]/.test(text)
-        ? joins.reduce((joined, [sign, one]) => decoded(joined, sign, one), text)
-        : text;
-}
-
-/** Where the signs of `blanks` that `text` has at `at` end. */
-function pastBlanks(text: string, at: number, blanks = BLANKS): number {
-    let end = at;
-    while (end < text.length && blanks.includes(text.charAt(end))) {
-        end++;
-    }
-    return end;
-}
-
-/** Where the blanks `line` ends with begin. */
-function beforeBlanks(line: string): number {
-    let end = line.length;
-    while (end > 0 && ' \t'.includes(line.charAt(end - 1))) {
-        end--;
-    }
-    return end;
+    return joins.reduce((joined, [sign, one]) => decoded(joined, sign, one), text);
 }
 
 /** `text` with what `one` reads in place of each escape it starts with at a `sign`. */
@@ -521,25 +461,51 @@ function decoded(text: string, sign: string, one: Reads): string {
 /** How many signs the longest escape is of: `&#xFFFFF;`. */
 const MOST_SIGNS = 9;
 
+/** A break, and the blanks beside it. */
+const FOLD = /[ \t]*[\r\n][ \t\r\n]*/g;
+
+/** As many signs as its place says, or what there are, each with a {@link FOLD} before it or none. */
+const SIGNS = Array.from(
+    { length: MOST_SIGNS + 1 },
+    (_, most) => new RegExp(`(?:(?:${FOLD.source})?[^ \\t\\r\\n]|[ \\t]){0,${most}}`, 'y'),
+);
+
+/** The `most` signs `text` has from `at` on, or what there are, as they are written in it. */
+function signsAt(text: string, at: number, most: number): string {
+    const signs = SIGNS[most] as RegExp;
+    signs.lastIndex = at;
+    return String(signs.exec(text));
+}
+
+/** An escape a break may stand in: what it says, as it is written in one piece, and how long it is. */
+interface Mended {
+    readonly said: string;
+    readonly signs: string;
+    readonly length: number;
+}
+
 /**
- * The escape `one` reads in `text` at `at` as it is written in one piece, when a break and the blanks
- * beside it may stand between any two of its signs.
+ * The escape `one` reads in `text` at `at`, when a break and the blanks beside it may stand between any
+ * two of its signs.
  */
-function overBreaks(text: string, at: number, one: Reads): Escaped {
-    let signs = '';
-    let end = at;
-    // Past the end of the text there is no sign, and nothing is added.
-    const ends = Array.from({ length: MOST_SIGNS }, () => {
-        const past = pastBlanks(text, end, GAP);
-        const from = isBroken(text.slice(end, past)) ? past : end;
-        signs += text.charAt(from);
-        end = from + 1;
-        return end;
-    });
-    const length = one(signs, 0)?.[1];
-    return length === undefined
-        ? undefined
-        : [signs.slice(0, length), Number(ends[length - 1]) - at];
+function overBreaks(text: string, at: number, one: Reads): Mended | undefined {
+    const signs = signsAt(text, at, MOST_SIGNS).replaceAll(FOLD, '');
+    const found = one(signs, 0);
+    return (
+        found && {
+            said: found[0],
+            signs: signs.slice(0, found[1]),
+            length: signsAt(text, at, found[1]).length,
+        }
+    );
+}
+
+/** What joins an escape `one` reads that a break stands in. */
+function joining(one: Reads): Reads {
+    return (text, at) => {
+        const read = overBreaks(text, at, one);
+        return read && [read.signs, read.length];
+    };
 }
 
 /** The number the hexadecimal `digits` write, or nothing where one is none. */
@@ -598,15 +564,11 @@ function numbered(name: string): string | undefined {
  * long: nothing of the break is of the text. A mail may have put blanks before the break on its way
  * (RFC 2045, section 6.7).
  */
-function printable(text: string, at: number): Escaped {
-    const byte = written(text, at);
-    if (byte !== undefined) {
-        return byte;
-    }
+function printable(text: string, at: number, left = ''): Escaped {
     const end = /=[ \t]*(?:\r\n|[\r\n])/y;
     end.lastIndex = at;
     const [found] = end.exec(text) ?? [];
-    return found === undefined ? undefined : ['', found.length];
+    return found === undefined ? written(text, at) : [left, found.length];
 }
 
 /**
@@ -614,15 +576,13 @@ function printable(text: string, at: number): Escaped {
  * hold any blanks beside a break, so the next line may be indented.
  */
 function broken(text: string, at: number): Escaped {
-    const read = printable(text, at);
-    return read?.[0] === '' ? ['\n', read[1]] : read;
+    return printable(text, at, '\n');
 }
 
 /** As `broken`, where the break a `=` stands before is one within an escape if digits are after it. */
 function folded(text: string, at: number): Escaped {
-    const [signs = '', length = 0] = overBreaks(text, at, written) ?? [];
-    const read = written(signs, 0);
-    return read === undefined ? broken(text, at) : [read[0], length];
+    const read = overBreaks(text, at, written);
+    return read === undefined ? broken(text, at) : [read.said, read.length];
 }
 
 /**
@@ -682,11 +642,8 @@ function* fromUtf16(text: string): Generator<string, void> {
 
 /** Whether every other byte of `text` from `start` on is zero {@link LATIN} times in a row. */
 function hasZeros(text: string, start: number): boolean {
-    let row = 0;
-    for (let at = start; at < text.length && row < LATIN; at += 2) {
-        row = text.charCodeAt(at) === 0 ? row + 1 : 0;
-    }
-    return row === LATIN;
+    const everyOther = text.slice(start).replaceAll(/(.)./gs, '$1');
+    return everyOther.includes('\0'.repeat(LATIN));
 }
 
 /** What the units `text` holds from `start` on say, each of two bytes that `unit` puts together. */
@@ -695,9 +652,8 @@ function units(
     start: number,
     unit: (first: number, second: number) => number,
 ): string {
-    const read: string[] = [];
-    for (let at = start; at + 1 < text.length; at += 2) {
-        read.push(String.fromCharCode(unit(text.charCodeAt(at), text.charCodeAt(at + 1))));
-    }
-    return binary(utf8(read.join('')));
+    const pairs = Array.from(text.slice(start).matchAll(/../gs), ([pair]) =>
+        unit(pair.charCodeAt(0), pair.charCodeAt(1)),
+    );
+    return binary(utf8(pairs.map((code) => String.fromCharCode(code)).join('')));
 }

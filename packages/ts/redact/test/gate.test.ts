@@ -4,7 +4,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test, vi } from 'vitest';
 
 import { Checked, Gate, Leak, MOST_LAYERS, Redactor } from '../src/index.ts';
-import { Folded, Layers, Read, readings, sought } from '../src/layers.ts';
+import { Folded, Layers, Read, places, readings, sought } from '../src/layers.ts';
 
 const SECRET = 'hunter2hunter2';
 const gate = new Gate([new Secret(SECRET, 'PASSWORD'), new Secret(' \t')]);
@@ -247,18 +247,18 @@ test('a text of every encoding is read no more than so many times its length', (
     // Each way to read a text is one more for each reading of it, so a way too many is a cost for
     // whoever lets a stranger write the text. These are the costliest mixes of escapes and breaks
     // known, without UTF-16 and with it, at about 250 and 900 times their length.
-    for (const [pieces, times, more, most] of [
+    for (const [pieces, times, more, [least, most]] of [
         [
             '=41|%41|&#65;|\\u0041|+|=\n  |\n  |=\n|%4\n  1|\\|&|=|%| |aHVu|6162|\\u00\n 41|&amp;|\\n|%0A|=3D|%25|\\\\',
             340,
             642,
-            270,
+            [200, 270],
         ],
         [
             'a\0b\0c\0|%61%00|=61=00|\n|%4\n1|=\n|\\|=4\n1|\0|%00|&#0;|a|%25|=3D|+|\\u0000|aHVu',
             110,
             507,
-            930,
+            [800, 930],
         ],
     ] as const) {
         const signs = pieces.split('|');
@@ -271,6 +271,8 @@ test('a text of every encoding is read no more than so many times its length', (
         expect(new Layers(['hunter2hunter2']).finds(new TextEncoder().encode(text))).toBe(false);
         const bytes = made.mock.calls.reduce((sum, [reading]) => sum + reading.length, 0);
         made.mockRestore();
+        // Less would say that the count misses some, and holds nothing.
+        expect(bytes).toBeGreaterThan(text.length * least);
         expect(bytes).toBeLessThan(text.length * most);
     }
 });
@@ -303,24 +305,89 @@ test('a gap with a break in it may be a fold, and any other is the secret’s ow
     }
 });
 
+/** What is between the signs of a text, which counts how often a gap is asked for. */
+class Watched extends Folded {
+    asked = 0;
+
+    override get gaps(): readonly string[] {
+        this.asked++;
+        return new Proxy(super.gaps, {
+            get: (gaps, name) => {
+                this.asked += Number(/^\d+$/.test(String(name)));
+                return Reflect.get(gaps, name);
+            },
+        });
+    }
+}
+
 test('a secret that repeats itself is looked for once at each sign', () => {
     // The signs of such a secret are at nearly every place of a text that repeats them, and a stranger
-    // may write both. The gaps that are read are counted, and not seconds: as many more as the text is
-    // longer, and no more for a longer secret.
-    const read = vi.spyOn(RegExp.prototype, 'test');
-    const work = (one: string, times: number, lengths: number) => {
-        const text = `${one.repeat(times)} `.repeat(lengths);
-        const secret = sought(one.repeat(times + 1).trim());
-        read.mockClear();
-        expect(new Folded(text).holds(secret)).toBe(false);
-        return read.mock.calls.length;
-    };
-    for (const one of ['a', 'a ']) {
-        const once = work(one, 200, 20);
-        expect(work(one, 200, 40), one).toBeLessThan((once * 5) / 2);
-        expect(work(one, 400, 10), one).toBeLessThan((once * 5) / 4);
+    // may write both. The gaps that are asked for are counted, and not seconds: as many more as the text
+    // is longer, and no more for a longer secret, wherever it is that the two are not the same.
+    for (const [name, secretOf, textOf] of [
+        ['in the text', (n: number) => 'a'.repeat(n + 1), (n: number) => `${'a'.repeat(n)} `],
+        [
+            'in a text of blanks',
+            (n: number) => 'a '.repeat(n).trim(),
+            (n: number) => `${'a '.repeat(n - 1)} `,
+        ],
+        [
+            'in the secret',
+            (n: number) => `${'a '.repeat(n / 2)}a${'a '.repeat(n / 2)}a`,
+            () => 'a ',
+        ],
+        ['at its start', (n: number) => ` ${'a'.repeat(n)}`, () => 'a'],
+        ['at its end', (n: number) => `${'a'.repeat(n)} `, () => 'a'],
+    ] as const) {
+        const work = (long: number, signs: number) => {
+            const secret = sought(secretOf(long));
+            const text = new Watched(textOf(long).repeat(signs).slice(0, signs));
+            expect(text.holds(secret), name).toBe(false);
+            return text.asked;
+        };
+        const once = work(200, 4000);
+        expect(once, name).toBeGreaterThan(1500);
+        expect(work(200, 8000), name).toBeLessThan((once * 5) / 2);
+        expect(work(400, 4000), name).toBeLessThan((once * 5) / 4);
     }
-    read.mockRestore();
+});
+
+test('a text without the signs of the secret is not asked for its gaps', () => {
+    const text = new Watched('an ordinary line of text');
+    expect([text.holds(sought('password')), text.asked]).toEqual([false, 0]);
+    expect([text.holds(sought('ordinary line')), text.asked > 0]).toEqual([true, true]);
+});
+
+test('each place of a secret is found, in every short text of two letters', () => {
+    const texts = (longest: number): string[] =>
+        longest === 0 ? [''] : texts(longest - 1).flatMap((text) => [text, `${text}a`, `${text}b`]);
+    for (const secret of new Set(texts(5))) {
+        for (const text of new Set(texts(8))) {
+            const plain = Array.from(text, (_, at) => at).filter((at) =>
+                text.startsWith(secret, at),
+            );
+            if (secret !== '') {
+                expect([...places(text, secret)], `${secret} in ${text}`).toEqual(plain);
+            }
+        }
+    }
+});
+
+test('a reading is looked through again only where it is read deeper', () => {
+    // Two orders of the same escapes come to one text.
+    const kept = vi.spyOn(Read.prototype, 'keep');
+    const text = new TextEncoder().encode('%41&#65;\\u0041+=41');
+    expect(new Layers(['hunter2hunter2']).finds(text)).toBe(false);
+    const depths = new Map<string, number>();
+    // The second pass begins anew.
+    const first = kept.mock.calls.slice(0, kept.mock.calls.length / 2);
+    for (const [reading, depth] of first) {
+        expect(depth, reading).toBeGreaterThan(depths.get(reading) ?? -1);
+        depths.set(reading, depth);
+    }
+    kept.mockRestore();
+    expect(Math.max(...depths.values())).toBe(MOST_LAYERS - 1);
+    expect(Math.min(...depths.values())).toBe(0);
 });
 
 test('a short secret is broken at its own blanks, or with each break read alike', () => {

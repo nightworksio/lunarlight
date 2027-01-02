@@ -68,6 +68,7 @@ test('twice the text is twice the work', () => {
     for (const part of pairs) {
         const work = (length: number) => looks(() => keys.text(repeated(part, length)));
         const [once, twice] = [work(300), work(600)];
+        expect(once, part).toBeGreaterThan(0);
         expect(twice, part).toBeLessThan((once * 5) / 2 + 400);
         expect(twice, part).toBeLessThan(600 * 200);
     }
@@ -166,7 +167,9 @@ test('no shape that ships looks much further than it removes', () => {
             compiled.forEach((shape) => Array.from(shape.found(text)));
             return read;
         };
-        expect(work(240), part).toBeLessThan((work(120) * 5) / 2 + 400);
+        const once = work(120);
+        expect(once, part).toBeGreaterThan(120);
+        expect(work(240), part).toBeLessThan((once * 5) / 2 + 400);
     }
 });
 
@@ -210,6 +213,8 @@ test('a line written to slow a backtracking engine down is read a few times', ()
             },
         });
         compiled.forEach((shape) => Array.from(shape.found(text)));
+        // Each place is looked at once at the least, or nothing was counted.
+        expect(read / length, `${name} on ${part}`).toBeGreaterThanOrEqual(1);
         expect(read / length, `${name} on ${part}`).toBeLessThan(40);
     }
 });
@@ -245,5 +250,6 @@ test('an empty line is not read for a key', () => {
     const lines = (count: number) => looks(() => keys.text('\n'.repeat(count)));
     // What is after the last of them is looked at, however many there are.
     expect(lines(1000)).toBe(lines(1));
+    expect(lines(1)).toBeGreaterThan(0);
     expect(lines(1)).toBeLessThan(5);
 });
