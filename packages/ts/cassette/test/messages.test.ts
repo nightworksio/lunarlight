@@ -56,13 +56,13 @@ test.each([
         messages.readTooLong(1),
         'the cassette is longer than 1 byte',
         'cassette.read.too_long',
-        { limit: 1 },
+        { most: 1 },
     ],
     [
         messages.readTooLong(2),
         'the cassette is longer than 2 bytes',
         'cassette.read.too_long',
-        { limit: 2 },
+        { most: 2 },
     ],
     [messages.readNotJson(), 'the cassette is not JSON', 'cassette.read.not_json', {}],
     [
