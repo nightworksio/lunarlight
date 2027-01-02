@@ -50,8 +50,8 @@ import { run } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import {
-    GRAPHQL_MOST_FIRST,
-    GRAPHQL_MOST_NODES,
+    MOST_GRAPHQL_FIRST,
+    MOST_GRAPHQL_NODES,
     Unresolved,
     type Variables,
     aliased,
@@ -165,13 +165,13 @@ export class Watched {
  * `count`, as a connection is asked for it.
  *
  * @throws {RangeError} where it is no whole number of none or more
- * @throws {ForgeError} `too_many` where it is more than {@link GRAPHQL_MOST_FIRST}
+ * @throws {ForgeError} `too_many` where it is more than {@link MOST_GRAPHQL_FIRST}
  */
 function within(count: number): number {
     if (!Number.isSafeInteger(count) || count < 0) {
         throw new RangeError('a batch asks a whole number of none or more');
     }
-    if (count > GRAPHQL_MOST_FIRST) {
+    if (count > MOST_GRAPHQL_FIRST) {
         throw new ForgeError('too_many');
     }
     return count;
@@ -204,8 +204,8 @@ export class Batch implements Flow<Found[]> {
      *
      * @throws {RangeError} where `count` is no whole number of none or more
      * @throws {ForgeError} `too_many` where `count` is more than one connection lists,
-     *   {@link GRAPHQL_MOST_FIRST}, or the batch would ask GitHub for more nodes than it answers in
-     *   one query, {@link GRAPHQL_MOST_NODES}
+     *   {@link MOST_GRAPHQL_FIRST}, or the batch would ask GitHub for more nodes than it answers in
+     *   one query, {@link MOST_GRAPHQL_NODES}
      */
     releases(count: number): Batch {
         const releases = within(count);
@@ -236,7 +236,7 @@ export class Batch implements Flow<Found[]> {
 
     /** The batch, where GitHub answers the nodes it may answer in one query. */
     #weighed(): this {
-        if (counted(this.#members) * (this.#releases + this.#tags + 1) > GRAPHQL_MOST_NODES) {
+        if (counted(this.#members) * (this.#releases + this.#tags + 1) > MOST_GRAPHQL_NODES) {
             throw new ForgeError('too_many');
         }
         return this;
@@ -457,8 +457,8 @@ function labProject(id: number, found: Members): Watched {
  *   GitLab; `bad_repository` where a path is not a repository's; `bad_name` where a project id is
  *   no whole number of one or more, or is larger than `MOST_NUMBER`; `empty` where there are no
  *   members; and `too_many` where there are more than GitLab lists of one connection,
- *   {@link GRAPHQL_MOST_FIRST}, or more than GitHub answers nodes in one query,
- *   {@link GRAPHQL_MOST_NODES}
+ *   {@link MOST_GRAPHQL_FIRST}, or more than GitHub answers nodes in one query,
+ *   {@link MOST_GRAPHQL_NODES}
  */
 export function batch(api: Api, asked: readonly Member[]): Batch {
     const forge = api.forge();
@@ -473,7 +473,7 @@ export function batch(api: Api, asked: readonly Member[]): Batch {
     if (count === 0) {
         throw new ForgeError('empty');
     }
-    if (count > (forge === 'gitlab' ? GRAPHQL_MOST_FIRST : GRAPHQL_MOST_NODES)) {
+    if (count > (forge === 'gitlab' ? MOST_GRAPHQL_FIRST : MOST_GRAPHQL_NODES)) {
         throw new ForgeError('too_many');
     }
     return new Batch(api, members, 0, 0, 'light');
