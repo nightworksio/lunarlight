@@ -880,8 +880,10 @@ fn a_zone_is_read_from_its_file() {
     utc.extend([0, 0, 0, 0, 0, 0]);
     utc.extend(*b"UTC\0");
     let zone = schedule::Zone::tzif(&utc).unwrap();
-    let fires = zone.fires("0 12 * * *", "2026-03-01T00:00:00Z", 1).unwrap();
-    assert_eq!(fires, ["2026-03-01T12:00:00Z"]);
+    let midnight = at(DELIVERED - 43_200_000);
+    let fires = zone.fires("0 12 * * *", midnight, 1).unwrap();
+    let fires: Vec<i64> = fires.iter().map(|one| one.milliseconds).collect();
+    assert_eq!(fires, [DELIVERED]);
 }
 
 #[test]
