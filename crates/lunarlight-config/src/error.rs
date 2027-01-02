@@ -211,9 +211,11 @@ impl Kind {
     /// The TOML reader's `kind`, a bound as this crate's own.
     pub(crate) const fn toml(kind: lunarlight_toml::Kind) -> Self {
         match kind {
-            lunarlight_toml::Kind::TooLarge { limit } => Self::TooLarge { most: limit },
-            lunarlight_toml::Kind::TooManyLines { limit } => Self::TooManyLines { most: limit },
-            lunarlight_toml::Kind::TooDeep { limit } => Self::TooDeep { most: limit },
+            lunarlight_toml::Kind::TooLarge { most: limit } => Self::TooLarge { most: limit },
+            lunarlight_toml::Kind::TooManyLines { most: limit } => {
+                Self::TooManyLines { most: limit }
+            }
+            lunarlight_toml::Kind::TooDeep { most: limit } => Self::TooDeep { most: limit },
             other => Self::Toml(other),
         }
     }
@@ -684,15 +686,15 @@ mod tests {
             ),
             (Kind::yaml(Yaml::NoPath), Kind::Yaml(Yaml::NoPath)),
             (
-                Kind::toml(Toml::TooLarge { limit }),
+                Kind::toml(Toml::TooLarge { most: limit }),
                 Kind::TooLarge { most: limit },
             ),
             (
-                Kind::toml(Toml::TooManyLines { limit }),
+                Kind::toml(Toml::TooManyLines { most: limit }),
                 Kind::TooManyLines { most: limit },
             ),
             (
-                Kind::toml(Toml::TooDeep { limit }),
+                Kind::toml(Toml::TooDeep { most: limit }),
                 Kind::TooDeep { most: limit },
             ),
             (Kind::toml(Toml::NoPath), Kind::Toml(Toml::NoPath)),

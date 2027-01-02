@@ -114,7 +114,7 @@ fn arrays_and_inline_tables_are_read_as_deep_as_the_bound_and_no_deeper() {
         value = items.pop();
     }
     assert_eq!(value, Some(Value::Integer(1)));
-    let deep = Kind::TooDeep { limit: MOST_DEPTH };
+    let deep = Kind::TooDeep { most: MOST_DEPTH };
     let error = Toml::read(&nested(MOST_DEPTH + 1), Limits::new()).unwrap_err();
     assert_eq!(
         (error.reason(), error.at(), error.fix()),

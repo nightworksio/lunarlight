@@ -6,17 +6,17 @@
 [kind.too_many_lines]
 note = "TOML is a way to write settings as text, a setting on each line."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file has more than {$limit :integer useGrouping=never} line}}
-* {{the file has more than {$limit :integer useGrouping=never} lines}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file has more than {$most :integer useGrouping=never} line}}
+* {{the file has more than {$most :integer useGrouping=never} lines}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_deep]
 note = "A list holds values in order, and a table is a group of settings under one name."
-message = "lists and tables are nested deeper than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "lists and tables are nested deeper than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.no_path]
 note = "The path names a setting in the file by the keys that lead to it."

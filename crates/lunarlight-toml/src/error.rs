@@ -20,12 +20,12 @@ pub enum Kind {
     /// The file is longer than the caller allows.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The file has more lines than the caller allows.
     TooManyLines {
         /// The most lines the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// Lists and tables nested deeper than [`MOST_DEPTH`](crate::MOST_DEPTH),
     /// a list or a table in no other one deep: arrays and inline tables in
@@ -33,7 +33,7 @@ pub enum Kind {
     /// write, at no place.
     TooDeep {
         /// The deepest they may be nested.
-        limit: usize,
+        most: usize,
     },
     /// A key the file or its table does not have, an item past the end of
     /// an array or, for an edit that needs a key of a table, the file's
@@ -104,9 +104,9 @@ impl Kind {
 impl Kind {
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit } => lunarlight_said::refused::file_too_long(limit).into(),
-            Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooLarge { most } => lunarlight_said::refused::file_too_long(most).into(),
+            Self::TooManyLines { most } => messages::kind_too_many_lines(most),
+            Self::TooDeep { most } => messages::kind_too_deep(most),
             Self::NoPath => messages::kind_no_path(),
             Self::Mismatch => messages::kind_mismatch(),
             Self::KeyExists => messages::kind_key_exists(),
