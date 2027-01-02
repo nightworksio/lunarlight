@@ -16,8 +16,6 @@ use ext_php_rs::convert::IntoZval;
 #[cfg(failure_call)]
 use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
-#[cfg(failure_call)]
-use ext_php_rs::types::ZendCallable;
 #[cfg(failure_new)]
 use ext_php_rs::types::ZendObject;
 #[cfg(failure_call)]
@@ -38,7 +36,7 @@ use crate::calling;
 /// An `Error` where the class is not loaded, and whatever the method throws.
 pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
     // Every PHP has what the extension calls.
-    let callable = ZendCallable::try_from_name(method).ok();
+    let callable = crate::calling::named(method).ok();
     let callable = callable.ok_or((MISSING, method)).map_err(unmet)?;
     crate::calling::call(&callable, arguments).map_err(|_| thrown())
 }

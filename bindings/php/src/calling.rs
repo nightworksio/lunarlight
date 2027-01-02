@@ -20,36 +20,74 @@
 //! `array`, in every file that has PHP run code of the application's.
 
 use std::panic::AssertUnwindSafe;
+use std::ptr;
 
+#[cfg(calling)]
+use ext_php_rs::convert::IntoZval;
 use ext_php_rs::convert::IntoZvalDyn;
-use ext_php_rs::error::Result;
+use ext_php_rs::error::{Error, Result};
+use ext_php_rs::ffi::_call_user_function_impl;
+#[cfg(calling_method)]
+use ext_php_rs::ffi::{zend_call_known_function, zend_hash_str_find_ptr_lc};
 #[cfg(calling_array)]
 use ext_php_rs::types::ZendHashTable;
 #[cfg(calling_method)]
 use ext_php_rs::types::ZendObject;
-use ext_php_rs::types::{ZendCallable, Zval};
+use ext_php_rs::types::Zval;
 #[cfg(calling_class)]
 use ext_php_rs::zend::ClassEntry;
 use ext_php_rs::zend::{ExecutorGlobals, try_catch};
 
-#[cfg(any(debug_assertions, calling_callable))]
+/// What PHP calls, held for as long as it may be called.
+pub(crate) struct Callable(Zval);
+
 /// `value`, to be called. Where it names a class, as `'Some::method'` does,
 /// PHP asks an autoloader for the one it has not loaded.
 ///
 /// # Errors
 ///
 /// That it is no callable.
-pub(crate) fn callable(value: &Zval) -> Result<ZendCallable<'_>> {
-    guarded(|| ZendCallable::new(value))
+pub(crate) fn callable(value: &Zval) -> Result<Callable> {
+    let held = value.dereference().shallow_clone();
+    let called = guarded(|| held.is_callable());
+    called.then_some(Callable(held)).ok_or(Error::Callable)
 }
 
-/// What `callable` answers for `arguments`.
+#[cfg(calling)]
+/// The function `name`, or the static method, written as `Class::method`.
 ///
 /// # Errors
 ///
-/// That it cannot be called, or threw, and then what it threw is pending.
-pub(crate) fn call(callable: &ZendCallable<'_>, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval> {
-    guarded(|| callable.try_call(arguments))
+/// That there is none.
+pub(crate) fn named(name: &str) -> Result<Callable> {
+    callable(&name.into_zval(false)?)
+}
+
+/// What `called` answers for `arguments`.
+///
+/// # Errors
+///
+/// That it threw, and then what it threw is pending.
+pub(crate) fn call(called: &Callable, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval> {
+    let (count, mut handed) = handed(arguments)?;
+    let mut answer = Zval::new();
+    let ended = guarded(|| {
+        // SAFETY: each pointer is to a value a frame above holds until PHP
+        // is done: the callable, which PHP only reads, the answer, and
+        // `count` arguments. Null stands for no object and no named ones.
+        unsafe {
+            _call_user_function_impl(
+                ptr::null_mut(),
+                ptr::from_ref(&called.0).cast_mut(),
+                &raw mut answer,
+                count,
+                handed.as_mut_ptr(),
+                ptr::null_mut(),
+            )
+        }
+    });
+    let failed = ended != 0 || ExecutorGlobals::has_exception();
+    (!failed).then_some(answer).ok_or(Error::Callable)
 }
 
 #[cfg(calling_method)]
@@ -64,7 +102,45 @@ pub(crate) fn method(
     name: &str,
     arguments: Vec<&dyn IntoZvalDyn>,
 ) -> Result<Zval> {
-    guarded(|| object.try_call_method(name, arguments))
+    let (count, mut handed) = handed(arguments)?;
+    let mut answer = Zval::new();
+    // SAFETY: a live object's class lives as long as it does.
+    let methods = unsafe { &raw const (*object.ce).function_table };
+    // SAFETY: the table is that class's, and PHP reads as many bytes of the
+    // name as it is told there are.
+    let found = unsafe { zend_hash_str_find_ptr_lc(methods, name.as_ptr().cast(), name.len()) };
+    let found = ptr::NonNull::new(found).ok_or(Error::Callable)?;
+    guarded(|| {
+        // SAFETY: what a class's table of methods holds is a function, called
+        // on an object of that class. Each pointer is to a value a frame
+        // above holds until PHP is done: the object, the answer, and `count`
+        // arguments. Null stands for no named ones.
+        unsafe {
+            zend_call_known_function(
+                found.as_ptr().cast(),
+                ptr::from_ref(object).cast_mut(),
+                object.ce,
+                &raw mut answer,
+                count,
+                handed.as_mut_ptr(),
+                ptr::null_mut(),
+            );
+        }
+    });
+    Ok(answer)
+}
+
+/// `arguments` as PHP is handed them, and how many they are. The caller holds
+/// them outside `guarded`, where a fatal error drops them: ext-php-rs's own
+/// calls hold theirs where it jumps past them.
+///
+/// # Errors
+///
+/// That one is no value of PHP's.
+fn handed(arguments: Vec<&dyn IntoZvalDyn>) -> Result<(u32, Vec<Zval>)> {
+    let handed = arguments.into_iter().map(|value| value.as_zval(false));
+    let handed = handed.collect::<Result<Vec<_>>>()?;
+    Ok((u32::try_from(handed.len())?, handed))
 }
 
 #[cfg(calling_array)]
@@ -86,7 +162,8 @@ pub(crate) fn class(name: &str) -> Option<&'static ClassEntry> {
 }
 
 /// What `work` answers, which calls PHP and holds nothing that is to be
-/// dropped or wiped: a fatal error of PHP's jumps past it.
+/// dropped or wiped, as a fatal error of PHP's jumps past it: no memory of
+/// Rust's, and of PHP's none but what PHP takes back as the request ends.
 fn guarded<T>(work: impl FnOnce() -> T) -> T {
     // PHP forgets which function it is in as it jumps, and this one goes on.
     let running = ExecutorGlobals::get().current_execute_data;

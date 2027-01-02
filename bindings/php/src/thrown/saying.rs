@@ -16,7 +16,7 @@ use ext_php_rs::builders::{ClassBuilder, ClassProperty, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{DataType, MethodFlags, PropertyFlags};
-use ext_php_rs::types::{ZendCallable, ZendObject, Zval};
+use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::ExecuteData;
 use lunarlight_said::Said;
 
@@ -87,7 +87,7 @@ extern "C" fn said(call: &mut ExecuteData, answered: &mut Zval) {
 ///
 /// None in practice: `json_decode()` is PHP's own, and the JSON is valid.
 fn array(said: &Said<'_>) -> Result<Zval, PhpException> {
-    let decode = ZendCallable::try_from_name("json_decode")?;
+    let decode = calling::named("json_decode")?;
     Ok(calling::call(&decode, vec![&said.json(), &true])?)
 }
 

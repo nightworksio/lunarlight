@@ -14,7 +14,7 @@ use std::net::IpAddr;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::convert::IntoZval as _;
 use ext_php_rs::exception::PhpException;
-use ext_php_rs::types::{ZendCallable, ZendObject, Zval};
+use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_egress::{Egress, Policy, Resolver, Unresolved, outward};
 use lunarlight_socket::Dial;
@@ -56,7 +56,7 @@ fn looked_up(at: At, host: &str) -> Option<Vec<IpAddr>> {
     let held = at.lent::<Handed>()?;
     let callable = match &held.lookup {
         Some(lookup) => calling::callable(lookup),
-        None => ZendCallable::try_from_name(LOOKUP),
+        None => calling::named(LOOKUP),
     };
     let answered = calling::call(&callable.ok()?, vec![&host]);
     if let Some(thrown) = ExecutorGlobals::take_exception() {

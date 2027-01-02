@@ -86,7 +86,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/backoff/bucket.rs", 350),
     ("bindings/php/src/backoff/kept.rs", 200),
     ("bindings/php/src/backoff/mod.rs", 500),
-    ("bindings/php/src/calling.rs", 150),
+    ("bindings/php/src/calling.rs", 200),
     ("bindings/php/src/cases.rs", 250),
     ("bindings/php/src/cassette/errors.rs", 300),
     ("bindings/php/src/cassette/mod.rs", 100),
@@ -749,12 +749,14 @@ const CALLING: &str = "bindings/php/src/calling.rs";
 /// name, or named by a callable, is one an autoloader may load. So is what an
 /// `Iterable` walks, and the iterator ext-php-rs asks it for is let go of by
 /// nobody: `php::walked` has PHP walk it.
-const CALLS: [&str; 7] = [
+const CALLS: [&str; 9] = [
     ".try_call",
     "::try_call",
     "::try_find(",
-    "ZendCallable::new",
+    "ZendCallable",
     ".is_callable(",
+    "_call_user_function_impl",
+    "zend_call_known_function",
     "Iterable",
     ".traversable(",
 ];

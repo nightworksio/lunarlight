@@ -10,25 +10,26 @@ use std::cell::RefCell;
 
 use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
-use ext_php_rs::types::{ZendCallable, Zval};
+use ext_php_rs::types::Zval;
 
-use crate::{calling, failure};
+use crate::calling::{self, Callable};
+use crate::failure;
 
 /// A callable to be asked, and the first thing that failed as it was asked.
 /// What failed is kept in a cell, so that a walk that takes a closure it
 /// calls through a shared reference can ask it too.
-pub(crate) struct Asked<'a> {
-    callable: ZendCallable<'a>,
+pub(crate) struct Asked {
+    callable: Callable,
     failed: RefCell<Option<PhpException>>,
 }
 
-impl<'a> Asked<'a> {
+impl Asked {
     /// `callable`, to be asked.
     ///
     /// # Errors
     ///
     /// A `TypeError` that says `refused` where it is no callable.
-    pub(crate) fn of(callable: &'a Zval, refused: &str) -> Result<Self, PhpException> {
+    pub(crate) fn of(callable: &Zval, refused: &str) -> Result<Self, PhpException> {
         let callable = calling::callable(callable).map_err(|_| failure::type_error(refused))?;
         Ok(Self {
             callable,
