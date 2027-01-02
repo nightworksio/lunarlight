@@ -8,9 +8,6 @@
 package lend
 
 import (
-	"math"
-	"time"
-
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -28,7 +25,7 @@ func handle(f *native.Frame, held secret.Secret) uint32 {
 	if !timed {
 		return made
 	}
-	return f.Own("lunarlight_secret_with_expires", free, native.Arg{uint64(made)}, f.F64(Millis(expires)))
+	return f.Own("lunarlight_secret_with_expires_ms", free, native.Arg{uint64(made)}, f.Instant(native.InstantUntil(expires)))
 }
 
 // bound is the handle made, of held, bound to the hosts held is, or made
@@ -39,17 +36,6 @@ func bound(f *native.Frame, made uint32, held secret.Secret) uint32 {
 		return made
 	}
 	return f.Own("lunarlight_secret_bound_to", free, native.Arg{uint64(made)}, f.JSON(hosts.Hosts()), f.Bool(hosts.TakesPlain()))
-}
-
-// Millis is moment as a host's date gives it: the milliseconds since the
-// Unix epoch, to the microsecond. One past the year 9999 is past every
-// instant the engine reads, and its microseconds may be past what a whole
-// number holds.
-func Millis(moment time.Time) float64 {
-	if moment.Year() > 9999 {
-		return math.Inf(1)
-	}
-	return float64(moment.UnixMicro()) / 1000
 }
 
 // bare is held as the library's secret handle, its value and its name,
