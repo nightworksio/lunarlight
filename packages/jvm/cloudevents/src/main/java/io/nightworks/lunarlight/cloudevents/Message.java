@@ -126,14 +126,12 @@ public final class Message {
     /** The event a JSON document is, refused as {@link #read} refuses a message. */
     public static Event readEvent(byte[] document, Limits limits) {
         Given.here(document, "document");
-        Given.here(limits, LIMITS);
         return Json.sized(document(EVENT_JSON, document, limits), 1).get(0);
     }
 
     /** The events a JSON list is, refused as {@link #read} refuses a message. */
     public static List<Event> readBatch(byte[] document, Limits limits) {
         Given.here(document, "document");
-        Given.here(limits, LIMITS);
         return document(BATCH_JSON, document, limits);
     }
 
