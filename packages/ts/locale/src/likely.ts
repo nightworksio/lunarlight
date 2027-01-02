@@ -15,7 +15,7 @@ import { Tag } from './tag.ts';
  * The most times rules are applied to one tag. CLDR's rules end well before it, and a test holds
  * that: it is there so that no data can make a tag loop.
  */
-const ROUNDS = 16;
+const MOST_ROUNDS = 16;
 
 /** Which part of a languageId a subtag is. */
 type Field = 'language' | 'script' | 'region' | 'variant';
@@ -76,7 +76,10 @@ export function canonical(tag: Tag): Id {
         read = Tag.parse(`und-${read.text}`);
     }
     // A tag no rule matches stays as it is, so the rounds after the last rule change nothing.
-    return Array.from({ length: ROUNDS }).reduce<Id>((id) => replaced(id) ?? id, partsOf(read));
+    return Array.from({ length: MOST_ROUNDS }).reduce<Id>(
+        (id) => replaced(id) ?? id,
+        partsOf(read),
+    );
 }
 
 /**
