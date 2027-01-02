@@ -670,6 +670,7 @@ impl Redactor {
 /// A field of an object without what the rules match, as [`Redactor::field`]
 /// answers it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Field {
     /// The name it is shown by: a name is text like any other.
     pub name: String,
