@@ -394,6 +394,36 @@ func boundSent(given map[string]any) (any, error) {
 	return map[string]any{"ok": map[string]any{"refused": told, "printed": printed}}, nil
 }
 
+// pathOf is the path of a vector of path/ as it is shown.
+func pathOf(given map[string]any) (any, error) {
+	values, err := fields(given, "path")
+	if err != nil {
+		return nil, err
+	}
+	path, ok := values[0].(string)
+	if !ok {
+		return nil, fmt.Errorf("path is no text")
+	}
+	return map[string]any{"ok": secret.PathWithoutCredentials(path)}, nil
+}
+
+// eachLine is what say answers of each line given holds under name.
+func eachLine(given map[string]any, name string, say func(line string) map[string]any) (any, error) {
+	values, err := fields(given, name)
+	if err != nil {
+		return nil, err
+	}
+	lines, ok := vectors.Texts(values[0])
+	if !ok {
+		return nil, fmt.Errorf("%s is no list of texts", name)
+	}
+	answers := make([]any, 0, len(lines))
+	for _, line := range lines {
+		answers = append(answers, say(line))
+	}
+	return map[string]any{"ok": answers}, nil
+}
+
 // answer is what this package answers for the input of name.
 func answer(name string, given map[string]any) (any, error) {
 	kind, rest, _ := strings.Cut(name, "/")
@@ -411,15 +441,7 @@ func answer(name string, given map[string]any) (any, error) {
 	case "address":
 		return shownOf(given)
 	case "path":
-		values, err := fields(given, "path")
-		if err != nil {
-			return nil, err
-		}
-		path, ok := values[0].(string)
-		if !ok {
-			return nil, fmt.Errorf("path is no text")
-		}
-		return map[string]any{"ok": secret.PathWithoutCredentials(path)}, nil
+		return pathOf(given)
 	case "drawn":
 		return drawn(given)
 	case "repeated":
@@ -432,33 +454,9 @@ func answer(name string, given map[string]any) (any, error) {
 		setting, _ := values[0].(string)
 		return map[string]any{"ok": map[string]any{"secret": secret.IsSecret(setting)}}, nil
 	case "withheld":
-		values, err := fields(given, "lines")
-		if err != nil {
-			return nil, err
-		}
-		lines, ok := vectors.Texts(values[0])
-		if !ok {
-			return nil, fmt.Errorf("lines are no texts")
-		}
-		answers := make([]any, 0, len(lines))
-		for _, line := range lines {
-			answers = append(answers, answered(line))
-		}
-		return map[string]any{"ok": answers}, nil
+		return eachLine(given, "lines", answered)
 	case "strict":
-		values, err := fields(given, "strict")
-		if err != nil {
-			return nil, err
-		}
-		lines, ok := vectors.Texts(values[0])
-		if !ok {
-			return nil, fmt.Errorf("strict is no texts")
-		}
-		answers := make([]any, 0, len(lines))
-		for _, line := range lines {
-			answers = append(answers, strictly(line))
-		}
-		return map[string]any{"ok": answers}, nil
+		return eachLine(given, "strict", strictly)
 	case "excerpt":
 		values, err := fields(given, "said", "most")
 		if err != nil {

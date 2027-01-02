@@ -331,6 +331,32 @@ func TestAHandleNobodyHoldsIsFreed(t *testing.T) {
 	}
 }
 
+// writes has a message of its own, and the one every goroutine shares, each
+// write want, which no other goroutine has written, and is whether it had one
+// of its own.
+func writes(t *testing.T, shared *Handle, want string) bool {
+	own, err := parse()
+	if err != nil || own == nil {
+		t.Errorf("goroutine %s parses no message: %v", want, err)
+		return false
+	}
+	defer own.Close()
+	text, err := formatted(own, answers(want))
+	if err != nil || text != want {
+		t.Errorf("goroutine %s writes %q with its own message: %v", want, text, err)
+	}
+	text, err = formatted(shared, func([]byte) ([]byte, error) {
+		if carried, err := Carries("messageformat"); err != nil || !carried {
+			return nil, fmt.Errorf("the engine does not carry messageformat: %w", err)
+		}
+		return Marshal(map[string]string{"ok": want})
+	})
+	if err != nil || text != want {
+		t.Errorf("goroutine %s writes %q with the shared message: %v", want, text, err)
+	}
+	return true
+}
+
 func TestTheEngineIsUsedFromManyGoroutinesAtOnce(t *testing.T) {
 	shared := parsed(t)
 	const goroutines, rounds = 16, 8
@@ -340,26 +366,9 @@ func TestTheEngineIsUsedFromManyGoroutinesAtOnce(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for r := range rounds {
-				own, err := parse()
-				if err != nil || own == nil {
-					t.Errorf("goroutine %d parses no message: %v", g, err)
+				if !writes(t, shared, fmt.Sprintf("%d.%d", g, r)) {
 					return
 				}
-				want := fmt.Sprintf("%d.%d", g, r)
-				text, err := formatted(own, answers(want))
-				if err != nil || text != want {
-					t.Errorf("goroutine %d writes %q with its own message: %v", g, text, err)
-				}
-				text, err = formatted(shared, func([]byte) ([]byte, error) {
-					if carried, err := Carries("messageformat"); err != nil || !carried {
-						return nil, fmt.Errorf("the engine does not carry messageformat: %w", err)
-					}
-					return Marshal(map[string]string{"ok": want})
-				})
-				if err != nil || text != want {
-					t.Errorf("goroutine %d writes %q with the shared message: %v", g, text, err)
-				}
-				own.Close()
 			}
 		}()
 	}

@@ -46,19 +46,10 @@ func TestAnEndpointIsShownByItsEncodingAndItsHost(t *testing.T) {
 	none.Close()
 }
 
-func TestWhatASpanWasToldIsSentOnceItIsDue(t *testing.T) {
-	endpoint := sending(t)
-	defer endpoint.Close()
-	tracer, err := trace.NewTracer(t.Context(), "notes", endpoint, redactor(), trace.Options{Limits: trace.Limits{Batch: 1}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if tracer.String() != "Tracer" {
-		t.Errorf("a tracer is shown as %s", tracer)
-	}
-	if due, err := tracer.Due(t.Context()); err != nil || due {
-		t.Errorf("a tracer that holds nothing is due: %v", err)
-	}
+// carriedOn is a span that tracer began within the trace a request carries on,
+// and that has ended.
+func carriedOn(t *testing.T, tracer *trace.Tracer) *trace.Span {
+	t.Helper()
 	carried, err := tracer.CarriedOn(t.Context(), []lunarlight.Header{{Name: "traceparent", Value: parent}})
 	if err != nil || carried == nil || carried.Traceparent() != parent || !carried.Remote {
 		t.Fatalf("the trace carried on is %+v: %v", carried, err)
@@ -79,6 +70,43 @@ func TestWhatASpanWasToldIsSentOnceItIsDue(t *testing.T) {
 	if recording, err := span.Recording(t.Context()); err != nil || recording {
 		t.Errorf("a span that ended is recording: %v", err)
 	}
+	return span
+}
+
+// refusedOnceClosed holds every call of tracer and of span, which are closed,
+// to being refused.
+func refusedOnceClosed(t *testing.T, tracer *trace.Tracer, span *trace.Span) {
+	t.Helper()
+	for name, call := range map[string]func() error{
+		"a begin":       func() error { _, err := tracer.Begin(t.Context(), "a", trace.Internal, nil); return err },
+		"a trace":       func() error { _, err := tracer.CarriedOn(t.Context(), nil); return err },
+		"the count":     func() error { _, err := tracer.Counts(t.Context()); return err },
+		"a take":        func() error { _, err := tracer.Take(t.Context()); return err },
+		"a flush":       func() error { _, err := tracer.Flush(t.Context(), took); return err },
+		"the context":   func() error { _, err := span.Context(t.Context()); return err },
+		"the recording": func() error { _, err := span.Recording(t.Context()); return err },
+		"the end":       func() error { return span.End(t.Context()) },
+	} {
+		if err := call(); !errors.Is(err, lunarlight.ErrRequest) {
+			t.Errorf("%s of what is closed answers %v", name, err)
+		}
+	}
+}
+
+func TestWhatASpanWasToldIsSentOnceItIsDue(t *testing.T) {
+	endpoint := sending(t)
+	defer endpoint.Close()
+	tracer, err := trace.NewTracer(t.Context(), "notes", endpoint, redactor(), trace.Options{Limits: trace.Limits{Batch: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tracer.String() != "Tracer" {
+		t.Errorf("a tracer is shown as %s", tracer)
+	}
+	if due, err := tracer.Due(t.Context()); err != nil || due {
+		t.Errorf("a tracer that holds nothing is due: %v", err)
+	}
+	span := carriedOn(t, tracer)
 	if due, err := tracer.Due(t.Context()); err != nil || !due {
 		t.Errorf("a whole batch is not due: %v", err)
 	}
@@ -101,20 +129,7 @@ func TestWhatASpanWasToldIsSentOnceItIsDue(t *testing.T) {
 	}
 	span.Close()
 	tracer.Close()
-	for name, call := range map[string]func() error{
-		"a begin":       func() error { _, err := tracer.Begin(t.Context(), "a", trace.Internal, nil); return err },
-		"a trace":       func() error { _, err := tracer.CarriedOn(t.Context(), nil); return err },
-		"the count":     func() error { _, err := tracer.Counts(t.Context()); return err },
-		"a take":        func() error { _, err := tracer.Take(t.Context()); return err },
-		"a flush":       func() error { _, err := tracer.Flush(t.Context(), took); return err },
-		"the context":   func() error { _, err := span.Context(t.Context()); return err },
-		"the recording": func() error { _, err := span.Recording(t.Context()); return err },
-		"the end":       func() error { return span.End(t.Context()) },
-	} {
-		if err := call(); !errors.Is(err, lunarlight.ErrRequest) {
-			t.Errorf("%s of what is closed answers %v", name, err)
-		}
-	}
+	refusedOnceClosed(t, tracer, span)
 }
 
 func TestAClientThatBreaksGivesTheFlushUpAndLosesWhatItWasSending(t *testing.T) {

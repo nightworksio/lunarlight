@@ -72,7 +72,7 @@ func TestAJWTBehindAGluedNameIsWithheldAndItsRunReadOnce(t *testing.T) {
 		strings.Repeat("-eyJ_eyJ", 100_000),
 		strings.Repeat("a-eyJhbGciOiIifQ", 50_000) + ".eyJ",
 	} {
-		if got := withholder.withoutTokens(text); got != text {
+		if withholder.withoutTokens(text) != text {
 			t.Errorf("a run of %d bytes is not kept", len(text))
 		}
 	}
