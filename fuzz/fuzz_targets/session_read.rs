@@ -15,13 +15,15 @@ use lunarlight_session::{Carried, CrossSite, FormToken, SAFE_METHODS, Sent, Sess
 
 const OWN: &str = "https://notes.example";
 
+/// What the fuzzer makes, which it shows where it finds a fault: `kept` is the
+/// form's token the session's record keeps, and `carried` the request's.
 #[derive(Debug, Arbitrary)]
 struct Case {
     presented: String,
     method: String,
     site: Vec<String>,
     origin: Vec<String>,
-    token: String,
+    kept: String,
     carried: Option<String>,
 }
 
@@ -41,9 +43,9 @@ fuzz_target!(|case: Case| {
     if SAFE_METHODS.contains(&case.method.as_str()) {
         assert_eq!(sent, Sent::Own);
     }
-    let token = FormToken::kept(case.token.clone());
+    let token = FormToken::kept(case.kept.clone());
     let form = token.form(case.carried.as_deref());
-    let holds = !case.token.is_empty() && case.carried.as_ref() == Some(&case.token);
+    let holds = !case.kept.is_empty() && case.carried.as_ref() == Some(&case.kept);
     assert_eq!(form.holds(), holds);
     let taken = site.check(&case.method, from, origin, Some(form)).is_ok();
     assert_eq!(
