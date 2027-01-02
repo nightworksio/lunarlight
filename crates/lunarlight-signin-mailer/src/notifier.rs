@@ -16,7 +16,7 @@ use lunarlight_clock::Clock;
 use lunarlight_locale::{Tag, fallbacks};
 use lunarlight_mailer::{Carried, Mail, MailError, Mailer, Transport, Worded, Wording};
 use lunarlight_rand::Random;
-use lunarlight_signin::{Notice, Notices, Unsent};
+use lunarlight_signin::{Notice, Notices, NoticesError};
 
 /// What a notifier tells of a notice that was not sent: the notice's kind
 /// and why, and never its address or its link.
@@ -31,7 +31,7 @@ type Told = dyn Fn(&'static str, &MailError) + Send + Sync;
 /// is written from the [`Wording`] the notifier was made with, or from the one
 /// it has [`also`](Self::also) in the language of the notice.
 ///
-/// The port answers `Unsent` for any failure, which holds nothing, as a
+/// The port answers `NoticesError` for any failure, which holds nothing, as a
 /// failure may be about an address. Why is told to what
 /// [`telling`](Self::telling) names, or read from
 /// [`notify`](Self::notify), in an error that repeats neither the address
@@ -178,7 +178,7 @@ impl<T: Transport, C: Clock, R: Random> Notifier<T, C, R> {
 }
 
 impl<T: Transport, C: Clock, R: Random> Notices for Notifier<T, C, R> {
-    async fn send(&self, notice: Notice) -> Result<(), Unsent> {
+    async fn send(&self, notice: Notice) -> Result<(), NoticesError> {
         let kind = notice.kind();
         match self.notify(notice).await {
             Ok(_) => Ok(()),
@@ -186,7 +186,7 @@ impl<T: Transport, C: Clock, R: Random> Notices for Notifier<T, C, R> {
                 if let Some(tell) = &self.told {
                     tell(kind, &error);
                 }
-                Err(Unsent)
+                Err(NoticesError)
             }
         }
     }

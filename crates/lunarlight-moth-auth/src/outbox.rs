@@ -25,13 +25,13 @@ use lunarlight_port::Boxed;
 /// ```
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_auth::{AppAuth, Outbox};
-/// use lunarlight_signin::{Notice, Notices, Unsent};
+/// use lunarlight_signin::{Notice, Notices, NoticesError};
 ///
 /// /// What sends the application's mail.
 /// struct Mailed;
 ///
 /// impl Notices for Mailed {
-///     async fn send(&self, _: Notice) -> Result<(), Unsent> {
+///     async fn send(&self, _: Notice) -> Result<(), NoticesError> {
 ///         Ok(())
 ///     }
 /// }

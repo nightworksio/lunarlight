@@ -160,17 +160,17 @@ impl<'h> NewHash<'h> {
 ///
 /// It holds nothing, as what failed may quote an address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Unkept;
+pub struct AccountsError;
 
-impl fmt::Display for Unkept {
+impl fmt::Display for AccountsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("the accounts did not answer")
     }
 }
 
-impl std::error::Error for Unkept {}
+impl std::error::Error for AccountsError {}
 
-impl Unkept {
+impl AccountsError {
     /// Its kind, in `snake_case`: `unkept`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -201,15 +201,15 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`Unkept`] where the accounts did not answer.
-        fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send => find_boxed;
+        /// [`AccountsError`] where the accounts did not answer.
+        fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send => find_boxed;
 
         /// The account of `subject`, or none.
         ///
         /// # Errors
         ///
-        /// [`Unkept`] where the accounts did not answer.
-        fn of(&self, subject: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send => of_boxed;
+        /// [`AccountsError`] where the accounts did not answer.
+        fn of(&self, subject: &str) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send => of_boxed;
 
         /// A new account that signs in by `address` with the password whose
         /// hash is `hash`, its address not verified: its subject, or none
@@ -221,8 +221,8 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`Unkept`] where the accounts did not answer.
-        fn add(&self, address: &str, hash: &Secret<String>) -> impl Future<Output = Result<Option<String>, Unkept>> + Send => add_boxed;
+        /// [`AccountsError`] where the accounts did not answer.
+        fn add(&self, address: &str, hash: &Secret<String>) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send => add_boxed;
 
         /// The password of the account of `subject`, kept as `new`'s
         /// [`hash`](NewHash::hash) in place of the one it
@@ -235,15 +235,15 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`Unkept`] where the accounts did not answer.
-        fn keep(&self, subject: &str, new: NewHash<'_>) -> impl Future<Output = Result<bool, Unkept>> + Send => keep_boxed;
+        /// [`AccountsError`] where the accounts did not answer.
+        fn keep(&self, subject: &str, new: NewHash<'_>) -> impl Future<Output = Result<bool, AccountsError>> + Send => keep_boxed;
 
         /// The address of the account of `subject`, kept as verified.
         ///
         /// # Errors
         ///
-        /// [`Unkept`] where the accounts did not answer.
-        fn verify(&self, subject: &str) -> impl Future<Output = Result<(), Unkept>> + Send => verify_boxed;
+        /// [`AccountsError`] where the accounts did not answer.
+        fn verify(&self, subject: &str) -> impl Future<Output = Result<(), AccountsError>> + Send => verify_boxed;
     }
 
     /// [`Accounts`] as a trait object: every `Accounts` is one.
@@ -266,6 +266,6 @@ pub(crate) fn named(address: &str) -> Option<String> {
 }
 
 /// Accounts that did not answer, as a refusal.
-pub(crate) const fn unkept(_: Unkept) -> SignInError {
+pub(crate) const fn unkept(_: AccountsError) -> SignInError {
     SignInError::Accounts
 }

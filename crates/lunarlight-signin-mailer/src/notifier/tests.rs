@@ -6,7 +6,9 @@ use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_mailer::{Mailbox, Template};
 use lunarlight_secret::Secret;
-use lunarlight_signin::{Addresses, Contact, LinkMail, LinkPorts, MagicLinks, Outbox, Unkept};
+use lunarlight_signin::{
+    AccountsError, Addresses, Contact, LinkMail, LinkPorts, MagicLinks, Outbox,
+};
 use lunarlight_testkit::{
     FakeKv, FakeNotices, FakeRandom, FakeTransport, StoppedClock, answered, sendable,
 };
@@ -93,7 +95,10 @@ fn written(notifier: &Notifier<FakeTransport, StoppedClock, FakeRandom>) -> Vec<
 struct Anybody;
 
 impl Addresses for Anybody {
-    fn subject(&self, _: &str) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+    fn subject(
+        &self,
+        _: &str,
+    ) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send {
         ready(Ok(Some("reader-3".to_owned())))
     }
 }
@@ -303,12 +308,12 @@ fn a_notice_that_was_not_sent_is_unsent_and_why_is_told_by_its_kind() {
     let telling = hearing(&heard);
     let away = MailError::undelivered(true);
     telling.mailer().transport().fail_next(away.clone());
-    assert_eq!(run(Notices::send(&telling, reset())), Err(Unsent));
+    assert_eq!(run(Notices::send(&telling, reset())), Err(NoticesError));
     assert_eq!(heard.all(), [("reset", away.clone())]);
     // The answer is the same with nothing to tell.
     let silent = notifier();
     silent.mailer().transport().fail_next(away);
-    assert_eq!(run(Notices::send(&silent, taken())), Err(Unsent));
+    assert_eq!(run(Notices::send(&silent, taken())), Err(NoticesError));
 }
 
 #[test]
@@ -318,7 +323,7 @@ fn an_address_no_mail_is_sent_to_is_unsent_and_named_by_nothing() {
     let notice = Notice::Taken {
         to: "ada@example.test\r\nBcc: eve@example.test".into(),
     };
-    assert_eq!(run(Notices::send(&notifier, notice)), Err(Unsent));
+    assert_eq!(run(Notices::send(&notifier, notice)), Err(NoticesError));
     let told = heard.all();
     assert_eq!(told.len(), 1);
     assert_eq!((told[0].0, told[0].1.kind()), ("taken", "bad_mail"));

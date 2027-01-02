@@ -438,7 +438,7 @@ pub use access_key::{
     KeyPorts, ListedKey, MOST_KEY_LASTS, MOST_KEY_NAME, MOST_KEYS, MOST_MARK, MadeKey, Maker,
     NewKey, Unmade,
 };
-pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, NewHash, Unkept};
+pub use account::{Account, Accounts, AccountsError, DynAccounts, MOST_ADDRESS, NewHash};
 pub use bearer::{Bearer, Bearers};
 pub use contacts::{AccountContacts, Contact, Contacts, DynContacts};
 pub use cookie::set_cookie;
@@ -450,7 +450,7 @@ pub use magic::{
     Addresses, DynAddresses, FEWEST_MAGIC_LASTS, Followed, LINK_MARK, Letter, LinkMail, LinkPorts,
     MAGIC_LASTS, MAGIC_PARAMETER, MAGIC_PURPOSE, MOST_MAGIC_LASTS, MagicLinks, Unusable,
 };
-pub use notice::{DynNotices, Notice, Notices, Unsent};
+pub use notice::{DynNotices, Notice, Notices, NoticesError};
 pub use outbox::{Lost, MOST_NOTICES_WAITING, Outbox, WhyLost};
 #[cfg(feature = "passkey")]
 pub use passkey::{

@@ -3,9 +3,9 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::account::Unkept;
+use crate::account::AccountsError;
 use crate::messages;
-use crate::notice::Unsent;
+use crate::notice::NoticesError;
 use crate::refused::SignInError;
 
 /// Each refusal says what was refused and what to do, in words a person
@@ -24,7 +24,7 @@ impl Explain for SignInError {
 
 /// Accounts that did not answer are the application's to mend where it
 /// keeps them: a password's work did nothing it could not do whole.
-impl Explain for Unkept {
+impl Explain for AccountsError {
     fn explain(&self, code: Code) -> Problem {
         let what = messages::explained_unkept_what();
         let means = messages::explained_unkept_means();
@@ -35,7 +35,7 @@ impl Explain for Unkept {
 
 /// A notice that was not sent is the application's to mend where it
 /// sends: no answer of a password's work says it happened.
-impl Explain for Unsent {
+impl Explain for NoticesError {
     fn explain(&self, code: Code) -> Problem {
         let what = messages::explained_unsent_what();
         let means = messages::explained_unsent_means();
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn accounts_that_did_not_answer_and_a_notice_not_sent_explain_themselves() {
-        let unkept = Unkept.explain(REFUSED);
+        let unkept = AccountsError.explain(REFUSED);
         assert_eq!(unkept.what(), "The application's accounts did not answer.");
         assert_eq!(
             unkept.means(),
@@ -135,7 +135,7 @@ mod tests {
             "Mend what the accounts are kept in, and send the request again."
         );
         assert_eq!(unkept.detail(), Some("the accounts did not answer"));
-        let unsent = Unsent.explain(REFUSED);
+        let unsent = NoticesError.explain(REFUSED);
         assert_eq!(unsent.what(), "A notice was not sent to its address.");
         assert_eq!(
             unsent.means(),

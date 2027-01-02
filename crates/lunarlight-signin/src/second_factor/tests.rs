@@ -6,7 +6,7 @@ use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 use lunarlight_token::Code;
 
 use super::*;
-use crate::account::Unkept;
+use crate::account::AccountsError;
 use crate::contacts::Contact;
 use crate::testing::{
     NOW, Ports, Reached, Recorded, carrying, crowded_kv, headers, keys, loaded, proven, run,
@@ -326,10 +326,10 @@ fn a_half_sign_in_is_ended_with_its_subject_s_sessions() {
 struct Resetting<'d>(&'d Desk);
 
 impl Contacts for Resetting<'_> {
-    async fn contact(&self, subject: &str) -> Result<Option<Contact>, Unkept> {
+    async fn contact(&self, subject: &str) -> Result<Option<Contact>, AccountsError> {
         let Desk { held, sessions, .. } = self.0;
         let ended = sessions.end_all(&*held.kv, &held.clock, subject).await;
-        ended.map(|()| None).map_err(|_| Unkept)
+        ended.map(|()| None).map_err(|_| AccountsError)
     }
 }
 

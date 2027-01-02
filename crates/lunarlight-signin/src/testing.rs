@@ -20,9 +20,9 @@ use lunarlight_testkit::{
 };
 
 use crate::PREFIX;
-use crate::account::Unkept;
+use crate::account::AccountsError;
 use crate::contacts::{Contact, Contacts};
-use crate::notice::{Notice, Notices, Unsent};
+use crate::notice::{Notice, Notices, NoticesError};
 use crate::outbox::Outbox;
 use crate::proven::Proven;
 use crate::refused::SignInError;
@@ -137,16 +137,20 @@ pub(crate) fn kinds(kv: &Meddled<'_>) -> Vec<(KvCall, String)> {
 }
 
 /// What sends nothing and keeps every notice it is handed, in their
-/// order, answering [`Unsent`] where it was made to fail.
+/// order, answering [`NoticesError`] where it was made to fail.
 struct Kept {
     held: Mutex<Vec<Notice>>,
     failing: bool,
 }
 
 impl Notices for Kept {
-    fn send(&self, notice: Notice) -> impl Future<Output = Result<(), Unsent>> + Send {
+    fn send(&self, notice: Notice) -> impl Future<Output = Result<(), NoticesError>> + Send {
         self.held.lock().unwrap().push(notice);
-        ready(if self.failing { Err(Unsent) } else { Ok(()) })
+        ready(if self.failing {
+            Err(NoticesError)
+        } else {
+            Ok(())
+        })
     }
 }
 
@@ -205,17 +209,20 @@ impl Deref for Recorded {
 }
 
 impl Notices for Recorded {
-    fn send(&self, notice: Notice) -> impl Future<Output = Result<(), Unsent>> + Send {
+    fn send(&self, notice: Notice) -> impl Future<Output = Result<(), NoticesError>> + Send {
         self.kept.send(notice)
     }
 }
 
 /// Whoever they are asked after, reached at the one address the test names,
 /// at none, or not looked up at all.
-pub(crate) struct Reached(pub(crate) Result<Option<&'static str>, Unkept>);
+pub(crate) struct Reached(pub(crate) Result<Option<&'static str>, AccountsError>);
 
 impl Contacts for Reached {
-    fn contact(&self, _: &str) -> impl Future<Output = Result<Option<Contact>, Unkept>> + Send {
+    fn contact(
+        &self,
+        _: &str,
+    ) -> impl Future<Output = Result<Option<Contact>, AccountsError>> + Send {
         ready(self.0.map(|address| address.map(Contact::from)))
     }
 }

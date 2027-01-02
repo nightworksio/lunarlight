@@ -1,7 +1,7 @@
 use std::future::ready;
 use std::sync::Mutex;
 
-use lunarlight_signin::Unkept;
+use lunarlight_signin::AccountsError;
 
 use super::*;
 use crate::testing::finished;
@@ -102,7 +102,10 @@ impl Flawed {
 }
 
 impl Accounts for Flawed {
-    fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+    fn find(
+        &self,
+        address: &str,
+    ) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
         let anybody = self.is(Flaw::FindsAnybody);
         let found = self.first(|account| anybody || account.address() == address);
         let bare = self.is(Flaw::FindsWithoutThePassword);
@@ -113,14 +116,21 @@ impl Accounts for Flawed {
         }))
     }
 
-    fn of(&self, subject: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+    fn of(
+        &self,
+        subject: &str,
+    ) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
         let known = !self.is(Flaw::KnowsNoSubject);
         ready(Ok(
             self.first(|account| known && account.subject() == subject)
         ))
     }
 
-    async fn add(&self, address: &str, hash: &Secret<String>) -> Result<Option<String>, Unkept> {
+    async fn add(
+        &self,
+        address: &str,
+        hash: &Secret<String>,
+    ) -> Result<Option<String>, AccountsError> {
         let taken = self.takes(address) && !self.is(Flaw::AddsTwice);
         if self.is(Flaw::LooksThenAdds) {
             a_turn().await;
@@ -139,7 +149,7 @@ impl Accounts for Flawed {
         Ok(Some(subject))
     }
 
-    async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, Unkept> {
+    async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, AccountsError> {
         let own = |account: &Account| account.subject() == subject;
         let has = |account: &Account| self.judged(account, new.was());
         let kept = self.first(|account| own(account) && has(account)).is_some();
@@ -161,7 +171,7 @@ impl Accounts for Flawed {
         Ok((kept || self.is(Flaw::SaysKept)) && !self.is(Flaw::SaysNotKept))
     }
 
-    fn verify(&self, subject: &str) -> impl Future<Output = Result<(), Unkept>> + Send {
+    fn verify(&self, subject: &str) -> impl Future<Output = Result<(), AccountsError>> + Send {
         let (all, none) = (self.is(Flaw::VerifiesAll), self.is(Flaw::VerifiesNone));
         self.change(
             |account| !none && (all || account.subject() == subject),

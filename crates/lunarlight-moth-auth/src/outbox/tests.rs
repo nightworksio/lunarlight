@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use http::{HeaderMap, StatusCode};
 use lunarlight_moth::{App, Runs, TestHost};
-use lunarlight_signin::{Notice, Notices, Unsent};
+use lunarlight_signin::{Notice, Notices, NoticesError};
 
 use super::*;
 use crate::AppAuth;
@@ -17,7 +17,7 @@ struct Sent {
 }
 
 impl Notices for Sent {
-    async fn send(&self, notice: Notice) -> Result<(), Unsent> {
+    async fn send(&self, notice: Notice) -> Result<(), NoticesError> {
         self.kinds.lock().unwrap().push(notice.kind());
         if !self.answers {
             pending::<()>().await;
