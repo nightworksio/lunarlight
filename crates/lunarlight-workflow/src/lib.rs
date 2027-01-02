@@ -16,7 +16,7 @@
 //! What is here:
 //!
 //! - [`WorkflowName`] and [`InstanceId`], each held to what every host
-//!   takes, with [`Misnamed`].
+//!   takes, with [`WorkflowNameError`].
 //! - [`Flow`], a workflow by its name and the type of its input, which an
 //!   instance is started through; [`Instances`], the port each host
 //!   starts one through and says where one stands, with [`DynInstances`],
@@ -24,7 +24,7 @@
 //! - [`Workflow`], a flow and its [`Body`], which any async closure of the
 //!   [`Steps`] and the input is, and [`Running`], the run it makes; and
 //!   [`Workflows`], each workflow of an application by its name, for a host
-//!   that runs an instance, with [`Doubled`], and how long it waits for
+//!   that runs an instance, with [`DoubledWorkflow`], and how long it waits for
 //!   another version, a [`Backoff`].
 //! - [`Steps`], through which a body does its work: a step that is
 //!   [`run`](Steps::run), tried as [`Tries`] says, each try handed its
@@ -264,12 +264,12 @@ pub use engine::{Came, Engine, LIFETIME, MOST_LAPSES, Ran};
 pub use instances::{DynInstances, InstanceError, InstanceErrorKind, Instances, Started, Status};
 pub use journal::{DynJournal, Journal, Work};
 pub use name::{
-    InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, Misnamed, WorkflowName,
+    InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, WorkflowName, WorkflowNameError,
 };
 pub use steps::{Attempt, Steps};
 pub use stop::{MOST_REASON_CHARS, Stop, StopKind};
 pub use tries::STANDARD_TRIES;
-pub use workflow::{Body, Doubled, Flow, Running, Workflow, Workflows};
+pub use workflow::{Body, DoubledWorkflow, Flow, Running, Workflow, Workflows};
 
 // What this crate's own signatures name of the crates below it, handed on
 // so that a caller names it without a dependency of its own.

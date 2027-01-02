@@ -264,16 +264,16 @@ impl Workflows {
     ///
     /// # Errors
     ///
-    /// [`Doubled`] where there is a workflow of its name already: which of
+    /// [`DoubledWorkflow`] where there is a workflow of its name already: which of
     /// the two an instance is of could not be told.
-    pub fn with<I, B>(self, workflow: Workflow<I, B>) -> Result<Self, Doubled>
+    pub fn with<I, B>(self, workflow: Workflow<I, B>) -> Result<Self, DoubledWorkflow>
     where
         I: Record + Send + 'static,
         B: Body<I> + 'static,
     {
         let name = workflow.flow.name.clone();
         if self.by_name.contains_key(&name) {
-            return Err(Doubled(name));
+            return Err(DoubledWorkflow(name));
         }
         let mut by_name = (*self.by_name).clone();
         by_name.insert(name, Arc::new(workflow));
@@ -317,9 +317,9 @@ impl Workflows {
 
 /// A workflow added to an application that has one of its name already.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Doubled(pub(crate) WorkflowName);
+pub struct DoubledWorkflow(pub(crate) WorkflowName);
 
-impl Doubled {
+impl DoubledWorkflow {
     /// The name the application has two workflows of.
     #[must_use]
     pub const fn name(&self) -> &WorkflowName {
@@ -333,15 +333,15 @@ impl Doubled {
     }
 }
 
-impl Doubled {
+impl DoubledWorkflow {
     fn message(&self) -> Message<'_> {
         messages::doubled(self.0.as_str())
     }
 }
 
-lunarlight_said::says!(Doubled);
+lunarlight_said::says!(DoubledWorkflow);
 
-impl std::error::Error for Doubled {}
+impl std::error::Error for DoubledWorkflow {}
 
 #[cfg(test)]
 mod tests;

@@ -9,12 +9,12 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::instances::{InstanceError, InstanceErrorKind};
 use crate::messages;
-use crate::name::Misnamed;
+use crate::name::WorkflowNameError;
 use crate::stop::{Stop, StopKind};
-use crate::workflow::Doubled;
+use crate::workflow::DoubledWorkflow;
 
 /// A workflow's name, an instance's id or a step's name that is not one.
-impl Explain for Misnamed {
+impl Explain for WorkflowNameError {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -27,7 +27,7 @@ impl Explain for Misnamed {
 }
 
 /// A workflow added twice.
-impl Explain for Doubled {
+impl Explain for DoubledWorkflow {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -102,7 +102,7 @@ mod tests {
     #[test]
     fn each_error_explains_itself_with_its_own_sentence_as_the_detail() {
         let misnamed = InstanceId::new("").unwrap_err();
-        let doubled = Doubled(WorkflowName::new("orders").unwrap());
+        let doubled = DoubledWorkflow(WorkflowName::new("orders").unwrap());
         let (unfit, unreached) = (
             InstanceError::unfit("deep"),
             InstanceError::unreached("down"),

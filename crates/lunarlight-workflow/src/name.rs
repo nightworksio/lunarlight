@@ -39,14 +39,14 @@ impl WorkflowName {
     ///
     /// # Errors
     ///
-    /// [`Misnamed`] where it is empty, longer than [`MOST_NAME_BYTES`], or
+    /// [`WorkflowNameError`] where it is empty, longer than [`MOST_NAME_BYTES`], or
     /// holds a byte it may not, naming where.
-    pub fn new(name: &str) -> Result<Self, Misnamed> {
+    pub fn new(name: &str) -> Result<Self, WorkflowNameError> {
         let takes = |at: usize, byte: u8| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || (at > 0 && byte == b'-')
         };
         held(name, MOST_NAME_BYTES, takes)
-            .map_err(|refused| Misnamed::of(Named::Workflow, refused))?;
+            .map_err(|refused| WorkflowNameError::of(Named::Workflow, refused))?;
         Ok(Self(name.to_owned()))
     }
 
@@ -81,13 +81,14 @@ impl InstanceId {
     ///
     /// # Errors
     ///
-    /// [`Misnamed`] where it is empty, longer than [`MOST_ID_BYTES`], or
+    /// [`WorkflowNameError`] where it is empty, longer than [`MOST_ID_BYTES`], or
     /// holds a byte it may not, naming where.
-    pub fn new(id: &str) -> Result<Self, Misnamed> {
+    pub fn new(id: &str) -> Result<Self, WorkflowNameError> {
         let takes = |at: usize, byte: u8| {
             byte.is_ascii_alphanumeric() || byte == b'_' || (at > 0 && byte == b'-')
         };
-        held(id, MOST_ID_BYTES, takes).map_err(|refused| Misnamed::of(Named::Instance, refused))?;
+        held(id, MOST_ID_BYTES, takes)
+            .map_err(|refused| WorkflowNameError::of(Named::Instance, refused))?;
         Ok(Self(id.to_owned()))
     }
 
@@ -107,9 +108,10 @@ impl fmt::Display for InstanceId {
 /// Whether `name` is a step's name: not empty, no more than
 /// [`MOST_STEP_BYTES`], and holding no control character and no `/`, which
 /// a step's record is written with.
-pub(crate) fn step(name: &str) -> Result<(), Misnamed> {
+pub(crate) fn step(name: &str) -> Result<(), WorkflowNameError> {
     let takes = |_: usize, byte: u8| !byte.is_ascii_control() && byte != b'/';
-    held(name, MOST_STEP_BYTES, takes).map_err(|refused| Misnamed::of(Named::Step, refused))
+    held(name, MOST_STEP_BYTES, takes)
+        .map_err(|refused| WorkflowNameError::of(Named::Step, refused))
 }
 
 /// What was to be named.
@@ -126,13 +128,13 @@ enum Named {
 /// It names the place and not the byte, which is what was written and may
 /// be anything.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Misnamed {
+pub struct WorkflowNameError {
     of: Named,
     reason: HeldKind,
     at: usize,
 }
 
-impl Misnamed {
+impl WorkflowNameError {
     /// `of` refused as `named`'s [`held`] says why and where.
     fn of(of: Named, (reason, at): (HeldKind, usize)) -> Self {
         Self { of, reason, at }
@@ -159,7 +161,7 @@ impl Misnamed {
     }
 }
 
-impl Misnamed {
+impl WorkflowNameError {
     fn message(&self) -> Message<'static> {
         let name = match self.of {
             Named::Workflow => messages::named_workflow(),
@@ -176,9 +178,9 @@ impl Misnamed {
     }
 }
 
-lunarlight_said::says!(Misnamed);
+lunarlight_said::says!(WorkflowNameError);
 
-impl std::error::Error for Misnamed {}
+impl std::error::Error for WorkflowNameError {}
 
 #[cfg(test)]
 mod tests {
