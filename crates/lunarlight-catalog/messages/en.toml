@@ -40,8 +40,8 @@ message = "the code of another entry is written to this file"
 
 [kind.too_many_messages]
 note = "It is a file of the catalog."
-message = "it holds more than {$limit :integer useGrouping=never} messages"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "it holds more than {$most :integer useGrouping=never} messages"
+arguments.most = { kind = "whole", shown = "public" }
 
 # Where in the files it is. What is one of the messages under `kind`.
 
