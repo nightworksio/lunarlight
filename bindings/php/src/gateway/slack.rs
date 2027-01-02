@@ -155,7 +155,7 @@ impl Session {
 
     /// How long a session holds a connection at most unless its settings
     /// say otherwise, in milliseconds.
-    const LONGEST_LIFETIME: u64 = slack::LONGEST_LIFETIME.as_secs() * 1000;
+    const MOST_LIFETIME: u64 = slack::MOST_LIFETIME.as_secs() * 1000;
 
     /// A session of the app whose app-level token is `token`, under
     /// `settings`, its waits spread by draws from `random`, a

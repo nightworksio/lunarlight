@@ -79,7 +79,7 @@ pub const RENEW_BEFORE: Duration = Duration::from_mins(5);
 /// ends. Slack limits how often a connection may be asked for, and a
 /// session that renewed one of a few seconds would ask that often; one
 /// that is to last less than this is left for Slack to end, and renewed
-/// where Slack has not by the [`LONGEST_LIFETIME`].
+/// where Slack has not by the [`MOST_LIFETIME`].
 pub(crate) const SHORTEST_LIFETIME: Duration = Duration::from_mins(10);
 
 /// How long a session holds a connection at most, unless it is told
@@ -93,7 +93,7 @@ pub(crate) const SHORTEST_LIFETIME: Duration = Duration::from_mins(10);
 /// that renews each hour asks for no more than Slack expects: a connection
 /// may be asked for fifty times a minute
 /// (<https://docs.slack.dev/reference/methods/apps.connections.open/>).
-pub const LONGEST_LIFETIME: Duration = Duration::from_hours(1);
+pub const MOST_LIFETIME: Duration = Duration::from_hours(1);
 
 /// The reason a disconnect gives where Socket Mode was turned off for the
 /// app.
@@ -372,7 +372,7 @@ struct Socket {
 /// a wait.
 ///
 /// Where Slack does not say, or says longer, a connection is taken to last
-/// [`LONGEST_LIFETIME`], or what the settings say
+/// [`MOST_LIFETIME`], or what the settings say
 /// ([`lasts_at_most`](Settings::lasts_at_most)): one that died without a
 /// word is then replaced as well, on a host that cannot ping.
 ///

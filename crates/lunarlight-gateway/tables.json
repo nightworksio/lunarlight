@@ -43,9 +43,9 @@
     "DOMAIN": "slack.com",
     "HELLO_WITHIN": 10000,
     "LINK_DISABLED": "link_disabled",
-    "LONGEST_LIFETIME": 3600000,
     "MOST_ANSWER_BYTES": 65536,
     "MOST_CODE": 64,
+    "MOST_LIFETIME": 3600000,
     "OPEN": "apps.connections.open",
     "REFUSED": [
       "access_denied",
