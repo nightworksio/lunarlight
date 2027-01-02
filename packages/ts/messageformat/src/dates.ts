@@ -12,7 +12,7 @@ import { Asked } from './numeric.ts';
  * The options that go with a date to the next function for dates. The others say how one function
  * writes it.
  */
-const KEPT: readonly string[] = ['calendar', 'hour12', 'timeZone'];
+const KEPT: ReadonlySet<string> = new Set(['calendar', 'hour12', 'timeZone']);
 
 /** Which parts of a date are written. */
 interface Fields {
@@ -70,6 +70,39 @@ const WRITTEN: Readonly<
     short: { month: 'numeric', weekday: 'short' },
 };
 
+/** The options that say what each part of a date is written as, none for a part that is not. */
+interface Parts {
+    readonly date?: string;
+    readonly length?: string;
+    readonly time?: string;
+}
+
+/** What `:datetime` names them, which writes both parts. */
+const BOTH: Parts = { date: 'dateFields', length: 'dateLength', time: 'timePrecision' };
+
+/** What the functions of one part name them. A time has no length. */
+const NAMED: ReadonlyMap<string, Parts> = new Map([
+    ['date', { date: 'fields', length: 'length' }],
+    ['time', { time: 'precision' }],
+]);
+
+/** What a date is asked to be written with: what goes on from `before`, and what `call` names. */
+function askedOf(before: Taken['options'], call: Called): Asked {
+    const asked = new Asked();
+    const options = [...before].filter(([option]) => KEPT.has(option));
+    for (const [option, value] of call.options) {
+        if (KEPT.has(option) || !call.variable.includes(option)) {
+            options.push([option, value]);
+        } else {
+            asked.errors.push('bad_option');
+        }
+    }
+    for (const [option, value] of sorted(options)) {
+        asked.options.set(option, value);
+    }
+    return asked;
+}
+
 /**
  * `:date`, `:time` and `:datetime`.
  *
@@ -86,18 +119,7 @@ export function dated(name: string, call: Called): Resolved | FunctionErrorKind 
         return 'bad_operand';
     }
     const [at, offset, leap] = read;
-    const asked = new Asked();
-    const options = [...operand.options].filter(([option]) => KEPT.includes(option));
-    for (const [option, value] of call.options) {
-        if (KEPT.includes(option) || !call.variable.includes(option)) {
-            options.push([option, value]);
-        } else {
-            asked.errors.push('bad_option');
-        }
-    }
-    for (const [option, value] of sorted(options)) {
-        asked.options.set(option, value);
-    }
+    const asked = askedOf(operand.options, call);
     const zone = asked.take('timeZone', (value) => [value])?.[0];
     if (zone === 'input' && offset === undefined) {
         asked.errors.push('bad_operand');
@@ -114,17 +136,14 @@ export function dated(name: string, call: Called): Resolved | FunctionErrorKind 
     if (asked.options.has('timeZoneStyle')) {
         asked.errors.push('unsupported_operation');
     }
-    const [date, length, time] =
-        name === 'date'
-            ? ['fields', 'length', '']
-            : name === 'time'
-              ? ['', undefined, 'precision']
-              : ['dateFields', 'dateLength', 'timePrecision'];
+    const { date, length, time } = NAMED.get(name) ?? BOTH;
     const fields =
-        date === '' ? undefined : (asked.pick(date, FIELDS)?.[0] ?? FIELDS.get('year-month-day'));
-    // A time has no length, and no option is named for one.
+        date === undefined
+            ? undefined
+            : (asked.pick(date, FIELDS)?.[0] ?? FIELDS.get('year-month-day'));
     const long = (length === undefined ? undefined : asked.pick(length, LENGTHS)?.[0]) ?? 'medium';
-    const precision = time === '' ? undefined : (asked.pick(time, PRECISIONS)?.[0] ?? 'minute');
+    const precision =
+        time === undefined ? undefined : (asked.pick(time, PRECISIONS)?.[0] ?? 'minute');
     const cycle = asked.pick('hour12', CYCLES)?.[0];
     const calendar = asked.take('calendar', (value) => (keyword(value) ? [value] : undefined))?.[0];
     const format = formatOf(fields, long, precision);

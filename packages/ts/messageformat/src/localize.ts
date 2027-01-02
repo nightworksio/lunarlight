@@ -117,7 +117,7 @@ export function numberText(locale: Tag, number: string, fewest: number): string 
     ];
     const digits = (system === undefined ? undefined : DIGITS.get(system)) ?? DIGITS.get(own);
     const digit = (character: string): string => String(digits?.[Number(character)]);
-    const sign = number.startsWith('-') ? '-' : number.startsWith('+') ? '+' : '';
+    const sign = ['-', '+'].find((one) => number.startsWith(one)) ?? '';
     const [whole, fraction] = number.slice(sign.length).split('.') as [string, string?];
     const groups = sizes.split(',').map(Number) as [number, number, number];
     let text = '';
@@ -142,7 +142,7 @@ export function numberText(locale: Tag, number: string, fewest: number): string 
  * each or none, then a comma and any digits, and no more digits, points or commas.
  */
 function eleven(item: string): boolean {
-    const found = /^11([0-9.]*)(?:,[0-9]*)?/.exec(item);
+    const found = /^11([\d.]*)(?:,\d*)?/.exec(item);
     // Its digits are read to their end, and a point or a comma after them is no number of 11.
     if (found === null || /^[.,]/.test(item.slice(found[0].length))) {
         return false;

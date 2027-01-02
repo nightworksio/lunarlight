@@ -266,9 +266,9 @@ function unreadable(
 function placed<T>(text: Uint8Array, read: () => T): T {
     try {
         return read();
-    } catch (thrown) {
+    } catch (error_) {
         // What reads a header throws a `Fault` alone.
-        const { kind, start, end, expected } = thrownAs(thrown, Fault);
+        const { kind, start, end, expected } = thrownAs(error_, Fault);
         const place = new Place(start, lineAt(text, start, false));
         throw new Unreadable({ kind, place, start, end, expected });
     }
