@@ -118,7 +118,7 @@ jobs:
         run: .github/scripts/go.sh mutants
 
   # The JVM packages' (jvm.sh mutants, PIT): each file of the change in one
-  # of four shards by its place in the sorted list, each mutant tested by
+  # of eight shards by its place in the sorted list, each mutant tested by
   # every test of every package, the vectors' among them, that runs its
   # line, on the newest Java, over the engines built as adapters.yml's jvm
   # job builds them. A mutant no test notices or reaches fails its shard. A
@@ -131,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -146,5 +146,5 @@ jobs:
       - env:
           BASE: ${{ needs.bases.outputs.jvm }}
           SHARD: ${{ matrix.shard }}
-          SHARDS: 4
+          SHARDS: ${{ strategy.job-total }}
         run: .github/scripts/jvm.sh mutants
