@@ -44,9 +44,10 @@
 //! A PHP that has `memory_hard_limit_percent` does not jump out of its
 //! allocator. It hands over what was asked past `memory_limit`, so the
 //! handler ends and drops what it holds, and ends the request at the next
-//! instruction it runs. Past the hard limit, twice `memory_limit` unless it
-//! is set, it ends the process there, with the exit code 137, and nothing is
-//! dropped: the system takes back all the process held.
+//! instruction it runs. Past the hard limit, twice `memory_limit` and at
+//! most 1 GiB above it unless it is set, it ends the process there, with the
+//! exit code 137, and nothing is dropped: the system takes back all the
+//! process held.
 //!
 //! Such an end of the request, and an `exit`, come back from PHP's code as
 //! an exception pending that is no `Throwable`, and so does the end of a
