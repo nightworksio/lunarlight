@@ -1,5 +1,7 @@
 //! A collector's endpoint, what is sent to it, and what it answered.
 
+mod sending;
+
 use ext_php_rs::binary::Binary;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
@@ -9,10 +11,12 @@ use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
 use lunarlight_secret::SecretText;
 use lunarlight_trace::Signal;
 
-use super::{ExportError, shown};
+use super::shown;
 use crate::secret::Secret;
 use crate::time::{self, Told};
-use crate::{calling, failure, number};
+use crate::{failure, number};
+
+pub(super) use sending::{Queued, Settles, flush, sent, settle, settles_through_engine};
 
 /// A collector's address for one signal, how what is sent to it is
 /// written, and the headers each request to it carries. The whole address
@@ -373,146 +377,4 @@ impl Answered {
 /// The error of a request that went unanswered `why`.
 fn unanswered(why: UnansweredKind) -> HttpError {
     HttpError::new(why, &SecretText::default(), "the host's client answered so")
-}
-
-/// What a tracer, a meter and a logger settle an answer through.
-pub(super) trait Settles {
-    /// Counts what `answer` says came of `records`, and answers how many
-    /// the collector took.
-    ///
-    /// # Errors
-    ///
-    /// The crate's refusal where they were not taken.
-    fn settled(
-        &self,
-        records: usize,
-        answer: &Result<Response, HttpError>,
-    ) -> Result<usize, lunarlight_trace::ExportError>;
-}
-
-/// Settles the answers of `$class` through the engine it holds, as a
-/// tracer, a meter and a logger each do.
-macro_rules! settles_through_engine {
-    ($class:ty) => {
-        impl $crate::trace::export::Settles for $class {
-            fn settled(
-                &self,
-                records: usize,
-                answer: &Result<lunarlight_http::Response, lunarlight_http::HttpError>,
-            ) -> Result<usize, lunarlight_trace::ExportError> {
-                self.engine.settle(records, answer)
-            }
-        }
-    };
-}
-
-pub(super) use settles_through_engine;
-
-/// Counts what `answer` says came of `export`, and answers how many records
-/// the collector took.
-///
-/// # Errors
-///
-/// An `ExportError` where they were not taken, and a `ValueError` for a
-/// status or a way of going unanswered there is not.
-pub(super) fn settle(
-    held: &impl Settles,
-    export: &Export,
-    answer: &Answer,
-) -> Result<usize, PhpException> {
-    let answered = answer.0.read()?;
-    held.settled(export.engine.records(), &answered)
-        .map_err(ExportError::thrown)
-}
-
-/// What holds records until they are taken, a batch at a time.
-pub(super) trait Queued: Settles {
-    /// How many records are held.
-    fn waiting(&self) -> usize;
-
-    /// The oldest records held, a batch of them.
-    fn taken(&self) -> Option<Export>;
-}
-
-/// Sends what `held` holds through `send`, `batch` records at a time,
-/// until what it held as it was called is sent, and answers how many
-/// records the collector took.
-///
-/// # Errors
-///
-/// As [`sent`].
-pub(super) fn flush(held: &impl Queued, batch: usize, send: &Zval) -> Result<usize, PhpException> {
-    let rounds = held.waiting().div_ceil(batch.max(1));
-    sent(held, rounds, &mut || Ok(held.taken()), send)
-}
-
-/// Records taken to be sent, which are counted as failed as this drops,
-/// unless the collector answered: what was taken is taken for good, and a
-/// sender may throw, answer something else, or end the request or the fiber
-/// it runs in.
-struct Unsettled<'h> {
-    held: &'h dyn Settles,
-    records: usize,
-}
-
-impl Unsettled<'_> {
-    /// The collector answered, so what came of them is counted by its
-    /// answer, and none is left to count.
-    fn answered(mut self) {
-        self.records = 0;
-    }
-}
-
-impl Drop for Unsettled<'_> {
-    fn drop(&mut self) {
-        let broken = Err(unanswered(UnansweredKind::Broken));
-        let _counted = self.held.settled(self.records, &broken);
-    }
-}
-
-/// Sends what `take` takes through `send`, at most `rounds` times, settling
-/// each answer, and answers how many records the collector took. It is one
-/// function for a tracer, a logger and a meter alike, taking each as a
-/// trait object, so that each way a send ends is run once for all three.
-///
-/// # Errors
-///
-/// The first `ExportError`, a `TypeError` where `send` is no callable or
-/// answers no `Answer`, and what `send` throws, as it is, once what it was
-/// handed is counted as failed.
-pub(super) fn sent(
-    held: &dyn Settles,
-    rounds: usize,
-    take: &mut dyn FnMut() -> Result<Option<Export>, PhpException>,
-    send: &Zval,
-) -> Result<usize, PhpException> {
-    let send = calling::callable(send)
-        .map_err(|_| failure::type_error("a callable that sends an Export was expected"))?;
-    let mut taken_in_all = 0_usize;
-    for _ in 0..rounds {
-        let Some(taken) = take()? else {
-            break;
-        };
-        let records = taken.engine.records();
-        let unsettled = Unsettled { held, records };
-        let answered = calling::call(&send, vec![&object(taken)]);
-        let Some(answer) = answered
-            .as_ref()
-            .ok()
-            .and_then(Zval::extract::<ClassRef<Answer>>)
-        else {
-            return Err(if answered.is_ok() {
-                failure::type_error("the sender answered no Answer")
-            } else {
-                failure::thrown()
-            });
-        };
-        let answer = answer.0.read()?;
-        unsettled.answered();
-        let settled = held
-            .settled(records, &answer)
-            .map_err(ExportError::thrown)?;
-        taken_in_all = taken_in_all.saturating_add(settled);
-    }
-    Ok(taken_in_all)
 }
