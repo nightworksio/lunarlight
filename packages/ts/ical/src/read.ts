@@ -243,7 +243,7 @@ class Line {
         let end: number;
         if (quoted) {
             end = this.#text.indexOf('"', from);
-            if (end < 0) {
+            if (end === -1) {
                 return undefined;
             }
             this.#at = end + 1;

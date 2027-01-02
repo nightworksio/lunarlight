@@ -351,7 +351,9 @@ test('a moment in UTC is one of the instants the crate holds, to the second', ()
         '9999-12-30T22:00:00.000Z',
     ]);
     for (const past of ['-009999-01-02T01:59:58.999Z', '9999-12-30T22:00:01Z']) {
-        expect(() => When.utc(new Date(past))).toThrow(RangeError);
+        expect(() => When.utc(new Date(past))).toThrow(
+            new RangeError('the moment is past the instants there are'),
+        );
     }
 });
 
