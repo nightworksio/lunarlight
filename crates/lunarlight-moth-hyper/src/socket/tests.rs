@@ -638,7 +638,8 @@ async fn the_process_stopping_gives_a_message_no_more_than_its_time() {
     let heard = Heard::default();
     let (_client, stopping, running) = opened(accepted(64, sending_much(&heard)));
     let began = Instant::now();
-    tokio::time::sleep(message() - Duration::from_secs(2)).await;
+    let late = message().checked_sub(Duration::from_secs(2)).unwrap();
+    tokio::time::sleep(late).await;
     stopping.send_replace(true);
     running.await.unwrap();
     assert_eq!(began.elapsed(), message());
