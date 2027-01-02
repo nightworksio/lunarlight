@@ -167,11 +167,12 @@ test('why no connection was made is recorded and played back', async () => {
         const made = recorder.cassette();
         expect(made.exchanges[0]?.unconnected, why).toBe(kept);
         expect(made.toJson().includes('"unconnected": '), why).toBe(kept !== undefined);
-        const played = new Replay(made).fetch(NOTES);
-        await expect(played).rejects.toMatchObject({
+        const replay = new Replay(made);
+        await expect(replay.fetch(NOTES)).rejects.toMatchObject({
             kind: 'unconnected',
             unconnected: kept ?? 'other',
         });
+        replay.finish();
     }
     expect(new Unanswered('broken', 'cut off').unconnected).toBeUndefined();
 });
@@ -533,12 +534,14 @@ test('an exchange that answered is compared again only where exchanges repeat', 
             request: asked(NOTES),
             answer: answered(200, body),
         }));
-        const replay = new Replay(new Cassette(exchanges)).matching(counting);
+        // A request past the last exchange is refused, and its refusal is among what is answered.
+        const replay = new Replay(new Cassette(exchanges)).matching(counting).straysAnswered();
         const { fetch } = repeating ? replay.repeating() : replay;
         const bodies: string[] = [];
         for (let ask = 0; ask < asks; ask += 1) {
             bodies.push(await fetch(NOTES).then((response) => response.text(), String));
         }
+        replay.finish();
         return [bodies, compared];
     };
     expect(await played(true, 5)).toEqual([['1', '2', '3', '3', '3'], 5]);
