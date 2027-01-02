@@ -320,11 +320,11 @@ fn made(text: &[u8], depth: usize, pass: &Pass, read: &mut Read) -> usize {
     let Some(left) = depth.checked_sub(1) else {
         return 0;
     };
-    let mut bytes = 0;
+    let mut bytes = 0_usize;
     for (reading, _) in readings(&mended(text, pass.joins), 14, pass) {
-        bytes += reading.len();
+        bytes = bytes.saturating_add(reading.len());
         if !read.holds(&reading, left, false) {
-            bytes += made(&reading, left, pass, read);
+            bytes = bytes.saturating_add(made(&reading, left, pass, read));
             read.keep(reading, left, false);
         }
     }
