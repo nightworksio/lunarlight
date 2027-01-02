@@ -10,7 +10,7 @@ export interface Placed {
     readonly at: number;
     readonly line: number;
     readonly column: number;
-    readonly limit?: number;
+    readonly most?: number;
 }
 
 /**
@@ -23,7 +23,7 @@ export function placed(text: Uint8Array, at: number, limit?: number): Placed {
         line += byte === 0x0a ? 1 : 0;
     }
     const column = columnOf(text, at, false);
-    return limit === undefined ? { at, line, column } : { at, line, column, limit };
+    return limit === undefined ? { at, line, column } : { at, line, column, most: limit };
 }
 
 /**
