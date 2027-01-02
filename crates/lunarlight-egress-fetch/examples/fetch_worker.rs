@@ -8,8 +8,8 @@ mod worker {
     use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array, global};
     use lunarlight_egress::{Outward, Policy, Timeout, Timer as _};
     use lunarlight_egress_fetch::{FetchTimer, client_through, page, page_origin};
-    use lunarlight_http::{Http, Method, Request, StreamedHttp as _, UnansweredKind};
-    use lunarlight_secret::SecretText;
+    use lunarlight_http::{Http, Method, Request, ShownHeaders, StreamedHttp as _, UnansweredKind};
+    use lunarlight_secret::{REDACTED, SecretText};
     use lunarlight_testkit::hosted::{
         CONFORMS, HeaderBytes, Timers, egress_conformance, said, streamed_conformance,
     };
@@ -126,6 +126,17 @@ mod worker {
             .map_err(|error| (error.unanswered(), error.reason().to_owned()))
     }
 
+    /// How a page's client told to show one header of an answer shows that one
+    /// and another, where `service` answers.
+    async fn shown(service: &str) -> Option<[String; 2]> {
+        let named = ShownHeaders::NONE.with("X-Test").ok()?;
+        let client = page(Timeout::seconds::<30>(), Timeout::seconds::<1>()).showing(named);
+        let url = SecretText::plain(format!("{service}/echo"));
+        let answer = client.send(Request::new(Method::Get, url)).await.ok()?;
+        let header = |name| answer.headers.get(name).map(ToString::to_string);
+        Some(["x-test", "x-note"].map(|name| header(name).unwrap_or_default()))
+    }
+
     /// Each thing a page's client did otherwise than it does: it sends to the
     /// page's own origin alone, nothing but to this machine itself while the
     /// browser is offline, and gives up in time.
@@ -150,6 +161,10 @@ mod worker {
         held(
             "it is not answered",
             asked(service, "/said").await == Ok(200),
+        );
+        held(
+            "it shows other headers than it was told",
+            shown(service).await == Some(["yes", REDACTED].map(str::to_owned)),
         );
         let elsewhere = asked("https://other.example", "/").await;
         held(
