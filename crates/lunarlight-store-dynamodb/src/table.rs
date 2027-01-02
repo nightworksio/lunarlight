@@ -140,7 +140,7 @@ impl Table {
 /// was there before a write in another region, so whoever signed out is let in.
 ///
 /// Each write's versionstamp is drawn from the store's generator, or, for a
-/// store [`with_nonce`](DynamoDb::with_nonce), made from the nonce it was
+/// store [`with_nonce`](DynamoDbKv::with_nonce), made from the nonce it was
 /// given, so that it needs none.
 ///
 /// Each request is signed with what `P` answers as it is sent, so
@@ -148,7 +148,7 @@ impl Table {
 /// after: long-lived keys are a provider of themselves, and temporary ones
 /// are held in a `lunarlight_aws::Kept` around the provider that answers
 /// them.
-pub struct DynamoDb<H, C, R, P = Credentials> {
+pub struct DynamoDbKv<H, C, R, P = Credentials> {
     table: String,
     endpoint: Endpoint,
     /// The region each request is signed for.
@@ -194,7 +194,7 @@ fn count_of(nonce: &str) -> Arc<AtomicU64> {
     Arc::clone(counts.entry(nonce.to_owned()).or_default())
 }
 
-impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
+impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDbKv<H, C, R, P> {
     /// The store in `table`, reached through `http` with the credentials
     /// `provider` answers. `clock` tells the time a request is signed at, and
     /// `random` makes the versionstamps. Long-lived [`Credentials`] are a
@@ -203,7 +203,7 @@ impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
     /// The table is one that every host reaches in the one region `table` names,
     /// or a global table with multi-Region strong consistency (MRSC). Over any
     /// other, a write that is made once is made once in each region, as
-    /// [`DynamoDb`] says.
+    /// [`DynamoDbKv`] says.
     ///
     /// An endpoint the table names is reached over `https://`, or over plain
     /// HTTP on this machine alone, as `lunarlight_aws::Endpoint` reads a given
@@ -325,7 +325,7 @@ impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
     }
 }
 
-impl<H, C, P> DynamoDb<H, C, Undrawn, P> {
+impl<H, C, P> DynamoDbKv<H, C, Undrawn, P> {
     /// The same store, its versionstamps made from `nonce`, so that it draws
     /// nothing and needs no generator: it is made with [`Undrawn`] for one.
     ///
@@ -360,7 +360,7 @@ impl<H, C, P> DynamoDb<H, C, Undrawn, P> {
     }
 }
 
-impl<H, C, R, P> DynamoDb<H, C, R, P> {
+impl<H, C, R, P> DynamoDbKv<H, C, R, P> {
     /// The same store, over a table that every host reaches in one region,
     /// so that it writes keys [together](Kv::write_together).
     ///
@@ -377,9 +377,9 @@ impl<H, C, R, P> DynamoDb<H, C, R, P> {
     }
 }
 
-impl<H, C, R, P> fmt::Debug for DynamoDb<H, C, R, P> {
+impl<H, C, R, P> fmt::Debug for DynamoDbKv<H, C, R, P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DynamoDb")
+        f.debug_struct("DynamoDbKv")
             .field("table", &self.table)
             .field("region", &self.region)
             .finish_non_exhaustive()
@@ -399,9 +399,9 @@ fn unprovided(error: CredentialsError) -> StoreError {
 /// DynamoDB answers a read with `ConsistentRead`, which every one here asks for,
 /// from all that was written before it, in one region and with multi-Region
 /// strong consistency in any.
-impl<H, C, R, P> Current for DynamoDb<H, C, R, P> {}
+impl<H, C, R, P> Current for DynamoDbKv<H, C, R, P> {}
 
-impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
+impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDbKv<H, C, R, P> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         let asked = json!({"Key": item(key)?, "ConsistentRead": true});
         if !named(key) {
@@ -444,7 +444,7 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
     }
 
     /// As many as one `TransactWriteItems` takes, for a store
-    /// [`in_one_region`](DynamoDb::in_one_region), and none for one that may
+    /// [`in_one_region`](DynamoDbKv::in_one_region), and none for one that may
     /// be over a table of several regions.
     fn together(&self) -> usize {
         if self.transacts { MOST_ACTIONS } else { 0 }
@@ -556,7 +556,7 @@ impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDb<H, C, R, P> {
     }
 }
 
-impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
+impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDbKv<H, C, R, P> {
     /// Every item under `prefix`, longer than it, with its key, in the order
     /// DynamoDB answers them: the [`listing`] of it, read to its end, each
     /// request asked with the members of `more` as well.
@@ -595,7 +595,7 @@ impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
     }
 }
 
-impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDb<H, C, R, P> {
+impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDbKv<H, C, R, P> {
     /// The action of a `TransactWriteItems` that makes `write`, and the
     /// versionstamp it gives its key, where it sets one.
     fn transacted(&self, write: &Write) -> Result<(Value, Option<Versionstamp>), StoreError> {
