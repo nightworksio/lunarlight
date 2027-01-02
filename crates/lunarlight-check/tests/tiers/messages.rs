@@ -72,6 +72,24 @@ fn a_fault_fails_and_names_each_place() {
 }
 
 #[test]
+fn several_faults_are_counted_in_the_language_asked_for() {
+    let project = Project::new("messages-faults");
+    project.write("shop/messages/catalog.toml", SETTINGS);
+    project.write("shop/messages/en.toml", ENGLISH);
+    let faults = DUTCH.replace("gesloten", "{$when} {$who}");
+    project.write("shop/messages/nl.toml", &faults);
+    for (language, counted) in [
+        ("en", "2 places of what the catalog says is wrong"),
+        ("nl", "2 plaatsen in de catalogus kloppen niet"),
+    ] {
+        let answer = project.run(&["messages", "--language", language], &[]);
+        let places =
+            ["when", "who"].map(|one| format!("nl.toml: acme.closed: unknown argument \"{one}\""));
+        says(&answer, 1, &[counted, &places[0], &places[1]]);
+    }
+}
+
+#[test]
 fn a_message_longer_in_a_language_than_its_most_fails() {
     let english = ENGLISH.replace(
         "message = \"it is closed\"\n",
@@ -369,14 +387,25 @@ fn a_file_that_is_no_text_is_not_read() {
 /// `project` with a second catalog, of the door, whose settings end in
 /// `apart` and which says the shop's English in Dutch as `dutch`.
 fn door(project: &Project, apart: &str, dutch: &str) {
-    let settings = SETTINGS.replace("acme", "door");
-    project.write("door/messages/catalog.toml", &format!("{settings}{apart}"));
-    project.write("door/messages/en.toml", ENGLISH);
+    beside(project, "door", apart, dutch);
+}
+
+/// `project` with one more catalog, in a directory and under a prefix of
+/// `name`, whose settings end in `apart` and which says the shop's English in
+/// Dutch as `dutch`.
+fn beside(project: &Project, name: &str, apart: &str, dutch: &str) {
+    let settings = SETTINGS.replace("acme", name);
+    let messages = format!("{name}/messages");
+    project.write(
+        &format!("{messages}/catalog.toml"),
+        &format!("{settings}{apart}"),
+    );
+    project.write(&format!("{messages}/en.toml"), ENGLISH);
     let translated = DUTCH.replace("het is gesloten", dutch);
-    project.write("door/messages/nl.toml", &translated);
-    project.write("door/src/messages.rs", "");
+    project.write(&format!("{messages}/nl.toml"), &translated);
+    project.write(&format!("{name}/src/messages.rs"), "");
     let written = project.run(&["messages", "--write"], &[]);
-    assert!(written.out.contains("door/messages"), "{}", written.out);
+    assert!(written.out.contains(&messages), "{}", written.out);
 }
 
 const TOGETHER: &str = "The catalogs together";
@@ -396,6 +425,25 @@ fn one_english_said_two_ways_fails_by_each_place() {
     let answer = project.run(&["messages"], &[]);
     let held = "each English text is said one way in each language";
     says(&answer, 0, &[TOGETHER, held]);
+}
+
+#[test]
+fn several_places_said_otherwise_are_counted_in_the_language_asked_for() {
+    let project = project("messages-differ-twice", DUTCH);
+    door(&project, "", "het is dicht");
+    beside(&project, "gate", "", "het is op slot");
+    for (language, counted) in [
+        ("en", "2 places of one English said two ways"),
+        (
+            "nl",
+            "2 plaatsen waar hetzelfde Engels op twee manieren wordt gezegd",
+        ),
+    ] {
+        let answer = project.run(&["messages", "--language", language], &[]);
+        let places = ["acme", "gate"]
+            .map(|one| format!("nl.toml: {one}.closed: door.closed says the same English"));
+        says(&answer, 1, &[counted, &places[0], &places[1]]);
+    }
 }
 
 #[test]
