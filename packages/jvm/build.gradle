@@ -234,20 +234,52 @@ jacoco {
 // tests ran, and the vectors' through every package, read at once, as a
 // line of the engine is run by the tests of the packages over it. A project
 // whose tests did not run fails, as JaCoCo cannot read what was not written.
+def covered = { JacocoReportBase task ->
+    subprojects.findAll { it.name != 'platform' }.each { project ->
+        def test = project.tasks.named('test')
+        task.dependsOn test
+        task.executionData.from(test.map { it.extensions.getByType(JacocoTaskExtension).destinationFile })
+    }
+    measured.each { project ->
+        task.sourceDirectories.from(project.sourceSets.main.java.srcDirs)
+        task.classDirectories.from(written(project))
+    }
+}
+
+// Each line no test runs, by its file and its number, as JaCoCo's report has
+// it: a line of which no instruction ran.
+def unrun = tasks.register('unrun', JacocoReport) {
+    description = 'Prints each line of the packages that is run by no test'
+    group = 'verification'
+    covered(it)
+    reports {
+        xml.required = true
+        html.required = false
+    }
+    // It says what it found each time it is asked.
+    outputs.upToDateWhen { false }
+    doLast {
+        def reader = new groovy.xml.XmlSlurper(false, false, true)
+        // The report names its grammar, which is a file beside none of ours.
+        reader.setFeature('http://apache.org/xml/features/nonvalidating/load-external-dtd', false)
+        reader.parse(reports.xml.outputLocation.get().asFile).'package'.each { at ->
+            at.sourcefile.each { file ->
+                file.line.findAll { it.@ci == '0' }.each { line ->
+                    println "coverage: ${at.@name}/${file.@name}:${line.@nr} is run by no test"
+                }
+            }
+        }
+    }
+}
+
 // The limit is each file's, in lines and not as a share of them, so what
-// fails is named, with how many of its lines no test runs.
+// fails is named, with how many of its lines no test runs, which `unrun`
+// has printed by then.
 tasks.register('coverage', JacocoCoverageVerification) {
     description = 'Fails where a line of the packages is run by no test'
     group = 'verification'
-    subprojects.findAll { it.name != 'platform' }.each { project ->
-        def test = project.tasks.named('test')
-        dependsOn test
-        executionData.from(test.map { it.extensions.getByType(JacocoTaskExtension).destinationFile })
-    }
-    measured.each { project ->
-        sourceDirectories.from(project.sourceSets.main.java.srcDirs)
-        classDirectories.from(written(project))
-    }
+    covered(it)
+    dependsOn unrun
     violationRules {
         rule {
             element = 'SOURCEFILE'

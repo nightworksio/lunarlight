@@ -19,8 +19,11 @@ use super::surface::token::{
 use super::surface::{Failure, Out, called};
 use super::{NOT_UTF8, NOWHERE, UNREAD, declined, said, unplaced};
 
-/// A shared key, as a JWK.
-const SHARED: &[u8] = br#"{"kty":"oct","k":"g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"}"#;
+/// A shared key, as a JWK: 32 bytes of 7, and so nobody's.
+fn shared() -> Vec<u8> {
+    let key = lunarlight_encoding::encode_base64url(&[7; 32]);
+    format!(r#"{{"kty":"oct","k":"{key}"}}"#).into_bytes()
+}
 
 /// A TOTP secret, in base32.
 const TOTP: &[u8] = b"JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
@@ -48,7 +51,8 @@ fn held(answer: Result<HeldAnswer, Failure>) -> Shown {
 
 #[test]
 fn a_token_minted_read_and_hashed_answers_as_the_bridge_s() {
-    let (key, key_held) = (Secret::new(SHARED, None), Held::new(SHARED, None));
+    let shared = shared();
+    let (key, key_held) = (Secret::new(&shared, None), Held::new(&shared, None));
     let minting = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 1800000000500 }"#;
     for nonce in [[7; 16].as_slice(), &[]] {
         assert_eq!(
@@ -82,7 +86,8 @@ fn a_token_minted_read_and_hashed_answers_as_the_bridge_s() {
 
 #[test]
 fn a_one_time_code_answers_as_the_bridge_s() {
-    let (key, key_held) = (Secret::new(SHARED, None), Held::new(SHARED, None));
+    let shared = shared();
+    let (key, key_held) = (Secret::new(&shared, None), Held::new(&shared, None));
     let coding = r#"{ "key": { "secret": 0 }, "purpose": "sign-in", "subject": "ada" }"#;
     for drawn in [[3; 32].as_slice(), &[]] {
         assert_eq!(

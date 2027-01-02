@@ -202,7 +202,7 @@ function named(filename: string): boolean {
         byteLength(filename) <= MOST_FILENAME &&
         !holdsControl(filename) &&
         !/[\u2028\u2029"/\\]/.test(filename) &&
-        !Array.from(filename).some(hides)
+        !Array.from(filename).some((character) => hides(character))
     );
 }
 
