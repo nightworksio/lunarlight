@@ -31,6 +31,7 @@ lunarlight_named::named!(Activation);
 
 /// What a key, or a press on a tab, came to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Turn {
     /// The id of the tab the focus goes to.
     pub focus: String,
