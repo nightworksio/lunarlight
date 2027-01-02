@@ -625,6 +625,7 @@ impl fmt::Display for TunnelNote {
 /// nothing else the client sent: no login in a target, which is refused, no
 /// field of the head and no byte of the tunnel.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TunnelEnd {
     /// The address the client connected from.
     pub client: IpAddr,
