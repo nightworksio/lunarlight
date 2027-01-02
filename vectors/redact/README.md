@@ -46,7 +46,7 @@ Beside `rules` there is one of these, which says what is redacted:
 | `left_out` | `true`. | The name of each known value that is shorter than `shortest_known`, `null` for one without, those with a `replacement` last. A blank value is none. |
 
 A name is shown where it is 1 to 64 bytes of ASCII letters, digits, `-`, `.`
-and `_`, which `tables.json` holds as `LONGEST_SHOWN_NAME` and
+and `_`, which `tables.json` holds as `MOST_SHOWN_NAME` and
 `SHOWN_NAME_SIGNS`. A known value of any other name, or of none, is written
 as the marker.
 
