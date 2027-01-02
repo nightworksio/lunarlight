@@ -22,22 +22,22 @@ const ENDS: &str = "alive";
 
 /// The [`Presence`] port over a directory of this machine: each holder a
 /// file with a lock on it, as the crate says.
-pub struct Marks<R> {
+pub struct StdPresence<R> {
     directory: PathBuf,
     host: String,
     random: R,
 }
 
 /// The directory is not shown, which may name what the claims guard.
-impl<R> fmt::Debug for Marks<R> {
+impl<R> fmt::Debug for StdPresence<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Marks")
+        f.debug_struct("StdPresence")
             .field("host", &self.host)
             .finish_non_exhaustive()
     }
 }
 
-impl<R: Random> Marks<R> {
+impl<R: Random> StdPresence<R> {
     /// The marks kept in `directory`, which is this machine's own and holds
     /// nothing else, each named by bytes `random` draws.
     #[must_use]
@@ -98,7 +98,7 @@ impl<R: Random> Marks<R> {
     }
 }
 
-impl<R: Random> Presence for Marks<R> {
+impl<R: Random> Presence for StdPresence<R> {
     fn enter(&self) -> impl Future<Output = Result<Present, PresenceError>> + Send {
         ready(self.made(&locked))
     }
@@ -175,16 +175,16 @@ mod tests {
     use super::*;
 
     /// The marks of a machine called `host` below `made`.
-    fn marks(made: &Scratch, host: &str) -> Marks<lunarlight_rand::SystemRandom> {
+    fn marks(made: &Scratch, host: &str) -> StdPresence<lunarlight_rand::SystemRandom> {
         let directory = made.path().join("run/marks");
-        Marks::on(host.to_owned(), directory, lunarlight_rand::SystemRandom)
+        StdPresence::on(host.to_owned(), directory, lunarlight_rand::SystemRandom)
     }
 
-    fn entered<R: Random>(marks: &Marks<R>) -> Present {
+    fn entered<R: Random>(marks: &StdPresence<R>) -> Present {
         answered(marks.enter()).unwrap().unwrap()
     }
 
-    fn asked<R: Random>(marks: &Marks<R>, name: &str) -> Life {
+    fn asked<R: Random>(marks: &StdPresence<R>, name: &str) -> Life {
         answered(marks.ask(name)).unwrap()
     }
 
@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(name.len(), "web-1/".len() + 2 * DRAWN);
         assert!(name.starts_with("web-1/"), "{name}");
         // However often and by whomever it is asked.
-        let other = Marks::on(
+        let other = StdPresence::on(
             "web-1".to_owned(),
             made.path().join("run/marks"),
             lunarlight_rand::SystemRandom,
@@ -263,7 +263,7 @@ mod tests {
         assert_eq!(present.name(), None);
         assert!(!made.path().join("run").exists());
         // This one has a name, which its marks begin with.
-        let own = Marks::new(made.path(), lunarlight_rand::SystemRandom);
+        let own = StdPresence::new(made.path(), lunarlight_rand::SystemRandom);
         assert_ne!(own.host, "");
         let name = entered(&own).name().unwrap().to_owned();
         assert!(name.starts_with(&format!("{}/", own.host)), "{name}");
@@ -272,7 +272,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_machine_is_called_what_its_kernel_calls_it() {
-        let own = Marks::new("marks", lunarlight_rand::SystemRandom);
+        let own = StdPresence::new("marks", lunarlight_rand::SystemRandom);
         let said = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap();
         assert_eq!(own.host, said.trim_end());
     }
@@ -286,7 +286,7 @@ mod tests {
         assert_eq!(refused.unwrap_err().kind(), "no_presence");
 
         // Without bytes to draw there is no name, and nothing is made.
-        let undrawn = Marks::on(
+        let undrawn = StdPresence::on(
             "web-1".to_owned(),
             made.path().join("other"),
             lunarlight_rand::Undrawn,
@@ -300,7 +300,7 @@ mod tests {
     fn a_mark_that_is_there_already_is_not_taken_for_its_own() {
         let made = Scratch::new("lunarlight-claim-std-twice").unwrap();
         let drawn = FakeRandom::of([7; 32]);
-        let twice = Marks::on("web-1".to_owned(), made.path().to_owned(), drawn);
+        let twice = StdPresence::on("web-1".to_owned(), made.path().to_owned(), drawn);
         let first = entered(&twice);
         assert_eq!(first.name(), Some("web-1/07070707070707070707070707070707"));
         assert!(answered(twice.enter()).unwrap().is_err());
@@ -361,7 +361,7 @@ mod tests {
         let made = Scratch::new("lunarlight-claim-std-shown").unwrap();
         assert_eq!(
             format!("{:?}", marks(&made, "web-1")),
-            r#"Marks { host: "web-1", .. }"#
+            r#"StdPresence { host: "web-1", .. }"#
         );
     }
 }
