@@ -876,4 +876,5 @@ fn each_effect_names_its_act_in_the_order_acts_lists_them() {
     assert_eq!(effects.map(|effect| effect.act()), Effect::ACTS);
 }
 
+mod cut;
 mod renewed;

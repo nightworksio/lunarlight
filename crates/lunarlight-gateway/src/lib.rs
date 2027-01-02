@@ -154,6 +154,8 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod address;
+#[cfg(test)]
+mod cut;
 pub mod discord;
 mod driven;
 mod error;
