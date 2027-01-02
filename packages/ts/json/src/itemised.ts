@@ -215,7 +215,11 @@ class Pieces {
 
     /** The refusal of `kind` at the byte `at` of the text. */
     #refused(kind: Reason, at: number, limit: number): JsonError {
-        const [start, from] = this.#starts.findLast(([piece]) => piece <= at) ?? [0, 0];
+        // The first piece starts at the text's start, so one always holds the place.
+        const [start, from] = this.#starts.reduce(
+            (before, next) => (next[0] <= at ? next : before),
+            [0, 0],
+        );
         return new JsonError(kind, this.#source, from + at - start, limit);
     }
 }
