@@ -312,6 +312,20 @@ test('a type and a field have a name in every language', () => {
     }
 });
 
+test('a type has a file in every language, named as its files are', () => {
+    const named = model('{"$defs": {"pet owner": {"type": "object"}}}');
+    const stem = (language: Language) => Plan.of(named, language, undefined).items[0]?.stem;
+    expect(Object.fromEntries(LANGUAGES.map((language) => [language, stem(language)]))).toEqual({
+        rust: 'pet_owner',
+        typescript: 'pet-owner',
+        python: 'pet_owner',
+        go: 'pet_owner',
+        php: 'PetOwner',
+        java: 'PetOwner',
+        swift: 'PetOwner',
+    });
+});
+
 test('two names written alike are refused, each two with the type they are in', () => {
     const schema = `{"$defs": {
         "A": {"type": "object", "properties": {"b-c": {}, "b_c": {}}}, "Mod": {}, "a": {}
