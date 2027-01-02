@@ -110,6 +110,10 @@ pub(super) struct Flags<'l> {
     site: Site,
     /// The word that a flag was read in last.
     read: Range<usize>,
+    /// The word that was looked along last, from where a value began in it.
+    words: Range<usize>,
+    /// What was looked along last for the colon after a name.
+    names: Range<usize>,
     /// Once a flag has made them matter.
     commands: Option<Commands>,
 }
@@ -129,6 +133,8 @@ impl<'l> Flags<'l> {
             references,
             site,
             read: 0..0,
+            words: 0..0,
+            names: 0..0,
             commands: None,
         }
     }
@@ -306,11 +312,11 @@ impl<'l> Flags<'l> {
 
     /// The `name:password` that `argument` is, whatever the password reads as
     /// where the command is `known` to take one.
-    fn pair(&self, argument: &Argument, known: bool) -> Option<Range<usize>> {
+    fn pair(&mut self, argument: &Argument, known: bool) -> Option<Range<usize>> {
         let value = self.whole(argument)?;
-        let text = self.line.get(value.clone())?;
-        let colon = scan::run(text, |byte| byte != b':');
-        let password = text.get(colon.saturating_add(1)..)?;
+        let colon = reach(self.line, &mut self.names, value.start, |byte| byte != b':');
+        // Without a colon in it, the password starts past where it ends.
+        let password = self.line.get(colon.saturating_add(1)..value.end)?;
         self.fields.real(password, 0..password.len())?;
         let told = password.len() >= SHORTEST_PASSWORD && self.fields.is_random(password);
         (told || known).then_some(value)
@@ -331,7 +337,7 @@ impl<'l> Flags<'l> {
     }
 
     /// What `argument` is: what is between its quotes, or its word.
-    fn whole(&self, argument: &Argument) -> Option<Range<usize>> {
+    fn whole(&mut self, argument: &Argument) -> Option<Range<usize>> {
         argument
             .quoted
             .clone()
@@ -400,21 +406,21 @@ impl<'l> Flags<'l> {
         let after = before.get(closed..).unwrap_or_default();
         let blanks = scan::run(after, is_space);
         let opened = after.get(blanks..).unwrap_or_default();
+        // A word right after a flag is not looked along: a flag may begin at each `=(` in it.
+        if closed == 0 || blanks == 0 || !opened.iter().copied().all(opening) {
+            return false;
+        }
         let word = rest.get(..scan::run(rest, is_word)).unwrap_or_default();
-        closed > 0
-            && blanks > 0
-            && opened.iter().copied().all(opening)
-            && word.len() >= SHORTEST_PASSWORD
+        word.len() >= SHORTEST_PASSWORD
             && self.fields.is_random(word)
             && !is_flag(rest)
             && !is_set_flag(word)
     }
 
     /// The word that starts at `start`, where it can be a value.
-    fn word(&self, start: usize) -> Option<Range<usize>> {
-        let rest = self.line.get(start..)?;
-        let word = self.fields.real(rest, 0..scan::run(rest, is_word))?;
-        Some(start..start.saturating_add(word.end))
+    fn word(&mut self, start: usize) -> Option<Range<usize>> {
+        let end = reach(self.line, &mut self.words, start, is_word);
+        self.fields.real(self.line, start..end)
     }
 
     /// Which commands the line has in it. Read once for the whole line.
@@ -440,6 +446,18 @@ impl<'l> Flags<'l> {
             }
         })
     }
+}
+
+/// Where the bytes of `line` that are `like` that end, from `start` on, where `last` is
+/// from where that was looked for last and where it ended. A flag may begin within what
+/// an earlier one is given (`]-u,]-u,`), and both end at the same place, so that is kept
+/// and not looked for again from each.
+fn reach(line: &[u8], last: &mut Range<usize>, start: usize, like: impl Fn(u8) -> bool) -> usize {
+    if !last.contains(&start) {
+        let rest = line.get(start..).unwrap_or_default();
+        *last = start..start.saturating_add(scan::run(rest, like));
+    }
+    last.end
 }
 
 /// Whether the word `text` begins with, which is a dash, is another flag: one that

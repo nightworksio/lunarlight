@@ -255,6 +255,13 @@ fn twice_the_text_is_twice_the_work() {
         let (once, twice) = (work(part, 3_000), work(part, 6_000));
         assert!(twice < once * 5 / 2, "{part:?} {once} {twice}");
     }
+    // A flag may begin again and again within what an earlier one is given, and each byte
+    // is looked at once at the least, or nothing was counted.
+    for part in ["=(-u", "-u=(", "--user=(", "]-u,"] {
+        let (once, twice) = (work(part, 3_000), work(part, 6_000));
+        assert!(once >= 3_000, "{part:?} {once}");
+        assert!(twice < once * 5 / 2, "{part:?} {once} {twice}");
+    }
     // A run of one sign is passed in one look.
     for front in ["--token <<<", "--token <<<$(", "mysql -p", "password=$("] {
         let work = |length: usize| {
