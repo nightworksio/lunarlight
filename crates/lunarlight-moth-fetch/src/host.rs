@@ -19,6 +19,7 @@ use lunarlight_moth_fetch_handler::{Answering, runs};
 /// Each is in the units JavaScript counts in where it reaches it: bytes, a
 /// number of connections, and milliseconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct HostLimits {
     /// The most bytes of a body the application reads, where its body
     /// limit is on: a host that reads one byte more, or none of a body whose
