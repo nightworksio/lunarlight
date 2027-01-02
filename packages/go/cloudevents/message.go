@@ -198,12 +198,12 @@ func ReadEachOfBatch(ctx context.Context, document []byte, limits Limits) ([]Jud
 		}
 		var read struct {
 			Events []struct {
-				Event   parts `json:"event"`
+				Event   *parts `json:"event,omitempty"`
 				Refused *struct {
 					Kind    string         `json:"kind"`
 					Message string         `json:"message"`
 					Detail  map[string]any `json:"detail"`
-				} `json:"refused"`
+				} `json:"refused,omitempty"`
 			} `json:"events"`
 		}
 		if err := f.TakeJSON(&read); err != nil {
@@ -215,7 +215,10 @@ func ReadEachOfBatch(ctx context.Context, document []byte, limits Limits) ([]Jud
 				judged = append(judged, Judged{Refused: of(lunarlight.NewError(said.Kind, said.Message, said.Detail))})
 				continue
 			}
-			judged = append(judged, Judged{Event: eventOf(one.Event)})
+			if one.Event == nil {
+				return nil, native.Fault("the engine answered an event of a batch with neither its parts nor why it is none")
+			}
+			judged = append(judged, Judged{Event: eventOf(*one.Event)})
 		}
 		return judged, nil
 	})
