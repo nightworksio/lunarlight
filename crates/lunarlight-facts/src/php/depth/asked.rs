@@ -1,12 +1,14 @@
 //! Whether the parser takes a piece of a source, read by itself.
 //!
-//! The parser says something of every source that PHP refuses, so a piece it
-//! says nothing of is right. What is in a method may name its class, yield
-//! and return, so a piece is read in one, but for what stands outside them
-//! all. Every token of a piece has been weighed by then, so a piece nests no
-//! deeper than a source may, but for the few levels of what it is put in.
+//! The parser says something of every source that PHP refuses, and whether it
+//! had to guess how to go on, so a piece it made no guess in is right. What is
+//! in a method may name its class, yield and return, so a piece is read in
+//! one, but for what stands outside them all. Every token of a piece has been
+//! weighed by then, so a piece nests no deeper than a source may, but for the
+//! few levels of what it is put in.
 
 use php_lexer::TokenKind;
+use php_rs_parser::diagnostics::ParseError;
 use php_rs_parser::{ParseOptions, bumpalo::Bump, parse_arena_with};
 
 use super::head::{Start, declares_class};
@@ -30,14 +32,15 @@ pub(super) enum Around {
     Hooks,
 }
 
-/// Whether `code` is right.
+/// Whether `code` is right. What PHP reads and then refuses, as a second
+/// parameter of one name, is right here: the parser goes on after it as if it
+/// had said nothing, and a piece may be refused for what it is put in.
 fn right(code: &str) -> bool {
     let arena = Bump::new();
     let options = ParseOptions::default().source_map(false);
     let source = format!("<?php {code}");
-    parse_arena_with(&arena, &source, &options)
-        .errors
-        .is_empty()
+    let errors = parse_arena_with(&arena, &source, &options).errors;
+    !errors.iter().any(ParseError::leaves_ast_incomplete)
 }
 
 /// Whether `code` is right in a method.

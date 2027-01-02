@@ -508,6 +508,19 @@ fn a_body_with_no_brace_is_open_from_its_head_on() {
 }
 
 #[test]
+fn what_php_refuses_once_it_is_read_leaves_nothing_open() {
+    for part in [
+        "function f(static $a) {} ",
+        "function f($a = [, 1]) {} ",
+        "function f(A&B $a, $a) {} ",
+        "class A { public $b { set(array $c) => $this->try; } } ",
+        "class A { function f($a = A::IF); } ",
+    ] {
+        assert_eq!(added(part), 0, "{part}");
+    }
+}
+
+#[test]
 fn a_head_that_is_wrong_opens_its_body_before_the_brace() {
     for part in [
         "function f g() {} ",
@@ -516,7 +529,6 @@ fn a_head_that_is_wrong_opens_its_body_before_the_brace() {
         "function f($a b) {} ",
         "function f(A) {} ",
         "function f(A B) {} ",
-        "function f(static $a) {} ",
         "function f(?A|B $a) {} ",
         "function f(&A $a) {} ",
         "function f(...&$a) {} ",
@@ -528,7 +540,6 @@ fn a_head_that_is_wrong_opens_its_body_before_the_brace() {
         "function f($a = [1)) {} ",
         "function f($a = g(1]) {} ",
         "function f($a = g(1 => 2)) {} ",
-        "function f($a = [, 1]) {} ",
         "function f($a = 1[2, 3]) {} ",
         "function f($a = b::1) {} ",
         "function f($a = \\1) {} ",
