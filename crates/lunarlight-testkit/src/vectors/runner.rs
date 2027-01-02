@@ -59,6 +59,7 @@ pub struct Vector<I = Json, E = Json> {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Bounds {
     /// The most bytes read.
     pub bytes: usize,

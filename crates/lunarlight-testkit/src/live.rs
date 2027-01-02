@@ -71,6 +71,7 @@ impl fmt::Debug for Variables {
 /// One live check: its name, the variables it needs and the hosts it
 /// reaches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Check<'a> {
     /// The name a filter matches and a summary shows, such as
     /// `<service>::<what it proves>`.
@@ -84,6 +85,7 @@ pub struct Check<'a> {
 
 /// What a check that did not run was missing.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Missing<'a> {
     /// The variables that were not set.
     pub vars: Vec<&'a str>,
