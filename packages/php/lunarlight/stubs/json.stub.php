@@ -221,10 +221,10 @@ namespace Lunarlight\Json {
     final class Limits
     {
         /** The most bytes of a text that are read, unless the limits say otherwise: 1 MiB. */
-        public const int MOST_BYTES = 1_048_576;
+        public const int BYTES = 1_048_576;
 
         /** The most arrays and objects within each other, unless the limits say otherwise. */
-        public const int MOST_DEPTH = 128;
+        public const int DEPTH = 128;
 
         /** The reader's own limits. */
         public function __construct()

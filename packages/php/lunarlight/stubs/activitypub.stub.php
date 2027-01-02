@@ -234,12 +234,12 @@ namespace Lunarlight\ActivityPub {
     final class Limits
     {
         /** The most bytes of a document that are read unless the limits say otherwise: 256 KiB. */
-        public const int MOST_BYTES = 262144;
+        public const int BYTES = 262144;
 
         /** How deep a document is read unless the limits say otherwise. */
-        public const int MOST_DEPTH = 32;
+        public const int DEPTH = 32;
 
-        /** The reader's own limits, each its `MOST_` constant. */
+        /** The reader's own limits, each its constant. */
         public function __construct()
         {
         }

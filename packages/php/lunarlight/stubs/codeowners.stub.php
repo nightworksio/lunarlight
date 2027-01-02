@@ -303,36 +303,36 @@ namespace Lunarlight\Codeowners {
          * The most bytes of a file that are read, unless the limits say otherwise: 3 MiB, as GitHub
          * reads.
          */
-        public const int MOST_BYTES = 3 << 20;
+        public const int BYTES = 3 << 20;
 
         /** The most lines of a file that are read, unless the limits say otherwise. */
-        public const int MOST_LINES = 4000;
+        public const int LINES = 4000;
 
         /** The most bytes of a line that are read, unless the limits say otherwise. */
-        public const int MOST_LINE_BYTES = 4096;
+        public const int LINE_BYTES = 4096;
 
         /** The most bytes of a line's pattern that are read, unless the limits say otherwise. */
-        public const int MOST_PATTERN_BYTES = 4096;
+        public const int PATTERN_BYTES = 4096;
 
         /** The most owners a line names, unless the limits say otherwise. */
-        public const int MOST_OWNERS = 100;
+        public const int OWNERS = 100;
 
         /** The most bytes of a path whose owners are asked for, unless the limits say otherwise. */
-        public const int MOST_PATH_BYTES = 4096;
+        public const int PATH_BYTES = 4096;
 
         /**
          * The most bytes one Forgejo line's expression compiles to, unless the limits say
          * otherwise: 256 KiB.
          */
-        public const int MOST_COMPILED_LINE = 256 << 10;
+        public const int COMPILED_LINE = 256 << 10;
 
         /**
          * The most bytes a Forgejo file's expressions compile to together, unless the limits say
          * otherwise: 16 MiB.
          */
-        public const int MOST_COMPILED = 16 << 20;
+        public const int COMPILED = 16 << 20;
 
-        /** The reader's own limits, each its `MOST_` constant. */
+        /** The reader's own limits, each its constant. */
         public function __construct()
         {
         }

@@ -114,13 +114,13 @@ namespace Lunarlight\Config {
     final class Limits
     {
         /** The most bytes of a file that are read unless the limits say otherwise: 1 MiB. */
-        public const int MOST_BYTES = 1 << 20;
+        public const int BYTES = 1 << 20;
 
         /** The most lines of a file that are read unless the limits say otherwise. */
-        public const int MOST_LINES = 100_000;
+        public const int LINES = 100_000;
 
         /**
-         * The reader's own limits, each its `MOST_` constant, and a YAML file within
+         * The reader's own limits, each its constant, and a YAML file within
          * `Lunarlight\Yaml\Options`' own.
          */
         public function __construct()
