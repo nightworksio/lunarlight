@@ -37,7 +37,7 @@ export type Piece =
  * takes a key on one line for one only where it is no longer, as YAML lets it, and reads a longer
  * one as no YAML.
  */
-export const LONGEST_KEY = 1024;
+export const MOST_KEY_CHARS = 1024;
 
 /** The members of `tree`, each a key and its value, or nothing where it is no mapping. */
 function pairsOf(tree: Tree): (readonly [string, Tree])[] | undefined {
@@ -102,7 +102,7 @@ export function pieces(path: readonly string[], value: Tree): Piece[] {
  * @internal Why `written` cannot be written, where one of its pieces is written as what no reader
  * takes, which would be refused as a fault of the caller's text once it is read back: `long_key` for
  * a key that is written, in a collection in brackets where `flow` says so, in more than
- * `LONGEST_KEY` characters, and `tag` for a tag that is none, or any where `options` take no tags.
+ * `MOST_KEY_CHARS` characters, and `tag` for a tag that is none, or any where `options` take no tags.
  */
 export function unsound(
     written: readonly Piece[],
@@ -112,7 +112,7 @@ export function unsound(
     for (const piece of written) {
         if (
             piece.kind === 'key' &&
-            Array.from(key(piece.name, flow, options.quoting())).length > LONGEST_KEY
+            Array.from(key(piece.name, flow, options.quoting())).length > MOST_KEY_CHARS
         ) {
             return 'long_key';
         }

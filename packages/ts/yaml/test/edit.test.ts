@@ -5,7 +5,7 @@ import { Limits, Options, read, type Scalar, Tagged, YamlError } from '../src/in
 import { layoutOf } from '../src/layout.ts';
 import { afterLine, lineEnd } from '../src/places.ts';
 import { own, properties } from '../src/properties.ts';
-import { LONGEST_KEY, pieces, type Tree } from '../src/tree.ts';
+import { MOST_KEY_CHARS, pieces, type Tree } from '../src/tree.ts';
 import { put, set } from './edits.ts';
 
 /** A configuration a person keeps, with a comment for every setting. */
@@ -480,8 +480,8 @@ describe('keys put past the depth', () => {
                 throw error;
             }
         };
-        const longest = 'k'.repeat(LONGEST_KEY);
-        const longer = 'k'.repeat(LONGEST_KEY + 1);
+        const longest = 'k'.repeat(MOST_KEY_CHARS);
+        const longer = 'k'.repeat(MOST_KEY_CHARS + 1);
         // As long as a reader takes on its line, the key is written and read back; one character
         // more, and the edit is refused.
         expect(kind('a: 1\n', [longest])).toBe(`a: 1\n${longest}: 1\n`);
@@ -489,17 +489,17 @@ describe('keys put past the depth', () => {
         // A key on the way is held to it as the last is.
         expect(kind('a: 1\n', [longer, 'b'])[0]).toBe('long_key');
         // Its quotes count: an indicator first makes the key quoted.
-        const quoted = `-${'k'.repeat(LONGEST_KEY - 3)}`;
+        const quoted = `-${'k'.repeat(MOST_KEY_CHARS - 3)}`;
         expect(kind('a: 1\n', [quoted])).toBe(`a: 1\n'${quoted}': 1\n`);
-        expect(kind('a: 1\n', [`-${'k'.repeat(LONGEST_KEY - 2)}`])[0]).toBe('long_key');
+        expect(kind('a: 1\n', [`-${'k'.repeat(MOST_KEY_CHARS - 2)}`])[0]).toBe('long_key');
         // Characters are counted, not code units.
-        expect(kind('a: 1\n', ['😀'.repeat(LONGEST_KEY)])).toBe(
-            `a: 1\n${'😀'.repeat(LONGEST_KEY)}: 1\n`,
+        expect(kind('a: 1\n', ['😀'.repeat(MOST_KEY_CHARS)])).toBe(
+            `a: 1\n${'😀'.repeat(MOST_KEY_CHARS)}: 1\n`,
         );
         // So do the quotes a key is given for the readers the options name: a number to YAML 1.1
         // is text to the core schema.
-        const number = `1${'_1'.repeat((LONGEST_KEY - 2) / 2)}`;
-        expect(number.length).toBe(LONGEST_KEY - 1);
+        const number = `1${'_1'.repeat((MOST_KEY_CHARS - 2) / 2)}`;
+        expect(number.length).toBe(MOST_KEY_CHARS - 1);
         expect(kind('a: 1\n', [number])).toBe(`a: 1\n${number}: 1\n`);
         const yaml11 = new Options({ quoting: 'yaml_1_1' });
         expect(kind('a: 1\n', [number], yaml11)[0]).toBe('long_key');
