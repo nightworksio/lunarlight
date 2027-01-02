@@ -366,7 +366,7 @@ fn every_version_written_by_hand_is_the_workspace_s() {
         "bindings/php/Cargo.toml",
         "packages/ts/redact/package.json",
         "packages/ts/redact/src/wasm.ts",
-        "packages/ts/statement/src/read.ts",
+        "packages/ts/statement/src/wasm.ts",
         "packages/ts/webhook/src/wasm.ts",
         "bindings/python/pyproject.toml",
         "packages/python/redact/pyproject.toml",
