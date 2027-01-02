@@ -68,12 +68,18 @@ final class Printing
 
     /**
      * Whether a public method of `class` takes something, and none of them a text: each parameter
-     * is a number, a yes or no, an enum, or an object of a class that takes no text either.
+     * is a number, a yes or no, an enum, or an object of a class that takes no text either. A class
+     * being `asked` takes its own kind, by itself or through another, and is answered as it is asked.
      *
      * @param class-string $class
+     * @param list<class-string> $asked
      */
-    private static function takesNoText(string $class): bool
+    private static function takesNoText(string $class, array $asked = []): bool
     {
+        if (\in_array($class, $asked, true)) {
+            return true;
+        }
+        $asked[] = $class;
         $takes = false;
         foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
             foreach ($method->getParameters() as $parameter) {
@@ -83,7 +89,7 @@ final class Printing
                 }
                 $name = $type->getName();
                 $plain = \in_array($name, ['int', 'float', 'bool'], true) || enum_exists($name);
-                if (!$plain && !(class_exists($name) && self::takesNoText($name))) {
+                if (!$plain && !(class_exists($name) && self::takesNoText($name, $asked))) {
                     return false;
                 }
                 $takes = true;
