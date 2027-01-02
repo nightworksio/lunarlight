@@ -112,7 +112,7 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
         ['line', error.line],
         ['offset', error.offset],
         ['what', error.what],
-        ['limit', error.limit],
+        ['most', error.most],
     ];
     return Object.fromEntries(named.filter(([, place]) => place !== undefined && place !== ''));
 }

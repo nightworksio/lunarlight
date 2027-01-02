@@ -162,7 +162,7 @@ interface Found {
 
 /** What a check that applies more schemas within each other than `limits` take is refused for. */
 function tooDeep(limits: Limits): SchemaError {
-    return new SchemaError('too_deep', {}, { what: 'nesting', limit: limits.mostNesting() });
+    return new SchemaError('too_deep', {}, { what: 'nesting', most: limits.mostNesting() });
 }
 
 /** The value `text` is, read as JSON within the limits of `schema`. */
@@ -515,7 +515,7 @@ class Run {
     #spend(cost: number): void {
         this.#work += cost;
         if (this.#work > this.#schema.limits().mostWork()) {
-            throw new SchemaError('too_much', {}, { limit: this.#schema.limits().mostWork() });
+            throw new SchemaError('too_much', {}, { most: this.#schema.limits().mostWork() });
         }
     }
 

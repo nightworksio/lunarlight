@@ -231,7 +231,11 @@ export class Schema {
         const past = documents[limits.mostDocuments()];
         if (past !== undefined) {
             const limit = limits.mostDocuments();
-            throw new SchemaError('too_large', { document: past[0] }, { what: 'documents', limit });
+            throw new SchemaError(
+                'too_large',
+                { document: past[0] },
+                { what: 'documents', most: limit },
+            );
         }
         const json = limits.json();
         const texts: Text[] = documents.map(([name, text]) => {
@@ -569,8 +573,7 @@ class Reader {
         const most = this.#index.limits.mostPattern();
         const regex = Regex.compile(pattern, most);
         if (typeof regex === 'string') {
-            const past =
-                regex === 'too_large' ? ({ what: 'pattern', limit: most } as const) : undefined;
+            const past = regex === 'too_large' ? ({ what: 'pattern', most } as const) : undefined;
             throw this.#error(regex, key, name, past);
         }
         return regex;
@@ -710,7 +713,7 @@ class Reader {
         if (divisor.precision() > MOST_DIVISOR_DIGITS) {
             throw this.#error('too_large', key, undefined, {
                 what: 'digits',
-                limit: MOST_DIVISOR_DIGITS,
+                most: MOST_DIVISOR_DIGITS,
             });
         }
         return divisor;

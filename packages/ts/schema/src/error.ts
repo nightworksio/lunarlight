@@ -44,7 +44,7 @@ export const BOUNDS: readonly Bound[] = [
 ];
 
 /** What each kind of this package's own says, in the order the Rust crate declares them. */
-const SAID: Readonly<Record<Own, (limit: number) => Message>> = {
+const SAID: Readonly<Record<Own, (most: number) => Message>> = {
     untaken: () => messages.kindUntaken(),
     dialect: () => messages.kindDialect(),
     invalid: () => messages.kindInvalid(),
@@ -53,9 +53,9 @@ const SAID: Readonly<Record<Own, (limit: number) => Message>> = {
     unresolved: () => messages.kindUnresolved(),
     duplicate: () => messages.kindDuplicate(),
     cycle: () => messages.kindCycle(),
-    too_large: (limit) => messages.kindTooLarge(limit),
-    too_deep: (limit) => messages.kindTooDeep(limit),
-    too_much: (limit) => messages.kindTooMuch(limit),
+    too_large: (most) => messages.kindTooLarge(most),
+    too_deep: (most) => messages.kindTooDeep(most),
+    too_much: (most) => messages.kindTooMuch(most),
     unmodelled: () => messages.kindUnmodelled(),
 };
 
@@ -63,8 +63,8 @@ const SAID: Readonly<Record<Own, (limit: number) => Message>> = {
 export const KINDS: readonly Own[] = kindsOf(SAID);
 
 /** What `kind` says, without where: `limit` is what was passed, for a kind that is a limit. */
-export function says(kind: Own, limit = 0): string {
-    return SAID[kind](limit).english;
+export function says(kind: Own, most = 0): string {
+    return SAID[kind](most).english;
 }
 
 /** The kinds that are a limit passed. */
@@ -87,7 +87,7 @@ export interface Place {
 /** A limit passed: which, where it names one, and what it is set to. */
 export interface Past {
     readonly what?: Bound | undefined;
-    readonly limit: number;
+    readonly most: number;
 }
 
 /** What an error of `kind` at `place` says, `fault` where the json package said it: what is wrong, and where. */
@@ -142,7 +142,7 @@ export class SchemaError extends KindedError<Kind> {
     /** For `too_large` and `too_deep`, which of the limits it passed. */
     readonly what: Bound | undefined;
     /** For `too_large`, `too_deep` and `too_much`, what the limit passed is set to. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
 
     /**
      * What it says in no language. The document's name, the keyword and the place are private in
@@ -152,7 +152,7 @@ export class SchemaError extends KindedError<Kind> {
 
     /** @internal `past` is the limit passed, `fault` what the json package said is wrong. */
     constructor(kind: Kind, place: Place = {}, past?: Past, fault?: Message) {
-        const message = wrong(fault ?? SAID[kind as Own](past?.limit ?? 0), place);
+        const message = wrong(fault ?? SAID[kind as Own](past?.most ?? 0), place);
         super(kind, message);
         this.document = place.document;
         this.at = place.at ?? '';
@@ -160,7 +160,7 @@ export class SchemaError extends KindedError<Kind> {
         this.offset = place.offset;
         this.line = place.offset === undefined ? undefined : (place.line ?? 1);
         this.what = past?.what;
-        this.limit = past?.limit;
+        this.most = past?.most;
     }
 
     /** Whether a limit was passed, which the caller may raise, rather than something being wrong. */
@@ -177,11 +177,11 @@ export class SchemaError extends KindedError<Kind> {
         if (error.kind === 'too_large') {
             return new SchemaError('too_large', place, {
                 what: 'bytes',
-                limit: limits.mostBytes(),
+                most: limits.mostBytes(),
             });
         }
         if (error.kind === 'too_deep') {
-            return new SchemaError('too_deep', place, { what: 'depth', limit: limits.mostDepth() });
+            return new SchemaError('too_deep', place, { what: 'depth', most: limits.mostDepth() });
         }
         return new SchemaError(error.kind, place, undefined, faultOf(error));
     }
