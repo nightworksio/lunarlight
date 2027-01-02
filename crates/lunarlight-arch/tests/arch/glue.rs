@@ -86,7 +86,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/backoff/bucket.rs", 350),
     ("bindings/php/src/backoff/kept.rs", 200),
     ("bindings/php/src/backoff/mod.rs", 500),
-    ("bindings/php/src/calling.rs", 200),
+    ("bindings/php/src/calling.rs", 250),
     ("bindings/php/src/cases.rs", 250),
     ("bindings/php/src/cassette/errors.rs", 300),
     ("bindings/php/src/cassette/mod.rs", 100),

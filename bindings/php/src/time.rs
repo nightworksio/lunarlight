@@ -118,7 +118,10 @@ pub(crate) fn date(instant: Timestamp) -> Result<Zval, PhpException> {
         failure::call("DateTimeImmutable::createFromTimestamp", &[&seconds])
     } else {
         let at = format!("{seconds}.{micros:06}");
-        failure::call("DateTimeImmutable::createFromFormat", &[&"U.u", &at])
+        failure::call(
+            "DateTimeImmutable::createFromFormat",
+            &[&"U.u", &at.as_str()],
+        )
     }
 }
 

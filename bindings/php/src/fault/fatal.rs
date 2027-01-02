@@ -1,6 +1,7 @@
 //! Functions a test calls, in a build with debug assertions alone, in which
 //! PHP meets a fatal error: two call what they are handed, one in each kind
-//! of handler, one meets it itself, and one asks PHP for memory. Each holds
+//! of handler, one calls it with what nothing else holds, one meets the error
+//! itself, and one asks PHP for memory. Each holds
 //! something a fatal error must not leave behind, and the last tells how
 //! much was dropped.
 
@@ -10,6 +11,8 @@ use std::ptr;
 
 use ext_php_rs::args::Arg;
 use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
+use ext_php_rs::convert::IntoZval;
+use ext_php_rs::error::Result;
 use ext_php_rs::ffi::php_error_docref;
 use ext_php_rs::flags::{DataType, ErrorType};
 use ext_php_rs::types::{ZendStr, Zval};
@@ -51,6 +54,11 @@ pub(crate) fn tests(module: ModuleBuilder) -> ModuleBuilder {
             )
             .arg(Arg::new("callable", DataType::Callable)),
         )
+        .function(
+            FunctionBuilder::new("Lunarlight\\Native\\Tests\\handedOver", handed_over)
+                .arg(Arg::new("callable", DataType::Callable))
+                .arg(Arg::new("made", DataType::Callable)),
+        )
         .function(FunctionBuilder::new(
             "Lunarlight\\Native\\Tests\\erred",
             erred,
@@ -89,6 +97,42 @@ fn holding(call: &mut ExecuteData) {
     let callable = callable.zval().filter(|_| parsed);
     let callable = callable.and_then(|callable| calling::callable(callable).ok());
     let _ = callable.map(|callable| calling::call(&callable, &[]));
+}
+
+/// A value that is handed to PHP itself, and no copy of it, so that the call
+/// is the last to hold it.
+#[derive(Clone, Copy)]
+struct Given<'a>(&'a Cell<Zval>);
+
+impl IntoZval for Given<'_> {
+    const TYPE: DataType = DataType::Mixed;
+    const NULLABLE: bool = true;
+
+    fn set_zval(self, value: &mut Zval, _: bool) -> Result<()> {
+        *value = self.0.take();
+        Ok(())
+    }
+}
+
+/// Calls `$callable` with what `$made` answers, which the call is the last
+/// to hold, in a handler of the extension's own. The handler holds something
+/// meanwhile, and something more once the call is over.
+extern "C" fn handed_over(call: &mut ExecuteData, _: &mut Zval) {
+    caught(|| {
+        let _held = Held;
+        let mut callable = Arg::new("callable", DataType::Callable);
+        let mut made = Arg::new("made", DataType::Callable);
+        let parser = call.parser().arg(&mut callable).arg(&mut made);
+        let parsed = parser.parse().is_ok();
+        let made = made.zval().filter(|_| parsed);
+        let made = made.and_then(|made| calling::callable(made).ok());
+        let made = made.and_then(|made| calling::call(&made, &[]).ok());
+        let given = Cell::new(made.unwrap_or_default());
+        let callable = callable.zval().filter(|_| parsed);
+        let callable = callable.and_then(|callable| calling::callable(callable).ok());
+        let _ = callable.map(|callable| calling::call(&callable, &[&Given(&given)]));
+        let _after = Held;
+    });
 }
 
 /// Has PHP meet a fatal error in a handler of the extension's own, outside

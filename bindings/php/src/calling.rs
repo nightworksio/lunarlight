@@ -19,6 +19,7 @@
 //! under a reference. So an array is held for as long as it is read, by
 //! `array`, in every file that has PHP run code of the application's.
 
+use std::mem::{self, ManuallyDrop};
 use std::panic::AssertUnwindSafe;
 use std::ptr;
 
@@ -63,14 +64,15 @@ pub(crate) fn named(name: &str) -> Result<Callable> {
     callable(&name.into_zval(false)?)
 }
 
-/// What `called` answers for `arguments`.
+/// What `called` answers for `arguments`. Where the call ends in a fatal error
+/// its answer is left to PHP, which may have been making it still.
 ///
 /// # Errors
 ///
 /// That it threw, and then what it threw is pending.
 pub(crate) fn call(called: &Callable, arguments: &[&dyn IntoZvalDyn]) -> Result<Zval> {
     let (count, mut handed) = handed(arguments)?;
-    let mut answer = Zval::new();
+    let mut answer = ManuallyDrop::new(Zval::new());
     let ended = guarded(|| {
         // SAFETY: each pointer is to a value a frame above holds until PHP
         // is done: the callable, which PHP only reads, the answer, and
@@ -79,20 +81,23 @@ pub(crate) fn call(called: &Callable, arguments: &[&dyn IntoZvalDyn]) -> Result<
             _call_user_function_impl(
                 ptr::null_mut(),
                 ptr::from_ref(&called.0).cast_mut(),
-                &raw mut answer,
+                &raw mut *answer,
                 count,
                 handed.as_mut_ptr(),
                 ptr::null_mut(),
             )
         }
     });
+    let answer = ManuallyDrop::into_inner(answer);
+    let_go(&mut handed);
     let failed = ended != 0 || ExecutorGlobals::has_exception();
     (!failed).then_some(answer).ok_or(Error::Callable)
 }
 
 #[cfg(calling_method)]
 /// What the method `name` of `object` answers for `arguments`. What it
-/// threw is pending after, and its answer is then null.
+/// threw is pending after, and its answer is then undefined, which is of no
+/// type and is not null.
 ///
 /// # Errors
 ///
@@ -103,7 +108,7 @@ pub(crate) fn method(
     arguments: &[&dyn IntoZvalDyn],
 ) -> Result<Zval> {
     let (count, mut handed) = handed(arguments)?;
-    let mut answer = Zval::new();
+    let mut answer = ManuallyDrop::new(Zval::new());
     // SAFETY: a live object's class lives as long as it does.
     let methods = unsafe { &raw const (*object.ce).function_table };
     // SAFETY: the table is that class's, and PHP reads as many bytes of the
@@ -120,27 +125,48 @@ pub(crate) fn method(
                 found.as_ptr().cast(),
                 ptr::from_ref(object).cast_mut(),
                 object.ce,
-                &raw mut answer,
+                &raw mut *answer,
                 count,
                 handed.as_mut_ptr(),
                 ptr::null_mut(),
             );
         }
     });
+    let answer = ManuallyDrop::into_inner(answer);
+    let_go(&mut handed);
     Ok(answer)
 }
 
-/// `arguments` as PHP is handed them, and how many they are. The caller holds
-/// them outside `guarded`, where a fatal error drops them: ext-php-rs's own
-/// calls hold theirs where it jumps past them.
+/// `arguments` as PHP is handed them, and how many they are. Each is made
+/// where a fatal error is caught, as PHP's allocator may meet one. The list
+/// of them is the caller's, outside `guarded`, where the unwinding drops it:
+/// ext-php-rs's own calls hold theirs where PHP jumps past it.
 ///
 /// # Errors
 ///
 /// That one is no value of PHP's.
 fn handed(arguments: &[&dyn IntoZvalDyn]) -> Result<(u32, Vec<Zval>)> {
-    let handed = arguments.iter().map(|value| value.as_zval(false));
-    let handed = handed.collect::<Result<Vec<_>>>()?;
-    Ok((u32::try_from(handed.len())?, handed))
+    let count = u32::try_from(arguments.len())?;
+    // As long as it gets, so that nothing of Rust's grows where PHP may jump.
+    let mut handed = Vec::with_capacity(arguments.len());
+    guarded(|| {
+        arguments.iter().try_for_each(|argument| {
+            handed.push(argument.as_zval(false)?);
+            Ok::<_, Error>(())
+        })
+    })?;
+    Ok((count, handed))
+}
+
+/// Lets go of each of `handed` where a fatal error and an exit are caught, as
+/// the last to hold an object has PHP run its destructor. Each is out of the
+/// list before it is let go of, so that it is let go of once.
+fn let_go(handed: &mut [Zval]) {
+    guarded(|| {
+        for value in handed {
+            drop(mem::take(value));
+        }
+    });
 }
 
 #[cfg(calling_array)]
