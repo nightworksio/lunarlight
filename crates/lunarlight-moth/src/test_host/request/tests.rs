@@ -366,6 +366,14 @@ fn a_request_is_answered_at_once_or_when_the_application_answers() {
     assert_eq!(missing.response().status(), 404);
 }
 
+#[cfg(feature = "sse")]
+#[test]
+fn a_stream_asked_of_an_application_that_does_not_answer_is_not_opened() {
+    let host = host();
+    assert_eq!(host.get("/never").opened().err(), Some(Unasked::Waits));
+    assert_eq!(host.get("nowhere").opened().err(), Some(Unasked::Target));
+}
+
 #[test]
 fn a_request_that_is_not_answered_says_why() {
     let host = host();
