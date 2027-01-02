@@ -352,7 +352,7 @@ const kept = id.key().toString(); // 'sha256:…'; never the id
 // On each request: the cookie's id is looked up by its key alone.
 const key = SessionKey.of(cookie);
 const limits = Limits.of().idle(3_600);
-const standing = limits.standing(record.created, record.seen, nowInSeconds);
+const standing = limits.standing(record.created, record.seen, new Date());
 // 'live', 'touch' (write `seen` again), 'idle' or 'expired' (end it)
 
 // And before anything is changed: the browser says where it was sent from.
