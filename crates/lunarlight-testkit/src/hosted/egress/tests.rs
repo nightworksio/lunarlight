@@ -73,6 +73,34 @@ fn a_host_is_held_to_what_it_cannot_keep_beside_the_suite_of_every_client() {
     assert!(read_as_utf8.contains("a header past ASCII: , not caf\u{fffd}"));
 }
 
+/// A host that answers as [`Unlike`] does, and keeps each URL it was asked for.
+struct Asked<'a>(&'a Mutex<Vec<String>>);
+
+impl Http for Asked<'_> {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let url = request.url.expose().to_string();
+        self.0.lock().unwrap().push(url);
+        Unlike.send(request).await
+    }
+}
+
+/// The suite of every client asks the service it was given, and one address
+/// where nothing listens.
+#[test]
+fn every_request_of_the_suite_is_for_the_service_it_was_given() {
+    let asked = Mutex::new(Vec::new());
+    let ran = egress_conformance(|_| Ok(Asked(&asked)), SERVICE, HeaderBytes::Latin1);
+    assert!(poll_once(ran).is_ready());
+    let asked = asked.into_inner().unwrap();
+    assert!(asked.contains(&format!("{SERVICE}/moved")), "{asked:?}");
+    let elsewhere: Vec<_> = asked
+        .iter()
+        .filter(|url| !url.starts_with(SERVICE))
+        .collect();
+    assert_eq!(elsewhere.len(), 1, "{elsewhere:?}");
+    assert!(elsewhere[0].starts_with("http://127.0.0.1:1/"));
+}
+
 /// A host that keeps what it can and refuses the rest, and asks the service
 /// nothing it answers.
 struct Refusing;
