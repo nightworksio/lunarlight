@@ -27,19 +27,21 @@ mod tests {
 
     #[test]
     fn a_store_that_was_not_opened_says_how_to_link_it() {
-        for (error, what, means, todo) in [(
-            Unopened::new("settings", "no such store"),
-            "A store of the service's could not be opened.",
-            "Nothing the application keeps in it can be read.",
-            "Link the store the detail names to the service, and deploy it.",
-        )] {
-            let problem = error.explain(HOST);
-            assert_eq!(problem.code(), HOST);
-            assert_eq!(
-                (problem.what(), problem.means(), problem.todo()),
-                (what, means, todo)
-            );
-            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
-        }
+        let error = Unopened::new("settings", "no such store");
+        let problem = error.explain(HOST);
+        assert_eq!(problem.code(), HOST);
+        assert_eq!(
+            problem.what(),
+            "A store of the service's could not be opened."
+        );
+        assert_eq!(
+            problem.means(),
+            "Nothing the application keeps in it can be read."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Link the store the detail names to the service, and deploy it."
+        );
+        assert_eq!(problem.detail(), Some(error.to_string().as_str()));
     }
 }
