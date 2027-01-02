@@ -28,6 +28,7 @@ use crate::breaker::{MOST_INSTANT_MS, instant_ms};
 /// assert_eq!(rate.burst, 5);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Rate {
     /// How long the bucket takes to gain one request back. None at all
     /// paces nothing.
