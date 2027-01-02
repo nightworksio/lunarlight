@@ -24,12 +24,13 @@ def test_the_most_ranges_are_the_crate_s() -> None:
 
 
 def test_a_request_written_wrong_is_refused() -> None:
+    past = ByteRange(first=2**64)
     with pytest.raises(ValueError, match="1 to"):
         write_range([])
     with pytest.raises(ValueError, match="64 bits"):
-        write_range([ByteRange(first=2**64)])
+        write_range([past])
     with pytest.raises(ValueError, match="no Range of one range"):
-        received_range(ByteRange(first=2**64), 206, [])
+        received_range(past, 206, [])
     with pytest.raises(ValueError, match="64 bits"):
         answer_range("GET", [], 2**64)
 
