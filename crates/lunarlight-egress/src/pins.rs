@@ -26,7 +26,7 @@ use crate::pin::Pin;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PinListFault {
-    /// The list is longer than [`Pin::LIST_BYTES`], and none of it was
+    /// The list is longer than [`Pin::MOST_LIST_BYTES`], and none of it was
     /// read.
     TooLarge {
         /// The most bytes of a list that are read.
@@ -97,7 +97,7 @@ impl Reason for PinListFault {
 ///
 /// [`at`](Refusal::at) is the first byte of the line at fault, past the
 /// spaces it starts with, the end of the list where it holds no pin, or
-/// the first byte past [`Pin::LIST_BYTES`].
+/// the first byte past [`Pin::MOST_LIST_BYTES`].
 pub type NotAPinList = Refusal<PinListFault>;
 
 impl Pin {
@@ -108,7 +108,7 @@ impl Pin {
 
     /// The most bytes of a list of pins that are read: the most pins, each
     /// on a line, with room for a comment beside each.
-    pub const LIST_BYTES: usize = 8 << 10;
+    pub const MOST_LIST_BYTES: usize = 8 << 10;
 
     /// The pins `text` lists, one on each line, in the order it lists them.
     ///
@@ -132,12 +132,12 @@ impl Pin {
     ///
     /// # Errors
     ///
-    /// A [`NotAPinList`] where the list is longer than [`Self::LIST_BYTES`],
+    /// A [`NotAPinList`] where the list is longer than [`Self::MOST_LIST_BYTES`],
     /// a line is not a pin, a pin is listed twice, there are more than
     /// [`Self::MOST_LISTED`] pins, or there is none.
     pub fn list(text: &str) -> Result<Vec<Self>, NotAPinList> {
-        if text.len() > Self::LIST_BYTES {
-            let limit = Self::LIST_BYTES;
+        if text.len() > Self::MOST_LIST_BYTES {
+            let limit = Self::MOST_LIST_BYTES;
             return Err(NotAPinList::new(
                 PinListFault::TooLarge { limit },
                 text,

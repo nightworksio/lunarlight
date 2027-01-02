@@ -24,8 +24,11 @@ fn a_list_is_read_in_its_order_past_comments_blank_lines_and_spaces() {
 #[test]
 fn a_list_as_long_as_is_read_is_read() {
     assert_eq!(Pin::list(&many(16)).unwrap().len(), Pin::MOST_LISTED);
-    let padded = format!("{OLD}\n{}", "#".repeat(Pin::LIST_BYTES - OLD.len() - 1));
-    assert_eq!(padded.len(), Pin::LIST_BYTES);
+    let padded = format!(
+        "{OLD}\n{}",
+        "#".repeat(Pin::MOST_LIST_BYTES - OLD.len() - 1)
+    );
+    assert_eq!(padded.len(), Pin::MOST_LIST_BYTES);
     assert_eq!(Pin::list(&padded).unwrap(), [pin(OLD)]);
 }
 
@@ -59,15 +62,15 @@ fn each_fault_is_refused_at_its_line() {
     }
     let long = refused(&format!(
         "{OLD}\n{}",
-        "#".repeat(Pin::LIST_BYTES - OLD.len())
+        "#".repeat(Pin::MOST_LIST_BYTES - OLD.len())
     ));
     assert_eq!(
         (long.reason(), long.at()),
         (
             PinListFault::TooLarge {
-                limit: Pin::LIST_BYTES
+                limit: Pin::MOST_LIST_BYTES
             },
-            Pin::LIST_BYTES
+            Pin::MOST_LIST_BYTES
         )
     );
 }
