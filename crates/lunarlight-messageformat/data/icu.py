@@ -91,6 +91,21 @@ def varint(lead, rest, bits):
     return value, rest[at:]
 
 
+def branched(lead, rest, branch):
+    """How many branches a node of zerotrie has, and of the one at `branch` its byte and what is
+    below it."""
+    count, rest = varint(lead, rest, 2)
+    count, width = (count & 0xFF, count >> 8) if count >= 256 else (count, 0)
+    count = count or 256
+    search, rest = rest[:count], rest[count:]
+    start = end = 0
+    for _ in range(width + 1):
+        offsets, rest = rest[: count - 1], rest[count - 1 :]
+        start = (start << 8) + (offsets[branch - 1] if branch else 0)
+        end = (end << 8) + offsets[branch] if branch < len(offsets) else None
+    return count, bytes([search[branch]]), rest[start : len(rest) if end is None else end]
+
+
 def trie(store):
     """Each key of a `ZeroTrieSimpleAscii`, with its value, as zerotrie's iterator walks them."""
     found = {}
@@ -109,20 +124,10 @@ def trie(store):
                 length, rest = varint(lead, rest, 3)
                 key, rest = key + rest[:length], rest[length:]
             else:
-                count, rest = varint(lead, rest, 2)
-                count, width = (count & 0xFF, count >> 8) if count >= 256 else (count, 0)
-                count = count or 256
+                count, byte, rest = branched(lead, rest, branch)
                 if branch + 1 < count:
                     stack.append((node, key, branch + 1))
-                search, rest = rest[:count], rest[count:]
-                key += bytes([search[branch]])
-                start = end = 0
-                for _ in range(width + 1):
-                    offsets, rest = rest[: count - 1], rest[count - 1 :]
-                    start = (start << 8) + (offsets[branch - 1] if branch else 0)
-                    end = (end << 8) + offsets[branch] if branch < len(offsets) else None
-                rest = rest[start : len(rest) if end is None else end]
-                branch = 0
+                key, branch = key + byte, 0
     return found
 
 
@@ -245,7 +250,7 @@ CONDITIONS = {
     # Spanish writes `e` for `y` before the sound of i: `i` or `hi`, not `hia` or `hie`.
     "i": re.compile(r"[Ii]|[Hh][Ii](?![AEae])"),
     # And `u` for `o` before the sound of o: `o`, `ho`, `8`, and 11 alone, as in 11 or 11.000.
-    "o": re.compile(r"[Oo8]|[Hh][Oo]|11(?:\.?[0-9]{3})*(?:,[0-9]*)?(?:[^.,0-9]|$)"),
+    "o": re.compile(r"[Oo8]|[Hh][Oo]|11(?:\.?\d{3})*(?:,\d*)?(?![.,\d])", re.ASCII),
     # Hebrew writes a hyphen after its `and` before what is not a Hebrew letter or mark.
     "not-hebrew": re.compile(
         "[^\u0591-\u05c9\u05d0-\u05ea\u05ef-\u05f4\ufb1d-\ufb36\ufb38-\ufb3c\ufb3e\ufb40\ufb41"
@@ -352,29 +357,28 @@ class Fallback:
             region = tiny(value[9:12]) if value[8] else None
             self.parents[name] = (tiny(value[:3]), script, region)
 
+    def usual(self, language, region):
+        """The script a language is written in, in the region where that has one of its own."""
+        found = self.region_script.get((language, region)) if region else None
+        return found or self.language_script.get(language)
+
     def chain(self, language, script, region):
         """The locales ICU4X looks for after the locale itself, from `normalize` and `step` of
         icu_locale_fallback, with priority to the language."""
-        default = None
-        if script or region:
-            default = self.region_script.get((language, region)) if region else None
-            default = default or self.language_script.get(language)
-            if script == default:
-                script = None
+        default = self.usual(language, region) if script or region else None
+        if script == default:
+            script = None
         most = script or default
         locale = (language, script, region)
         while True:
             yield locale
             if locale == ("und", None, None):
                 return
-            language, script, region = locale
-            parent = self.parents.get(written(*locale))
-            if parent is not None:
-                locale = parent
-            elif region is not None:
+            language, _, region = locale
+            locale = self.parents.get(written(*locale))
+            if locale is None and region is not None:
                 locale = (language, most if self.language_script.get(language) != most else None, None)
-            else:
-                locale = ("und", None, None)
+            locale = locale or ("und", None, None)
 
 
 def tiny(packed):
@@ -399,7 +403,7 @@ def answer(data, fallback, locale):
     found = data.get(written(*locale))
     if found is not None:
         return found
-    return next((data[key] for key in map(lambda at: written(*at), fallback.chain(*locale)) if key in data), None)
+    return next((data[key] for key in (written(*at) for at in fallback.chain(*locale)) if key in data), None)
 
 
 def candidates(language, script, region):
