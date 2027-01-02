@@ -106,12 +106,16 @@ fn the_messages_tier_takes_its_options_and_the_directories_after_the_dashes() {
 }
 
 #[test]
-fn what_cannot_be_read_says_why() {
+fn no_tier_is_said_to_be_none() {
     let none = options::<&str>(&[]).unwrap_err();
     assert_eq!(
         (none.kind(), none.to_string().as_str()),
         ("no_tier", "no tier is named")
     );
+}
+
+#[test]
+fn what_cannot_be_read_says_why() {
     for (arguments, why) in [
         (&["lint"][..], "`lint` is no tier this checks"),
         (&["smoke", "--manifest"], "--manifest names no file"),
