@@ -130,7 +130,7 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Limit, Limiter, Once, Rate};
 
 use crate::{
-    Admission, Answer, AnswerStream, Answered, App, Before, Body, BodyFault, BodyStream, Cors,
+    Admission, Answer, AnswerStream, Answered, App, Before, Body, BodyError, BodyStream, Cors,
     Extract, Fails, File, FileAsked, Group, Idempotent, Incoming, Later, Leave, Limits, Need,
     Packed, Path, Peer, Pieces, Query, RateLimits, Refusal, Response, RouteError, StreamBounds,
     TrustedProxies, Undone, Wiring, before_fn,
@@ -357,7 +357,7 @@ async fn twice(leave: Leave) -> Result<&'static str, Refusal> {
 }
 
 /// How many bytes its body has, none of them kept.
-async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
+async fn measured(mut body: BodyStream) -> Result<String, BodyError> {
     while body.piece().await?.is_some() {}
     Ok(format!("{} bytes", body.read()))
 }

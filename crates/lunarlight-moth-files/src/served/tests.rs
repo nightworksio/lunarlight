@@ -358,7 +358,7 @@ fn a_file_changed_as_it_is_sent_breaks_its_answer_off() {
     objects.hold("a.txt", *b"ABCDEF");
     // One piece was read before the file was changed, and is the old one's.
     assert_eq!(next(), Some(Ok(Piece::from(b"cd".to_vec()))));
-    assert_eq!(next(), Some(Err(BodyFault::Broken)));
+    assert_eq!(next(), Some(Err(BodyError::Broken)));
     assert_eq!(next(), None);
     let said = lines.lock().unwrap().concat();
     assert!(said.contains("could not be read on"), "{said}");
@@ -678,7 +678,7 @@ fn a_file_that_ends_before_it_was_said_to_is_read_no_further() {
     let grant = grant(&clock, &Granted::Read, "a.txt");
     let asking = host.request(Method::GET, &format!("/files/a.txt?grant={grant}"));
     let answer = asking.answer().unwrap();
-    assert_eq!(answer.broke_off(), Some(BodyFault::Broken));
+    assert_eq!(answer.broke_off(), Some(BodyError::Broken));
     assert_eq!(answer.into_response().body(), b"ab");
     assert_eq!(reads.load(Ordering::Relaxed), 2);
 }

@@ -1,5 +1,5 @@
 use lunarlight_moth::Peer;
-use lunarlight_moth::handover::Unreceived;
+use lunarlight_moth::handover::HandoverError;
 use lunarlight_testkit::pairs;
 
 use super::*;
@@ -11,7 +11,7 @@ fn head(
     method: String,
     url: String,
     headers: impl IntoIterator<Item = (String, String)>,
-) -> Result<Parts, Unreceived> {
+) -> Result<Parts, HandoverError> {
     lunarlight_moth_fetch_handler::head(method, url, headers, &trusted(), None)
 }
 
@@ -30,7 +30,7 @@ fn a_request_is_what_the_runtime_s_texts_say() {
     // `\u{e9}` is how Fetch hands over the byte 0xE9.
     assert_eq!(tags, [&b"caf\xe9"[..], &b"two"[..]]);
     let refused = head("GE T".to_owned(), "https://notes.example/".to_owned(), []);
-    assert_eq!(refused.err(), Some(Unreceived::Method));
+    assert_eq!(refused.err(), Some(HandoverError::Method));
 }
 
 #[test]

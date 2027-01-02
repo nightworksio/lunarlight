@@ -10,7 +10,7 @@ use http::{Method, Request};
 use lunarlight_clock::Timer;
 
 pub use self::answer::{TestAnswer, Unmet};
-pub use self::request::{Actor, TestRequest, Unasked};
+pub use self::request::{Actor, AskError, TestRequest};
 #[cfg(feature = "socket")]
 pub use self::socket::TestSocket;
 use crate::handover::HostBody;

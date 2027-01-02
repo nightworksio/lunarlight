@@ -15,7 +15,7 @@ use crate::refusal::{Refusal, whole_seconds};
 /// made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum IdempotencyRefused {
+pub enum IdempotencyError {
     /// It names no key: `400`.
     Missing,
     /// Its key cannot be read, or it names more than one: `400`.
@@ -45,7 +45,7 @@ pub enum IdempotencyRefused {
     Unavailable,
 }
 
-impl IdempotencyRefused {
+impl IdempotencyError {
     /// Its kind, in `snake_case`: what a caller matches on, whatever the
     /// message is worded as.
     #[must_use]
@@ -152,15 +152,15 @@ impl IdempotencyRefused {
     }
 }
 
-lunarlight_said::says!(IdempotencyRefused);
+lunarlight_said::says!(IdempotencyError);
 
-impl std::error::Error for IdempotencyRefused {}
+impl std::error::Error for IdempotencyError {}
 
-impl From<IdempotencyRefused> for Refusal {
-    fn from(refused: IdempotencyRefused) -> Self {
+impl From<IdempotencyError> for Refusal {
+    fn from(refused: IdempotencyError) -> Self {
         let feature = FeatureRefusal::new(refused, refused.kind(), refused.status());
         let feature = feature.saying(refused.message(), refused.sentences());
-        let IdempotencyRefused::Busy { wait } = refused else {
+        let IdempotencyError::Busy { wait } = refused else {
             return feature.into();
         };
         let wait = HeaderValue::from(whole_seconds(wait));
@@ -169,7 +169,7 @@ impl From<IdempotencyRefused> for Refusal {
 }
 
 /// Answered as the refusal it is.
-impl Answer for IdempotencyRefused {
+impl Answer for IdempotencyError {
     fn answer(self) -> Answered {
         Refusal::from(self).answer()
     }

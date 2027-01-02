@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_moth::handover::{Sent, Unreceived};
+use lunarlight_moth::handover::{HandoverError, Sent};
 
 /// Why a host over Fetch answers a request itself: the application is not
 /// there to answer it, it cannot be handed the request, or it answered with
@@ -15,7 +15,7 @@ pub enum Unserved {
     /// was logged by the start.
     Unstarted,
     /// The request's head cannot be held as an `http` request.
-    Head(Unreceived),
+    Head(HandoverError),
     /// The application answered with a connection the host would not, or
     /// could not, hold: a WebSocket, which Fetch has no way to take.
     Unheld,

@@ -282,15 +282,16 @@ impl Received {
     ///
     /// # Errors
     ///
-    /// [`Unreceived`], for the request to be answered
+    /// [`HandoverError`], for the request to be answered
     /// [`Unserved::Unread`], `400`, as every host answers one it cannot hand
     /// over. The header of `trusted` that says no address, or is sent twice, is
     /// no error: the client is then the one the runtime said, or nobody.
-    pub fn head(self, trusted: &TrustedHeaders) -> Result<Parts, Unreceived> {
-        let method = Method::from_bytes(self.method.as_bytes()).map_err(|_| Unreceived::Method)?;
+    pub fn head(self, trusted: &TrustedHeaders) -> Result<Parts, HandoverError> {
+        let method =
+            Method::from_bytes(self.method.as_bytes()).map_err(|_| HandoverError::Method)?;
         let mut headers = HeaderMap::new();
         for field in self.fields {
-            let (name, value) = field.read().ok_or(Unreceived::Field)?;
+            let (name, value) = field.read().ok_or(HandoverError::Field)?;
             headers.append(name, value);
         }
         let scheme = trusted
@@ -298,11 +299,11 @@ impl Received {
             .as_ref()
             .and_then(|name| scheme_in(&headers, name));
         let encrypted = scheme == Some(Scheme::HTTPS);
-        let (uri, authority) = self.target.read(scheme).ok_or(Unreceived::Target)?;
+        let (uri, authority) = self.target.read(scheme).ok_or(HandoverError::Target)?;
         if !headers.contains_key(HOST)
             && let Some(authority) = authority
         {
-            headers.insert(HOST, host_of(&authority).ok_or(Unreceived::Target)?);
+            headers.insert(HOST, host_of(&authority).ok_or(HandoverError::Target)?);
         }
         let named = trusted
             .client
@@ -403,7 +404,7 @@ fn scheme_in(headers: &HeaderMap, name: &HeaderName) -> Option<Scheme> {
 /// the request with [`Unserved::Unread`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Unreceived {
+pub enum HandoverError {
     /// Its method is no token.
     Method,
     /// Its URL, or a part of one, is no URI's.
@@ -412,7 +413,7 @@ pub enum Unreceived {
     Field,
 }
 
-impl Unreceived {
+impl HandoverError {
     /// Its kind, in `snake_case`: `method`, `target` or `field`.
     #[must_use]
     pub const fn kind(self) -> &'static str {
@@ -424,7 +425,7 @@ impl Unreceived {
     }
 }
 
-impl fmt::Display for Unreceived {
+impl fmt::Display for HandoverError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Method => "the request's method is no token",
@@ -435,7 +436,7 @@ impl fmt::Display for Unreceived {
 }
 
 /// So that a host that answers with an error of its own may write `?`.
-impl std::error::Error for Unreceived {}
+impl std::error::Error for HandoverError {}
 
 /// A request's body as its runtime holds it, not read yet: what a host hands
 /// [`App::answer_from`](crate::App::answer_from) beside the request's head.

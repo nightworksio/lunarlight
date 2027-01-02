@@ -22,7 +22,7 @@ use lunarlight_store::{Begun, Claim, Done, Fleeting, Kv, Once, OnceBounds, Store
 pub use self::bounds::IdempotencyBounds;
 use self::finishing::Finishing;
 use self::kept::{Writing, again, written, written_as};
-pub use self::refused::IdempotencyRefused;
+pub use self::refused::IdempotencyError;
 use crate::answer::{Answer, Answered, Outcome, Response};
 use crate::app::Erased;
 use crate::carried::{Carried, cache_control};
@@ -590,7 +590,7 @@ impl Idempotent {
         };
         let caller = match (self.caller)(&incoming) {
             Ok(Some(caller)) => caller,
-            Ok(None) => return IdempotencyRefused::Callerless.answer(),
+            Ok(None) => return IdempotencyError::Callerless.answer(),
             Err(answered) => return answered,
         };
         let own = self.bounds.as_ref().map(|own| own(&caller, &incoming));
@@ -668,7 +668,7 @@ impl Idempotent {
                 logger.warning(&format!(
                     "an idempotency key could not be looked up: {error}"
                 ));
-                return Ok(IdempotencyRefused::Unavailable.answer());
+                return Ok(IdempotencyError::Unavailable.answer());
             }
         };
         let carried = Carried::of(incoming.parts()).cloned();
@@ -702,18 +702,18 @@ impl Idempotent {
 
     /// The key a request of `headers` names, or none where it names none and
     /// may do so.
-    fn key(&self, headers: &HeaderMap) -> Result<Option<IdempotencyKey>, IdempotencyRefused> {
+    fn key(&self, headers: &HeaderMap) -> Result<Option<IdempotencyKey>, IdempotencyError> {
         let sent = headers.get_all(HEADER).iter();
         let sent: Vec<_> = sent.map(|value| (HEADER, value.as_bytes())).collect();
         if sent.is_empty() {
             return if self.optional {
                 Ok(None)
             } else {
-                Err(IdempotencyRefused::Missing)
+                Err(IdempotencyError::Missing)
             };
         }
         let key = IdempotencyKey::read(&Headers::received_bytes(sent));
-        key.map(Some).ok_or(IdempotencyRefused::Unread)
+        key.map(Some).ok_or(IdempotencyError::Unread)
     }
 
     /// What `work` answers, the key of `claim` held for longer by `waits` for as long as

@@ -12,7 +12,7 @@ use crate::{App, FileAsked, Limits, StreamBounds, TestAnswer, TestHost};
 const DIGITS: &[u8] = b"0123456789";
 
 /// Writes [`DIGITS`] from `first`, three at a time, as far as `held` of them.
-async fn digits(first: u64, mut writer: PieceWriter, held: usize) -> Result<(), BodyFault> {
+async fn digits(first: u64, mut writer: PieceWriter, held: usize) -> Result<(), BodyError> {
     let mut first = usize::try_from(first).unwrap();
     while let Some(left @ 1..) = writer.left() {
         let most = usize::try_from(left).unwrap().min(3);
@@ -93,7 +93,7 @@ fn a_file_is_written_as_it_is_sent_whole_or_the_part_that_was_asked_for() {
 #[test]
 fn a_file_that_ends_before_it_was_said_to_breaks_its_answer_off() {
     let short = asked(&host(8, 10), Method::GET, &[]);
-    assert_eq!(short.broke_off(), Some(BodyFault::Broken));
+    assert_eq!(short.broke_off(), Some(BodyError::Broken));
     assert_eq!(short.into_response().body(), b"01234567");
 }
 

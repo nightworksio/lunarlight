@@ -153,7 +153,10 @@ fn a_stream_keeps_no_more_than_its_capacity_and_holds_its_publisher_back() {
     let publisher = kept.lock().unwrap().pop().unwrap();
     publisher.try_send(&Frame::message("1")).unwrap();
     publisher.try_send(&Frame::message("2")).unwrap();
-    assert_eq!(publisher.try_send(&Frame::message("3")), Err(Unsent::Full));
+    assert_eq!(
+        publisher.try_send(&Frame::message("3")),
+        Err(EventError::Full)
+    );
     let third = Frame::message("3");
     let mut sending = Box::pin(publisher.send(&third));
     assert_eq!(poll_once(sending.as_mut()), Poll::Pending);
@@ -234,8 +237,14 @@ fn a_publisher_is_told_once_its_stream_s_client_went() {
     assert!(!publisher.is_gone());
     drop(events);
     assert!(publisher.is_gone());
-    assert_eq!(poll_once(sending.as_mut()), Poll::Ready(Err(Unsent::Gone)));
-    assert_eq!(publisher.try_send(&Frame::message("4")), Err(Unsent::Gone));
+    assert_eq!(
+        poll_once(sending.as_mut()),
+        Poll::Ready(Err(EventError::Gone))
+    );
+    assert_eq!(
+        publisher.try_send(&Frame::message("4")),
+        Err(EventError::Gone)
+    );
     assert_eq!(format!("{publisher:?}"), "Publisher { gone: true }");
 }
 
@@ -246,10 +255,10 @@ fn an_event_longer_than_a_stream_takes_is_refused() {
     let publisher = kept.lock().unwrap().pop().unwrap();
     let long = Frame::message(&"x".repeat(MOST_EVENT));
     let refused = publisher.try_send(&long);
-    assert_eq!(refused, Err(Unsent::TooLong { most: MOST_EVENT }));
+    assert_eq!(refused, Err(EventError::TooLong { most: MOST_EVENT }));
     assert_eq!(
         poll_once(publisher.send(&long)),
-        Poll::Ready(Err(Unsent::TooLong { most: MOST_EVENT }))
+        Poll::Ready(Err(EventError::TooLong { most: MOST_EVENT }))
     );
     let fits = Frame::message(&"x".repeat(MOST_EVENT.saturating_sub("data: \n\n".len())));
     assert_eq!(publisher.try_send(&fits), Ok(()));
@@ -373,13 +382,13 @@ fn nothing_a_stream_carries_is_shown() {
 fn each_reason_an_event_was_not_published_has_its_kind_and_sentence() {
     for (unsent, kind, said) in [
         (
-            Unsent::Full,
+            EventError::Full,
             "full",
             "the stream keeps as many unread events as it may",
         ),
-        (Unsent::Gone, "gone", "the stream's client went"),
+        (EventError::Gone, "gone", "the stream's client went"),
         (
-            Unsent::TooLong { most: 8 },
+            EventError::TooLong { most: 8 },
             "too_long",
             "the event is longer than the 8 bytes a stream takes",
         ),

@@ -559,7 +559,7 @@ fn an_answer_kept_that_cannot_be_read_is_not_made_up() {
     let Outcome::Refused(refusal) = again(Begun::Answered(b"none".to_vec())).0 else {
         panic!("what cannot be read is refused");
     };
-    assert_eq!(refusal, Refusal::from(IdempotencyRefused::Unkept));
+    assert_eq!(refusal, Refusal::from(IdempotencyError::Unkept));
 }
 
 #[test]
@@ -647,23 +647,23 @@ fn a_route_that_holds_a_connection_is_refused_inside() {
 fn each_refusal_says_what_happened_and_what_to_do() {
     let wait = Duration::ZERO;
     let every = [
-        IdempotencyRefused::Missing,
-        IdempotencyRefused::Unread,
-        IdempotencyRefused::Callerless,
-        IdempotencyRefused::Reused,
-        IdempotencyRefused::Busy { wait },
-        IdempotencyRefused::Unsettled,
-        IdempotencyRefused::Unkept,
-        IdempotencyRefused::Broken,
-        IdempotencyRefused::Full,
-        IdempotencyRefused::Unavailable,
+        IdempotencyError::Missing,
+        IdempotencyError::Unread,
+        IdempotencyError::Callerless,
+        IdempotencyError::Reused,
+        IdempotencyError::Busy { wait },
+        IdempotencyError::Unsettled,
+        IdempotencyError::Unkept,
+        IdempotencyError::Broken,
+        IdempotencyError::Full,
+        IdempotencyError::Unavailable,
     ];
     let mut sentences = Vec::new();
     for refused in every {
         let Refusal::Feature { refused: feature } = Refusal::from(refused) else {
             panic!("it is a feature's refusal");
         };
-        assert_eq!(feature.refused::<IdempotencyRefused>(), Some(&refused));
+        assert_eq!(feature.refused::<IdempotencyError>(), Some(&refused));
         assert_eq!(feature.kind(), refused.kind());
         assert_eq!(feature.status(), refused.status());
         assert_eq!(feature.sentences(), Some(&refused.sentences()));

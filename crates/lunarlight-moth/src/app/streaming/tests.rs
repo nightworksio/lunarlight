@@ -9,7 +9,7 @@ use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 use crate::testing::kind;
-use crate::{Body, BodyFault, BodyStream, Limits, StreamBounds, Unread};
+use crate::{Body, BodyError, BodyStream, Limits, StreamBounds, Unread};
 
 /// A body of one piece, `ab`, and how often its host was asked for more.
 struct Asked(Arc<AtomicUsize>);
@@ -23,7 +23,7 @@ impl BodySource for Asked {
 
 /// How many bytes its body has: a handler the tests of a handed-over body
 /// read one by as well.
-pub(crate) async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
+pub(crate) async fn measured(mut body: BodyStream) -> Result<String, BodyError> {
     while body.piece().await?.is_some() {}
     Ok(body.read().to_string())
 }
@@ -132,7 +132,7 @@ fn a_body_its_host_read_whole_is_handed_over_all_the_same() {
                 while let Some(piece) = body.piece().await? {
                     kept.lock().unwrap().push(piece);
                 }
-                Ok::<_, BodyFault>(StatusCode::NO_CONTENT)
+                Ok::<_, BodyError>(StatusCode::NO_CONTENT)
             }
         })
         .unwrap();

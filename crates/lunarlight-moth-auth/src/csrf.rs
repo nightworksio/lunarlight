@@ -87,14 +87,14 @@ impl<C: Holds<Csrf>> Extract<C> for SameOrigin {
 /// [`SameOrigin`].
 ///
 /// ```
-/// use lunarlight_moth::{BodyFault, BodyStream};
+/// use lunarlight_moth::{BodyError, BodyStream};
 /// use lunarlight_moth_auth::{SameOriginHeader, Session};
 ///
 /// async fn kept(
 ///     _: SameOriginHeader,
 ///     session: Session,
 ///     mut photo: BodyStream,
-/// ) -> Result<String, BodyFault> {
+/// ) -> Result<String, BodyError> {
 ///     while photo.piece().await?.is_some() {}
 ///     Ok(format!("{} sent {} bytes", session.subject(), photo.read()))
 /// }

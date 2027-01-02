@@ -28,7 +28,7 @@ use crate::packed::Compression;
 use crate::proxies::TrustedProxies;
 use crate::reader::{Reader, Readers, Reading};
 use crate::refusal::Refusal;
-use crate::stream::{BodyFault, StreamBounds};
+use crate::stream::{BodyError, StreamBounds};
 use crate::taken;
 use crate::watch::{Watch, Watching};
 use lunarlight_log::{Level, LogField, field};
@@ -391,7 +391,7 @@ impl Pipeline {
     pub(crate) fn outsized(&self, headers: &HeaderMap) -> Option<Refusal> {
         let most = self.limits.most_read().most();
         let over = taken::announced(headers).is_some_and(|announced| announced > most);
-        over.then(|| BodyFault::TooLarge { most }.into())
+        over.then(|| BodyError::TooLarge { most }.into())
     }
 
     /// The response `answered` is written as, with the request's id and its

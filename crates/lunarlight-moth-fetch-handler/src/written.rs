@@ -13,7 +13,7 @@ use http::request::Parts;
 use js_sys::{Array, Reflect, Uint8Array};
 use lunarlight_apart::apart;
 use lunarlight_clock::{Clock as _, SystemClock, Timer};
-use lunarlight_moth::handover::{Sent, TrustedHeaders, Unreceived};
+use lunarlight_moth::handover::{HandoverError, Sent, TrustedHeaders};
 use lunarlight_moth::{
     Accepted, BodySource, Connection, Events, Pieces, Response as Answer, Taken, Unread, Wake,
 };
@@ -108,12 +108,12 @@ pub enum Carried {
 ///
 /// # Errors
 ///
-/// [`Unreceived`], for the request to be answered `400`.
+/// [`HandoverError`], for the request to be answered `400`.
 pub fn head_of(
     request: &Request,
     trusted: &TrustedHeaders,
     client: Option<std::net::IpAddr>,
-) -> Result<Parts, Unreceived> {
+) -> Result<Parts, HandoverError> {
     let headers = request
         .headers()
         .entries()

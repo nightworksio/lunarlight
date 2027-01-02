@@ -444,5 +444,5 @@ async fn an_answer_that_broke_off_is_an_error_of_its_body() {
     let first = poll_fn(|context| body.as_mut().poll_frame(context)).await;
     assert_eq!(first.unwrap().unwrap().into_data().unwrap(), "abcde");
     let broke = poll_fn(|context| body.as_mut().poll_frame(context)).await;
-    assert_eq!(broke.unwrap().unwrap_err(), BodyFault::Broken);
+    assert_eq!(broke.unwrap().unwrap_err(), BodyError::Broken);
 }

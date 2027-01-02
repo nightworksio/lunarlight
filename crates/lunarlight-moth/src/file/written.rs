@@ -7,11 +7,11 @@ use lunarlight_port::Boxed;
 
 use super::{File, FileError};
 use crate::answer::{Answer, Answered};
-use crate::stream::BodyFault;
+use crate::stream::BodyError;
 use crate::stream::write::{AnswerStream, PieceWriter};
 
 /// What writes the bytes of a file from one of them on.
-type Write = Box<dyn FnOnce(u64, PieceWriter) -> Boxed<'static, Result<(), BodyFault>> + Send>;
+type Write = Box<dyn FnOnce(u64, PieceWriter) -> Boxed<'static, Result<(), BodyError>> + Send>;
 
 /// What a [`File`] holds that is written a piece at a time, which
 /// [`File::written`] makes: how long it is, and what writes it.
@@ -62,7 +62,7 @@ impl File<Written> {
     pub fn written<F, Fut>(answer: AnswerStream, length: u64, write: F) -> Self
     where
         F: FnOnce(u64, PieceWriter) -> Fut + Send + 'static,
-        Fut: Future<Output = Result<(), BodyFault>> + Send + 'static,
+        Fut: Future<Output = Result<(), BodyError>> + Send + 'static,
     {
         Self::holding(Written {
             answer,

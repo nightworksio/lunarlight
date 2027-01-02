@@ -175,17 +175,17 @@ impl Publisher {
     ///
     /// # Errors
     ///
-    /// [`Unsent::Gone`] where the stream's client went, and
-    /// [`Unsent::TooLong`] where the event is written in more than
+    /// [`EventError::Gone`] where the stream's client went, and
+    /// [`EventError::TooLong`] where the event is written in more than
     /// [`MOST_EVENT`] bytes.
-    pub fn send(&self, event: &Frame) -> impl Future<Output = Result<(), Unsent>> + Send + '_ {
+    pub fn send(&self, event: &Frame) -> impl Future<Output = Result<(), EventError>> + Send + '_ {
         let mut written = Some(event.write());
         poll_fn(move |context| {
             let Some(event) = written.take() else {
                 return Poll::Ready(Ok(()));
             };
             match self.publish(event, Some(context.waker())) {
-                Err((event, Unsent::Full)) => {
+                Err((event, EventError::Full)) => {
                     written = Some(event);
                     Poll::Pending
                 }
@@ -200,9 +200,9 @@ impl Publisher {
     ///
     /// # Errors
     ///
-    /// [`Unsent::Full`] where the stream keeps as many events as it may,
+    /// [`EventError::Full`] where the stream keeps as many events as it may,
     /// besides each error of [`send`](Self::send).
-    pub fn try_send(&self, event: &Frame) -> Result<(), Unsent> {
+    pub fn try_send(&self, event: &Frame) -> Result<(), EventError> {
         self.publish(event.write(), None)
             .map_err(|(_, unsent)| unsent)
     }
@@ -216,14 +216,14 @@ impl Publisher {
 
     /// Publishes the event `written`, or hands it back with why it was not:
     /// where the stream is full, `waker` is woken once it has room.
-    fn publish(&self, written: String, waker: Option<&Waker>) -> Result<(), (String, Unsent)> {
+    fn publish(&self, written: String, waker: Option<&Waker>) -> Result<(), (String, EventError)> {
         if written.len() > MOST_EVENT {
-            return Err((written, Unsent::TooLong { most: MOST_EVENT }));
+            return Err((written, EventError::TooLong { most: MOST_EVENT }));
         }
         self.pipe.put(written, waker).map_err(|(written, stuck)| {
             let unsent = match stuck {
-                Stuck::Full => Unsent::Full,
-                Stuck::Gone => Unsent::Gone,
+                Stuck::Full => EventError::Full,
+                Stuck::Gone => EventError::Gone,
             };
             (written, unsent)
         })
@@ -233,7 +233,7 @@ impl Publisher {
 /// Why an event was not published.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unsent {
+pub enum EventError {
     /// The stream keeps as many events its client has not read as it may.
     Full,
     /// The stream's client went: nothing more is read.
@@ -245,7 +245,7 @@ pub enum Unsent {
     },
 }
 
-impl Unsent {
+impl EventError {
     /// Its kind, in `snake_case`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -257,7 +257,7 @@ impl Unsent {
     }
 }
 
-impl fmt::Display for Unsent {
+impl fmt::Display for EventError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Full => f.write_str("the stream keeps as many unread events as it may"),
@@ -272,7 +272,7 @@ impl fmt::Display for Unsent {
     }
 }
 
-impl std::error::Error for Unsent {}
+impl std::error::Error for EventError {}
 
 /// A stream of server-sent events, which a route of
 /// [`App::events`](crate::App::events) answers with: `200`, as

@@ -9,7 +9,7 @@ use http::{HeaderValue, StatusCode};
 use lunarlight_problem::Problem;
 use lunarlight_store::Begun;
 
-use super::IdempotencyRefused;
+use super::IdempotencyError;
 use crate::answer::{Answer, Answered, Outcome, Response};
 use crate::forms::Forms;
 #[cfg(feature = "compression")]
@@ -125,13 +125,13 @@ pub(super) fn read(bytes: &[u8]) -> Option<Response> {
 /// came to `told`.
 pub(super) fn again(told: Begun) -> Answered {
     let (said, refused) = match told {
-        Begun::Answered(said) => (said, IdempotencyRefused::Unkept),
-        Begun::Broke(said) => (said, IdempotencyRefused::Broken),
-        Begun::Busy { wait, .. } => return IdempotencyRefused::Busy { wait }.answer(),
-        Begun::Other => return IdempotencyRefused::Reused.answer(),
-        Begun::Full => return IdempotencyRefused::Full.answer(),
-        Begun::Unkept => return IdempotencyRefused::Unkept.answer(),
-        Begun::First(_) | Begun::Unsettled => return IdempotencyRefused::Unsettled.answer(),
+        Begun::Answered(said) => (said, IdempotencyError::Unkept),
+        Begun::Broke(said) => (said, IdempotencyError::Broken),
+        Begun::Busy { wait, .. } => return IdempotencyError::Busy { wait }.answer(),
+        Begun::Other => return IdempotencyError::Reused.answer(),
+        Begun::Full => return IdempotencyError::Full.answer(),
+        Begun::Unkept => return IdempotencyError::Unkept.answer(),
+        Begun::First(_) | Begun::Unsettled => return IdempotencyError::Unsettled.answer(),
     };
     read(&said).map_or_else(|| refused.answer(), Answer::answer)
 }

@@ -502,7 +502,7 @@ is held, and each end waits for the other:
 - A handler that takes a `BodyStream` runs once the request's head is
   there, and reads its body a `piece` at a time. One
   that is too long, late, broken off or not as long as it said is a
-  `BodyFault`, which the handler answers with as a refusal.
+  `BodyError`, which the handler answers with as a refusal.
 - A handler that takes an `AnswerStream` answers with `Pieces`, which a
   `PieceWriter` writes while they are sent. An answer whose writer was
   not ended breaks off, so that no part is taken for the whole.

@@ -5,7 +5,7 @@ use http::StatusCode;
 use lunarlight_contract::Keyed;
 use lunarlight_http::Retirement;
 use lunarlight_moth::{
-    App, Extract, Group, IdempotencyRefused, Idempotent, Incoming, RequestId, Runs, StartError,
+    App, Extract, Group, IdempotencyError, Idempotent, Incoming, RequestId, Runs, StartError,
     Wiring,
 };
 use lunarlight_store::Once;
@@ -364,16 +364,16 @@ fn the_document_names_each_kind_moth_refuses_a_key_by_on_its_status() {
     };
     let wait = Duration::ZERO;
     let every = [
-        IdempotencyRefused::Missing,
-        IdempotencyRefused::Unread,
-        IdempotencyRefused::Callerless,
-        IdempotencyRefused::Reused,
-        IdempotencyRefused::Busy { wait },
-        IdempotencyRefused::Unsettled,
-        IdempotencyRefused::Unkept,
-        IdempotencyRefused::Broken,
-        IdempotencyRefused::Full,
-        IdempotencyRefused::Unavailable,
+        IdempotencyError::Missing,
+        IdempotencyError::Unread,
+        IdempotencyError::Callerless,
+        IdempotencyError::Reused,
+        IdempotencyError::Busy { wait },
+        IdempotencyError::Unsettled,
+        IdempotencyError::Unkept,
+        IdempotencyError::Broken,
+        IdempotencyError::Full,
+        IdempotencyError::Unavailable,
     ];
     for refused in every {
         let kind = Value::from(refused.kind());
