@@ -176,7 +176,7 @@ fn sum(parts: &[usize]) -> usize {
 }
 
 fn sealing(cipher: Cipher) -> Sealing<'static> {
-    Sealing::new(PURPOSE, BOUND).with_cipher(cipher)
+    Sealing::new(PURPOSE, BOUND).cipher(cipher)
 }
 
 fn shared(name: &str, bytes: &[u8]) -> Result<SharedKey, Failure> {
@@ -300,14 +300,14 @@ async fn a_sealed_value_does_not_open_under_another_key_purpose_or_data<C: Seale
             crypto
                 .open(
                     &key,
-                    Sealing::new("another purpose", BOUND).with_cipher(cipher),
+                    Sealing::new("another purpose", BOUND).cipher(cipher),
                     &sealed,
                 )
                 .await,
             &unsealed("SEALING_KEY"),
             "a value opened for another purpose",
         )?;
-        let bound = Sealing::new(PURPOSE, b"record 2").with_cipher(cipher);
+        let bound = Sealing::new(PURPOSE, b"record 2").cipher(cipher);
         let opened = crypto.open(&key, bound, &sealed).await;
         let why = unsealed("SEALING_KEY");
         refused(opened, &why, "a value opened bound to other data")?;
@@ -372,7 +372,7 @@ async fn a_value_of_one_form_does_not_open_as_one_of_the_other<C: Sealer>(
     let key = shared("SEALING_KEY", b"the App's key")?;
     let token = Sealing::new("token", b"bound");
     for (cipher, earlier) in EARLIER {
-        let token = token.with_cipher(cipher);
+        let token = token.cipher(cipher);
         refused(
             crypto.open(&key, token, &earlier).await,
             &unsealed("SEALING_KEY"),

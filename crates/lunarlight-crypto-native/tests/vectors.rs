@@ -105,7 +105,7 @@ mod runner {
                 }
                 "seal/" => {
                     let (key, bound, cipher) = self.sealing_parts();
-                    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher);
+                    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher);
                     let drawn = unhex(text(&input["drawn"])).unwrap();
                     let crypto = (self.make)(FakeRandom::of(drawn));
                     answered(crypto.seal(&key, sealing, &decoded(&input["plain"])))
@@ -115,7 +115,7 @@ mod runner {
                 }
                 _ => {
                     let (key, bound, cipher) = self.sealing_parts();
-                    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher);
+                    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher);
                     let crypto = (self.make)(FakeRandom::of(Vec::new()));
                     let sealed = decoded(&input["sealed"]);
                     let opened = if kind == "open-earlier/" {

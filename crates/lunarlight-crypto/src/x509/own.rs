@@ -106,7 +106,7 @@ fn octets(address: IpAddr) -> Vec<u8> {
 ///   anything is asked for as such, [`of_any_name`](Self::of_any_name).
 /// - how many authorities may stand between it and a certificate for a key
 ///   (section 4.2.1.9): none, unless
-///   [`with_path_length`](Self::with_path_length) says more.
+///   [`path_length`](Self::path_length) says more.
 ///
 /// # What it is not given is excluded
 ///
@@ -232,7 +232,7 @@ impl SelfSignedAuthority {
     /// The same authority, with at most `longest` authorities between it
     /// and a certificate for a key.
     #[must_use]
-    pub const fn with_path_length(mut self, longest: u32) -> Self {
+    pub const fn path_length(mut self, longest: u32) -> Self {
         self.path_length = longest;
         self
     }

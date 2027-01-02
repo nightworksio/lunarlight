@@ -165,7 +165,7 @@ impl<'a> Sealing<'a> {
 
     /// The same sealing, with `cipher`.
     #[must_use]
-    pub const fn with_cipher(mut self, cipher: Cipher) -> Self {
+    pub const fn cipher(mut self, cipher: Cipher) -> Self {
         self.cipher = cipher;
         self
     }

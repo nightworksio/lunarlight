@@ -386,10 +386,7 @@ fn an_authority_of_one_s_own_vouches_for_no_kind_it_was_not_given() {
         ];
         for (name, vouched) in names.into_iter().zip(vouched) {
             let said = format!("{asked:?} {name:?}");
-            let made_out = SelfSigned::new([name])
-                .unwrap()
-                .with_common_name("x")
-                .unwrap();
+            let made_out = SelfSigned::new([name]).unwrap().common_name("x").unwrap();
             let issuing = Issuing::new(&wide, &key).unwrap();
             let forged = ready(issuing.issue(&signer, &made_out, &certified)).unwrap();
             let chained = ready(Check::new(&narrow, moment()).verify(&Fake, &[forged]));
@@ -521,7 +518,7 @@ fn an_authority_of_one_s_own_allows_the_path_it_is_given() {
         (u32::MAX, vec![0, 0xff, 0xff, 0xff, 0xff]),
     ] {
         let asked = SelfSignedAuthority::of_any_name("CA").unwrap();
-        let made = owned(&asked.with_path_length(longest)).unwrap();
+        let made = owned(&asked.path_length(longest)).unwrap();
         let constraints = made.basic_constraints().unwrap();
         assert_eq!(constraints.longest_path(), Some(longest));
         assert_eq!(

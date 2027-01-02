@@ -286,7 +286,7 @@ fn a_sealed_value_opens_only_as_it_was_sealed() {
     // A purpose and bound data that run together to the same bytes.
     let run_together = Sealing::new("sessionsrecord", b" 7");
     assert_eq!(open(&key, run_together, &sealed), Err(unsealed()));
-    let cipher = SEALING.with_cipher(Cipher::ChaCha20Poly1305);
+    let cipher = SEALING.cipher(Cipher::ChaCha20Poly1305);
     assert_eq!(open(&key, cipher, &sealed), Err(unsealed()));
     let other = seal_with(&key, cipher);
     assert_eq!(open(&key, cipher, &other), Ok(PLAIN.to_vec()));
@@ -330,7 +330,7 @@ fn a_value_of_the_earlier_form_opens_by_name_alone_and_as_it_was_sealed() {
     for other in [
         Sealing::new("tokens", SEALING.bound),
         Sealing::new(SEALING.purpose, b"record 8"),
-        SEALING.with_cipher(Cipher::ChaCha20Poly1305),
+        SEALING.cipher(Cipher::ChaCha20Poly1305),
     ] {
         assert_eq!(earlier(&key, other, &made), Err(unsealed()));
     }

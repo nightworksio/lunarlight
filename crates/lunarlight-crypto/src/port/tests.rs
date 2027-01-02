@@ -269,7 +269,7 @@ fn what_a_value_is_sealed_for_is_its_purpose_and_its_bound_data() {
         }
     );
     assert_eq!(
-        sealing.with_cipher(Cipher::ChaCha20Poly1305).cipher,
+        sealing.cipher(Cipher::ChaCha20Poly1305).cipher,
         Cipher::ChaCha20Poly1305
     );
     assert_eq!(Cipher::default(), Cipher::Aes256Gcm);
@@ -281,10 +281,7 @@ fn each_cipher_derives_a_key_of_its_own() {
     let sealing = Sealing::new("token", b"bound");
     assert_eq!(sealing.info().concat(), b"token");
     assert_eq!(
-        sealing
-            .with_cipher(Cipher::ChaCha20Poly1305)
-            .info()
-            .concat(),
+        sealing.cipher(Cipher::ChaCha20Poly1305).info().concat(),
         b"token\0ChaCha20-Poly1305"
     );
     assert_eq!(Sealing::new("", b"").info().concat(), b"");

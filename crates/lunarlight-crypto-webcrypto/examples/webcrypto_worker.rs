@@ -353,7 +353,7 @@ pub(crate) mod worker {
     /// draws.
     async fn seal(input: &Value) -> Result<Value, &'static str> {
         let (key, bound, cipher) = sealing_parts(input)?;
-        let sealing = Sealing::new(text(input, "purpose")?, &bound).with_cipher(cipher);
+        let sealing = Sealing::new(text(input, "purpose")?, &bound).cipher(cipher);
         let crypto = WebCrypto::new(drawn(input, "drawn")?);
         let plain = bytes(input, "plain")?;
         let sealed = crypto
@@ -366,7 +366,7 @@ pub(crate) mod worker {
     /// What the sealed value of `open/` holds.
     async fn open(input: &Value) -> Result<Value, &'static str> {
         let (key, bound, cipher) = sealing_parts(input)?;
-        let sealing = Sealing::new(text(input, "purpose")?, &bound).with_cipher(cipher);
+        let sealing = Sealing::new(text(input, "purpose")?, &bound).cipher(cipher);
         let crypto = WebCrypto::new(FakeRandom::of(Vec::new()));
         let sealed = bytes(input, "sealed")?;
         let plain = crypto
@@ -379,7 +379,7 @@ pub(crate) mod worker {
     /// What the sealed value of `open-earlier/` holds.
     async fn open_earlier(input: &Value) -> Result<Value, &'static str> {
         let (key, bound, cipher) = sealing_parts(input)?;
-        let sealing = Sealing::new(text(input, "purpose")?, &bound).with_cipher(cipher);
+        let sealing = Sealing::new(text(input, "purpose")?, &bound).cipher(cipher);
         let crypto = WebCrypto::new(FakeRandom::of(Vec::new()));
         let sealed = bytes(input, "sealed")?;
         let plain = crypto

@@ -201,7 +201,7 @@ fn the_same_asking_makes_the_same_certificate_and_any_change_another_serial() {
     assert_eq!(made(&asked, &pair).unwrap(), first);
     for other in [
         asked.clone().holding(1, LAST_SECOND).unwrap(),
-        asked.clone().with_common_name("another").unwrap(),
+        asked.clone().common_name("another").unwrap(),
         asked.clone().for_purposes(&[Purpose::Client]),
         SelfSigned::new([dns("example.net")]).unwrap(),
     ] {
@@ -350,7 +350,7 @@ fn the_common_name_is_the_callers_or_the_first_name_in_dns_that_fits() {
         named(
             SelfSigned::new([dns("example.org")])
                 .unwrap()
-                .with_common_name("Café du Nord")
+                .common_name("Café du Nord")
                 .unwrap()
         ),
         Some("Café du Nord".to_owned())
@@ -359,14 +359,14 @@ fn the_common_name_is_the_callers_or_the_first_name_in_dns_that_fits() {
     assert!(
         SelfSigned::new([dns("example.org")])
             .unwrap()
-            .with_common_name(&sixty_four)
+            .common_name(&sixty_four)
             .is_ok()
     );
     for refused in ["", "a\u{7}b", "line\nbreak", &"a".repeat(65)] {
         assert_eq!(
             SelfSigned::new([dns("example.org")])
                 .unwrap()
-                .with_common_name(refused),
+                .common_name(refused),
             Err(MadeError::CommonName),
             "{refused:?}"
         );
