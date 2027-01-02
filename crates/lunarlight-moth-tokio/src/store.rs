@@ -6,7 +6,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use lunarlight_store::{Answer, Current, Dialect, DynSql, Sql, Statement, StoreError};
-use lunarlight_store_postgres::Postgres;
+use lunarlight_store_postgres::PostgresSql;
 use lunarlight_store_sqlite::Sqlite;
 
 use crate::config::Backend;
@@ -30,12 +30,12 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// As `lunarlight_store_postgres::Postgres::connect` and
+    /// As `lunarlight_store_postgres::PostgresSql::connect` and
     /// `lunarlight_store_sqlite::Sqlite::open` say.
     pub async fn open(backend: &Backend) -> Result<Self, StoreError> {
         Ok(match backend {
             Backend::Postgres { address, options } => {
-                Self::over(Postgres::connect(address, options).await?)
+                Self::over(PostgresSql::connect(address, options).await?)
             }
             Backend::Sqlite { path, busy } => Self::over(Sqlite::open(path, *busy)?),
             Backend::Memory => Self::over(Sqlite::in_memory()?),
