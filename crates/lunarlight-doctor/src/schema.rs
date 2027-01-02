@@ -201,7 +201,7 @@ fn every_report_this_crate_writes_is_valid() {
         lunarlight_said::Message::plain("acme.title", "L"),
         Finding::fail(
             lunarlight_said::Message::new("acme.what", "7 of a".to_owned())
-                .public("count", 7_u64)
+                .public("count", lunarlight_said::Whole::from(7_u64))
                 .private("path", "a"),
             lunarlight_said::Message::plain("acme.means", "means"),
             lunarlight_said::Message::plain("acme.todo", "todo"),
@@ -227,7 +227,8 @@ fn every_report_this_crate_writes_is_valid() {
 #[test]
 fn a_message_is_written_as_its_schema_says() {
     let mut report = Report::new("doctor");
-    let what = lunarlight_said::Message::new("acme.what", "7".to_owned()).public("count", 7_u64);
+    let what = lunarlight_said::Message::new("acme.what", "7".to_owned())
+        .public("count", lunarlight_said::Whole::from(7_u64));
     report.push("a", "A", Finding::ok(what));
     let mut document: Value = serde_json::from_str(&report.json().to_string()).unwrap();
     let written = document["checks"][0]["said"]["what"].clone();
