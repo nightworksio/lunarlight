@@ -5,6 +5,7 @@ use super::{
 use crate::REDACTED;
 use crate::testing::a_credential;
 
+mod behind;
 mod jwt;
 mod marker;
 

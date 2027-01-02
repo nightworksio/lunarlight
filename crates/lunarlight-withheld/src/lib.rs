@@ -454,26 +454,34 @@ impl<'a> Withholder<'a> {
         }
     }
 
-    /// The same value with what follows its `#` withheld where it holds a
-    /// parameter or is a key.
-    ///
-    /// Where it opens as a path does, it is read as one: a page that is a whole
-    /// application writes its routes there, as `#/reset-token/<token>` or
-    /// `#!/reset-token/<token>`.
+    /// The same value with what follows its `#` as [`Self::shown_behind`] shows
+    /// it.
     fn without_parameters<'v>(&self, value: &'v str) -> Cow<'v, str> {
         match value.split_once('#') {
-            Some((address, fragment)) if self.holds_a_credential(fragment) => {
-                Cow::Owned(format!("{address}#{}", self.marker))
+            Some((address, fragment)) => {
+                Cow::Owned(format!("{address}#{}", self.shown_behind(fragment)))
             }
-            Some((address, fragment)) if address::is_a_route(fragment) => {
-                // The `!` is no segment of the path.
-                let (bang, path) = match fragment.strip_prefix('!') {
-                    Some(path) => ("!", path),
-                    None => ("", fragment),
-                };
-                Cow::Owned(format!("{address}#{bang}{}", self.without_keys(path)))
-            }
-            _ => Cow::Borrowed(value),
+            None => Cow::Borrowed(value),
+        }
+    }
+
+    /// What is shown of `behind`, what follows the `?` or the `#` of an address:
+    /// nothing of it where it holds a parameter or is a key.
+    ///
+    /// Where it opens as a path does, it is read as one: a page that is a whole
+    /// application writes its routes there, as `#/reset-token/<token>`,
+    /// `#!/reset-token/<token>` or `?/reset-token/<token>`.
+    fn shown_behind<'b>(&'b self, behind: &'b str) -> Cow<'b, str> {
+        if self.holds_a_credential(behind) {
+            return Cow::Borrowed(self.marker);
+        }
+        if !address::is_a_route(behind) {
+            return Cow::Borrowed(behind);
+        }
+        // The `!` is no segment of the path.
+        match behind.strip_prefix('!') {
+            Some(path) => Cow::Owned(format!("!{}", self.without_keys(path))),
+            None => Cow::Owned(self.without_keys(behind)),
         }
     }
 
@@ -654,10 +662,10 @@ impl<'a> Withholder<'a> {
 }
 
 impl Withholder<'_> {
-    /// Whether `fragment`, read by what it stands for, holds a parameter or is
-    /// a key.
-    fn holds_a_credential(&self, fragment: &str) -> bool {
-        let standing = escaped::read(fragment);
+    /// Whether `behind`, a query or a fragment read by what it stands for, holds
+    /// a parameter or is a key.
+    fn holds_a_credential(&self, behind: &str) -> bool {
+        let standing = escaped::read(behind);
         standing.contains('=')
             || key::reads_as_key(&standing, false)
             || (self.strict && key::holds_a_run(&standing))
