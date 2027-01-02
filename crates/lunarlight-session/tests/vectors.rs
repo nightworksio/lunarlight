@@ -10,6 +10,7 @@
 mod runner {
     use std::time::Duration;
 
+    use lunarlight_clock::whole_second;
     use lunarlight_secret::Secret;
     use lunarlight_session::{Carried, CrossSite, Error, Form, Limits, SessionId, SessionKey};
     use lunarlight_testkit::FakeRandom;
@@ -20,8 +21,10 @@ mod runner {
         value.as_str().unwrap()
     }
 
+    /// The whole second the instant `value` writes is in, as a session's times
+    /// are kept.
     fn second(value: &Value) -> i64 {
-        value.as_i64().unwrap()
+        whole_second(text(value).parse().unwrap())
     }
 
     fn id(input: &Value) -> Result<Value, Error> {
