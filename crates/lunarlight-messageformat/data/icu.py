@@ -250,7 +250,7 @@ CONDITIONS = {
     # Spanish writes `e` for `y` before the sound of i: `i` or `hi`, not `hia` or `hie`.
     "i": re.compile(r"[Ii]|[Hh][Ii](?![AEae])"),
     # And `u` for `o` before the sound of o: `o`, `ho`, `8`, and 11 alone, as in 11 or 11.000.
-    "o": re.compile(r"[Oo8]|[Hh][Oo]|11(?:\.?\d{3})*(?:,\d*)?(?![.,\d])", re.ASCII),
+    "o": re.compile(r"o|ho|8|11(?:\.?\d{3})*(?:,\d*)?(?![.,\d])", re.ASCII | re.IGNORECASE),
     # Hebrew writes a hyphen after its `and` before what is not a Hebrew letter or mark.
     "not-hebrew": re.compile(
         "[^\u0591-\u05c9\u05d0-\u05ea\u05ef-\u05f4\ufb1d-\ufb36\ufb38-\ufb3c\ufb3e\ufb40\ufb41"
