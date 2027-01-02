@@ -5,7 +5,7 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::Told;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-use crate::unbound::{Unbound, Unported};
+use crate::unbound::{PortError, UnboundPort};
 
 /// What it says is the application's own, and so is what to do about it.
 impl Explain for Told {
@@ -21,7 +21,7 @@ impl Explain for Told {
 }
 
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-impl Explain for Unbound {
+impl Explain for UnboundPort {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
             code,
@@ -36,7 +36,7 @@ impl Explain for Unbound {
 /// What the policy asks that the port cannot keep is explained as
 /// `lunarlight-egress` explains it.
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-impl Explain for Unported {
+impl Explain for PortError {
     fn explain(&self, code: Code) -> Problem {
         match self {
             Self::Unbound(unbound) => unbound.explain(code),
@@ -66,7 +66,7 @@ mod tests {
                 "Mend what the detail says; the next event builds it again.",
             ),
             (
-                Unbound::named("fetch").explain(HOST),
+                UnboundPort::named("fetch").explain(HOST),
                 "The application asks for a port that was not handed in.",
                 "What the application does through it cannot be done.",
                 "Hand the port the detail names in, in the JavaScript that starts the application.",
@@ -83,13 +83,13 @@ mod tests {
 
     #[test]
     fn a_client_that_was_not_made_is_explained_as_its_reason_is() {
-        let unbound = Unbound::named("fetch");
+        let unbound = UnboundPort::named("fetch");
         assert_eq!(
-            Unported::from(unbound.clone()).explain(HOST),
+            PortError::from(unbound.clone()).explain(HOST),
             unbound.explain(HOST)
         );
         assert_eq!(
-            Unported::from(HostedError::Pins).explain(HOST),
+            PortError::from(HostedError::Pins).explain(HOST),
             HostedError::Pins.explain(HOST)
         );
     }

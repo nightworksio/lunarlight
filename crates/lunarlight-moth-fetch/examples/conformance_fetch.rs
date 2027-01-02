@@ -50,7 +50,7 @@ mod module {
     use lunarlight_moth::{
         App, Fired, Group, Held, Idempotent, Peer, Query, Refusal, RouteError, conformance,
     };
-    use lunarlight_moth_fetch::{Console, Fetch, Ports, Unbound, Unported, serve};
+    use lunarlight_moth_fetch::{Console, Fetch, PortError, Ports, UnboundPort, serve};
     use lunarlight_pace::Gate;
     use lunarlight_rand::SystemRandom;
     use lunarlight_redact::Redactor;
@@ -67,7 +67,7 @@ mod module {
 
     /// What `answer` says: its text, or the port it was handed none of, by
     /// its name, its kind and its words.
-    fn told<T>(answer: Result<T, Unbound>, text: impl FnOnce(T) -> Option<String>) -> String {
+    fn told<T>(answer: Result<T, UnboundPort>, text: impl FnOnce(T) -> Option<String>) -> String {
         match answer {
             Ok(value) => text(value).unwrap_or_else(|| "no text".to_owned()),
             Err(unbound) => format!("unbound {} {}: {unbound}", unbound.name(), unbound.kind()),
@@ -76,7 +76,7 @@ mod module {
 
     /// Whether `client` was made, or the port it was handed none of, by its
     /// kind, whether it has a source, and its words.
-    fn made<T>(client: Result<T, Unported>) -> String {
+    fn made<T>(client: Result<T, PortError>) -> String {
         match client {
             Ok(_) => "made".to_owned(),
             Err(unported) => {
