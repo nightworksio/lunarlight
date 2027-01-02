@@ -3,11 +3,11 @@
     "bytes": 1048576,
     "depth": 64
   },
-  "LONGEST_KEY": 1024,
   "MERGE_KEYS": [
     "refused",
     "plain"
   ],
+  "MOST_KEY_CHARS": 1024,
   "QUOTING": [
     "core",
     "yaml_1_1"

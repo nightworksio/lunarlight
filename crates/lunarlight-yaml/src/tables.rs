@@ -17,7 +17,7 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "LIMITS": { "bytes": limits.most_bytes(), "depth": limits.most_depth() },
             "VALUES": Options::VALUES,
-            "LONGEST_KEY": crate::edit::LONGEST_KEY,
+            "MOST_KEY_CHARS": crate::edit::MOST_KEY_CHARS,
             "MERGE_KEYS": MergeKeys::ALL.map(MergeKeys::name),
             "QUOTING": Quoting::ALL.map(Quoting::name),
         }))

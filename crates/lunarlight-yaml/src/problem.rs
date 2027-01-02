@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn a_key_too_long_to_add_says_to_choose_a_shorter_name() {
         let mut file = crate::Yaml::read("a: 1\n", &Options::new()).expect("it is read");
-        let long = "k".repeat(crate::edit::LONGEST_KEY + 1);
+        let long = "k".repeat(crate::edit::MOST_KEY_CHARS + 1);
         let error = file
             .put(&[long.as_str()], crate::Scalar::Null)
             .expect_err("the key is longer than a reader takes");
