@@ -6,17 +6,18 @@ import json
 import math
 import os
 from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
 from typing import Any, ClassVar, Final, Literal, final
 
 from lunarlight.redact import Redactor
 from lunarlight_native import _native as native
-from lunarlight_native import shown, whole
+from lunarlight_native import asked_at, instant, shown, whole
 
 from ._attributes import Attributes, Value, written_attributes
 from ._context import SpanContext, read_context, written_context
 from ._endpoint import Endpoint
 from ._export import Counts, Export, Send, Sent, Settles, read_counts
-from ._limits import Limits, Scope, description_of, now
+from ._limits import Clock, Limits, Scope, description_of, now
 from ._refused import Unanswered, refusing
 
 Kind = Literal["internal", "server", "client", "producer", "consumer"]
@@ -24,6 +25,9 @@ Kind = Literal["internal", "server", "client", "producer", "consumer"]
 
 KINDS: Final[tuple[Kind, ...]] = ("internal", "server", "client", "producer", "consumer")
 """Every kind of span, in the order OTLP numbers them."""
+
+_LONGEST: Final = 2**63 - 1
+"""The most nanoseconds a span is told it lasted, which are 292 years."""
 
 
 @final
@@ -76,7 +80,7 @@ class Tracer(Settles):
         limits: Limits | None = None,
         scope: Scope | None = None,
         restarting: bool = False,
-        clock: Callable[[], float] = now,
+        clock: Clock = now,
         random: Callable[[int], bytes] = os.urandom,
     ) -> None:
         described = description_of(service, resource, limits, scope, restarting=restarting)
@@ -95,9 +99,10 @@ class Tracer(Settles):
             drawn = self._random(native.TRACE_MOST_DRAWN)
         except OSError:
             drawn = b""
+        began = instant(self._clock())
         with refusing:
-            held = self._native.begin(json.dumps(begun), drawn, self._clock())
-        return None if held is None else Span(held, self._clock)
+            held = self._native.begin(json.dumps(begun), drawn, asked_at(began))
+        return None if held is None else Span(held, began, self._clock)
 
     def carried_on(self, headers: Iterable[tuple[str, str]]) -> SpanContext | None:
         """The context of the trace a request carries on, its headers each a
@@ -121,7 +126,7 @@ class Tracer(Settles):
         """Whether what is held is due to be sent: a whole batch, half the
         bytes that may be held, or a span that waited as long as it may."""
         with refusing:
-            return self._native.due(self._clock())
+            return self._native.due(asked_at(self._clock()))
 
     def take(self) -> Export | None:
         """The oldest spans held, a batch of them, written as the request
@@ -159,10 +164,11 @@ class Span:
     ends; nothing is told it after. It shows its context and nothing it was
     told."""
 
-    __slots__ = ("_clock", "_native")
+    __slots__ = ("_began", "_clock", "_native")
 
-    def __init__(self, held: native.Span, clock: Callable[[], float]) -> None:
+    def __init__(self, held: native.Span, began: datetime, clock: Clock) -> None:
         self._native = held
+        self._began = began
         self._clock = clock
 
     @property
@@ -198,9 +204,12 @@ class Span:
             self._native.status(json.dumps(status._written))
 
     def end(self) -> None:
-        """Ends it now, keeping it to be sent where its trace is sampled."""
+        """Ends it now, keeping it to be sent where its trace is sampled. It
+        lasted for as long as the clock went on since it was begun, to the
+        microsecond, and for no time where the clock was set back."""
+        lasted = (instant(self._clock()) - self._began) // timedelta(microseconds=1)
         with refusing:
-            self._native.end(self._clock())
+            self._native.end(min(max(lasted, 0) * 1000, _LONGEST))
 
     def __enter__(self) -> Span:
         return self

@@ -135,7 +135,7 @@ def learned() -> Learned:
 
 
 def traced() -> Export:
-    tracer = Tracer("notes", ENDPOINT, Redactor(known=[HELD]), clock=lambda: 1000.0)
+    tracer = Tracer("notes", ENDPOINT, Redactor(known=[HELD]), clock=lambda: AT)
     span = tracer.begin("work")
     assert span is not None
     span.end()
@@ -153,7 +153,7 @@ def lent() -> None:
 
 
 def flushed() -> None:
-    meter = Meter("notes", Redactor(), "delta", clock=lambda: 1000.0)
+    meter = Meter("notes", Redactor(), "delta", clock=lambda: AT)
     meter.counter("asked").add(1)
     meter.take(ENDPOINT)
     meter.flush(ENDPOINT, lambda export: Sent(200, body=b"{}"))

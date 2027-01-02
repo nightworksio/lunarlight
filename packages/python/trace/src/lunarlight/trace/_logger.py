@@ -4,18 +4,17 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable
 from typing import Final, Literal, final
 
 from lunarlight.redact import Redactor
 from lunarlight_native import _native as native
-from lunarlight_native import shown
+from lunarlight_native import asked_at, shown
 
 from ._attributes import Attributes, written_attributes
 from ._context import SpanContext, written_context
 from ._endpoint import Endpoint
 from ._export import Counts, Export, Send, Sent, Settles, read_counts
-from ._limits import Limits, Scope, description_of, now
+from ._limits import Clock, Limits, Scope, description_of, now
 from ._refused import Unanswered, refusing
 
 Severity = Literal["trace", "debug", "info", "warn", "error", "fatal"]
@@ -41,7 +40,7 @@ class Logger(Settles):
         resource: Attributes = (),
         limits: Limits | None = None,
         scope: Scope | None = None,
-        clock: Callable[[], float] = now,
+        clock: Clock = now,
     ) -> None:
         described = description_of(service, resource, limits, scope)
         with refusing:
@@ -62,7 +61,7 @@ class Logger(Settles):
             "context": None if context is None else json.loads(written_context(context)),
         }
         with refusing:
-            self._native.emit(json.dumps(emitted), self._clock())
+            self._native.emit(json.dumps(emitted), asked_at(self._clock()))
 
     def counts(self) -> Counts:
         """What came of every record so far."""
@@ -77,7 +76,7 @@ class Logger(Settles):
     def due(self) -> bool:
         """Whether what is held is due to be sent."""
         with refusing:
-            return self._native.due(self._clock())
+            return self._native.due(asked_at(self._clock()))
 
     def take(self) -> Export | None:
         """The oldest records held, a batch of them, written as the request

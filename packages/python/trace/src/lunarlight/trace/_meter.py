@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Final, Literal, final
 
 from lunarlight.redact import Redactor
 from lunarlight_native import _native as native
-from lunarlight_native import shown
+from lunarlight_native import asked_at, shown
 
 from ._attributes import Attributes, written_attributes
 from ._endpoint import Endpoint
 from ._export import Counts, Export, Send, Sent, Settles, read_counts
-from ._limits import Limits, Scope, description_of, now
+from ._limits import Clock, Limits, Scope, description_of, now
 from ._refused import Unanswered, refusing
 
 DEFAULT_BOUNDS: Final = (
@@ -66,11 +66,11 @@ class Meter(Settles):
         resource: Attributes = (),
         limits: Limits | None = None,
         scope: Scope | None = None,
-        clock: Callable[[], float] = now,
+        clock: Clock = now,
     ) -> None:
         described = description_of(service, resource, limits, scope, temporality=temporality)
         with refusing:
-            self._native = native.Meter(json.dumps(described), redactor._native, clock())
+            self._native = native.Meter(json.dumps(described), redactor._native, asked_at(clock()))
         self._clock = clock
         self._temporality = temporality
 
@@ -100,7 +100,7 @@ class Meter(Settles):
         """Every metric as it stands now, written as the request that sends
         it to ``endpoint``; none where there is no point to send."""
         with refusing:
-            held = self._native.take(endpoint._native, self._clock())
+            held = self._native.take(endpoint._native, asked_at(self._clock()))
             return None if held is None else Export(held)
 
     def settle(self, export: Export, answer: Sent | Unanswered) -> int:
@@ -128,7 +128,7 @@ class Meter(Settles):
         """Every metric as Prometheus' text, counted from when the meter
         started."""
         with refusing:
-            return self._native.prometheus(self._clock())
+            return self._native.prometheus(asked_at(self._clock()))
 
     @shown
     def __repr__(self) -> str:

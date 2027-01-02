@@ -5,6 +5,7 @@ that ship."""
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from lunarlight.redact import Redactor
@@ -31,21 +32,23 @@ from lunarlight_testing import answer_every, shared, vector
 COLLECTOR = "https://collector.example/v1/"
 """The collector every export of a vector is sent to."""
 
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
 
 class Clock:
-    """A clock that tells the time it is set to, in milliseconds."""
+    """A clock that tells the time it is set to."""
 
-    def __init__(self, at: float = 0.0) -> None:
+    def __init__(self, at: datetime = EPOCH) -> None:
         self.at = at
 
-    def __call__(self) -> float:
+    def __call__(self) -> datetime:
         return self.at
 
 
-def millis(nanos: str) -> float:
-    """The milliseconds since the Unix epoch that ``nanos``, its digits,
-    are: every instant of the vectors is a whole millisecond."""
-    return float(int(nanos) // 1_000_000)
+def instant(nanos: str) -> datetime:
+    """The instant ``nanos``, its digits, are after the Unix epoch: every
+    instant of the vectors is a whole millisecond."""
+    return EPOCH + timedelta(milliseconds=int(nanos) // 1_000_000)
 
 
 def endpoint(case: str) -> Endpoint:
@@ -117,7 +120,7 @@ def traces(case: str, asked: dict[str, Any]) -> Any:
     begun: list[SpanContext] = []
     for span in asked["spans"]:
         above = parented(span.get("parent"), begun)
-        clock.at = millis(span["start"])
+        clock.at = instant(span["start"])
         made = tracer.begin(span["name"], span["kind"], above)
         assert made is not None
         made.set_all(attributes(span.get("attributes")))
@@ -127,13 +130,13 @@ def traces(case: str, asked: dict[str, Any]) -> Any:
         elif status is not None:
             made.status(Status.error(status["error"]))
         begun.append(made.context)
-        clock.at = millis(span["end"])
+        clock.at = instant(span["end"])
         made.end()
     return written(case, tracer.take())
 
 
 def metrics(case: str, asked: dict[str, Any]) -> Any:
-    clock = Clock(millis(asked["start"]))
+    clock = Clock(instant(asked["start"]))
     series = asked.get("series")
     limits = None if series is None else Limits(series=series)
     meter = Meter(asked["service"], Redactor(), asked["temporality"], limits=limits, clock=clock)
@@ -155,7 +158,7 @@ def metrics(case: str, asked: dict[str, Any]) -> Any:
                 meter.counter(name).add(int(recorded["value"]), told)
             else:
                 meter.histogram(name).record(recorded["value"], told)
-        clock.at = millis(step["time"])
+        clock.at = instant(step["time"])
         read.append(meter.prometheus() if "/prometheus/" in case else written(case, meter.take(sending)))
     return read
 
@@ -164,7 +167,7 @@ def logs(case: str, asked: dict[str, Any]) -> Any:
     clock = Clock()
     logger = Logger(asked["service"], endpoint(case), Redactor(), clock=clock)
     for record in asked["records"]:
-        clock.at = millis(record["time"])
+        clock.at = instant(record["time"])
         told = record.get("context")
         logger.emit(
             record["severity"],

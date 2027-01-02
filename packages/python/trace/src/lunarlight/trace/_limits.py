@@ -3,9 +3,10 @@ logger are each made with."""
 
 from __future__ import annotations
 
-import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from typing import Any, Final, final
+from datetime import UTC, datetime
+from typing import Any, Final, TypeAlias, final
 
 from ._attributes import Attributes, written_attributes
 
@@ -13,9 +14,15 @@ SCOPE: Final = "lunarlight-trace"
 """The scope everything is written under, unless another is given."""
 
 
-def now() -> float:
-    """The host's clock: the milliseconds since the Unix epoch."""
-    return time.time() * 1000
+Clock: TypeAlias = Callable[[], datetime]
+"""What a tracer, a meter and a logger read the time from: called with
+nothing, it answers the instant it is, a ``datetime`` with its offset from
+UTC, of which a part of a millisecond is cut toward the past."""
+
+
+def now() -> datetime:
+    """The host's clock."""
+    return datetime.now(UTC)
 
 
 @final

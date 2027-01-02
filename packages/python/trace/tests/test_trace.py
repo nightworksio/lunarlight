@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -33,11 +36,14 @@ COLLECTOR = "https://collector.example/v1/traces"
 PARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
 
 
-class Clock:
-    def __init__(self, at: float) -> None:
-        self.at = at
+AT = datetime(2027, 1, 15, 8, tzinfo=UTC)
 
-    def __call__(self) -> float:
+
+class Clock:
+    def __init__(self) -> None:
+        self.at = AT
+
+    def __call__(self) -> datetime:
         return self.at
 
 
@@ -68,7 +74,7 @@ def test_a_header_is_read_or_refused_by_its_kind() -> None:
 
 
 def test_a_span_says_what_it_is_until_it_ends() -> None:
-    clock = Clock(1000.0)
+    clock = Clock()
     tracer = Tracer(
         "notes",
         Endpoint.json(COLLECTOR),
@@ -95,7 +101,7 @@ def test_a_span_says_what_it_is_until_it_ends() -> None:
         span.status(Status.OK)
         assert span.context.trace_id == parent.trace_id
         assert "hunter2" not in repr(span)
-        clock.at = 1005.0
+        clock.at = AT + timedelta(milliseconds=5)
     assert not span.is_recording()
     assert (Status.UNSET.code, Status.OK.code, Status.error("x").code, repr(Status.error("x"))) == (
         "unset",
@@ -197,8 +203,55 @@ def test_a_flush_sends_a_batch_at_a_time_and_stops_at_the_first_that_failed() ->
     assert (refused.value.kind, refused.value.status, refused.value.may_pass) == ("refused", 503, True)
 
 
+@pytest.mark.parametrize(
+    ("went", "ended"),
+    [
+        (timedelta(microseconds=1), 1_800_000_000_000_001_000),
+        (timedelta(seconds=2), 1_800_000_002_000_000_000),
+        (timedelta(seconds=-5), 1_800_000_000_000_000_000),
+        (timedelta(days=365 * 7000), 1_800_000_000_000_000_000 + 2**63 - 1),
+    ],
+)
+def test_a_span_lasts_as_long_as_its_clock_went_on(went: timedelta, ended: int) -> None:
+    clock = Clock()
+    tracer = Tracer("notes", Endpoint.json(COLLECTOR), Redactor(), clock=clock)
+    span = tracer.begin("work")
+    assert span is not None
+    clock.at = AT + went
+    span.end()
+    export = tracer.take()
+    assert export is not None
+    assert f'"endTimeUnixNano":"{ended}"'.encode() in export.body
+
+
+@pytest.mark.parametrize(
+    ("wrong", "raised"),
+    [(datetime(2027, 1, 15, 8), ValueError), (datetime.max.replace(tzinfo=UTC), ValueError), (1000.0, TypeError)],
+    ids=["naive", "past the last", "a number"],
+)
+def test_a_clock_that_tells_no_instant_is_refused(wrong: Any, raised: type[Exception]) -> None:
+    endpoint = Endpoint.json(COLLECTOR)
+    clock = Clock()
+    meter = Meter("notes", Redactor(), "delta", clock=clock)
+    logger = Logger("notes", endpoint, Redactor(), clock=clock)
+    tracer = Tracer("notes", endpoint, Redactor(), clock=clock)
+    asks: list[Callable[[], object]] = [
+        lambda: tracer.begin("work"),
+        tracer.due,
+        lambda: meter.take(endpoint),
+        meter.prometheus,
+        lambda: logger.emit("info", "x"),
+        logger.due,
+        lambda: Meter("notes", Redactor(), "delta", clock=clock),
+    ]
+    clock.at = wrong
+    for ask in asks:
+        with pytest.raises(raised):
+            ask()
+
+
 def test_a_meter_counts_measures_and_is_read_as_prometheus_does() -> None:
-    clock = Clock(1000.0)
+    clock = Clock()
     meter = Meter("notes", Redactor(), "cumulative", resource=[("region", "eu")], scope=Scope(), clock=clock)
     assert meter.temporality == "cumulative"
     counter = meter.counter("requests")
@@ -211,7 +264,7 @@ def test_a_meter_counts_measures_and_is_read_as_prometheus_does() -> None:
     histogram.record(1.5)
     meter.histogram("spread").record(3)
     assert (repr(counter), repr(histogram)) == ("Counter('requests')", "Histogram('sizes')")
-    clock.at = 2000.0
+    clock.at = AT + timedelta(seconds=1)
     assert meter.prometheus().startswith('# TYPE requests_total counter\nrequests_total{route="/"} 2\n')
     endpoint = Endpoint.protobuf("https://collector.example/v1/metrics")
     assert meter.flush(endpoint, lambda export: Sent(200)) == 3
@@ -227,12 +280,12 @@ def test_a_meter_counts_measures_and_is_read_as_prometheus_does() -> None:
 
 
 def test_a_logger_keeps_each_record_in_the_span_it_was_written_in() -> None:
-    clock = Clock(5.0)
+    clock = Clock()
     logger = Logger("notes", Endpoint.grpc("https://collector.example:4317", "logs"), Redactor(), clock=clock)
     logger.emit("warn", "password=hunter2", {"a": 1}, read_traceparent(PARENT))
     assert logger.pending() == 1
     assert not logger.due()
-    clock.at = 10_000.0
+    clock.at = AT + timedelta(seconds=10)
     assert logger.due()
     with pytest.raises(ValueError, match="severity is none of"):
         logger.emit("loud", "x")  # type: ignore[arg-type]
