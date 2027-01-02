@@ -74,8 +74,10 @@
     "refuse",
     "cut"
   ],
-  "MOST_BYTES": 262144,
-  "MOST_DEPTH": 128,
+  "LIMITS": {
+    "bytes": 262144,
+    "depth": 128
+  },
   "SYMBOLS": [
     [
       167,
