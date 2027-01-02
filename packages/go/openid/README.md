@@ -33,7 +33,8 @@ that takes each token once keeps it by.
   JWS names it.
 
 Every check reads the time through its clock, a `func() time.Time`, which
-is asked once, and is the host's clock where it is nil.
+is asked once, to the millisecond, cut down, and is the host's clock where
+it is nil. `Until()` is cut up to the millisecond.
 
 A refusal is a `*RefusedError`, by a `Reason` every language shares, with
 `What` it is about and the `Timing` that is not accepted. The token, the

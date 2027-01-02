@@ -126,17 +126,6 @@ func refused(err error) error {
 	return &RefusedError{refusal: native.Refused(said), Reason: Reason(said.Kind()), What: what, Timing: Timing(timing)}
 }
 
-// told is the instant clock tells, as the engine reads one, RFC 3339 to
-// the nanosecond, and the instant the host's clock tells where clock is
-// nil. Every check calls it once, so that one check judges every time it
-// holds by one instant.
-func told(clock func() time.Time) string {
-	if clock == nil {
-		return time.Now().Format(time.RFC3339Nano)
-	}
-	return clock().Format(time.RFC3339Nano)
-}
-
 // Rules is what a token is held to: one of Issuers issued it for one of
 // Audiences. Profile is `id_token`, where it is empty, or `jwt` for a
 // bearer token that need not name `sub` or `iat`; a rule that is empty or
@@ -221,7 +210,7 @@ func presented(token secret.Secret, rules Rules, clock func() time.Time, secrets
 		"token":     lend.Place(token, secrets),
 		"issuers":   append([]string{}, rules.Issuers...),
 		"audiences": append([]string{}, rules.Audiences...),
-		"now":       told(clock),
+		"now":       native.InstantTold(clock),
 	}
 	if rules.Profile != "" {
 		request["profile"] = rules.Profile
@@ -296,12 +285,8 @@ func taken(f *native.Frame) (*IDToken, error) {
 	if err == nil {
 		token.id, err = f.TextOf("lunarlight_id_token_id", f.Handle(handle))
 	}
-	var until string
 	if err == nil {
-		until, err = f.TextOf("lunarlight_id_token_until", f.Handle(handle))
-	}
-	if err == nil {
-		token.until, err = native.Instant(until)
+		token.until, err = f.InstantOf("lunarlight_id_token_until", f.Handle(handle))
 	}
 	return token, err
 }

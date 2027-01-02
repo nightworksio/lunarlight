@@ -14,7 +14,8 @@
 // Every check reads the time through the clock it is handed, a function
 // that answers the instant it is, which it asks once, before the engine
 // is: the host's clock where it is handed none, so a test or a queue
-// judges a token at the time it chooses.
+// judges a token at the time it chooses. It is read to the millisecond, cut
+// down, and [IDToken.Until] is cut up to it.
 //
 // The token, the nonce, and the access token and the code issued with it
 // are held as a [secret.Secret], so nothing prints them.
