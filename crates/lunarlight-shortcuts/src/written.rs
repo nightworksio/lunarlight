@@ -168,6 +168,7 @@ fn aria(stroke: &Stroke, platform: Platform) -> Option<String> {
 
 /// Keys written out.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Written {
     /// As the platform shows them: `⇧⌘K`, `Ctrl+Shift+K`, `G H`.
     pub shown: String,
@@ -217,6 +218,7 @@ pub fn written(keys: &Keys, platform: Platform, words: &dyn Fn(&str) -> String) 
 
 /// One shortcut of the list, for a page that shows them.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Help<A, S> {
     /// What it does.
     pub does: A,
