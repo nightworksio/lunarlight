@@ -3,7 +3,7 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { LONGEST_ESCAPE, MOST_PER_BYTE } from '../src/decoded.ts';
+import { MOST_ESCAPE_BYTES, MOST_PER_BYTE } from '../src/decoded.ts';
 import { DRAWN, DRAWN_LENGTH, MarkerKey, drawnAt } from '../src/drawn.ts';
 import { type Options, type Report, Redactor, RuleError, shapes } from '../src/index.ts';
 import { thrown } from '../../tools/thrown.ts';
@@ -219,7 +219,7 @@ test('what is held back leaves room for a drawn marker only where markers are dr
         return 60 - together([stream.push(utf8('x'.repeat(60)))]).length;
     };
     // Read by its bytes, `ab` may be escaped as long as this, and an escape cut there is read whole.
-    const escaped = 2 * MOST_PER_BYTE + LONGEST_ESCAPE;
+    const escaped = 2 * MOST_PER_BYTE + MOST_ESCAPE_BYTES;
     expect(held({})).toBe(escaped + 3);
     expect(held({ markerKey: KEY })).toBe(escaped + DRAWN_LENGTH);
 });

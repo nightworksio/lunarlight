@@ -9,7 +9,7 @@ import { lossy } from '@nightworksio/lunarlight-shared';
 import { anyOf, has, members, noneOf } from './bytes.ts';
 import { Pattern } from './pattern.ts';
 import { type Quote, type Range, back, closing, opening, run } from './scan.ts';
-import { LONGEST_NAME, isReal, isSpace } from './values.ts';
+import { MOST_KEY_BYTES, isReal, isSpace } from './values.ts';
 
 /**
  * A tag that every YAML has, or that a program names by its address, and the one that says nothing:
@@ -228,7 +228,7 @@ export function hereIn(line: Uint8Array, from: number, site: Site): Here | undef
 function isDelimiter(word: Uint8Array): boolean {
     // None is as long as a name may be.
     return (
-        word.length <= LONGEST_NAME &&
+        word.length <= MOST_KEY_BYTES &&
         lossy(word)
             .toLowerCase()
             .split('_')

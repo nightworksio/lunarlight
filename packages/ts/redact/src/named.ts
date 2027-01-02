@@ -10,7 +10,7 @@ import type { Shown } from './taken.ts';
  * word for a secret, and a longer one is more likely a value than a name, and makes a log line hard
  * to read.
  */
-export const LONGEST_SHOWN_NAME = 64;
+export const MOST_SHOWN_NAME = 64;
 
 /**
  * The signs a name shown in a marker may hold beside the ASCII letters and digits: none that ends a
@@ -23,13 +23,13 @@ const ALPHANUMERIC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 
 /**
  * Whether a known value of `name` is shown by it in its marker: a name of one to
- * {@link LONGEST_SHOWN_NAME} ASCII letters, digits and {@link SHOWN_NAME_SIGNS}. Any other is written
+ * {@link MOST_SHOWN_NAME} ASCII letters, digits and {@link SHOWN_NAME_SIGNS}. Any other is written
  * as no name, since a name that could hold anything could hold a secret, or a marker's end.
  */
 function isShown(name: string): boolean {
     return (
         name.length >= 1 &&
-        name.length <= LONGEST_SHOWN_NAME &&
+        name.length <= MOST_SHOWN_NAME &&
         Array.from(name).every(
             (sign) => ALPHANUMERIC.includes(sign) || SHOWN_NAME_SIGNS.includes(sign),
         )

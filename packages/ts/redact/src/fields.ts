@@ -32,7 +32,7 @@ import { type Entry, isAccount, isSetting, meansOtherwise } from './keys.ts';
 import { type Site, hereIn, lastHere, propertiesAt, withheldOf } from './opener.ts';
 import { Pattern } from './pattern.ts';
 import {
-    LOOK,
+    MOST_LOOK,
     type Range,
     back,
     balanced,
@@ -46,7 +46,7 @@ import { isNamed } from './spared.ts';
 import { Tags } from './tags.ts';
 import {
     type Found,
-    LONGEST_NAME,
+    MOST_KEY_BYTES,
     SHORTEST_PASSWORD,
     isName,
     isRandom,
@@ -599,7 +599,7 @@ function writtenAs(
 }
 
 function isShort([start, end]: Range): boolean {
-    return end - start <= LOOK;
+    return end - start <= MOST_LOOK;
 }
 
 /**
@@ -744,7 +744,7 @@ function keyAt(
     [start, end]: Range,
     keys: readonly Entry[],
 ): readonly [number, string] | undefined {
-    const from = Math.max(start, end - LONGEST_NAME);
+    const from = Math.max(start, end - MOST_KEY_BYTES);
     const name = lossy(line.subarray(from, end));
     const before = lossy(line.subarray(Math.max(start - 1, 0), start));
     const escape = /(?:\\[nrt]|\\u.{4}|%..)/.exec(before + name)?.[0].slice(1) ?? '';
@@ -860,7 +860,7 @@ function pairs(line: Uint8Array, from: number): Range | undefined {
 
 /** Where the pair ends that starts at `from`. */
 function pair(line: Uint8Array, from: number): number | undefined {
-    const name = run(line, isPairName, from, Math.min(from + LOOK, line.length));
+    const name = run(line, isPairName, from, Math.min(from + MOST_LOOK, line.length));
     // The `=` is a byte of a value too, so the value is read from it.
     return name > from && has(line, '=', name) ? run(line, isPairValue, name) : undefined;
 }
