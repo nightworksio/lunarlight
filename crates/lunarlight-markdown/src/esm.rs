@@ -43,7 +43,7 @@ const KEYWORDS: [&str; 14] = [
 ];
 
 /// The longest of [`KEYWORDS`], in bytes.
-const LONGEST: usize = 10;
+const MOST_KEYWORD_BYTES: usize = 10;
 
 /// Says whether the lines of an import or export so far are whole, and
 /// keeps what it read of them.
@@ -115,7 +115,7 @@ struct Scan {
     value: bool,
     /// The name being read, as far as it could still be one of
     /// [`KEYWORDS`]: none once it is longer, or holds another character.
-    word: Option<([u8; LONGEST], usize)>,
+    word: Option<([u8; MOST_KEYWORD_BYTES], usize)>,
     /// The JSX expressions that are open, the innermost last.
     frames: Vec<Frame>,
 }
@@ -130,7 +130,7 @@ impl Default for Scan {
             closing: false,
             elements: 0,
             value: true,
-            word: Some(([0; LONGEST], 0)),
+            word: Some(([0; MOST_KEYWORD_BYTES], 0)),
             frames: Vec::new(),
         }
     }
@@ -257,7 +257,7 @@ impl Scan {
             });
             return next.len_utf8();
         }
-        self.word = Some(([0; LONGEST], 0));
+        self.word = Some(([0; MOST_KEYWORD_BYTES], 0));
         if next.is_whitespace() {
             return next.len_utf8();
         }

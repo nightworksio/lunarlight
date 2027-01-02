@@ -7,7 +7,7 @@ use std::borrow::Cow;
 
 use crate::escape::{escaped_before, reference_body};
 
-use super::DIGITS;
+use super::MOST_NUMBER_DIGITS;
 
 /// What Markdown reads as markup wherever it is in text: escaped there. An
 /// `&` is markup only where it starts a character reference, and is
@@ -18,11 +18,11 @@ const MARKUP: [char; 11] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '~', '
 /// `CounterClockwiseContourIntegral`, is 31 bytes, and a number is at most
 /// `#` and seven decimal digits or `#x` and six hexadecimal ones, 8 bytes.
 /// No `;` further on ends one, so no `&` is looked past further.
-pub(super) const LONGEST: usize = 32;
+pub(super) const MOST_REFERENCE_BYTES: usize = 32;
 /// The most digits of a decimal reference `CommonMark` reads, `&#1234567;`.
-const DECIMAL: usize = 7;
+const MOST_DECIMAL_DIGITS: usize = 7;
 /// The most digits of a hexadecimal reference `CommonMark` reads, `&#x10FFFF;`.
-const HEXADECIMAL: usize = 6;
+const MOST_HEXADECIMAL_DIGITS: usize = 6;
 
 /// `text` as a browser shows it, where what is written would be read
 /// otherwise, in every element alike, and in plain text with no control a
@@ -95,7 +95,7 @@ pub(super) fn escaped(text: &str, fresh: bool) -> String {
         let starts = fresh
             && ((index == 0 && matches!(character, '-' | '+' | '='))
                 || (index == digits
-                    && (1..=DIGITS).contains(&digits)
+                    && (1..=MOST_NUMBER_DIGITS).contains(&digits)
                     && matches!(character, '.' | ')')));
         if starts || MARKUP.contains(&character) {
             out.push('\\');
@@ -110,10 +110,10 @@ pub(super) fn escaped(text: &str, fresh: bool) -> String {
 /// one to seven decimal digits after `#`, or one to six hexadecimal digits
 /// after `#x` or `#X`, then a `;`. `CommonMark` decodes no other `&...;`, so
 /// `&mystery;` is text as it is written. The `;` is looked for in the
-/// [`LONGEST`] bytes a reference takes, so each `&` costs the same however
+/// [`MOST_REFERENCE_BYTES`] bytes a reference takes, so each `&` costs the same however
 /// long the text after it.
 pub(super) fn reference(after: &str) -> bool {
-    let Some(body) = reference_body(after, LONGEST) else {
+    let Some(body) = reference_body(after, MOST_REFERENCE_BYTES) else {
         return false;
     };
     let within = |digits: &str, most: usize, of: fn(&u8) -> bool| {
@@ -121,8 +121,10 @@ pub(super) fn reference(after: &str) -> bool {
     };
     match body.strip_prefix('#') {
         Some(number) => match number.strip_prefix(['x', 'X']) {
-            Some(hexadecimal) => within(hexadecimal, HEXADECIMAL, u8::is_ascii_hexdigit),
-            None => within(number, DECIMAL, u8::is_ascii_digit),
+            Some(hexadecimal) => {
+                within(hexadecimal, MOST_HEXADECIMAL_DIGITS, u8::is_ascii_hexdigit)
+            }
+            None => within(number, MOST_DECIMAL_DIGITS, u8::is_ascii_digit),
         },
         None => lunarlight_xml::html::is_reference_name(body),
     }
@@ -131,9 +133,9 @@ pub(super) fn reference(after: &str) -> bool {
 /// Whether `after`, what follows an `&` to the end of what is written, is
 /// what a reference starts with and no more, so that text written after it
 /// could make it one: letters, digits and `#`, short enough for a `;` to
-/// come within the [`LONGEST`] bytes a reference takes.
+/// come within the [`MOST_REFERENCE_BYTES`] bytes a reference takes.
 pub(super) fn unfinished(after: &str) -> bool {
-    (..LONGEST).contains(&after.len())
+    (..MOST_REFERENCE_BYTES).contains(&after.len())
         && after
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'#')

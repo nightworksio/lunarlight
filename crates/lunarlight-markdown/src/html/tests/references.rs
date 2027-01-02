@@ -4,7 +4,7 @@
 #[cfg(feature = "parse")]
 use markdown::mdast::Node;
 
-use super::super::escape::LONGEST;
+use super::super::escape::MOST_REFERENCE_BYTES;
 use super::*;
 #[cfg(feature = "parse")]
 use crate::{Options, parse, tree};
@@ -92,7 +92,7 @@ fn an_ampersand_is_escaped_only_where_commonmark_reads_a_reference() {
         md(&format!("<p>&amp;{pieces};</p>")),
         format!("&{};", "a".repeat(30_000))
     );
-    let longest = "a".repeat(LONGEST);
+    let longest = "a".repeat(MOST_REFERENCE_BYTES);
     assert!(unfinished(&longest[1..]));
     assert!(!unfinished(&longest));
 }
@@ -199,11 +199,14 @@ fn a_reference_is_looked_for_in_the_bytes_the_longest_takes() {
     // The `;` of the longest name is its last byte, and is found.
     assert_eq!(
         "CounterClockwiseContourIntegral;".find(';'),
-        Some(LONGEST - 1)
+        Some(MOST_REFERENCE_BYTES - 1)
     );
     assert!(reference("CounterClockwiseContourIntegral;"));
     // A `;` past them ends no reference, whatever comes before it.
-    assert!(!reference(&format!("{};", "a".repeat(LONGEST))));
+    assert!(!reference(&format!(
+        "{};",
+        "a".repeat(MOST_REFERENCE_BYTES)
+    )));
     // Each `&` is looked past no further, so a long text of them costs
     // what its length does: a million bytes before their one `;`.
     let many = format!("{};", "&a".repeat(500_000));

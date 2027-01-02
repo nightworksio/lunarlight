@@ -91,7 +91,7 @@ use markdown::mdast::{
 use markdown::unist::Position;
 
 use crate::guard::{parsed, without_text};
-use crate::line::LABEL;
+use crate::line::MOST_LABEL_BYTES;
 use crate::tree::{self, span};
 use crate::{Error, Kind, Options};
 
@@ -564,7 +564,7 @@ fn overlong(text: &str, blanks: &[Range<usize>]) -> Option<usize> {
             b'[' => opened = opened.or(Some(at)),
             b']' if !escaped => {
                 let label = opened.take().map(|start| start..at).filter(|label| {
-                    label.len() > LABEL.saturating_add(1)
+                    label.len() > MOST_LABEL_BYTES.saturating_add(1)
                         && !numbers(blanks, |run| run.start, label).is_empty()
                 });
                 if let Some(label) = label {

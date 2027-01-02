@@ -17,7 +17,7 @@
 use std::ops::Range;
 
 /// The most parentheses open at once in a destination the parser reads.
-const PARENTHESES: usize = 32;
+const MOST_PARENTHESES: usize = 32;
 
 /// What may start something in text that goes on past a link.
 const STARTS: &[u8] = b"<{`";
@@ -96,7 +96,7 @@ fn resource(block: &[u8], from: usize) -> Lead {
             Some(b'\\' | b'<' | b'{' | b'`') => return Lead::Unclear,
             Some(b')') if open == 0 => return Lead::To(at.saturating_add(1)),
             Some(b')') => open = open.saturating_sub(1),
-            Some(b'(') if open == PARENTHESES => return Lead::None,
+            Some(b'(') if open == MOST_PARENTHESES => return Lead::None,
             Some(b'(') => open = open.saturating_add(1),
             Some(byte) if byte.is_ascii_whitespace() => break,
             Some(_) => {}
