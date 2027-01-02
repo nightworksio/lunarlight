@@ -265,7 +265,7 @@ source = "6e0bdcb7dde6dd84"
 
 [tunnel.refused]
 message = "de tunnel mag niet naar die host worden geopend"
-state = "draft"
+state = "reviewed"
 source = "20c7dd1bfde8af4b"
 
 [tunnel.inward]
@@ -570,7 +570,7 @@ source = "3a9e206846d252e4"
 
 [explained.tunnel.refused]
 message = "Vraag om een host op het internet waar het beleid een tunnel heen laat gaan."
-state = "draft"
+state = "reviewed"
 source = "9285e9a1a51fb9c4"
 
 [explained.tunnel.misdirected]
