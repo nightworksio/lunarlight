@@ -142,8 +142,12 @@ pub(super) fn kind(name: &str) -> Result<FunctionErrorKind, PhpException> {
 ///
 /// A `TypeError` where it is neither a `MessageFunction` nor a callable.
 pub(super) fn of(function: &Zval) -> Result<Zval, PhpException> {
-    if selector(function).is_some() || calling::callable(function).is_ok() {
-        Ok(function.shallow_clone())
+    // Under a reference it is the application's to change while it is
+    // called, so what is kept is the function itself, and it is kept before
+    // an autoloader is asked for it.
+    let kept = function.dereference().shallow_clone();
+    if selector(&kept).is_some() || calling::callable(&kept).is_ok() {
+        Ok(kept)
     } else {
         Err(type_error("a function is a MessageFunction or a callable"))
     }

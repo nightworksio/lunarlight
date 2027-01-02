@@ -7,6 +7,9 @@ namespace Lunarlight\Native\Tests;
 use DateTimeImmutable;
 use JsonSerializable;
 use Lunarlight\Http\Headers;
+use Lunarlight\MessageFormat\Formatter;
+use Lunarlight\MessageFormat\Message;
+use Lunarlight\MessageFormat\MessageFunction;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Rules;
 use Lunarlight\Tests\Support\Stopped;
@@ -21,8 +24,8 @@ use TypeError;
 
 /**
  * What the extension reads while PHP runs the application's code is held until it is read: an array
- * an application gives up meanwhile is read to its end. The sanitizer tells of a read of what nobody
- * holds (sanitized.sh).
+ * an application gives up meanwhile is read to its end, and a function it gives up is still the one
+ * that is called. The sanitizer tells of a read of what nobody holds (sanitized.sh).
  */
 final class HeldTest extends TestCase
 {
@@ -92,6 +95,35 @@ final class HeldTest extends TestCase
         $headers = Headers::receivedBytes([&$pair, ['X-Second', 'b']]);
 
         self::assertSame('the text', $headers->pairs()[0][1]->expose());
+    }
+
+    public function testAFunctionOfAMessageIsTheOneItWasMadeWith(): void
+    {
+        $function = null;
+        $function = new class ($function) implements MessageFunction {
+            public function __construct(private mixed &$itself, private readonly string $said = 'said')
+            {
+            }
+
+            #[Override]
+            public function format(array $call): string
+            {
+                $this->itself = null;
+
+                return $this->said;
+            }
+
+            #[Override]
+            public function select(array $value, array $keys, string $locale): array
+            {
+                return ['matches' => []];
+            }
+        };
+        $formatter = new Formatter('en', false, ['own' => &$function]);
+        $message = Message::parse('{x :own}');
+
+        self::assertSame('said', (string) $formatter->format($message));
+        self::assertSame('said', (string) $formatter->format($message));
     }
 
     /** An object that gives up `held` as it is written, as JSON or as a text. */
