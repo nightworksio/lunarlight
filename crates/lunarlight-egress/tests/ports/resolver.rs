@@ -3,13 +3,13 @@
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use lunarlight_egress::{DynResolver, Egress, Outward, Policy, Resolver, Unresolved};
+use lunarlight_egress::{DynResolver, Egress, Outward, Policy, Resolver, ResolverError};
 use lunarlight_testkit::{FakeResolver, answered};
 
 use crate::shared::{OUT_V4, at, ip};
 
 /// A component as one is written: generic over the port.
-async fn looked_up(resolver: impl Resolver) -> Result<Vec<IpAddr>, Unresolved> {
+async fn looked_up(resolver: impl Resolver) -> Result<Vec<IpAddr>, ResolverError> {
     resolver.addresses("api.out-there").await
 }
 

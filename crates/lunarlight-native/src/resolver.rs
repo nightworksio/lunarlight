@@ -6,7 +6,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
 use lunarlight_clock::{Clock, SystemClock, Timestamp};
-use lunarlight_egress::{Resolver, Timer, Unresolved};
+use lunarlight_egress::{Resolver, ResolverError, Timer};
 
 /// The resolver this machine is configured with, asked as anything else on it
 /// would ask.
@@ -31,11 +31,11 @@ impl SystemResolver {
 }
 
 impl Resolver for SystemResolver {
-    async fn addresses(&self, host: &str) -> Result<Vec<IpAddr>, Unresolved> {
+    async fn addresses(&self, host: &str) -> Result<Vec<IpAddr>, ResolverError> {
         let found = in_time(self.within, tokio::net::lookup_host((host, 0))).await;
         found
             .map(|found| found.map(|address: SocketAddr| address.ip()).collect())
-            .map_err(Unresolved::new)
+            .map_err(ResolverError::new)
     }
 }
 

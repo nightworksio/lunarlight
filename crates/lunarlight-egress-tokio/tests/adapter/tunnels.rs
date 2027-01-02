@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lunarlight_egress::{
-    Admits, Hosts, Login, OPENED, OneLabel, Outward, Policy, Proxy, Resolver, Timeout, TunnelError,
-    Tunnels, Unresolved,
+    Admits, Hosts, Login, OPENED, OneLabel, Outward, Policy, Proxy, Resolver, ResolverError,
+    Timeout, TunnelError, Tunnels,
 };
 use lunarlight_egress_tokio::{
     BuildError, PerClient, TunnelBounds, TunnelHow, TunnelNote, TunnelProxy,
@@ -31,11 +31,11 @@ impl Resolver for Loopback {
     fn addresses(
         &self,
         host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         self.0.fetch_add(1, Ordering::SeqCst);
         ready(match host {
             "nowhere.out-there" => Ok(Vec::new()),
-            "unknown.out-there" => Err(Unresolved::new("the server 10.0.0.53 said no")),
+            "unknown.out-there" => Err(ResolverError::new("the server 10.0.0.53 said no")),
             _ => Ok(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]),
         })
     }

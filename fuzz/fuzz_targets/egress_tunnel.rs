@@ -24,7 +24,7 @@ use std::net::{IpAddr, Ipv4Addr};
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_egress::{
-    Admits, Egress, Login, Policy, Resolver, Tunnel, TunnelError, Tunnels, Unresolved,
+    Admits, Egress, Login, Policy, Resolver, ResolverError, Tunnel, TunnelError, Tunnels,
 };
 use lunarlight_secret::Secret;
 
@@ -42,7 +42,7 @@ impl Resolver for Outside {
     fn addresses(
         &self,
         _host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         ready(Ok(vec![OUTSIDE]))
     }
 }

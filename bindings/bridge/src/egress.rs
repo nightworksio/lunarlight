@@ -345,7 +345,7 @@ impl Resolver for Asked {
     fn addresses(
         &self,
         host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         let question = json!({ "port": "resolver", "call": "addresses", "host": host });
         let asking = self
             .0
@@ -353,8 +353,8 @@ impl Resolver for Asked {
         async move {
             asking.await.map_err(|declined| {
                 declined.either(
-                    || Unresolved::new("the resolver's answer cannot be read"),
-                    |kind| Unresolved::new(format_args!("the host's resolver answered {kind}")),
+                    || ResolverError::new("the resolver's answer cannot be read"),
+                    |kind| ResolverError::new(format_args!("the host's resolver answered {kind}")),
                 )
             })
         }

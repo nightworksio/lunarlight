@@ -916,7 +916,7 @@ impl lunarlight_egress::Resolver for Ticking {
     fn addresses(
         &self,
         _host: &str,
-    ) -> impl Future<Output = Result<Vec<std::net::IpAddr>, lunarlight_egress::Unresolved>> + Send
+    ) -> impl Future<Output = Result<Vec<std::net::IpAddr>, lunarlight_egress::ResolverError>> + Send
     {
         std::future::ready(Ok(vec![ip(OUT_V4)]))
     }

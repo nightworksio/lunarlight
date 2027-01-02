@@ -1,6 +1,6 @@
 //! The check on its own.
 
-use lunarlight_egress::Unresolved;
+use lunarlight_egress::ResolverError;
 use lunarlight_egress::outward::{InwardError, addresses, checked};
 use lunarlight_http::Request;
 use lunarlight_secret::SecretText;
@@ -54,7 +54,7 @@ fn a_name_that_stands_for_nothing_is_not_reached() {
     let failing = FakeResolver::default().failing("api.out-there", "no such host");
     assert_eq!(
         answered(addresses(&failing, "api.out-there")).unwrap(),
-        Err(InwardError::Unresolved(Unresolved::new("no such host")))
+        Err(InwardError::Unresolved(ResolverError::new("no such host")))
     );
     assert_eq!(
         answered(addresses(&at(&[]), "api.out-there")).unwrap(),

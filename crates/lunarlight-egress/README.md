@@ -137,7 +137,7 @@ What is here:
   `DynResolver` for the caller that needs it as a trait object.
 
 With the `problem` feature, which is off by default, an
-`InwardError`, a tunnel's `TunnelError`, an `Unresolved`,
+`InwardError`, a tunnel's `TunnelError`, a `ResolverError`,
 a `NotAHost`, a `NotAnOrigin`, a `NotAProxy`, a `NotAPinList`,
 and a `LoginError` each explain themselves as a
 `lunarlight_problem::Problem`, and `lunarlight-clock`'s `NoTimeout`, below

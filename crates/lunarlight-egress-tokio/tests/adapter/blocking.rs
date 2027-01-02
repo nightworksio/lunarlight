@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt as _, StreamExt as _};
-use lunarlight_egress::{Egress, Outward, Policy, Proxy, Resolver, Timeout, Timer, Unresolved};
+use lunarlight_egress::{Egress, Outward, Policy, Proxy, Resolver, ResolverError, Timeout, Timer};
 use lunarlight_egress_tokio::{Blocking, Native, client};
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::{Secret, SecretText};
@@ -79,11 +79,11 @@ impl Timer for Slow {
 }
 
 impl Resolver for Slow {
-    async fn addresses(&self, _host: &str) -> Result<Vec<IpAddr>, Unresolved> {
+    async fn addresses(&self, _host: &str) -> Result<Vec<IpAddr>, ResolverError> {
         let waits = self.waits;
         if self.blocks {
             let slept = tokio::task::spawn_blocking(move || std::thread::sleep(waits)).await;
-            slept.map_err(Unresolved::new)?;
+            slept.map_err(ResolverError::new)?;
         } else {
             tokio::time::sleep(waits).await;
         }

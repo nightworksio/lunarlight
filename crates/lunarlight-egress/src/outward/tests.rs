@@ -9,7 +9,7 @@ fn calling(url: &str) -> Request {
 
 #[test]
 fn each_refusal_says_why_and_whether_asking_again_may_help() {
-    let failed = InwardError::Unresolved(Unresolved::new("no answer"));
+    let failed = InwardError::Unresolved(ResolverError::new("no answer"));
     assert_eq!(failed.unanswered(), UnansweredKind::Unconnected);
     assert_eq!(failed.kind(), "unresolved");
     assert_eq!(
@@ -248,7 +248,7 @@ fn a_refusal_printed_for_debugging_withholds_what_its_message_withholds() {
     }
     let failed = format!(
         "{:?}",
-        InwardError::Unresolved(Unresolved::new("no answer"))
+        InwardError::Unresolved(ResolverError::new("no answer"))
     );
     assert!(failed.starts_with("Unresolved("), "{failed}");
 }
