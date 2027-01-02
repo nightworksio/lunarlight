@@ -1,4 +1,4 @@
-"""The checks php-ext.sh, python.sh and alone.sh run one after another, over
+"""The checks php-ext.sh, python.sh, alone.sh and standalone.sh run one after another, over
 tools that say how they were called and fail where a test plants it: python3 -m
 unittest discover .github/scripts"""
 import os
@@ -21,6 +21,8 @@ case "$said" in
   "cargo metadata "*) echo '{"packages": [{"name": "one"}, {"name": "two"}, {"name": "lunarlight-testkit"}]}' ;;
   "cargo run "*) echo one ;;
   "tools.sh"*) echo "/tools" ;;
+  "install-tool.sh --version "*) echo 1.2.3 ;;
+  "viceroy --version") echo "viceroy ${VICEROY:-1.2.3}" ;;
 esac
 """
 # What each step of `check` calls, in order.
@@ -33,6 +35,15 @@ PYTHON = ["cargo fmt", "uv run --locked --no-build --only-group lint ruff format
           "uv run --locked --no-build --only-group lint ruff check", f"uv run --locked {UV} true",
           f"uv run --locked {UV} mypy ../../bindings/python", f"uv run --locked {UV} mypy a/src a/tests",
           f"uv run --locked {UV} mypy b/src b/tests"]
+# What each step of standalone.sh's `check` calls, and what follows in Viceroy
+# in each workspace.
+APART = ["install-tool.sh --version viceroy", "cargo fmt", "cargo clippy", "cargo clippy", "cargo deny",
+         "cargo nextest run --all-features --locked --no-fail-fast", "cargo llvm-cov", "viceroy --version",
+         "cargo test --locked --lib --target wasm32-wasip1"]
+HOSTED = {"lunarlight-egress-fastly": ["cargo nextest run --locked --no-fail-fast --run-ignored only"],
+          "lunarlight-moth-fastly": ["node ../../crates/lunarlight-testkit/node/limited.mjs tests/viceroy.mjs",
+                                     "node ../../crates/lunarlight-testkit/node/limited.mjs tests/conformance.mjs"],
+          "lunarlight-store-fastly-kv": ["node ../../crates/lunarlight-testkit/node/limited.mjs --within=180,600"]}
 
 
 class Steps(unittest.TestCase):
@@ -41,22 +52,26 @@ class Steps(unittest.TestCase):
         for name in (".github/scripts", "bin", "bindings/php/tests", "bindings/python", "packages/python/a",
                      "packages/python/b"):
             (self.root / name).mkdir(parents=True)
-        for name in ("steps.sh", "php-ext.sh", "python.sh", "alone.sh"):
+        for name in ("steps.sh", "php-ext.sh", "python.sh", "alone.sh", "standalone.sh"):
             shutil.copy2(ROOT / ".github/scripts" / name, self.root / ".github/scripts" / name)
         shutil.copy2(ROOT / "bindings/php/toolchain.sh", self.root / "bindings/php/toolchain.sh")
-        for name in ("bin/cargo", "bin/php", "bin/uv", "bindings/php/tests/tools.sh"):
+        for name in HOSTED:
+            (self.root / "standalone" / name).mkdir(parents=True)
+            (self.root / "standalone" / name / "Cargo.toml").write_text("")
+        for name in ("bin/cargo", "bin/php", "bin/uv", "bin/node", "bin/viceroy", "bindings/php/tests/tools.sh",
+                     ".github/scripts/install-tool.sh"):
             (self.root / name).write_text(TOOL)
             (self.root / name).chmod(0o755)
         (self.root / "packages/python/pyproject.toml").write_text('[tool.uv.workspace]\nmembers = ["a", "b"]\n')
         for name in "ab":
             (self.root / f"packages/python/{name}/pyproject.toml").write_text(f'[project]\nname = "lunarlight-{name}"\n')
 
-    def ran(self, script: str, *arguments: str, fails: str = "") -> tuple[int, list[str], list[str]]:
+    def ran(self, script: str, *arguments: str, fails: str = "", **env: str) -> tuple[int, list[str], list[str]]:
         """How the script ended, what it called and what it says failed."""
         called = self.root / "ran"
         called.write_text("")
         run = subprocess.run([str(self.root / ".github/scripts" / script), *arguments], capture_output=True, text=True,
-                             check=False, env={**os.environ, "RAN": str(called), "FAILS": fails,
+                             check=False, env={**os.environ, "RAN": str(called), "FAILS": fails, **env,
                                                "DYLD_FALLBACK_LIBRARY_PATH": "/none",
                                                "PATH": f"{self.root}/bin:{os.environ['PATH']}"})
         listed = [line.strip() for line in run.stderr.splitlines() if line.startswith("  ")]
@@ -109,6 +124,30 @@ class Steps(unittest.TestCase):
                 self.assertIn(call, called[-1])
         for script in ("php-ext.sh", "python.sh"):
             self.assertEqual(self.ran(script, "nothing")[0], 2)
+
+    def test_a_standalone_workspace_is_asked_every_check(self):
+        for name, hosted in HOSTED.items():
+            with self.subTest(name=name):
+                ended, called, listed = self.ran("standalone.sh", name)
+                self.assertEqual((ended, listed), (0, []))
+                self.calls(called, APART + hosted)
+        name, hosted = "lunarlight-moth-fastly", HOSTED["lunarlight-moth-fastly"]
+        for fails, wanted, names in [
+            ("cargo fmt\n--target wasm32-wasip1 --\nnextest run", APART + hosted,
+             ["fmt", "clippy for wasm32-wasip1", "test"]),
+            ("cargo deny\nllvm-cov\n--lib\nviceroy.mjs", APART + hosted,
+             ["deny", "coverage", "viceroy, the library's tests", "viceroy, the example service"]),
+            ("conformance.mjs", APART + hosted, ["viceroy, the suite of every host"]),
+        ]:
+            with self.subTest(fails=fails):
+                ended, called, listed = self.ran("standalone.sh", name, fails=fails)
+                self.assertEqual((ended, listed), (1, names))
+                self.calls(called, wanted)
+        # No test runs in another Viceroy than the one pinned.
+        ended, called, listed = self.ran("standalone.sh", name, VICEROY="1.2.2")
+        self.assertEqual((ended, listed), (1, ["viceroy"]))
+        self.calls(called, APART[:-1])
+        self.assertEqual(self.ran("standalone.sh", name, "nothing")[0], 2)
 
     def test_python_lists_its_packages_and_nothing_else(self):
         run = subprocess.run([str(self.root / ".github/scripts/python.sh"), "list"], capture_output=True, text=True,
