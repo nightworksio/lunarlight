@@ -84,7 +84,7 @@
 //! - A listing reads the names of a directory reached as every step is,
 //!   holds them to a bound as it reads, and names what stands at each
 //!   without following it. One of a directory with a name that is no text is
-//!   refused, unless [`StdFiles::with_no_text`] has such a name passed
+//!   refused, unless [`StdFiles::no_text`] has such a name passed
 //!   over or told.
 //! - A walk lists the directory and, where it goes deep, each directory
 //!   below it in turn, and names the files in the order of the bytes of
@@ -358,7 +358,7 @@ impl StdFiles {
     /// [`Refused`](NoText::Refused), which refuses the walk too, and does
     /// not go into a directory of one.
     #[must_use]
-    pub fn with_no_text(self, no_text: NoText) -> Self {
+    pub fn no_text(self, no_text: NoText) -> Self {
         Self { no_text, ..self }
     }
 
