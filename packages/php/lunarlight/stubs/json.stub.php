@@ -137,7 +137,7 @@ namespace Lunarlight\Json {
         public readonly int $textLine;
 
         /** The limit passed, for a text too large or too deep, or an indent too wide. */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {

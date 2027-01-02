@@ -248,7 +248,7 @@ namespace Lunarlight\JsonLd {
          * The limit the page passed, in bytes for `too_large` and in elements within one another
          * for `too_deep`.
          */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {
@@ -288,7 +288,7 @@ namespace Lunarlight\JsonLd {
         public readonly int $textLine;
 
         /** The limit passed, for a block too large or too deep. */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {

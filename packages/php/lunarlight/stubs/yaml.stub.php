@@ -152,7 +152,7 @@ namespace Lunarlight\Yaml {
          * The bound the text passed: for {@see Reason::TooLarge}, {@see Reason::TooDeep},
          * {@see Reason::TooMany} and {@see Reason::TooLong} alone.
          */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {

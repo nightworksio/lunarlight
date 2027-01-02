@@ -62,7 +62,7 @@ namespace Lunarlight\Sse {
          * The limit the stream passed, in bytes: for {@see Reason::LineTooLong},
          * {@see Reason::EventTooLarge} and {@see Reason::HeldTooMuch} alone.
          */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {

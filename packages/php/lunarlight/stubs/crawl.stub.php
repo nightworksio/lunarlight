@@ -135,7 +135,7 @@ namespace Lunarlight\Crawl {
         public readonly int $sitemapLine;
 
         /** The limit passed, for a sitemap too large, too deep or with too many entries. */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {
@@ -184,7 +184,7 @@ namespace Lunarlight\Crawl {
         public readonly ?int $entry;
 
         /** The most entries or bytes of a sitemap, for the other reasons. */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {
