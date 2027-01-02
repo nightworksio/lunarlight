@@ -7,14 +7,16 @@ use lunarlight_gateway::slack::{CLOSE, Event, Session, Settings};
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
+use lunarlight_store::Dialect;
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::gateway::slack::{ADDRESS, FakeSlackApp, OPEN, opening};
 use lunarlight_testkit::{
-    FakeRandom, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer,
-    answered,
+    FakeRandom, ScriptedHttp, ScriptedSql, ScriptedWebSocket, ScriptedWebSockets, StoppedClock,
+    StoppedTimer, answered,
 };
 
 use super::*;
+use crate::pure::gateway::tests::noted;
 use crate::pure::gateway::{STALE, WORK_WITHIN};
 
 const HELLO: &str = r#"{"type":"hello","num_connections":1}"#;
@@ -55,7 +57,7 @@ impl Marks for Kept {
     }
 
     fn unfinished(&self, unfinished: &Unfinished) {
-        self.told.lock().unwrap().push(unfinished.clone());
+        noted(&self.told, unfinished);
     }
 }
 
@@ -209,9 +211,11 @@ async fn an_envelope_is_marked_once_and_forgotten_past_the_day_slack_sends_it_ag
 
 #[test]
 fn a_mark_the_database_did_not_keep_is_its_error() {
-    let sql = lunarlight_testkit::ScriptedSql::new(lunarlight_store::Dialect::Sqlite);
+    let away = StoreError::unavailable("no answer in 5s");
+    let sql = ScriptedSql::new(Dialect::Sqlite).failing([TABLE, INDEX, FORGET, MARK], away.clone());
     let marked = answered(marked(&sql, "event/a", Timestamp::UNIX_EPOCH)).unwrap();
-    assert!(marked.is_err());
+    assert_eq!(marked, Err(away));
+    assert_eq!(sql.finish(), Ok(()));
 }
 
 #[test]

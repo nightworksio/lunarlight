@@ -109,6 +109,11 @@ struct Noted {
     told: Mutex<Vec<Dropped>>,
 }
 
+/// Notes `one` among what was `told`.
+pub(super) fn noted<T: Clone>(told: &Mutex<Vec<T>>, one: &T) {
+    told.lock().unwrap().push(one.clone());
+}
+
 impl Noted {
     fn kept(&self) -> Vec<Option<String>> {
         self.places.lock().unwrap().clone()
@@ -126,7 +131,7 @@ impl Keep for Noted {
     }
 
     fn dropped(&self, dropped: &Dropped) {
-        self.told.lock().unwrap().push(dropped.clone());
+        noted(&self.told, dropped);
     }
 }
 

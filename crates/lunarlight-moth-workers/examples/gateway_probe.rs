@@ -31,7 +31,7 @@ mod worker {
     use lunarlight_moth_workers::{DiscordGateway, Env, Worker, WorkersTimer, serve};
     use lunarlight_secret::Secret;
 
-    use super::waking::{answering, routed, tell};
+    use super::waking::{answering, routed, tell, unconnected};
 
     /// Where the gateway connects: this machine, which the policy refuses.
     const NOWHERE: &str = "wss://127.0.0.1:9/";
@@ -61,8 +61,7 @@ mod worker {
         }
 
         async fn lost(&self, cause: &Lost, _wait: Duration) -> Flow {
-            tell(&format!("the bot lost its connection: {}", cause.kind()));
-            Flow::On
+            unconnected(cause)
         }
     }
 

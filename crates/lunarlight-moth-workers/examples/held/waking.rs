@@ -6,6 +6,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use http::StatusCode;
 use lunarlight_clock::{Clock as _, SystemClock};
+use lunarlight_gateway::{Flow, Lost};
 use lunarlight_json::{New, Node};
 use lunarlight_log::{Level, Log as _};
 use lunarlight_moth::{App, Hold, Param, Parameter, host_line};
@@ -96,6 +97,13 @@ impl Parameter for Name {
 pub fn tell(line: &str) {
     let redactor = Redactor::builder().build().ok();
     Console.write(&host_line(redactor.as_ref(), Level::Info, line));
+}
+
+/// What a probe's bot does of a connection it lost to `cause`: it says so, and
+/// serves on.
+pub fn unconnected(cause: &Lost) -> Flow {
+    tell(&format!("the bot lost its connection: {}", cause.kind()));
+    Flow::On
 }
 
 /// `worker`, whose objects are asked so.
