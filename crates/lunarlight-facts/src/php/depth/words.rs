@@ -244,3 +244,20 @@ pub(super) const fn reads(kind: TokenKind) -> bool {
         TokenKind::Array | TokenKind::List | TokenKind::Isset | TokenKind::Empty | TokenKind::Eval
     )
 }
+
+/// Whether the type of a parameter may come after `kind`.
+pub(super) const fn types(kind: TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::LeftParen
+            | TokenKind::Comma
+            | TokenKind::Question
+            | TokenKind::Pipe
+            | TokenKind::RightBracket
+            | TokenKind::Public
+            | TokenKind::Protected
+            | TokenKind::Private
+            | TokenKind::Readonly
+            | TokenKind::Final
+    )
+}

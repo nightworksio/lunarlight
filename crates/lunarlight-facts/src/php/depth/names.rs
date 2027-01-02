@@ -4,7 +4,7 @@
 use php_lexer::TokenKind;
 
 use super::asked::{self, Around};
-use super::words::{UNION, nests};
+use super::words::{UNION, nests, types};
 use super::{Before, Depth, Last, Open, Statement, Waits};
 
 impl<'source> Depth<'source> {
@@ -98,10 +98,17 @@ impl<'source> Depth<'source> {
                     Open::Operand(_) | Open::Choice | Open::Arrow | Open::Bracket(_, Before::Name)
                 )
             );
-        // A hook and a method have a body after an operand, and a namespace.
+        // A hook and a method have a body after an operand, and a namespace, and
+        // no index is in the default of a parameter.
         let mut around = self.open.iter().rev();
-        let body = match around.find(|open| !matches!(open, Open::Operand(_) | Open::Choice)) {
-            Some(Open::Bracket(_, Before::Hooks)) => true,
+        let outside = |open: &&Open| {
+            !matches!(
+                open,
+                Open::Operand(_) | Open::Choice | Open::Bracket(_, Before::Missing)
+            )
+        };
+        let body = match around.find(outside) {
+            Some(Open::Bracket(_, Before::Hooks | Before::Parameters)) => true,
             Some(Open::Function) => {
                 matches!(around.next(), Some(Open::Bracket(_, Before::Members)))
             }
@@ -169,20 +176,19 @@ impl<'source> Depth<'source> {
             }
             _ => false,
         };
-        parameters
-            && matches!(
-                self.before,
-                TokenKind::LeftParen
-                    | TokenKind::Comma
-                    | TokenKind::Question
-                    | TokenKind::Pipe
-                    | TokenKind::RightBracket
-                    | TokenKind::Public
-                    | TokenKind::Protected
-                    | TokenKind::Private
-                    | TokenKind::Readonly
-                    | TokenKind::Final
-            )
+        if !parameters {
+            return false;
+        }
+        types(self.before)
+    }
+
+    /// Whether the last token is the `)` of the parameters of a function, which
+    /// is not called there.
+    pub(super) fn is_past_parameters(&self) -> bool {
+        match self.open.last() {
+            Some(Open::Function | Open::Arrow) => self.before == TokenKind::RightParen,
+            _ => false,
+        }
     }
 
     /// Whether the `function` before the token at `at` is that of an import,

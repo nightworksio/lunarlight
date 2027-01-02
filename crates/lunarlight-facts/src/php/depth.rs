@@ -751,7 +751,7 @@ impl<'source> Depth<'source> {
         let adapts = brace && self.adapts(at);
         let before = match self.last {
             Last::Control(control) => Before::Control(control),
-            Last::Member => Before::Name,
+            Last::Member if brace => Before::Name,
             Last::Head(TokenKind::Switch) if brace => Before::Switch,
             // What a class takes of its traits, whose methods it names.
             _ if adapts => Before::Members,
@@ -763,11 +763,9 @@ impl<'source> Depth<'source> {
         if brace && let Some(around) = self.statement {
             self.around.push((self.open.len(), around));
         }
-        // After an operand, the brackets are those of a call, but for the
-        // parameters of a function, which is not called there.
-        let declared = self.before == TokenKind::RightParen
-            && matches!(self.open.last(), Some(Open::Function | Open::Arrow));
-        let cast = kind == TokenKind::LeftParen && (declared || self.last != Last::Operand);
+        // After an operand, the brackets are those of a call.
+        let called = self.last == Last::Operand && !self.is_past_parameters();
+        let cast = kind == TokenKind::LeftParen && !called;
         self.open.push(Open::Bracket(kind, before));
         self.last = if cast { Last::Opened } else { Last::Start };
     }
