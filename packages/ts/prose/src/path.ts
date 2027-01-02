@@ -15,7 +15,7 @@ export const PATH_MARKS = '-_.~@%,=';
  * The most characters of an extension. A relative path is told from `and/or` by its last segment
  * having one.
  */
-export const EXTENSION = 12;
+export const MOST_EXTENSION = 12;
 
 /**
  * Whether `text` is a path: `/a/b`, `./x`, `../x`, `~/x`, `C:\x`, `\\server\share`, or a relative
@@ -68,7 +68,7 @@ function hasSegments(rest: string, windows: boolean): boolean {
 
 /**
  * Whether `text` is a relative path whose last segment has an extension: a letter, then letters
- * and digits, {@link EXTENSION} at most.
+ * and digits, {@link MOST_EXTENSION} at most.
  *
  * The extension is what follows the last dot of the text. It holds no slash, so that dot is in the
  * last segment; and a text without a dot is all extension, which the slash a path holds keeps it
@@ -79,7 +79,7 @@ function isRelative(text: string): boolean {
     return (
         text.includes('/') &&
         among(LETTERS, extension[0]) &&
-        extension.length <= EXTENSION &&
+        extension.length <= MOST_EXTENSION &&
         madeOf(ALNUM, extension) &&
         hasSegments(text, false)
     );

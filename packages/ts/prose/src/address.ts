@@ -68,11 +68,11 @@ export function isUrl(text: string): boolean {
 }
 
 /** The most bytes of the part before the `@`, as RFC 5321 bounds it. */
-const LOCAL = 64;
+const MOST_LOCAL = 64;
 
 /** The most bytes of a domain, and of one label of it, as DNS bounds them. */
-const DOMAIN = 253;
-const LABEL = 63;
+const MOST_DOMAIN = 253;
+const MOST_LABEL = 63;
 
 /**
  * Whether `text` is an email address as most are written: RFC 5322's `addr-spec` with a dot-atom
@@ -95,13 +95,13 @@ export function isEmail(text: string): boolean {
  * marks, with one dot between each two.
  */
 function isLocal(local: string): boolean {
-    return local.length <= LOCAL && dotAtom(local, 'ascii');
+    return local.length <= MOST_LOCAL && dotAtom(local, 'ascii');
 }
 
 /** Whether `domain` is a name of two labels or more whose last holds a letter. */
 function isDomain(domain: string): boolean {
     return (
-        domain.length <= DOMAIN &&
+        domain.length <= MOST_DOMAIN &&
         domain.includes('.') &&
         holdsAny(LETTERS, domain.slice(domain.lastIndexOf('.') + 1)) &&
         domain.split('.').every(isLabel)
@@ -112,7 +112,7 @@ function isDomain(domain: string): boolean {
 function isLabel(label: string): boolean {
     return (
         label.length >= 1 &&
-        label.length <= LABEL &&
+        label.length <= MOST_LABEL &&
         !label.startsWith('-') &&
         !label.endsWith('-') &&
         madeOf(`${ALNUM}-`, label)

@@ -5,7 +5,7 @@ export {
     type Kind,
     type KindName,
     PATTERN_KINDS,
-    READ,
+    MOST_READ,
     STYLES,
     THRESHOLDS,
     type Thresholds,
