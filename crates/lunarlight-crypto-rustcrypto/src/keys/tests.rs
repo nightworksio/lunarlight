@@ -40,7 +40,7 @@ fn clones_share_what_is_kept() {
 fn rsa_der_with_attributes(key: &PrivateKey) -> Vec<u8> {
     let der = key.pkcs8_der().expose();
     let inner = &der[4..];
-    let length = inner.len() + 2;
+    let length = inner.len().saturating_add(2);
     let [high, low] = u16::try_from(length).unwrap().to_be_bytes();
     let mut out = vec![0x30, 0x82, high, low];
     out.extend_from_slice(inner);
