@@ -80,6 +80,28 @@ export function holdsSome(pieces: readonly Piece[]): boolean {
     return first?.kind === 'open' && !first.empty;
 }
 
+/** A collection that is open, and the column its keys or its `-` are at. */
+interface Level {
+    readonly mapping: boolean;
+    readonly column: number;
+}
+
+/** The column of a collection within `level`, or `from` where it is within none. */
+function columnWithin(
+    level: Level | undefined,
+    mapping: boolean,
+    layout: Layout,
+    from: number,
+): number {
+    if (level === undefined) {
+        return from;
+    }
+    if (!level.mapping) {
+        return level.column + ITEM;
+    }
+    return level.column + (mapping ? layout.step : layout.dash);
+}
+
 /**
  * `pieces`, a mapping or a sequence that holds something, as a block whose keys or `-` are at `from`,
  * its lines parted by `end`: what follows the margin of the first line, up to the end of the last,
@@ -98,7 +120,7 @@ export function blockOf(
     quoting: Quoting,
 ): string {
     let written = '';
-    const open: { readonly mapping: boolean; readonly column: number }[] = [];
+    const open: Level[] = [];
     // Whether the next key or `-` stands where what is written ends: the first, and the first of a
     // collection that is an item itself.
     let beside = true;
@@ -123,9 +145,7 @@ export function blockOf(
             written += ` ${scalar(piece.value, undefined, false, quoting)}`;
         } else {
             const { mapping, empty } = piece;
-            const past = mapping ? layout.step : layout.dash;
-            const inner = level === undefined ? from : level.column + (item ? ITEM : past);
-            open.push({ mapping, column: inner });
+            open.push({ mapping, column: columnWithin(level, mapping, layout, from) });
             if (empty) {
                 written += mapping ? ' {}' : ' []';
             } else if (item) {
@@ -135,6 +155,11 @@ export function blockOf(
         }
     }
     return written;
+}
+
+/** What a collection on one line opens and closes with. */
+function bracketsOf(mapping: boolean): { readonly opens: string; readonly closes: string } {
+    return mapping ? { opens: '{', closes: '}' } : { opens: '[', closes: ']' };
 }
 
 /**
@@ -148,7 +173,7 @@ export function flowOf(pieces: readonly Piece[], quoting: Quoting): string {
     let first: boolean | undefined;
     for (const piece of pieces) {
         if (piece.kind === 'close') {
-            written += piece.mapping ? '}' : ']';
+            written += bracketsOf(piece.mapping).closes;
             open.pop();
             first = false;
             continue;
@@ -162,7 +187,7 @@ export function flowOf(pieces: readonly Piece[], quoting: Quoting): string {
         } else if (piece.kind === 'scalar') {
             written += scalar(piece.value, undefined, true, quoting);
         } else {
-            written += piece.mapping ? '{' : '[';
+            written += bracketsOf(piece.mapping).opens;
             open.push(piece.mapping);
             first = true;
         }

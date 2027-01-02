@@ -499,7 +499,7 @@ describe('keys put past the depth', () => {
         // So do the quotes a key is given for the readers the options name: a number to YAML 1.1
         // is text to the core schema.
         const number = `1${'_1'.repeat((MOST_KEY_CHARS - 2) / 2)}`;
-        expect(number.length).toBe(MOST_KEY_CHARS - 1);
+        expect(number).toHaveLength(MOST_KEY_CHARS - 1);
         expect(kind('a: 1\n', [number])).toBe(`a: 1\n${number}: 1\n`);
         const yaml11 = new Options({ quoting: 'yaml_1_1' });
         expect(kind('a: 1\n', [number], yaml11)[0]).toBe('long_key');
