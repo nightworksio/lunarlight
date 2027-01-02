@@ -40,7 +40,7 @@ What is here:
   none is typed; `Prompt::ask_checked`, what the caller's own check
   makes of an answer; `Prompt::confirm`, a yes or a no; and
   `Prompt::choose`, one of a list, by its number or its text. A wrong
-  answer is asked again, `TRIES` times in all, the reason of the
+  answer is asked again, `MOST_TRIES` times in all, the reason of the
   caller's check written first.
 - `Prompt::secret`, a secret typed with the echo off.
 - `PromptError`, why a question has no answer. None holds what was
