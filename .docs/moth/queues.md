@@ -98,7 +98,7 @@ to it:
 
 ```rust
 let mail = QueueName::new("mail")?;
-let send = |_: Received<Refetch>| async { Ok::<(), Failure>(()) };
+let send = |_: Received<Refetch>| async { Ok::<(), WorkError>(()) };
 let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.refetch")?;
 let queue = Queue::new(mail.clone(), refetch);
 let app = App::new(()).queue(Consumer::new(queue, send, Undrawn))?;
@@ -106,14 +106,14 @@ let queues = app.queues().ok_or("the application consumes its queue")?;
 assert_eq!(queues.names().collect::<Vec<_>>(), [&mail]);
 ```
 
-A handler answers how its try went with a `Failure`:
+A handler answers how its try went with a `WorkError`:
 
 | It answers | What happens |
 |---|---|
 | `Ok(())` | the message is done |
-| `Failure::again(error)` | tried again after a doubling wait, spread at random |
-| `Failure::after(why, wait)` | tried again after that wait, as a `Retry-After` says |
-| `Failure::never(why)` | set aside at once, with its reason |
+| `WorkError::again(error)` | tried again after a doubling wait, spread at random |
+| `WorkError::after(why, wait)` | tried again after that wait, as a `Retry-After` says |
+| `WorkError::never(why)` | set aside at once, with its reason |
 
 <!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
 
@@ -124,15 +124,15 @@ move |received: Received<Word>| {
         let attempt = received.attempt();
         let word = received.into_message().0;
         match word.as_str() {
-            "never" => return Err(Failure::never("gone")),
+            "never" => return Err(WorkError::never("gone")),
             "again" if attempt == 1 => {
-                return Err(Failure::after("busy", Duration::from_secs(3)));
+                return Err(WorkError::after("busy", Duration::from_secs(3)));
             }
             _ => {}
         }
         kept_said(&db, format!("{word}:{attempt}"))
             .await
-            .map_err(Failure::again)
+            .map_err(WorkError::again)
     }
 }
 ```

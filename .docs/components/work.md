@@ -38,7 +38,7 @@ let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.r
 let pages = Queue::new(QueueName::new("pages")?, refetch);
 let fetch = |received: Received<Refetch>| async move {
     match received.into_message().url.as_str() {
-        "" => Err(Failure::never("it names no page")),
+        "" => Err(WorkError::never("it names no page")),
         _ => Ok(()),
     }
 };
@@ -48,7 +48,7 @@ let queues = Queues::new().with(Consumer::new(pages.clone(), fetch, Undrawn))?;
 A queue carries each message as an event of CloudEvents 1.0, whose source
 and type its `Envelope` names, so another system reads it or writes one.
 
-A handler answers a `Failure` where its work was not done: `again`,
+A handler answers a `WorkError` where its work was not done: `again`,
 `after` a wait it names, or `never`. `Tries` says how many tries a message
 has and how long it waits between two.
 
@@ -104,10 +104,10 @@ let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
 let body = |steps: Steps, order: String| async move {
     let charge = move |_: Attempt| {
         let order = order.clone();
-        async move { Ok::<String, Failure>(format!("charged {order}")) }
+        async move { Ok::<String, WorkError>(format!("charged {order}")) }
     };
     steps.run("charge", STANDARD_TRIES, charge).await?;
-    Ok::<(), Stop>(())
+    Ok::<(), StopError>(())
 };
 let workflows = Workflows::new().with(Workflow::new(orders.clone(), body))?;
 ```

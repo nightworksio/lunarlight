@@ -485,7 +485,7 @@ that sends what a sign-in says as mail.
 
 - A link that verifies or resets is written into the program's `Wording`. A
   sign-in link's mail is sent as `signin` wrote it.
-- The port answers `Unsent` for any failure. Why is told to what the
+- The port answers `NoticesError` for any failure. Why is told to what the
   program names, by the notice's kind and an error that holds neither an
   address nor a link.
 - A wording that leaves a notice out is refused as the notifier is made,

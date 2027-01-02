@@ -29,16 +29,16 @@ let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
 let body = |steps: Steps, order: String| async move {
     let charge = move |_: Attempt| {
         let order = order.clone();
-        async move { Ok::<String, Failure>(format!("charged {order}")) }
+        async move { Ok::<String, WorkError>(format!("charged {order}")) }
     };
     let receipt: String = steps.run("charge", STANDARD_TRIES, charge).await?;
     steps.sleep("cool off", Duration::from_secs(60)).await?;
     let send = move |_: Attempt| {
         let receipt = receipt.clone();
-        async move { Ok::<String, Failure>(receipt) }
+        async move { Ok::<String, WorkError>(receipt) }
     };
     steps.run("send the receipt", STANDARD_TRIES, send).await?;
-    Ok::<(), Stop>(())
+    Ok::<(), StopError>(())
 };
 let workflows = Workflows::new().with(Workflow::new(orders, body))?;
 let (kv, clock, random) = (FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1));
@@ -100,7 +100,7 @@ match status.ok_or(StatusCode::NOT_FOUND)? {
   work and before its record does it again, so key work that must not
   happen twice by `Attempt::key`, as an `Idempotency-Key`.
 - **A failure says what comes next**, as a queue's does:
-  `Failure::again`, `Failure::after` with a wait, or `Failure::never`.
+  `WorkError::again`, `WorkError::after` with a wait, or `WorkError::never`.
   A step that fails for good fails its instance, which keeps why.
 
 Nothing prints an input or a step's value: the `Debug` of a workflow and
@@ -121,7 +121,7 @@ keeps its key. Once a version has read the instance, the waits start from a
 minute again.
 
 So the way on is to deploy a version that reads it. To end an instance instead,
-deploy one that reads it, or has its workflow, and answers `Stop::failed`.
+deploy one that reads it, or has its workflow, and answers `StopError::failed`.
 
 On Cloudflare an instance of a workflow the running version has not waits so
 too. Elsewhere it waits until a version that has it runs. The log says once an
