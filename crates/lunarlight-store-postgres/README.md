@@ -2,7 +2,7 @@
 
 Layer 3, edges, runtime adapter: the SQL port over Postgres, for native hosts.
 
-`Postgres` is a `Sql` over one connection. This is where a runtime is
+`PostgresSql` is a `Sql` over one connection. This is where a runtime is
 allowed: the connection is read on a task of tokio's. TLS is rustls, never
 OpenSSL, so a static musl build keeps working, and which certificates it
 accepts is `lunarlight-native`'s, which every native adapter shares.
@@ -38,13 +38,13 @@ are explained by `lunarlight-store`'s `problem`.
 ## Filling the port
 
 A function that keeps something takes the port, and the application hands
-it a `Postgres`. This one needs a server, so its doctest is built and not
+it a `PostgresSql`. This one needs a server, so its doctest is built and not
 run:
 
 ```rust
 use lunarlight_secret::Secret;
 use lunarlight_store::{Sql, Statement, StoreError, Value};
-use lunarlight_store_postgres::{Options, Postgres};
+use lunarlight_store_postgres::{Options, PostgresSql};
 
 /// Counts one more visit to `page`, and answers how many it has had.
 async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
@@ -70,7 +70,7 @@ async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
 // The address holds a password, so it is a secret, and an error names it
 // by its name alone.
 let address = Secret::named("DATABASE_URL", std::env::var("DATABASE_URL")?);
-let sql = Postgres::connect(&address, &Options::default()).await?;
+let sql = PostgresSql::connect(&address, &Options::default()).await?;
 let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen BIGINT NOT NULL)";
 sql.transaction(vec![Statement::change(table, vec![])]).await?;
 println!("{:?} visits", visit(&sql, "/").await?);
