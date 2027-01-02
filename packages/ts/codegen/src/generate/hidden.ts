@@ -25,7 +25,7 @@ type Holding = Exclude<Body, { readonly kind: 'unrecognised' | 'words' }>;
 
 /** The most paths a type has, and the characters of the longest, for another to list them as its own. */
 const MOST_PATHS = 64;
-const LONGEST = 256;
+const MOST_PATH_CHARS = 256;
 
 /** `name` as a part of a path. */
 function part(name: string): string {
@@ -80,7 +80,8 @@ export class Hidden {
     /** The paths of `item` where another type holds it. */
     #nested(item: Item): readonly string[] {
         const own = this.of(item);
-        const long = own.length > MOST_PATHS || own.some((path) => characters(path) > LONGEST);
+        const long =
+            own.length > MOST_PATHS || own.some((path) => characters(path) > MOST_PATH_CHARS);
         return long || this.#circular.has(item) ? [`/@${item.name}`] : own;
     }
 
