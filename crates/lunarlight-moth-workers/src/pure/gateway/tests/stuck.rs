@@ -293,6 +293,45 @@ fn a_bot_done_as_the_next_serving_connects_is_handed_the_dispatch_no_more() {
 }
 
 #[test]
+fn a_dispatch_of_another_session_is_handed_over_though_its_number_and_name_are_known() {
+    let held = Held::new(WORK_WITHIN, Duration::ZERO, Flow::Stop);
+    // The bot is done with the second of `xyz`, whose place the storage did not
+    // keep, so the next serving takes `abc` up, and is delivered its second.
+    let socket = ScriptedWebSocket::default()
+        .receives(text(HELLO))
+        .expects(IDENTIFY)
+        .receives(text(&READY.replace("abc", "xyz")))
+        .receives(text(CREATED));
+    let sockets = ScriptedWebSockets::default()
+        .opening(GATEWAY, socket)
+        .opening(RESUMED, replayed());
+    assert_eq!(held.timer.ran(held.first(&sockets)).unwrap(), Ok(()));
+    assert_eq!(held.worked(), (1, 1));
+    let next = held.later(&sockets, Duration::ZERO, Duration::ZERO);
+    assert_eq!(held.timer.ran(next).unwrap(), Ok(()));
+    assert_eq!(held.worked(), (2, 2));
+    assert_eq!(sockets.finish(), Ok(()));
+}
+
+#[test]
+fn a_serving_knows_the_session_discord_took_up_and_none_before() {
+    let (clock, keep) = (StoppedClock::default(), Noted::default());
+    let (timer, live) = (StoppedTimer::new(&clock), Live::default());
+    let limit = limit(&clock, &timer);
+    let watched = Watched {
+        handler: &Bot { stops: false },
+        keep: &keep,
+        live: &live,
+        generation: live.begin(clock.now()),
+        limit: &limit,
+        session: Mutex::default(),
+    };
+    assert_eq!(watched.known(), None);
+    timer.ran(watched.resumable(&read(KEPT).unwrap())).unwrap();
+    assert_eq!(watched.known(), Some(Secret::new("abc".to_owned())));
+}
+
+#[test]
 fn a_bot_that_stops_its_session_so_late_stops_the_serving_that_is_current() {
     let held = Held::new(WORK_WITHIN, SECOND * 400, Flow::Stop);
     let sockets = ScriptedWebSockets::default()
