@@ -504,6 +504,11 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     /// in, and answers [`MigrationError::Moved`] where its row was let go of
     /// meanwhile.
     ///
+    /// Where it was repaired as undone and another runner began it again since,
+    /// the row is the other's, and the first takes it for its own: it records
+    /// the migration as done as it ends, while the other still runs it, and
+    /// what the other left, should it fail, stands under a row that says done.
+    ///
     /// # Errors
     ///
     /// [`MigrationError::Missing`] where a migration is repaired as done
