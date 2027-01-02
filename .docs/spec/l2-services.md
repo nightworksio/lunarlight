@@ -118,7 +118,7 @@ one that speaks to GitHub, GitLab and Forgejo in
   token that could pass alone, and an ID token never passes for one.
 - `TokenForm` is how one named issuer writes its tokens where it does not write
   them as RFC 9068 does, which stays the default for every other
-  (`AccessTokens::with_form`, `of_form`). It says where the client, the id, the
+  (`AccessTokens::form`, `of_form`). It says where the client, the id, the
   scopes and the roles are. It changes nothing of the audience, the times, the
   algorithm or the signature.
 - A form whose `typ` is `JWT` or absent says what tells an access token from an

@@ -160,7 +160,7 @@ keep data are in [L3 storage](l3-storage.md).
   that cannot be renamed over. It follows no link and makes no file, and a
   reader may see it half written.
 - A name on a disk that is no text stops a listing, unless
-  `StdFiles::with_no_text` passes it over or tells it as an `Entry` whose
+  `StdFiles::no_text` passes it over or tells it as an `Entry` whose
   `is_text` says no, which no `Below` names.
 - `StdFiles::unpack` unpacks a tar archive below a `Place`, and
   `StdFiles::unpacking` one that arrives in pieces, over the same code and by
