@@ -798,9 +798,7 @@ impl Toml {
             .get(node)
             .ok_or_else(|| self.refusal(Kind::NoPath, node, steps))?;
         match (&held.shape, value) {
-            (Shape::Table(table), Value::Table(_)) if table.how != How::Inline => {
-                self.refilled(steps, value)
-            }
+            (Shape::Table(_), Value::Table(_)) => self.refilled(steps, value),
             (Shape::Table(table), _) if table.how == How::Item => {
                 Err(self.refusal(Kind::Mismatch, node, steps))
             }
