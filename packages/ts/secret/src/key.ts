@@ -202,16 +202,15 @@ export function either(prefixes: readonly string[]): readonly [string, boolean] 
     if (first === undefined) {
         return ['', false];
     }
-    if (others.length === 0) {
+    const last = others.at(-1);
+    if (last === undefined) {
         return [literal(first), false];
     }
-    let common = first.length;
-    for (const other of others) {
-        let alike = 0;
-        while (alike < common && first[alike] === other[alike]) {
-            alike += 1;
-        }
-        common = alike;
+    // As they stand in the order of their bytes, what the first and the last open with alike opens
+    // each between them, and as none is there twice, the two differ.
+    let common = 0;
+    while (first[common] === last[common]) {
+        common += 1;
     }
     if (common > 0) {
         const rests = prefixes.map((prefix) => prefix.slice(common));
