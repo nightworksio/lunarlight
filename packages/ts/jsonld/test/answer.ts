@@ -77,7 +77,7 @@ function page(read: Page): unknown {
                       error: read.stop.kind,
                       at: read.stop.at,
                       line: read.stop.line,
-                      ...(read.stop.limit === undefined ? {} : { limit: read.stop.limit }),
+                      ...(read.stop.most === undefined ? {} : { most: read.stop.most }),
                   },
         nodes: data
             .nodes()
