@@ -211,6 +211,8 @@ fn a_package_whose_tests_read_no_tables_is_named() {
         ("test/b.js", "tables('pace');\n"),
         ("node_modules/c.ts", "tables('pace');\n"),
         ("test/d.ts", "tables('pace'"),
+        // The end of another function's name.
+        ("test/e.ts", "my_tables('pace');\nvegetables('pace');\n"),
     ] {
         scratch.write(&format!("packages/ts/pace/{}", other.0), other.1.as_bytes());
     }

@@ -160,6 +160,25 @@ mod tests {
     }
 
     #[test]
+    fn a_type_called_by_a_redacting_type_s_name_is_named_with_what_to_do() {
+        for text in [
+            "type Secret = String;\n",
+            "use std::string::String as Secret;\n",
+        ] {
+            let found = scan("crates/lunarlight-a/src/lib.rs", text, false).findings;
+            let leaks = found.iter().filter(|finding| finding.rule == Rule::Leak);
+            let said: Vec<_> = leaks.map(|finding| finding.what.as_str()).collect();
+            assert_eq!(
+                said,
+                [
+                    "`Secret` names a type here that the rules take for one that redacts, and what it is given to does not; call it by a name of its own"
+                ],
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
     fn a_type_that_redacts_may_be_called_by_another_s_name() {
         for text in [
             "type Secret = lunarlight_secret::Secret<String>;\n",
