@@ -5,7 +5,7 @@ source = "99068cd5f3b1a1a2"
 
 [kind.service]
 message = "het endpoint ligt niet bij een pushservice waarlangs een browser zich abonneert"
-state = "draft"
+state = "reviewed"
 source = "1fd1f86b012fbf8d"
 
 [kind.subscription]
@@ -65,12 +65,12 @@ source = "a9d637fe4022fba7"
 
 [explained.service.what]
 message = "Het endpoint van het abonnement ligt niet bij een bekende pushservice."
-state = "draft"
+state = "reviewed"
 source = "b44ba2b6015ad9de"
 
 [explained.service.todo]
 message = "Verwijder het abonnement: een browser abonneert zich via de pushservice van Google, Mozilla, Microsoft of Apple, en een endpoint elders is niet door een van hen geschreven."
-state = "draft"
+state = "reviewed"
 source = "3a5052ff8f876c46"
 
 [explained.subscription.what]
