@@ -184,7 +184,7 @@ fn a_page_past_its_bytes_is_not_read() {
     let page = read(html, &short(6));
     assert_eq!(page.blocks(), []);
     let stop = page.stop().unwrap();
-    assert_eq!(stop.reason(), StopKind::TooLarge { limit: 6 });
+    assert_eq!(stop.reason(), StopKind::TooLarge { most: 6 });
     assert_eq!((stop.kind(), stop.at(), stop.line()), ("too_large", 6, 1));
     assert_eq!(stop.to_string(), "line 1: the page is larger than 6 bytes");
     assert_eq!(read(html, &short(7)).stop(), None);

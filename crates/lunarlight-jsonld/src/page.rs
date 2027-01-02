@@ -132,7 +132,7 @@ pub fn read(html: &str, options: &Options) -> Page {
     if html.len() > most {
         return Page {
             blocks: Vec::new(),
-            stop: Some(Stop::new(StopKind::TooLarge { limit: most }, html, most)),
+            stop: Some(Stop::new(StopKind::TooLarge { most }, html, most)),
             options: options.clone(),
         };
     }

@@ -52,8 +52,8 @@ impl Stop {
     /// The limit the page passed, in bytes for `too_large` and in elements
     /// within one another for `too_deep`.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
-        self.stop.reason().limit().map(whole)
+    pub fn get_most(&self) -> Option<i64> {
+        self.stop.reason().most().map(whole)
     }
 
     /// Why, in `snake_case`, the same in every language: `too_large`,
@@ -77,7 +77,7 @@ impl Stop {
     /// than `most` of them: at the first byte past the limit, on the line
     /// of the bytes before it.
     pub(super) fn too_large(html: &[u8], most: usize) -> Self {
-        let kind = lunarlight_jsonld::StopKind::TooLarge { limit: most };
+        let kind = lunarlight_jsonld::StopKind::TooLarge { most };
         let stop = lunarlight_jsonld::Stop::in_bytes(kind, html, most);
         Self {
             stop,
