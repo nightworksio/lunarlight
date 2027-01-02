@@ -304,8 +304,8 @@ pub use inbox::{
     MOST_SYNC_BYTES, MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, MOST_TRANSACTION_BYTES, Press,
     Pressing, Reply, SLACK_HOOKS, SYNC_MESSAGES, Seen, Synced, Syncing, TEAMS_CHANNEL, Vouched,
 };
-pub use limits::{ANSWER_PARTS, Limits, MOST_ANSWER_PARTS, MOST_PARTS};
-pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};
+pub use limits::{ANSWER_PARTS, Limits, MOST_ANSWER_PARTS, PARTS};
+pub use mention::{MENTIONS, MOST_MENTION_NAME_CHARS, Mention, Whom};
 pub use note::Noting;
 pub use payload::{MOST_PAYLOAD_BYTES, Payload};
 pub use pinned::PAGE_PINS;

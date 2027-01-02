@@ -91,7 +91,7 @@ fn a_mention_not_of_its_vendor_s_shape_is_not_written() {
     ];
     for (mention, vendor) in refused {
         assert!(!mention.written_on(vendor), "{mention:?} {vendor:?}");
-        let error = held(std::slice::from_ref(&mention), vendor, MOST_MENTIONS).unwrap_err();
+        let error = held(std::slice::from_ref(&mention), vendor, MENTIONS).unwrap_err();
         assert_eq!(error.reason(), Kind::BadMention, "{mention:?}");
     }
     let named = Mention::user(GUID).named(&"a".repeat(MOST_MENTION_NAME_CHARS));
@@ -106,7 +106,7 @@ fn each_mention_is_held_once_and_no_more_than_a_message_takes() {
         Mention::user("1").named("again"),
         Mention::user("2"),
     ];
-    let held = held(&given, Vendor::Discord, MOST_MENTIONS).unwrap();
+    let held = held(&given, Vendor::Discord, MENTIONS).unwrap();
     let ids: Vec<(Whom, &str)> = held
         .iter()
         .map(|mention| (mention.whom(), mention.id()))
@@ -115,21 +115,19 @@ fn each_mention_is_held_once_and_no_more_than_a_message_takes() {
         ids,
         [(Whom::User, "1"), (Whom::Role, "1"), (Whom::User, "2")]
     );
-    let many: Vec<Mention> = (1..=MOST_MENTIONS)
+    let many: Vec<Mention> = (1..=MENTIONS)
         .map(|id| Mention::user(&id.to_string()))
         .collect();
     assert_eq!(
-        super::held(&many, Vendor::Discord, MOST_MENTIONS)
-            .unwrap()
-            .len(),
-        MOST_MENTIONS
+        super::held(&many, Vendor::Discord, MENTIONS).unwrap().len(),
+        MENTIONS
     );
-    let more: Vec<Mention> = (1..=MOST_MENTIONS + 1)
+    let more: Vec<Mention> = (1..=MENTIONS + 1)
         .map(|id| Mention::user(&id.to_string()))
         .collect();
-    let error = super::held(&more, Vendor::Discord, MOST_MENTIONS).unwrap_err();
+    let error = super::held(&more, Vendor::Discord, MENTIONS).unwrap_err();
     assert_eq!(error.reason(), Kind::TooManyMentions);
-    assert_eq!(error.sizes(), Some((MOST_MENTIONS + 1, MOST_MENTIONS)));
+    assert_eq!(error.sizes(), Some((MENTIONS + 1, MENTIONS)));
     assert_eq!(
         error.to_string(),
         "Discord: the post names more mentions than a message takes: it is 101 mentions, and may be 100"

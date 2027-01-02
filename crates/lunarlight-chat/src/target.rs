@@ -22,7 +22,7 @@ pub const MOST_PLACE_BYTES: usize = 255;
 pub const MOST_NTFY_TOPIC_BYTES: usize = 64;
 /// The most digits of a Discord id, a snowflake: a 64-bit number
 /// (<https://discord.com/developers/docs/reference#snowflakes>).
-pub(crate) const SNOWFLAKE_DIGITS: usize = 20;
+pub(crate) const MOST_SNOWFLAKE_DIGITS: usize = 20;
 /// What a Teams channel's conversation names a thread in it by, before the
 /// id of the thread's first message
 /// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/conversations/send-proactive-messages>).
@@ -919,7 +919,9 @@ fn printable(place: &str) -> bool {
 /// Whether `id` is written as a Discord id: digits alone, no more than a
 /// snowflake has.
 pub(crate) fn snowflake(id: &str) -> bool {
-    !id.is_empty() && id.len() <= SNOWFLAKE_DIGITS && id.bytes().all(|byte| byte.is_ascii_digit())
+    !id.is_empty()
+        && id.len() <= MOST_SNOWFLAKE_DIGITS
+        && id.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// Whether `room` is written as a Matrix room's id: `!`, then printable

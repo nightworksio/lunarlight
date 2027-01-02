@@ -3,7 +3,7 @@ use std::cell::Cell;
 use lunarlight_secret::Secret;
 
 use super::*;
-use crate::{Limits, MOST_PARTS, Statuses};
+use crate::{Limits, PARTS, Statuses};
 
 mod whole;
 
@@ -955,10 +955,10 @@ fn the_target_s_limits_hold_whatever_the_profile_says() {
         )
         .unwrap_err();
     assert_eq!(error.reason(), Kind::TooManyParts);
-    let many = ["a"; MOST_PARTS + 1].join("\n\n");
+    let many = ["a"; PARTS + 1].join("\n\n");
     let error = slack()
         .limits(Limits::new().rest(1).first(1))
         .cut_with(&post("t", &many), &Vendor::Slack.profile())
         .unwrap_err();
-    assert_eq!(error.sizes(), Some((MOST_PARTS + 1, MOST_PARTS)));
+    assert_eq!(error.sizes(), Some((PARTS + 1, PARTS)));
 }
