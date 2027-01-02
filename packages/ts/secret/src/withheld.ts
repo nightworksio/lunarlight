@@ -580,7 +580,8 @@ export class Withholder {
      * is no route of a page. A word behind a `?` in prose is neither.
      */
     private asksAKey(query: string): boolean {
-        return this.paired(query) !== query || (!/^!?\//.test(query) && readsAsKey(query));
+        const holdsAKey = query.split(/[&;]/).some((pair) => this.joined(pair) !== undefined);
+        return holdsAKey || (!/^!?\//.test(query) && readsAsKey(query));
     }
 }
 
