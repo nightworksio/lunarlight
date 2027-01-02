@@ -64,7 +64,7 @@ mod tests {
     fn a_queue_s_claims_are_the_ones_its_documentation_says() {
         let claims = Claims::default();
         assert_eq!(claims.visibility, Duration::from_secs(300));
-        assert_eq!(claims.remembered, Duration::from_secs(86_400));
+        assert_eq!(claims.remembered, Duration::from_hours(24));
         assert_eq!(claims.batch, 10);
     }
 }

@@ -182,7 +182,7 @@ mod table {
         let queues = consuming(&log, steady(3), DONE);
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(1, 0, 0));
         // Neither is claimed again, and the one with an id is told of.
-        assert!(queue.claim(&jobs()).await.unwrap().is_empty());
+        assert_eq!(queue.claim(&jobs()).await.unwrap(), []);
         let letters = queue.aside(&jobs(), 10).await.unwrap();
         let told = letters
             .iter()
