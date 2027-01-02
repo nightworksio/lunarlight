@@ -146,7 +146,7 @@ export const REFUSED_STATUSES: readonly ModelStatus[] = [
  * The statuses that say a model is FIDO certified: what a model is certified as again once it is
  * mended.
  */
-const CERTIFIES: readonly ModelStatus[] = [
+const CERTIFIES: ReadonlySet<ModelStatus> = new Set<ModelStatus>([
     'FIDO_CERTIFIED',
     'FIDO_CERTIFIED_L1',
     'FIDO_CERTIFIED_L1plus',
@@ -154,15 +154,15 @@ const CERTIFIES: readonly ModelStatus[] = [
     'FIDO_CERTIFIED_L2plus',
     'FIDO_CERTIFIED_L3',
     'FIDO_CERTIFIED_L3plus',
-];
+]);
 
 /** The statuses that say a model was compromised in a way a later certification clears. */
-const MENDABLE: readonly ModelStatus[] = [
+const MENDABLE: ReadonlySet<ModelStatus> = new Set<ModelStatus>([
     'USER_VERIFICATION_BYPASS',
     'ATTESTATION_KEY_COMPROMISE',
     'USER_KEY_REMOTE_COMPROMISE',
     'USER_KEY_PHYSICAL_COMPROMISE',
-];
+]);
 
 /**
  * One report of what a model is (section 3.1.3, `StatusReport`): its status, and the day it took
@@ -307,10 +307,10 @@ export class Model {
         const reported = report.effective;
         return (
             reported !== undefined &&
-            MENDABLE.includes(report.status) &&
+            MENDABLE.has(report.status) &&
             this.reports.some(
                 (later) =>
-                    CERTIFIES.includes(later.status) &&
+                    CERTIFIES.has(later.status) &&
                     inForce(later, today) &&
                     later.effective !== undefined &&
                     later.effective > reported,
