@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::caller::nightworksio::lunarlight::{
     carried, cassette, doctor, egress, hls, http, locale, messageformat, openid, problem, redact,
-    said, schedule, secret, statement, time, trace, webhook,
+    said, schedule, secret, statement, time, webhook,
 };
 use crate::surface;
 
