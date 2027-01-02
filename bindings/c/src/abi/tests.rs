@@ -413,10 +413,8 @@ fn a_secret_a_call_broke_off_with_is_a_fault_in_a_list() {
     let secret = LunarlightSecret::of(Secret::new(b"hunter2", None));
     let handles = [ptr::from_ref(&secret)];
     // SAFETY: the list is of a handle that lives past the call.
-    assert_eq!(
-        unsafe { secrets(handles.as_ptr(), handles.len()) }.map(|found| found.len()),
-        Ok(1)
-    );
+    let found = unsafe { secrets(handles.as_ptr(), handles.len()) };
+    assert_eq!(found.map(|found| found.len()), Ok(1));
     let (kind, _) = failed(|| {
         let _lent = held(Some(&secret), "the secret")?;
         panic!("hunter2")
