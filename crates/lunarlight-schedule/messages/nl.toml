@@ -35,7 +35,7 @@ source = "51b9492d3fe1200f"
 
 [kind.shortcut]
 message = "de afkorting is niet @hourly, @daily, @midnight, @weekly, @monthly, @yearly of @annually"
-state = "draft"
+state = "reviewed"
 source = "892240815b7de986"
 
 [kind.name]
@@ -65,7 +65,7 @@ source = "30c3b3cada3a1c27"
 
 [kind.step]
 message = "{$field} bevat een stap die niet 1 tot en met {$high :integer useGrouping=never} is, of een stap na één getal"
-state = "draft"
+state = "reviewed"
 source = "5c6f6a8c13b0a88a"
 
 [kind.never]
@@ -160,7 +160,7 @@ source = "8fa8908c96979c17"
 
 [explained.too_long.todo]
 message = "Schrijf vijf velden, of een van @hourly, @daily, @midnight, @weekly, @monthly, @yearly en @annually."
-state = "draft"
+state = "reviewed"
 source = "947aaadc53c61532"
 
 [explained.never.what]
@@ -180,5 +180,5 @@ source = "1937b7235de2a7cd"
 
 [explained.unread.todo]
 message = "Schrijf vijf velden met getallen, *, bereiken, stappen en lijsten, of een van @hourly, @daily, @midnight, @weekly, @monthly, @yearly en @annually."
-state = "draft"
+state = "reviewed"
 source = "672f67a26b944798"
