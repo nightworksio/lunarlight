@@ -185,42 +185,49 @@ type Judged struct {
 	Refused *Error
 }
 
+// judgement is what the engine writes of one event of a batch: its parts, or
+// why it is none.
+type judgement struct {
+	Event   *parts `json:"event,omitempty"`
+	Refused *struct {
+		Kind    string         `json:"kind"`
+		Message string         `json:"message"`
+		Detail  map[string]any `json:"detail"`
+	} `json:"refused,omitempty"`
+}
+
+// judged is each of read, in its order. One that is neither an event nor
+// refused is a fault, and never an event that says nothing.
+func judged(read []judgement) ([]Judged, error) {
+	events := make([]Judged, 0, len(read))
+	for _, one := range read {
+		switch {
+		case one.Refused != nil:
+			said := one.Refused
+			events = append(events, Judged{Refused: of(lunarlight.NewError(said.Kind, said.Message, said.Detail))})
+		case one.Event != nil:
+			events = append(events, Judged{Event: eventOf(*one.Event)})
+		default:
+			return nil, native.Fault("the engine answered an event of a batch with neither its parts nor why it is none")
+		}
+	}
+	return events, nil
+}
+
 // ReadEachOfBatch is what is answered for each event of the batch document
 // writes in JSON, in their order, read within limits: one that is none costs
 // no other. It refuses as [Read] where there is no batch to read events from,
 // as the document is too large, no JSON around its events or no array, or has
 // more events than the limits allow.
 func ReadEachOfBatch(ctx context.Context, document []byte, limits Limits) ([]Judged, error) {
-	judged, err := native.Run(ctx, component, func(f *native.Frame) ([]Judged, error) {
-		_, err := f.Call("lunarlight_cloudevents_each", f.Bytes(document), f.JSON(limits.bounded()), f.OutBuffer())
-		if err != nil {
-			return nil, err
-		}
-		var read struct {
-			Events []struct {
-				Event   *parts `json:"event,omitempty"`
-				Refused *struct {
-					Kind    string         `json:"kind"`
-					Message string         `json:"message"`
-					Detail  map[string]any `json:"detail"`
-				} `json:"refused,omitempty"`
-			} `json:"events"`
-		}
-		if err := f.TakeJSON(&read); err != nil {
-			return nil, err
-		}
-		judged := make([]Judged, 0, len(read.Events))
-		for _, one := range read.Events {
-			if said := one.Refused; said != nil {
-				judged = append(judged, Judged{Refused: of(lunarlight.NewError(said.Kind, said.Message, said.Detail))})
-				continue
-			}
-			if one.Event == nil {
-				return nil, native.Fault("the engine answered an event of a batch with neither its parts nor why it is none")
-			}
-			judged = append(judged, Judged{Event: eventOf(*one.Event)})
-		}
-		return judged, nil
+	type batch struct {
+		Events []judgement `json:"events"`
+	}
+	read, err := native.Run(ctx, component, func(f *native.Frame) (batch, error) {
+		return native.JSONOf[batch](f, "lunarlight_cloudevents_each", f.Bytes(document), f.JSON(limits.bounded()))
 	})
-	return judged, raised(err)
+	if err != nil {
+		return nil, raised(err)
+	}
+	return judged(read.Events)
 }
