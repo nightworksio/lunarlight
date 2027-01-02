@@ -187,9 +187,12 @@ test("an application's object the gate finds a secret in is refused, and the rep
         }).toThrow(Leak);
         expect(report.extension).toBe('{"zone":"eu"}');
     }
-    expect(() => {
-        report.setExtensionChecked(gate, '[]');
-    }).toThrow(expect.objectContaining({ kind: 'not_an_object' }));
+    // What is no object is refused before the gate reads it.
+    for (const text of ['[]', '["hunter2-hunter2"]']) {
+        expect(() => {
+            report.setExtensionChecked(gate, text);
+        }).toThrow(expect.objectContaining({ kind: 'not_an_object' }));
+    }
     expect(report.extension).toBe('{"zone":"eu"}');
     report.setExtensionChecked(new Gate([]), '{}');
     expect(report.extension).toBe('{}');
