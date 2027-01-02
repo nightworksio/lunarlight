@@ -554,9 +554,9 @@ function written(text: string, at: number): Escaped {
 
 /** `&amp;` and `&#x2F;`, as XML and HTML write a character. */
 function entity(text: string, at: number): Escaped {
-    const LONGEST = 8;
+    const MOST_ENTITY = 8;
     // Where there is no `;`, the name is empty, and names nothing.
-    const end = text.slice(at + 1, at + 1 + LONGEST).indexOf(';');
+    const end = text.slice(at + 1, at + 1 + MOST_ENTITY).indexOf(';');
     const name = text.slice(at + 1, at + 1 + end);
     const said = XML_ENTITIES.get(name) ?? numbered(name);
     return said === undefined ? undefined : [said, end + 2];
