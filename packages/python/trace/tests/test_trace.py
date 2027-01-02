@@ -279,6 +279,21 @@ def test_a_meter_counts_measures_and_is_read_as_prometheus_does() -> None:
         Meter("notes", Redactor(), "weekly")  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("most", [0, 64, 65, 2**64 - 1])
+def test_a_counter_adds_what_64_bits_hold(most: int) -> None:
+    meter = Meter("notes", Redactor(), "cumulative")
+    meter.counter("bytes").add(most)
+    # A sum is written as OTLP has a whole number, which has a sign.
+    assert f"\nbytes_total {min(most, 2**63 - 1)}\n" in meter.prometheus()
+
+
+@pytest.mark.parametrize("past", [-1, 2**64])
+def test_a_counter_refuses_what_64_bits_do_not_hold(past: int) -> None:
+    said = f"a counter adds a whole number from 0 to 18446744073709551615, not {past}"
+    with pytest.raises(ValueError, match=f"^{said}$"):
+        Meter("notes", Redactor(), "delta").counter("bytes").add(past)
+
+
 def test_a_logger_keeps_each_record_in_the_span_it_was_written_in() -> None:
     clock = Clock()
     logger = Logger("notes", Endpoint.grpc("https://collector.example:4317", "logs"), Redactor(), clock=clock)
@@ -314,6 +329,48 @@ def test_a_flush_stops_where_nothing_is_left_to_take() -> None:
     assert tracer.flush(send) == 1
 
 
+@pytest.mark.parametrize(("batch", "exports"), [(0, [1] * 5), (1, [1] * 5), (2, [2] * 3), (5, [5])])
+def test_a_flush_sends_what_was_held_as_it_was_called_and_no_batch_after(batch: int, exports: list[int]) -> None:
+    endpoint = Endpoint.json(COLLECTOR)
+    tracer = Tracer("notes", endpoint, Redactor(), limits=Limits(batch=batch))
+    logger = Logger("notes", endpoint, Redactor(), limits=Limits(batch=batch))
+
+    def end() -> None:
+        begun = tracer.begin("work")
+        assert begun is not None
+        begun.end()
+
+    def emit() -> None:
+        logger.emit("info", "x")
+
+    for kept, keep in ((tracer, end), (logger, emit)):
+        for _ in range(5):
+            keep()
+        sent: list[int] = []
+
+        def send(export: Export, sent: list[int] = sent, keep: Callable[[], None] = keep) -> Sent:
+            # As many are kept meanwhile, which fill the last batch.
+            for _ in range(export.records):
+                keep()
+            sent.append(export.records)
+            return Sent(200, body=b"{}")
+
+        assert kept.flush(send) == sum(exports)
+        assert sent == exports
+        assert kept.pending() == 5
+
+
 def test_an_endpoint_says_how_what_is_sent_to_it_is_written() -> None:
     assert Endpoint.json(COLLECTOR).encoding == "json"
     assert Endpoint.protobuf(COLLECTOR).encoding == "protobuf"
+
+
+def test_what_is_made_of_nothing_held_is_made_from_one_as_from_its_class() -> None:
+    endpoint = Endpoint.json(COLLECTOR)
+    made = (endpoint.json(COLLECTOR), endpoint.protobuf(COLLECTOR), endpoint.grpc(COLLECTOR, "traces"))
+    assert [one.encoding for one in made] == ["json", "protobuf", "grpc"]
+    state = TraceState().read(["a=1"])
+    assert state == TraceState([("a", "1")])
+    context = SpanContext("a" * 32, "b" * 16, False, False, state)
+    assert context.received([("traceparent", PARENT)]) == read_traceparent(PARENT)
+    assert Status.OK.error("broke").code == "error"

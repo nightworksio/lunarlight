@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
@@ -68,7 +67,7 @@ class Tracer(Settles):
     collector. It sends nothing on its own: :meth:`flush` sends what is held
     through a sender. It shows what came of its spans so far."""
 
-    __slots__ = ("_batch", "_clock", "_native", "_random")
+    __slots__ = ("_clock", "_limits", "_native", "_random")
 
     def __init__(
         self,
@@ -86,8 +85,8 @@ class Tracer(Settles):
         described = description_of(service, resource, limits, scope, restarting=restarting)
         with refusing:
             self._native = native.Tracer(json.dumps(described), endpoint._native, redactor._native)
-        self._batch = (limits or Limits()).batch
         self._clock = clock
+        self._limits = limits or Limits()
         self._random = random
 
     def begin(self, name: str, kind: Kind = "internal", parent: SpanContext | None = None) -> Span | None:
@@ -151,7 +150,7 @@ class Tracer(Settles):
         :raises ExportError: at the first batch that failed; what is held
             after it is left for the next call.
         """
-        return self._flushed(self._native, math.ceil(self.pending() / self._batch), self.take, send)
+        return self._flushed(self._native, self._limits._rounds(self.pending()), self.take, send)
 
     @shown
     def __repr__(self) -> str:

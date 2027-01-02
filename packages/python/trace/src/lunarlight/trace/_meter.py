@@ -41,6 +41,9 @@ SECONDS_BOUNDS: Final = (0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 
 """The bounds OpenTelemetry's semantic conventions give a duration in
 seconds."""
 
+_MOST: Final = 0xFFFF_FFFF_FFFF_FFFF
+"""The most a counter adds at once, which is what 64 bits hold."""
+
 Temporality = Literal["delta", "cumulative"]
 """What a metric's points count: what came since it was last read, or
 everything since the meter started."""
@@ -152,8 +155,8 @@ class Counter:
         :raises ValueError: where ``value`` is no whole number from 0 to
             what 64 bits hold.
         """
-        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < 1 << 64:
-            raise ValueError(f"a counter adds a whole number from 0 to {(1 << 64) - 1}, not {value!r}")
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= _MOST:
+            raise ValueError(f"a counter adds a whole number from 0 to {_MOST}, not {value!r}")
         written = json.dumps(written_attributes(attributes))
         with refusing:
             self._native.add(value, written)

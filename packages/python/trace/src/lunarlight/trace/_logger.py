@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 from typing import Final, Literal, final
 
 from lunarlight.redact import Redactor
@@ -29,7 +28,7 @@ class Logger(Settles):
     """What writes a service's log records and keeps them until they are
     sent to its collector. It shows what came of its records so far."""
 
-    __slots__ = ("_batch", "_clock", "_native")
+    __slots__ = ("_clock", "_limits", "_native")
 
     def __init__(
         self,
@@ -45,8 +44,8 @@ class Logger(Settles):
         described = description_of(service, resource, limits, scope)
         with refusing:
             self._native = native.Logger(json.dumps(described), endpoint._native, redactor._native)
-        self._batch = (limits or Limits()).batch
         self._clock = clock
+        self._limits = limits or Limits()
 
     def emit(
         self, severity: Severity, body: str, attributes: Attributes = (), context: SpanContext | None = None
@@ -99,7 +98,7 @@ class Logger(Settles):
 
         :raises ExportError: at the first batch that failed.
         """
-        return self._flushed(self._native, math.ceil(self.pending() / self._batch), self.take, send)
+        return self._flushed(self._native, self._limits._rounds(self.pending()), self.take, send)
 
     @shown
     def __repr__(self) -> str:

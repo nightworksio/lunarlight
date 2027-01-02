@@ -65,7 +65,7 @@ class TraceState:
 
 
 @final
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class SpanContext:
     """Where a span stands: the trace it is a part of, its own id, whether
     the trace is sampled, whether it is another service's, read from a

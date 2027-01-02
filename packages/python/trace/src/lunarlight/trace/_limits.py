@@ -26,7 +26,7 @@ def now() -> datetime:
 
 
 @final
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Limits:
     """How much is kept, each left out the default: the records held and in
     one export, a record's attributes, a text's bytes, a record's longest
@@ -43,9 +43,14 @@ class Limits:
     def _written(self) -> dict[str, int]:
         return asdict(self)
 
+    def _rounds(self, held: int) -> int:
+        """How many exports ``held`` records are sent in, a batch in each:
+        one record at the least, as the engine reads a batch of none."""
+        return len(range(0, held, max(self.batch, 1)))
+
 
 @final
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Scope:
     """The library that writes what is kept, and its version."""
 
