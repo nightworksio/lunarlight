@@ -19,7 +19,7 @@ import { without } from '@nightworksio/lunarlight-lines';
 import { itemAdded } from './add.ts';
 import { TomlError } from './error.ts';
 import { type Bounds, Limits } from './limits.ts';
-import { lineOf, renamed } from './header.ts';
+import { lineAfter, lineOf, renamed } from './header.ts';
 import { bounded } from './lines.ts';
 import { read, Refusal, type Scalar } from './document.ts';
 import { type Missed, PATH, reached, shallow, SOURCE } from './path.ts';

@@ -53,12 +53,16 @@ static COUNTED: Counted = Counted;
 
 /// A buffer of `len` bytes the library made.
 fn made(len: usize) -> LunarlightBuffer {
-    let mut out = MaybeUninit::uninit();
+    let mut out = MaybeUninit::new(LunarlightBuffer {
+        ptr: std::ptr::null_mut(),
+        len: 0,
+    });
     assert_eq!(
         lunarlight_buffer_new(len, Some(&mut out), None),
         LunarlightStatus::Done
     );
-    // SAFETY: a call that is done wrote its answer.
+    // SAFETY: it held a buffer of nothing before the call, and a call that is
+    // done wrote its answer over that.
     unsafe { out.assume_init() }
 }
 

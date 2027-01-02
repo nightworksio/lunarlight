@@ -329,7 +329,7 @@ const responded = ({ status, statusText, headers, incoming }, url, method, redir
 // It is the one of Fetch as a server asks it: each request over a connection of its own,
 // its body read whole before it is sent, with no cache, no cookies and no proxy.
 const fetcher = (reaches) => async (input, init) => {
-  if (globalThis.Bun !== undefined) throw new Error("the `fetch` of `outward` is not for Bun, whose own would not be held to the addresses that were checked");
+  if ("Bun" in globalThis) throw new Error("the `fetch` of `outward` is not for Bun, whose own would not be held to the addresses that were checked");
   const request = new Request(input, init);
   const { signal, redirect } = request;
   signal.throwIfAborted();
