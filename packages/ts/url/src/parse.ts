@@ -386,6 +386,22 @@ class Parser {
         return true;
     }
 
+    /** Reads what the buffer holds as the username, and as the password from its first `:` on. */
+    #userinfo(): void {
+        for (const character of this.#buffer) {
+            if (character === ':' && !this.#passwordTokenSeen) {
+                this.#passwordTokenSeen = true;
+                continue;
+            }
+            const written = encoded(character, 'userinfo');
+            if (this.#passwordTokenSeen) {
+                this.#word += written;
+            } else {
+                this.#url.username += written;
+            }
+        }
+    }
+
     /** The standard's *authority state*. */
     #authority(c: string | undefined): boolean {
         if (c === '@') {
@@ -393,18 +409,7 @@ class Parser {
                 this.#buffer = `%40${this.#buffer}`;
             }
             this.#atSignSeen = true;
-            for (const character of this.#buffer) {
-                if (character === ':' && !this.#passwordTokenSeen) {
-                    this.#passwordTokenSeen = true;
-                    continue;
-                }
-                const written = encoded(character, 'userinfo');
-                if (this.#passwordTokenSeen) {
-                    this.#word += written;
-                } else {
-                    this.#url.username += written;
-                }
-            }
+            this.#userinfo();
             this.#buffer = '';
             return false;
         }

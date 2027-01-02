@@ -119,8 +119,13 @@ interface Bounds {
     fragmentStart: number | undefined;
 }
 
+/** The segments of `path`, which is empty or starts with the `/` before its first. */
+function segmentsOf(path: string): string[] {
+    return path === '' ? [] : path.slice(1).split('/');
+}
+
 /** The special schemes whose URLs have a tuple origin: all but `file`. */
-const TUPLED: readonly string[] = ['ftp', 'http', 'https', 'ws', 'wss'];
+const TUPLED: ReadonlySet<string> = new Set(['ftp', 'http', 'https', 'ws', 'wss']);
 
 /**
  * A URL, read as the URL Standard reads one (WHATWG, section 4), as a browser, a Worker's `fetch`
@@ -269,7 +274,7 @@ export class Url {
         }
         // A URL of these schemes always has a host; one without is opaque all the same.
         const host = this.host();
-        if (host === undefined || !TUPLED.includes(scheme)) {
+        if (host === undefined || !TUPLED.has(scheme)) {
             return new Origin(undefined);
         }
         return new Origin({ scheme, host, port: this.#at.port });
@@ -421,9 +426,7 @@ export class Url {
                 text += '/.';
             }
             at.pathStart = text.length;
-            for (const segment of path) {
-                text += `/${segment}`;
-            }
+            text += path.map((segment) => `/${segment}`).join('');
         }
         if (record.query !== undefined) {
             at.queryStart = text.length;
@@ -446,7 +449,7 @@ export class Url {
             password: SecretText.of(login?.exposePassword() ?? ''),
             host: this.host(),
             port: this.#at.port,
-            path: this.#at.opaquePath ? path : path === '' ? [] : path.slice(1).split('/'),
+            path: this.#at.opaquePath ? path : segmentsOf(path),
             query: this.query(),
             fragment: this.fragment(),
         };

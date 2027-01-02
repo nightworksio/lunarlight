@@ -267,6 +267,29 @@ function digit(character: string | undefined): boolean {
 }
 
 /**
+ * The number from 0 to 255 that `text` writes in decimal at `start`, with no zero before it, and
+ * where it ends, or nothing where there is none.
+ */
+function octetAt(
+    text: readonly string[],
+    start: number,
+): { readonly value: number; readonly end: number } | undefined {
+    let end = start;
+    let value: number | undefined;
+    while (digit(text[end])) {
+        if (value === 0) {
+            return undefined;
+        }
+        value = (value ?? 0) * 10 + Number(text[end]);
+        if (value > 255) {
+            return undefined;
+        }
+        end += 1;
+    }
+    return value === undefined ? undefined : { value, end };
+}
+
+/**
  * The last two groups of an IPv6 address written as an IPv4 address in dotted decimal, from `from`
  * of `text`, the groups before it `address` up to `first`, and the run written as `::` at
  * `compress` placed.
@@ -289,25 +312,13 @@ function dotted(
             }
             at += 1;
         }
-        if (!digit(text[at])) {
-            return undefined;
-        }
-        let part: number | undefined;
-        while (digit(text[at])) {
-            if (part === 0) {
-                return undefined;
-            }
-            part = (part ?? 0) * 10 + Number(text[at]);
-            if (part > 255) {
-                return undefined;
-            }
-            at += 1;
-        }
+        const octet = octetAt(text, at);
         const slot = address[piece];
-        if (slot === undefined) {
+        if (octet === undefined || slot === undefined) {
             return undefined;
         }
-        address[piece] = slot * 0x100 + Number(part);
+        at = octet.end;
+        address[piece] = slot * 0x100 + octet.value;
         seen += 1;
         if (seen === 2 || seen === 4) {
             piece += 1;
@@ -338,13 +349,9 @@ function finish(
     return address;
 }
 
-/**
- * An IPv6 address as the URL Standard's serializer writes it (section 3.6): each group in
- * lower-case hex without leading zeros, the first longest run of two or more zero groups written
- * as `::`, and never an IPv4 address in dotted decimal.
- */
-function ipv6Text(groups: readonly number[]): string {
-    let compress: number | undefined;
+/** Where the first longest run of two or more zeros of `groups` starts, where there is one. */
+function longestZeros(groups: readonly number[]): number | undefined {
+    let found: number | undefined;
     let longest = 1;
     for (let at = 0; at < groups.length;) {
         let run = 0;
@@ -352,11 +359,21 @@ function ipv6Text(groups: readonly number[]): string {
             run += 1;
         }
         if (run > longest) {
-            compress = at;
+            found = at;
             longest = run;
         }
         at += Math.max(run, 1);
     }
+    return found;
+}
+
+/**
+ * An IPv6 address as the URL Standard's serializer writes it (section 3.6): each group in
+ * lower-case hex without leading zeros, the first longest run of two or more zero groups written
+ * as `::`, and never an IPv4 address in dotted decimal.
+ */
+function ipv6Text(groups: readonly number[]): string {
+    const compress = longestZeros(groups);
     let written = '';
     let ignoring = false;
     for (const [at, group] of groups.entries()) {
