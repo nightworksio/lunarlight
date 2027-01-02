@@ -7,7 +7,10 @@
 //! freed. So each call here is a place the engine catches one, and what was
 //! caught goes on through the extension's frames as a panic does, which
 //! drops what each holds, and is handed to PHP as the fatal error it is
-//! where the handler ends (`fault`). `lunarlight-arch` holds every file of
+//! where the handler ends (`fault`). An `exit`, or a fiber let go of, comes
+//! back from PHP's code as an exception that is none, and goes on through
+//! the frames the same way, so that no caller takes it for one.
+//! `lunarlight-arch` holds every file of
 //! the extension to these, as a call made another way is one a jump passes.
 
 use std::panic::AssertUnwindSafe;
@@ -58,5 +61,8 @@ fn guarded<T>(work: impl FnOnce() -> T) -> T {
     let running = ExecutorGlobals::get().current_execute_data;
     // No code of the extension's own runs in `work`, and what PHP runs there
     // of the extension's catches its own panics, so a jump is what fails.
-    try_catch(AssertUnwindSafe(work)).unwrap_or_else(|_| crate::fault::jumped(running))
+    let answered =
+        try_catch(AssertUnwindSafe(work)).unwrap_or_else(|_| crate::fault::jumped(running));
+    crate::fault::ended();
+    answered
 }

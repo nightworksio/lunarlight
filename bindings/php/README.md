@@ -259,8 +259,16 @@ of the application's that the extension calls, such as a client, a clock or
 a randomizer's engine, drops and wipes what the extension held as it goes,
 and the request ends as it does without the extension.
 
-One met in PHP's allocator as the extension makes its answer, as a request
-near its limit may meet it, jumps straight out. What the extension held for
+An `exit` in such code ends the request the same way. It is no exception,
+and the extension never takes it for what a callable threw.
+
+Memory past `memory_limit` may be asked for as the extension makes its
+answer. A PHP with the setting `memory_hard_limit_percent` hands it over and
+ends the request after the call, so what the extension held is dropped. Past
+the hard limit, twice `memory_limit` unless it is set, PHP ends the whole
+process, with the exit code 137.
+
+A PHP without that setting jumps straight out. What the extension held for
 that call then stays in the process's memory, unwiped, until the worker
 ends. A worker that handles secrets is best ended after so many requests,
 as `pm.max_requests` ends one.
