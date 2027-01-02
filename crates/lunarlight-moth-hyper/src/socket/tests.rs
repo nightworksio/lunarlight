@@ -449,6 +449,17 @@ async fn a_client_that_ends_its_connection_without_a_close_breaks_the_socket_off
     assert!(heard[0].contains("it ended without a close"), "{heard:?}");
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_client_that_goes_without_closing_in_turn_is_waited_for_no_longer() {
+    let work = |_socket: Box<dyn DynWebSocket>| async {};
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    drop(client);
+    running.await.unwrap();
+    assert!(began.elapsed() < CLOSING, "its going was heard");
+}
+
 /// A connection whose every read fails, and which takes every write.
 struct Reset;
 
