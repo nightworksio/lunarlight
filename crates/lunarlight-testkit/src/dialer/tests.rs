@@ -229,7 +229,7 @@ fn a_place_can_fail_be_unreached_or_never_answer() {
         .silent(&silent);
     let failed = finished(dialer.dial(submission())).err().unwrap();
     assert_eq!(failed.unanswered(), UnansweredKind::TimedOut);
-    assert_eq!(failed.url(), "mail.example:587");
+    assert_eq!(failed.place(), "mail.example:587");
     let refused = finished(dialer.dial(held)).err().unwrap();
     assert_eq!(refused.reason(), "there is no address it may connect to");
     let mut never = pin!(dialer.dial(silent));
