@@ -119,12 +119,8 @@ export function toUnicode(domain: string, options: Options = OPTIONS): string {
         .join('.');
 }
 
-/**
- * The labels of `domain` once UTS #46's processing (section 4) has mapped and normalised it, each
- * A-label read as the label it writes, and every label checked.
- */
-function processed(domain: string, options: Options): number[][] {
-    const tables = Tables.get();
+/** What the mapping of UTS #46 (section 4, step 1) writes of each character of `domain`. */
+function mappedOf(tables: Tables, domain: string, options: Options): number[] {
     const mapped: number[] = [];
     for (const character of domain) {
         // The mapping writes the capital `ẞ` as `ß`, which transitional processing writes as `ss`.
@@ -142,6 +138,16 @@ function processed(domain: string, options: Options): number[][] {
             }
         }
     }
+    return mapped;
+}
+
+/**
+ * The labels of `domain` once UTS #46's processing (section 4) has mapped and normalised it, each
+ * A-label read as the label it writes, and every label checked.
+ */
+function processed(domain: string, options: Options): number[][] {
+    const tables = Tables.get();
+    const mapped = mappedOf(tables, domain, options);
     const labels: number[][] = [];
     for (const label of parted(nfc(tables, mapped))) {
         if (label.length > MOST_LABEL_CHARACTERS) {
