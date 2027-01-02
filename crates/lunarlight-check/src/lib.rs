@@ -503,9 +503,7 @@ fn checked(
             // was found.
             let _ = err.write_all(lines.as_bytes()).and_then(|()| err.flush());
         }
-        tier.join()
-            .unwrap_or_else(|_| Err(refusals::run_stopped()))
-            .map_err(|why| speech.told(&why))
+        ended(tier.join()).map_err(|why| speech.told(&why))
     })?;
     let say = |said: &Said<'_>| speech.say(said);
     let report = report.translated(&say);
@@ -549,6 +547,15 @@ fn checked(
     Ok(report.exit_code(ExitCodes::FAILURES))
 }
 
+/// What a tier on a thread of its own answered, or, where it broke off before
+/// it did, that the checks stopped: the run then ends as one that could not
+/// look, and not as one that found nothing.
+fn ended(
+    tier: std::thread::Result<Result<Report, Message<'static>>>,
+) -> Result<Report, Message<'static>> {
+    tier.unwrap_or_else(|_| Err(refusals::run_stopped()))
+}
+
 /// What `tier` finds with `tools`, or why it could not look. `text` is the
 /// manifest's.
 fn found(
@@ -588,4 +595,27 @@ fn unpacked(variables: &Variables, manifest: &str) -> Result<Kit, Message<'stati
 /// `what` written to `to`.
 fn write(to: &mut impl Write, what: impl Display) -> std::io::Result<()> {
     write!(to, "{what}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tier_that_broke_off_is_told_of_in_the_language_asked_for() {
+        for (language, told) in [
+            ("en", "the checks stopped before they were done"),
+            ("nl", "de controles zijn gestopt voor ze klaar waren"),
+        ] {
+            let why = ended(Err(Box::new("it broke off"))).unwrap_err();
+            let speech = Speech::of(Some(language)).unwrap();
+            assert_eq!(speech.told(&why), told);
+        }
+    }
+
+    #[test]
+    fn a_tier_that_ended_answers_what_it_found() {
+        let report = ended(Ok(Ok(Report::new("found")))).unwrap();
+        assert_eq!(report.name(), "found");
+    }
 }
