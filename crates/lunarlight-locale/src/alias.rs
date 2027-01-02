@@ -11,7 +11,7 @@ use crate::{Tag, TagError, cldr, registry};
 /// The most times rules are applied to one tag. CLDR's rules end well
 /// before it, and a test holds that: it is there so that no data can make a
 /// tag loop.
-const ROUNDS: usize = 16;
+const MOST_ROUNDS: usize = 16;
 
 /// A tag as UTS #35 takes it apart: its language, script, region and
 /// variants, and what follows them.
@@ -114,7 +114,7 @@ pub(crate) fn canonical(tag: &Tag) -> Result<Id, TagError> {
         _ => tag,
     };
     let mut id = Id::of(&tag)?;
-    for _ in 0..ROUNDS {
+    for _ in 0..MOST_ROUNDS {
         let Some(next) = replaced(&id) else {
             break;
         };
