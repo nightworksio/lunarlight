@@ -282,23 +282,6 @@ final class IdentAnswersTest extends TestCase
         self::assertSame(['IBAN', 'GR'], [Scheme::Iban->called(), Country::Greece->iso()]);
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach ([
-            IdentError::class,
-            Gtin::class,
-            Iban::class,
-            Kvk::class,
-            Postcode::class,
-            Vat::class,
-            Dialling::class,
-            Phone::class,
-            Reading::class,
-            Sums::class,
-        ] as $class) {
-        }
-    }
-
     /** How the country of calling code `code` dials, by ITU-T's prefixes. */
     private static function plan(int $code): Dialling
     {
