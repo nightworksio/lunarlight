@@ -1,0 +1,13 @@
+{
+  "component": "unicode",
+  "case": "graphemes/emoji/after-a-spacing-mark",
+  "input": {
+    "text": "🙂ः🙂"
+  },
+  "expect": {
+    "ok": [
+      7,
+      11
+    ]
+  }
+}
