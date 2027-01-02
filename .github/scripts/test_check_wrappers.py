@@ -197,16 +197,17 @@ class Twins(unittest.TestCase):
                          {twin: sorted(tiers) for twin, tiers in held.items()})
 
     def test_each_twin_s_check_is_one_the_command_writes_saying_what_it_is_held_to(self):
-        """The ids and the words are the command's, read from its source, so
-        a check renamed there is renamed here, or the run would fail for the
-        name alone."""
+        """The ids are the command's, read from its source, and the words its
+        English catalog's, so a check renamed there is renamed here, or the
+        run would fail for the name alone."""
         source = HERE.parents[1] / "crates/lunarlight-check/src"
+        words = re.sub(r"\{\$\w+\}%", "100%", (source.parent / "messages/en.toml").read_text())
         modules = {"mutants": "mutants.rs", "coverage": "coverage.rs", "secrets": "secrets.rs", "smoke": "smoke.rs"}
         for twin, (tier, check, what, shown, _) in check_wrappers.TWINS.items():
             with self.subTest(twin=twin):
                 text = (source / modules[tier]).read_text()
                 self.assertRegex(text, rf'(name: |push\(){re.escape(json.dumps(check))}')
-                self.assertIn(json.dumps(what.replace("100%", "{}%")), text)
+                self.assertIn(f"message = {json.dumps(what)}\n", words)
                 if shown is not None:
                     self.assertIn(json.dumps(shown), text)
 
