@@ -28,9 +28,9 @@ setting `AzureFunctionsJobHost__extensions__http__routePrefix` and then
 
 - `Azure`, the handler, and `handler_address`, where it listens, as
   the setting `PORT` says.
-- `Exposed`, why an application whose jobs a client could start is not
+- `PrefixError`, why an application whose jobs a client could start is not
   served.
-- With the `problem` feature, which is off by default, an `Exposed`
+- With the `problem` feature, which is off by default, a `PrefixError`
   explains itself as a `lunarlight_problem::Problem`.
 - `MESSAGE` and `ASIDE`, the names of the bindings a queue's
   function hands its message through and sets one aside through.

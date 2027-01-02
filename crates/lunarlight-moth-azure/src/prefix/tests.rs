@@ -17,9 +17,13 @@ fn a_prefix_guards_where_it_is_a_word_and_no_function_s_name() {
         assert_eq!(guarding(guarded, functions()), Ok(()), "{guarded}");
     }
     for open in ["", "/", "//", " ", " / ", "{tenant}", "a{tenant}"] {
-        assert_eq!(guarding(open, functions()), Err(Exposed::Open), "{open}");
+        assert_eq!(
+            guarding(open, functions()),
+            Err(PrefixError::Open),
+            "{open}"
+        );
     }
-    let named = Exposed::Named("nightly".to_owned());
+    let named = PrefixError::Named("nightly".to_owned());
     for name in ["Nightly", "/nightly/"] {
         assert_eq!(guarding(name, functions()), Err(named.clone()), "{name}");
     }
@@ -56,7 +60,7 @@ fn a_host_json_is_read_with_its_comments_as_the_functions_host_reads_it() {
 fn a_host_json_that_cannot_be_believed_names_none() {
     let twice = r#"{"extensions":{"http":{"routePrefix":"api","RoutePrefix":""}}}"#;
     for unread in ["", "[]", "{", twice, &names("null"), &names("7")] {
-        assert_eq!(written(unread, None), Err(Exposed::Unread), "{unread}");
+        assert_eq!(written(unread, None), Err(PrefixError::Unread), "{unread}");
     }
 }
 
@@ -79,7 +83,7 @@ fn a_profile_takes_the_prefix_away_where_host_json_names_none() {
 const WRITTEN: &str = "AzureFunctionsJobHost__extensions__http__routePrefix";
 
 /// What the handler learns from the variables `vars`.
-async fn learned(vars: &[(&str, &str)]) -> Result<String, Exposed> {
+async fn learned(vars: &[(&str, &str)]) -> Result<String, PrefixError> {
     told(&pairs(vars)).await
 }
 
@@ -100,7 +104,7 @@ async fn a_setting_is_found_whatever_its_letters_case() {
     let upper = WRITTEN.to_ascii_uppercase();
     assert_eq!(learned(&[(&upper, "v1")]).await, Ok("v1".to_owned()));
     let both = learned(&[(&lower, "api"), (&upper, "")]).await;
-    assert_eq!(both, Err(Exposed::Unread), "neither of two is believed");
+    assert_eq!(both, Err(PrefixError::Unread), "neither of two is believed");
 }
 
 #[tokio::test]
@@ -128,25 +132,25 @@ async fn a_host_json_that_is_there_and_cannot_be_read_leaves_the_prefix_unknown(
     // A file stands where its directory would, which no read gets past.
     let file = concat!(env!("CARGO_MANIFEST_DIR"), "/deploy/host.json");
     let unread = learned(&[("AzureWebJobsScriptRoot", file)]).await;
-    assert_eq!(unread, Err(Exposed::Unread));
+    assert_eq!(unread, Err(PrefixError::Unread));
 }
 
 #[tokio::test]
 async fn a_process_no_functions_host_started_learns_none() {
     // The tests run in the crate's own directory, which holds no host.json.
-    assert_eq!(found().await, Err(Exposed::Unread));
+    assert_eq!(found().await, Err(PrefixError::Unread));
 }
 
 #[test]
 fn each_reason_names_its_kind_and_what_to_change() {
     for (exposed, kind, change) in [
-        (Exposed::Open, "open", "extensions.http.routePrefix"),
+        (PrefixError::Open, "open", "extensions.http.routePrefix"),
         (
-            Exposed::Named("nightly".to_owned()),
+            PrefixError::Named("nightly".to_owned()),
             "named",
             "rename the function",
         ),
-        (Exposed::Unread, "unread", "Azure::route_prefix"),
+        (PrefixError::Unread, "unread", "Azure::route_prefix"),
     ] {
         assert_eq!(exposed.kind(), kind);
         assert!(exposed.to_string().contains(change), "{exposed}");

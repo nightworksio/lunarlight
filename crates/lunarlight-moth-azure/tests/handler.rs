@@ -9,7 +9,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use jiff::tz::TimeZone;
 use lunarlight_moth::{App, Fired, Response, Wake};
-use lunarlight_moth_azure::{Azure, Exposed, PORT, handler_address};
+use lunarlight_moth_azure::{Azure, PORT, PrefixError, handler_address};
 use lunarlight_moth_hyper::testing::{Errand, errand_queue, kept, said};
 use lunarlight_moth_hyper::{Connections, HostError};
 use lunarlight_moth_queue::AppQueues as _;
@@ -177,7 +177,7 @@ async fn a_handler_whose_address_is_taken_does_not_serve() {
 }
 
 /// Why `azure` does not serve `app`, whose start step is not run.
-async fn refused(azure: Azure, app: App<()>) -> Exposed {
+async fn refused(azure: Azure, app: App<()>) -> PrefixError {
     let app = app.starting("migrations", async {
         Err::<(), _>(io::Error::other("the step ran"))
     });
@@ -186,7 +186,7 @@ async fn refused(azure: Azure, app: App<()>) -> Exposed {
     let Err(HostError::Exposed(why)) = served else {
         panic!("{served:?}");
     };
-    why.downcast_ref::<Exposed>().unwrap().clone()
+    why.downcast_ref::<PrefixError>().unwrap().clone()
 }
 
 /// An application with the job `tidy`.
@@ -199,12 +199,12 @@ fn tidying() -> App<()> {
 #[tokio::test(flavor = "current_thread")]
 async fn an_application_whose_jobs_a_client_could_start_is_not_served() {
     let open = refused(Azure::new().route_prefix(""), tidying()).await;
-    assert_eq!(open, Exposed::Open);
+    assert_eq!(open, PrefixError::Open);
     let named = refused(Azure::new().route_prefix("tidy"), tidying()).await;
-    assert_eq!(named, Exposed::Named("tidy".to_owned()));
+    assert_eq!(named, PrefixError::Named("tidy".to_owned()));
     // No host.json is beside this test, so no prefix is known.
     let unread = refused(Azure::new(), tidying()).await;
-    assert_eq!(unread, Exposed::Unread);
+    assert_eq!(unread, PrefixError::Unread);
     let moment = App::new(())
         .schedule_at(
             "post",
@@ -213,7 +213,7 @@ async fn an_application_whose_jobs_a_client_could_start_is_not_served() {
         )
         .unwrap();
     let open = refused(Azure::new().route_prefix("/"), moment).await;
-    assert_eq!(open, Exposed::Open);
+    assert_eq!(open, PrefixError::Open);
     let consuming = App::new(())
         .queue(Consumer::new(
             errand_queue().unwrap(),
@@ -222,7 +222,7 @@ async fn an_application_whose_jobs_a_client_could_start_is_not_served() {
         ))
         .unwrap();
     let open = refused(Azure::new().route_prefix(""), consuming).await;
-    assert_eq!(open, Exposed::Open);
+    assert_eq!(open, PrefixError::Open);
 }
 
 #[tokio::test(flavor = "current_thread")]

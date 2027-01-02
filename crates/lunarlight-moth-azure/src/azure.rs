@@ -24,7 +24,7 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use crate::invocations::Invocations;
-use crate::prefix::{self, Exposed};
+use crate::prefix::{self, PrefixError};
 
 /// The setting the Functions host names the port it forwards to in.
 pub const PORT: &str = "FUNCTIONS_CUSTOMHANDLER_PORT";
@@ -209,7 +209,7 @@ impl Azure {
     ///
     /// [`HostError::Start`] where the application did not start, one that
     /// keeps what a handler does not run among them, and
-    /// [`HostError::Exposed`], of an [`Exposed`], where it has a job or consumes
+    /// [`HostError::Exposed`], of a [`PrefixError`], where it has a job or consumes
     /// a queue that a client could start, as far as the handler can tell.
     /// Nothing is served, and where it is exposed no start step runs.
     pub async fn serve_on<C: Send + Sync + 'static, K: Hold>(
@@ -259,7 +259,7 @@ impl Azure {
 async fn guarded<C: Send + Sync + 'static, K: Hold>(
     app: &App<C, K>,
     prefix: Option<String>,
-) -> Result<(), Exposed> {
+) -> Result<(), PrefixError> {
     let jobs = app.jobs().map(|(name, _)| name).chain(app.moments());
     let queues = app.queues().into_iter().flat_map(Queues::names);
     let functions: Vec<&str> = jobs.chain(queues.map(QueueName::as_str)).collect();

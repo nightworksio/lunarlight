@@ -3,9 +3,9 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::Exposed;
+use crate::PrefixError;
 
-impl Explain for Exposed {
+impl Explain for PrefixError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Open => (
@@ -44,19 +44,19 @@ mod tests {
     fn each_way_a_client_reaches_a_job_says_how_to_close_it() {
         for (error, what, means, todo) in [
             (
-                Exposed::Open,
+                PrefixError::Open,
                 "Anyone could start the application's jobs and queues by their addresses.",
                 "The application is not served until they are out of a client's reach.",
                 "Set `extensions.http.routePrefix` in host.json to a word, such as `api`.",
             ),
             (
-                Exposed::Named("nightly".to_owned()),
+                PrefixError::Named("nightly".to_owned()),
                 "Anyone could start one of the application's functions by its address.",
                 "The application is not served until they are out of a client's reach.",
                 "Set `extensions.http.routePrefix` in host.json to another word, or rename the function.",
             ),
             (
-                Exposed::Unread,
+                PrefixError::Unread,
                 "What keeps a client from starting the application's jobs and queues could not be read.",
                 "The application is not served until they are out of a client's reach.",
                 "Put host.json where the handler is started, or name its route prefix as the handler is made.",
