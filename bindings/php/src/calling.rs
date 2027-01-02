@@ -107,14 +107,14 @@ pub(crate) fn method(
     name: &str,
     arguments: &[&dyn IntoZvalDyn],
 ) -> Result<Zval> {
-    let (count, mut handed) = handed(arguments)?;
-    let mut answer = ManuallyDrop::new(Zval::new());
     // SAFETY: a live object's class lives as long as it does.
     let methods = unsafe { &raw const (*object.ce).function_table };
     // SAFETY: the table is that class's, and PHP reads as many bytes of the
     // name as it is told there are.
     let found = unsafe { zend_hash_str_find_ptr_lc(methods, name.as_ptr().cast(), name.len()) };
     let found = ptr::NonNull::new(found).ok_or(Error::Callable)?;
+    let (count, mut handed) = handed(arguments)?;
+    let mut answer = ManuallyDrop::new(Zval::new());
     guarded(|| {
         // SAFETY: what a class's table of methods holds is a function, called
         // on an object of that class. Each pointer is to a value a frame
@@ -149,13 +149,12 @@ fn handed(arguments: &[&dyn IntoZvalDyn]) -> Result<(u32, Vec<Zval>)> {
     let count = u32::try_from(arguments.len())?;
     // As long as it gets, so that nothing of Rust's grows where PHP may jump.
     let mut handed = Vec::with_capacity(arguments.len());
-    guarded(|| {
-        arguments.iter().try_for_each(|argument| {
-            handed.push(argument.as_zval(false)?);
-            Ok::<_, Error>(())
-        })
-    })?;
-    Ok((count, handed))
+    let made = guarded(|| {
+        let mut values = arguments.iter().map(|argument| argument.as_zval(false));
+        values.try_for_each(|value| value.map(|value| handed.push(value)))
+    });
+    let made = made.inspect_err(|_| let_go(&mut handed));
+    made.map(|()| (count, handed))
 }
 
 /// Lets go of each of `handed` where a fatal error and an exit are caught, as
