@@ -41,8 +41,8 @@ __all__ = [
     "LONGEST_LINE",
     "MARKER",
     "MOST_VALUES",
-    "REFERENCE_MOST_BYTES",
-    "REFERENCE_MOST_WORD_BYTES",
+    "MOST_REFERENCE_BYTES",
+    "MOST_REFERENCE_WORD_BYTES",
     "VERSION",
     "Alike",
     "Checked",
@@ -76,11 +76,11 @@ MOST_VALUES: Final[int] = native.REDACT_MOST_VALUES
 """How many values a redactor reads of one value, the value itself included,
 before it refuses it as :class:`TooMany`."""
 
-REFERENCE_MOST_BYTES: Final[int] = native.REDACT_REFERENCE_MOST_BYTES
+MOST_REFERENCE_BYTES: Final[int] = native.REDACT_REFERENCE_MOST_BYTES
 """The longest name of a secret, in bytes, that :func:`is_reference` holds
 to be one."""
 
-REFERENCE_MOST_WORD_BYTES: Final[int] = native.REDACT_REFERENCE_MOST_WORD_BYTES
+MOST_REFERENCE_WORD_BYTES: Final[int] = native.REDACT_REFERENCE_MOST_WORD_BYTES
 """The longest word, in bytes, of a name that :func:`is_reference` holds to
 be one. A Base32 secret of 80 bits is 16 capitals, so none is one word."""
 
