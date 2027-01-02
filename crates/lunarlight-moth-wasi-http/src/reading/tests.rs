@@ -81,13 +81,13 @@ fn without_a_limit_a_body_is_read_whole_a_part_at_a_time() {
     let whole = vec![7_u8; 70_000];
     let (body, asked) = read(taken(None, Some("1")), &whole);
     assert_eq!(body, whole);
-    assert_eq!(asked, [PART, PART, PART]);
+    assert_eq!(asked, [MOST_PART, MOST_PART, MOST_PART]);
 }
 
 #[test]
 fn a_large_limit_asks_a_part_at_a_time() {
-    assert_eq!(asked(&taken(Some(1 << 20), None)), Some(PART));
-    let mut nearly = taken(Some(usize::try_from(PART).unwrap()), None);
+    assert_eq!(asked(&taken(Some(1 << 20), None)), Some(MOST_PART));
+    let mut nearly = taken(Some(usize::try_from(MOST_PART).unwrap()), None);
     nearly.took(&vec![1_u8; 65_535]);
     assert_eq!(asked(&nearly), Some(2));
 }

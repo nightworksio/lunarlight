@@ -16,7 +16,7 @@ use wasip2::io::poll::Pollable;
 use wasip2::io::streams::{InputStream, OutputStream, StreamError};
 
 use crate::notes::{self, unfinished, worked};
-use crate::reading::{PART, any, asked, went};
+use crate::reading::{MOST_PART, any, asked, went};
 use crate::until::Until;
 
 /// What is sent for a request, and the application that answered it, if
@@ -267,7 +267,7 @@ impl BodySource for Asked {
         let Some((ready, stream)) = &self.stream else {
             return Poll::Ready(Some(Err(Unread::Broken)));
         };
-        Poll::Ready(part(stream, ready, PART, &self.until).transpose())
+        Poll::Ready(part(stream, ready, MOST_PART, &self.until).transpose())
     }
 }
 
