@@ -44,7 +44,7 @@ state = "reviewed"
 source = "9016ecd6b2b1a114"
 
 [kind.too_many_messages]
-message = "het bevat meer dan {$limit :integer useGrouping=never} berichten"
+message = "het bevat meer dan {$most :integer useGrouping=never} berichten"
 state = "reviewed"
 source = "8b233e79cc3879f0"
 

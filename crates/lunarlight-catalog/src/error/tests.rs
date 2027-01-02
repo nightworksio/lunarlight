@@ -27,7 +27,7 @@ fn each_kind_is_a_message_of_its_name() {
             "the code of another entry is written to this file",
         ),
         (
-            ErrorKind::TooManyMessages { limit: 5 },
+            ErrorKind::TooManyMessages { most: 5 },
             "it holds more than 5 messages",
         ),
     ];

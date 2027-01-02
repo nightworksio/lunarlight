@@ -37,7 +37,7 @@ pub enum ErrorKind {
     /// More messages than are read.
     TooManyMessages {
         /// The most messages that are read.
-        limit: usize,
+        most: usize,
     },
 }
 
@@ -74,7 +74,7 @@ impl ErrorKind {
             Self::BadName => messages::kind_bad_name(),
             Self::UnknownWord => messages::kind_unknown_word(),
             Self::RepeatedFile => messages::kind_repeated_file(),
-            Self::TooManyMessages { limit } => messages::kind_too_many_messages(limit),
+            Self::TooManyMessages { most } => messages::kind_too_many_messages(most),
         }
     }
 }
