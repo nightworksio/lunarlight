@@ -5,7 +5,7 @@ source = "f4dd71ad4d58d19c"
 
 [kind.encoding]
 message = "de tekst staat in geen codering waarin een feed wordt gelezen"
-state = "draft"
+state = "reviewed"
 source = "b05bac3967cfd546"
 
 [kind.xml]
