@@ -11,9 +11,9 @@ import { Flaw } from '../refused.ts';
 import { stated, trim } from '../text.ts';
 
 /** The longest customer's reference: the SEPA end-to-end reference Dutch banks put there. */
-const CUSTOMER_REFERENCE = 34;
-const BANK_REFERENCE = 16;
-const SUPPLEMENTARY = 34;
+const MOST_CUSTOMER_REFERENCE = 34;
+const MOST_BANK_REFERENCE = 16;
+const MOST_SUPPLEMENTARY = 34;
 
 /** A statement line, read. */
 export interface Line {
@@ -128,10 +128,10 @@ export function parse(
         return SHAPE;
     }
     const type = kind(rest);
-    const customer = rest.upTo(CUSTOMER_REFERENCE, (glyph) => glyph !== '/' && glyph !== '\n');
-    const bank = rest.skip('//') ? rest.upTo(BANK_REFERENCE, (glyph) => glyph !== '\n') : '';
+    const customer = rest.upTo(MOST_CUSTOMER_REFERENCE, (glyph) => glyph !== '/' && glyph !== '\n');
+    const bank = rest.skip('//') ? rest.upTo(MOST_BANK_REFERENCE, (glyph) => glyph !== '\n') : '';
     const supplementary = rest.skip('\n')
-        ? rest.upTo(SUPPLEMENTARY, (glyph) => glyph !== '\n')
+        ? rest.upTo(MOST_SUPPLEMENTARY, (glyph) => glyph !== '\n')
         : '';
     if (rest.text !== '') {
         return SHAPE;
