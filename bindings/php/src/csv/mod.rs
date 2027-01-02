@@ -45,18 +45,9 @@ pub enum Delimiter {
 crate::mirrored::mirrored!(
     Delimiter,
     lunarlight_csv::Delimiter,
-    read,
+    read and some of,
     [Comma, Semicolon, Tab, Pipe]
 );
-
-impl Delimiter {
-    /// The case the crate's delimiter is, by its character.
-    pub(crate) fn of(delimiter: lunarlight_csv::Delimiter) -> Self {
-        let mut character = [0; 4];
-        let character: &str = delimiter.char().encode_utf8(&mut character);
-        Self::try_from(character).unwrap_or(Self::Comma)
-    }
-}
 
 /// The guard a written cell carries where a spreadsheet would run it as a
 /// formula, put on and taken off as the crate does.

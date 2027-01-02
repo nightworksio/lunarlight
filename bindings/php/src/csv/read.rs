@@ -6,6 +6,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use super::{CsvError, Delimiter};
+use crate::failure;
 use crate::number::{count, limit, whole};
 
 /// What a reading reads at most: the bytes of the file, its rows, the
@@ -196,9 +197,16 @@ pub struct Table(lunarlight_csv::Table);
 #[php_impl]
 impl Table {
     /// The delimiter its rows were cut at.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where the crate cuts at one PHP has no case for yet, which
+    /// no build of the extension's own crate does.
     #[php(getter)]
-    pub fn get_delimiter(&self) -> Delimiter {
-        Delimiter::of(self.0.delimiter())
+    pub fn get_delimiter(&self) -> Result<Delimiter, PhpException> {
+        let delimiter = self.0.delimiter();
+        let case = Delimiter::of(delimiter);
+        case.ok_or(delimiter.char()).map_err(failure::uncased)
     }
 
     /// The encoding it was read in, as WHATWG names it: `utf-8`,

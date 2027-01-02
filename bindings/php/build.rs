@@ -134,7 +134,7 @@ shared! {
         "ical", "ident", "ip", "json", "mail", "merge", "named", "oauth", "problem",
         "schedule", "units", "webpush", "yaml",
     ],
-    mirrored_case_of: ["backoff", "cbor", "crypto", "ident", "ip", "units"],
+    mirrored_case_of: ["backoff", "cbor", "crypto", "csv", "ident", "ip", "units"],
     number_count: [
         "cbor", "codeowners", "crawl", "crypto", "csv", "glob", "http", "ical", "json",
         "jsonld", "merge", "named", "problem", "secret", "shown", "sse", "toml",
