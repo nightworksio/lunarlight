@@ -188,8 +188,8 @@ export class Folded {
         const between = { gaps, blanks };
         let wrong = 0;
         for (const at of places(this.signs, secret.signs, first)) {
-            const again = wrong > at && wrong < at + secret.signs.length;
-            if (!again || fits(secret, between, at, wrong - at)) {
+            // Each place ends past the one before it, and so past that gap.
+            if (wrong <= at || fits(secret, between, at, wrong - at)) {
                 const found = wrongIn(secret, between, at);
                 if (found === undefined && may(secret, between, at)) {
                     return true;
