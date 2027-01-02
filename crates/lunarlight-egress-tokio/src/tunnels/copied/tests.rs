@@ -140,7 +140,7 @@ async fn a_side_that_takes_nothing_is_still_heard_and_kept_open_by_what_it_says(
     let (stopped, after) = between(|client, mut host| async move {
         let (mut hears, mut says) = split(client);
         let much = vec![0; HELD * 2];
-        let saying = tokio::time::timeout(QUIET * 3, says.write_all(&much));
+        let saying = tokio::time::timeout(QUIET.saturating_mul(3), says.write_all(&much));
         let hearing = async {
             for _ in 0..4 {
                 sleep(most).await;
@@ -150,10 +150,14 @@ async fn a_side_that_takes_nothing_is_still_heard_and_kept_open_by_what_it_says(
         };
         let (said, ()) = tokio::join!(saying, hearing);
         assert!(said.is_err(), "it is never all taken");
-        sleep(QUIET * 2).await;
+        sleep(QUIET.saturating_mul(2)).await;
     })
     .await;
-    assert_eq!((stopped, after), (Stopped::Quiet, most * 4 + QUIET));
+    let heard = most.saturating_mul(4);
+    assert_eq!(
+        (stopped, after),
+        (Stopped::Quiet, heard.saturating_add(QUIET))
+    );
 }
 
 #[tokio::test(start_paused = true)]
