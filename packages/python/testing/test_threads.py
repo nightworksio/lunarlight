@@ -16,6 +16,8 @@ if TYPE_CHECKING:
 
 LINE = "GET /notes 200 in 3 ms, for a client that gives no name\n"
 LONG = LINE * 20_000
+EVENT = b'{"specversion":"1.0","id":"1","source":"/s","type":"t","data":"%s"}' % (b"a" * 900)
+BATCH = b"[" + b",".join([EVENT] * 900) + b"]"
 
 
 def order(call: Callable[[], object]) -> list[str]:
@@ -49,6 +51,7 @@ def order(call: Callable[[], object]) -> list[str]:
     [
         lambda: _native.Redactor("{}").text(LONG),
         lambda: _native.Gate([b"hunter2-made-for-this-test"]).finds(LONG.encode()),
+        lambda: _native.cloudevents_each(BATCH, "{}"),
     ],
 )
 def test_a_call_over_much_lets_another_thread_go_on(call: Callable[[], object]) -> None:
