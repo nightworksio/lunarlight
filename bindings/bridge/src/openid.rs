@@ -56,6 +56,7 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, at_once, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::secret::{Secret, whole};
 
 /// An ID token and the rules it is held to, as JSON describes them.

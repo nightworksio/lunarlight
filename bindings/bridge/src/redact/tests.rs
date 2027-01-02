@@ -1,5 +1,3 @@
-use jiff::Timestamp;
-
 use super::*;
 
 fn made(rules: &str) -> Redactor {

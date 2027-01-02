@@ -44,11 +44,11 @@
 //! [`Redactor`](crate::redact::Redactor) each is made with.
 //!
 //! A host that cannot be called back tells each the time, `now`, an
-//! [`Instant`], wherever it reads its clock, and how long a span lasted as it
-//! ends it, which is finer than an instant; and hands the random bytes a span's ids are drawn
-//! from with each span it begins, twenty-four of them, of which a span
-//! with a parent draws eight. A span begun with too few is not begun, and
-//! counted as `undrawn`.
+//! [`Instant`](crate::Instant), wherever it reads its clock, and how long a
+//! span lasted as it ends it, which is finer than an instant; and hands the
+//! random bytes a span's ids are drawn from with each span it begins,
+//! twenty-four of them, of which a span with a parent draws eight. A span
+//! begun with too few is not begun, and counted as `undrawn`.
 //!
 //! # Exports
 //!
@@ -98,7 +98,6 @@ use serde_json::{Value as Json, json};
 
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
-use crate::instant::Instant;
 use crate::object::Object;
 
 pub use export::{Endpoint, Export};
