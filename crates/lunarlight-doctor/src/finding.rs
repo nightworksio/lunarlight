@@ -314,6 +314,23 @@ mod tests {
     }
 
     #[test]
+    fn a_finding_put_in_a_language_says_each_of_its_sentences_in_it() {
+        use lunarlight_said::Message;
+
+        let finding = Finding::fail(
+            Message::plain("acme.what", "It does not read."),
+            Message::plain("acme.means", "The service does not start."),
+            Message::plain("acme.todo", "Mend it."),
+        );
+        let told = finding.told(&|said| Some(format!("nl {}", said.id())));
+        assert_eq!(told.what(), "nl acme.what");
+        assert_eq!(told.means(), Some("nl acme.means"));
+        assert_eq!(told.todo(), Some("nl acme.todo"));
+        assert_eq!(told.status(), Status::Fail);
+        assert_eq!(finding.told(&|_| None), finding);
+    }
+
+    #[test]
     fn a_finding_said_in_one_sentence_has_no_other() {
         for status in Status::ALL {
             let said = Finding::said(status, "x is above its default; set it back.");
