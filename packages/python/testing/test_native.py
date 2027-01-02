@@ -5,6 +5,7 @@ shows a credential."""
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -53,7 +54,35 @@ def test_nothing_of_trace_shows_the_credential_it_sends() -> None:
         meter.counter("requests"),
         meter.histogram("sizes"),
     ]
-    for one in made:
-        shown = repr(one._native)
-        assert shown
+    held = [one._native for one in made]
+    span = held[1].begin('{"name":"work","kind":"internal","parent":null}', bytes(range(1, 25)), 0.0)
+    assert span is not None
+    held.append(span)
+    span.end(1.0)
+    export = held[1].take()
+    assert export is not None
+    held.append(export)
+    names = ("Endpoint", "Tracer", "Logger", "Meter", "Counter", "Histogram", "Span", "Export")
+    for one, name in zip(held, names, strict=True):
+        shown = repr(one)
+        assert shown.startswith(name)
         assert VALUE not in shown
+
+
+def test_a_tracer_that_holds_nothing_has_nothing_due() -> None:
+    assert not Tracer("notes", Endpoint.json("https://collector.example/v1/traces"), Redactor()).due()
+
+
+@pytest.mark.parametrize(
+    ("check", "wrong"),
+    [
+        (_native.redact_check_shape, '{"name":"a key","pattern":"("}'),
+        (_native.statement_check_options, '{"year":2026,"format":"camt"}'),
+    ],
+    ids=["a shape", "options"],
+)
+def test_what_is_checked_as_it_is_made_is_refused_there(check: Callable[[str], None], wrong: str) -> None:
+    # What reads it later refuses it in the same words, and would hide a check
+    # that lets everything through.
+    with pytest.raises(Failure):
+        check(wrong)
