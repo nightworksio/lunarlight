@@ -265,8 +265,8 @@ and the extension never takes it for what a callable threw.
 Memory past `memory_limit` may be asked for as the extension makes its
 answer. A PHP with the setting `memory_hard_limit_percent` hands it over and
 ends the request after the call, so what the extension held is dropped. Past
-the hard limit, twice `memory_limit` unless it is set, PHP ends the whole
-process, with the exit code 137.
+the hard limit PHP ends the whole process, with the exit code 137. Unless it
+is set, that limit is twice `memory_limit`, and at most 1 GiB above it.
 
 A PHP without that setting jumps straight out. What the extension held for
 that call then stays in the process's memory, unwiped, until the worker
