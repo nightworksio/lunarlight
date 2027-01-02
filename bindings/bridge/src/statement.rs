@@ -207,7 +207,7 @@ mod tests {
         let short = r#"{ "year": 2026, "format": "mt940", "limits": { "line": 20 } }"#;
         assert_eq!(
             refused(MT940, short),
-            ("line_too_long", json!({ "line": "1", "limit": "20" }))
+            ("line_too_long", json!({ "line": "1", "most": "20" }))
         );
         let lacking =
             include_bytes!("../../../vectors/statement/csv/ing-nl/without-mededelingen.csv");
