@@ -8,7 +8,7 @@
 //! - [`Programs`] is the `Commands` port: it runs the manager's program with
 //!   each argument as it is and through no shell, with what it is to read, on
 //!   a thread of its own, and ends one that takes too long.
-//! - [`NoManager`] is why there is none. With the `problem` feature, which is off
+//! - [`ManagerError`] is why there is none. With the `problem` feature, which is off
 //!   by default, it explains itself as a `lunarlight_problem::Problem`.
 //!
 //! ```no_run
@@ -70,7 +70,7 @@ mod messages;
 mod problem;
 mod programs;
 
-pub use host::{NoManager, installer};
+pub use host::{ManagerError, installer};
 pub use programs::Programs;
 
 /// The files of this crate's catalog, each its name and its text, for

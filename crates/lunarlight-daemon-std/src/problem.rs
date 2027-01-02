@@ -2,9 +2,9 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{NoManager, messages};
+use crate::{ManagerError, messages};
 
-impl Explain for NoManager {
+impl Explain for ManagerError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Unknown => messages::explained_unknown(),
@@ -36,14 +36,14 @@ mod tests {
     #[test]
     fn each_reason_nothing_installs_a_program_says_what_to_do() {
         for (error, todo) in [
-            (NoManager::Unknown, "Install it on a machine that runs"),
+            (ManagerError::Unknown, "Install it on a machine that runs"),
             (
-                NoManager::Unset("HOME"),
+                ManagerError::Unset("HOME"),
                 "Set the variable the detail names",
             ),
-            (NoManager::Unwritable, "Install it for the whole machine"),
+            (ManagerError::Unwritable, "Install it for the whole machine"),
             (
-                NoManager::Refused(Quoted::new("denied")),
+                ManagerError::Refused(Quoted::new("denied")),
                 "Let the person write the directory",
             ),
         ] {

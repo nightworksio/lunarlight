@@ -12,7 +12,7 @@ keywords = ["daemon", "systemd", "launchd", "service", "schtasks"]
 categories = ["os", "command-line-utilities"]
 
 [features]
-# `NoManager` converts into a `lunarlight_problem::Problem`. Off by default,
+# `ManagerError` converts into a `lunarlight_problem::Problem`. Off by default,
 # so that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 
