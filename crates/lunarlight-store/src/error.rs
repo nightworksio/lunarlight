@@ -244,6 +244,13 @@ impl StoreError {
         self.failed
     }
 
+    /// Whether it failed as [`FailedKind::Refused`]: the store was reached,
+    /// and would not do what it was asked.
+    #[must_use]
+    pub const fn is_refused(&self) -> bool {
+        matches!(self.failed, FailedKind::Refused)
+    }
+
     /// The error's kind, in `snake_case`: the name of the side it failed
     /// on, as [`FailedKind::name`] gives it.
     #[must_use]
@@ -354,6 +361,8 @@ mod tests {
         );
         let refused = StoreError::refused("no such table: notes");
         assert_eq!(refused.failed(), FailedKind::Refused);
+        assert!(refused.is_refused());
+        assert!(!away.is_refused());
         assert_eq!(refused.kind(), "refused");
         assert_eq!(refused.failed().name(), refused.kind());
         assert_eq!(
