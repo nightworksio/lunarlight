@@ -56,7 +56,10 @@ describe("a token's scopes", () => {
                 // A `,` is between two of them.
                 expect(named(written), written).toEqual(written.split(','));
             } else {
-                expect(kindOf(() => named(written)), String(code)).toBe('malformed');
+                expect(
+                    kindOf(() => named(written)),
+                    String(code),
+                ).toBe('malformed');
             }
         }
     });
