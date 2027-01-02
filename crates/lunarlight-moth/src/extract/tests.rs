@@ -258,7 +258,8 @@ fn a_body_is_the_request_s_own_and_handed_over_without_a_copy() {
     assert_eq!(copied, b"sent");
     // A handler runs once the request is let go of, and the bytes are its.
     drop((request, whole));
-    assert_eq!(body.into_vec().as_ptr(), held);
+    let bytes = body.into_vec();
+    assert_eq!(bytes.as_ptr(), held);
 }
 
 #[test]
