@@ -19,7 +19,7 @@ import { atAny, items, maybeText, members, needed, root, text } from './read.ts'
 import type { Repository } from './repository.ts';
 
 /** How many variables GitHub lists on a page at most, whatever a page asks for. */
-export const GITHUB_VARIABLES_PAGE = 30;
+export const MOST_GITHUB_VARIABLES_PAGE = 30;
 
 /**
  * What GitLab says of a variable whose key is there, beside a `400`, as its API documents for
@@ -256,7 +256,7 @@ function sealed(
 export function variables(repository: Repository): Listing<Variable> {
     const forge = repository.forge();
     const asked = repository.api().readWithin().pageOn(forge);
-    const size = String(forge === 'github' ? Math.min(asked, GITHUB_VARIABLES_PAGE) : asked);
+    const size = String(forge === 'github' ? Math.min(asked, MOST_GITHUB_VARIABLES_PAGE) : asked);
     const first = `${repository.url()}${variablesAt(repository)}?${sizedBy(forge)}=${size}`;
     return new Listing(repository.api(), first, page);
 }
