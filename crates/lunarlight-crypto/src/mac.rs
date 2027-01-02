@@ -52,7 +52,7 @@ pub fn hmac(key: &SharedKey, hash: Hash, message: &[u8]) -> Vec<u8> {
 }
 
 /// The HMAC of `message` under the key whose bytes are `key`, over `hash`,
-/// as [`hmac`] computes one: for a key that is itself an HMAC, as each of
+/// as [`hmac`](fn@hmac) computes one: for a key that is itself an HMAC, as each of
 /// the keys AWS derives for a day is, and not a secret somebody handed
 /// over. A secret is a [`SharedKey`], which is never empty and never shown.
 ///
