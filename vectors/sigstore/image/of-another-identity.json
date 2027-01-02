@@ -17,9 +17,7 @@
   },
   "expect": {
     "error": "subject",
-    "signed": {
-      "issuer": "https://issuer.example",
-      "subject": "https://code.example/acme/app/.build/release.yml@refs/tags/v1.2.3"
-    }
+    "issuer": "https://issuer.example",
+    "subject": "https://code.example/acme/app/.build/release.yml@refs/tags/v1.2.3"
   }
 }

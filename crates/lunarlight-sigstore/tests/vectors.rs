@@ -30,8 +30,8 @@
 //!
 //! An error is its kind, as `Kind::name` writes it: `{ "error" }`. Where the
 //! error says who signed in place of the identity expected, as it does only
-//! of a signature that holds and is of what was asked about, `signed` is
-//! beside it, `{ "issuer", "subject" }`.
+//! of a signature that holds and is of what was asked about, `issuer` and
+//! `subject` are beside it, those of the identity that signed.
 
 #[cfg(test)]
 mod runner {
@@ -131,7 +131,8 @@ mod runner {
     fn refused(error: &Error) -> Json {
         let mut told = json!({ "error": error.kind() });
         if let Some(signed) = error.identity() {
-            told["signed"] = json!({ "issuer": signed.issuer(), "subject": signed.subject() });
+            told["issuer"] = json!(signed.issuer());
+            told["subject"] = json!(signed.subject());
         }
         told
     }
