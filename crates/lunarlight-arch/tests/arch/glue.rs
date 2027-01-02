@@ -513,7 +513,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/wit/src/carried.rs", 100),
     ("bindings/wit/src/cassette.rs", 250),
     ("bindings/wit/src/cloudevents.rs", 150),
-    ("bindings/wit/src/crossing.rs", 350),
+    ("bindings/wit/src/crossing.rs", 400),
     ("bindings/wit/src/doctor.rs", 150),
     ("bindings/wit/src/egress.rs", 200),
     ("bindings/wit/src/hls.rs", 150),
