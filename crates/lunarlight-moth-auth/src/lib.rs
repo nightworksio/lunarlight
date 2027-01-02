@@ -42,7 +42,7 @@
 //!   with its challenge where a bearer token was asked for, and a line in
 //!   the log. Each refusal of the engine converts into one, so a handler
 //!   hands it on by `?`.
-//! - [`AccessRefused`], why an access token does not let a request past,
+//! - [`AccessError`], why an access token does not let a request past,
 //!   answered with the challenge that names the scopes the route needs and
 //!   where the API says who issues its tokens.
 //! - A session begun for a test, through the application's own admission
@@ -120,7 +120,7 @@ mod scopes;
 mod session;
 
 #[cfg(feature = "oauth")]
-pub use access::{AccessRefused, AccessToken, ApiAccess};
+pub use access::{AccessError, AccessToken, ApiAccess};
 #[cfg(feature = "access-key")]
 pub use access_key::AccessKey;
 #[cfg(feature = "schedule")]
