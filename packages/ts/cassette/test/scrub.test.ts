@@ -616,3 +616,12 @@ test('a header whose name announces a secret to the redactor alone is withheld a
     expect(kept(new Scrub(), value)).toBe('[REDACTED]');
     expect(kept(new Scrub().showing('code_verifier'), value)).toBe(value);
 });
+
+// The value is the crate's own, so a rule that takes it says the same of a name in every language.
+test('a name beside a value is judged with the value the crate judges it with', () => {
+    const body = '{"name":"city","value":"Rome"}';
+    const taking = (pattern: string) =>
+        new Scrub().redacting({ shapes: [{ name: 'words', pattern }] });
+    expect(scrubbed(taking('a value'), body)).toBe('{"name":"city","value":"[REDACTED]"}');
+    expect(scrubbed(taking('no value'), body)).toBe(body);
+});
