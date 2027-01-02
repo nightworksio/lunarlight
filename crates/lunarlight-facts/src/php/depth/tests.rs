@@ -153,6 +153,7 @@ fn what_is_beside_the_one_before_it_does_not() {
         ("try {} catch (A $a) {} finally {} ", 1),
         ("function f(): A|B { return -1; } ", 4),
         ("$a = function() use ($b): ?A {}; ", 3),
+        ("function f(#[A] &$a = [1]) {} ", 4),
         ("#[A] #[B(1)] final class A extends B implements C {} ", 2),
     ] {
         assert_eq!(
