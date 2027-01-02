@@ -45,7 +45,7 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
             };
             if drafts.len().saturating_add(unreadable) >= options.entries {
                 let kind = Kind::TooMany {
-                    limit: options.entries,
+                    most: options.entries,
                 };
                 return Err(Error::new(kind, text, item.node().span().start));
             }

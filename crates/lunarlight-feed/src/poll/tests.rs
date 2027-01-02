@@ -231,7 +231,7 @@ fn a_page_refused_too_long_or_no_feed_is_refused() {
     let refused = found.unwrap_err();
     assert_eq!(refused.kind(), "too_large");
     assert!(
-        matches!(refused, PollError::Unread(error) if error.reason() == Kind::TooLarge { limit: 64 })
+        matches!(refused, PollError::Unread(error) if error.reason() == Kind::TooLarge { most: 64 })
     );
     // A page cut shorter than the request asked, as an egress policy cuts
     // it, names the limit that held.
@@ -239,7 +239,7 @@ fn a_page_refused_too_long_or_no_feed_is_refused() {
     let cut = Response::new(200, Headers::new(), " ".repeat(40)).within(32);
     let (found, _) = polled(poll, vec![cut]);
     assert!(
-        matches!(found.unwrap_err(), PollError::Unread(error) if error.reason() == Kind::TooLarge { limit: 32 })
+        matches!(found.unwrap_err(), PollError::Unread(error) if error.reason() == Kind::TooLarge { most: 32 })
     );
     let poll = Poll::new(ADDRESS, Cursor::default(), 4);
     let (found, _) = polled(poll, vec![ok("<html/>")]);

@@ -19,7 +19,7 @@ state = "reviewed"
 source = "0dd43ccc26887bea"
 
 [kind.too_many]
-message = "de feed bevat meer dan {$limit :integer useGrouping=never} berichten"
+message = "de feed bevat meer dan {$most :integer useGrouping=never} berichten"
 state = "reviewed"
 source = "030e0214b8bc7d17"
 

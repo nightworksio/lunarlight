@@ -62,7 +62,7 @@ fn decode(bytes: &[u8], most: usize) -> Result<Decoded<'_>, Error> {
         // Only bytes past the bound have no place: they are refused before
         // one is decoded.
         let read = bytes.get(..most).unwrap_or(bytes);
-        Error::in_bytes(Kind::TooLarge { limit: most }, read, most)
+        Error::in_bytes(Kind::TooLarge { most }, read, most)
     };
     match lunarlight_xml::decoding(most).decode(bytes) {
         Err(error)
@@ -293,11 +293,11 @@ mod tests {
         let tight = Options::new().limits(Limits::default().bytes(10).depth(8));
         assert_eq!(
             refused(b"<rss>\n<channel/></rss>", &tight),
-            (Kind::TooLarge { limit: 10 }, 10, 2)
+            (Kind::TooLarge { most: 10 }, 10, 2)
         );
         assert_eq!(
             refused(b"\n\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9", &tight),
-            (Kind::TooLarge { limit: 10 }, 10, 2)
+            (Kind::TooLarge { most: 10 }, 10, 2)
         );
         let exact = Options::new().limits(Limits::default().bytes(22).depth(8));
         assert!(read(b"<rss>\n<channel/></rss>", &exact).is_ok());

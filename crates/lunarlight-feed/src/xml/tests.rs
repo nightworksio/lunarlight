@@ -395,7 +395,7 @@ fn a_feed_is_held_to_its_depth_around_its_entries_and_its_count_of_them() {
     let shallow = Options::new().limits(Limits::default().bytes(1024).depth(5));
     // What nests too deep around the entries is the feed's.
     let deep = rss("<image><a><b><c/></b></a></image>");
-    assert_eq!(refused(&deep, &shallow).0, Kind::TooDeep { limit: 5 });
+    assert_eq!(refused(&deep, &shallow).0, Kind::TooDeep { most: 5 });
     let edge = rss("<item><description><p>x</p></description></item>");
     assert!(feed_of(edge.as_bytes(), &shallow).is_ok());
 
@@ -403,7 +403,7 @@ fn a_feed_is_held_to_its_depth_around_its_entries_and_its_count_of_them() {
     let at = two.rfind("<item>").unwrap();
     assert_eq!(
         refused(&two, &Options::new().entries(1)),
-        (Kind::TooMany { limit: 1 }, at)
+        (Kind::TooMany { most: 1 }, at)
     );
     assert_eq!(
         feed_of(two.as_bytes(), &Options::new().entries(2)).map(|feed| feed.entries().len()),
@@ -533,7 +533,7 @@ fn an_entry_that_nests_too_deep_costs_no_other() {
     // It counts among the most entries, and has to be whole.
     assert_eq!(
         refused(atom, &shallow.clone().entries(1)).0,
-        Kind::TooMany { limit: 1 }
+        Kind::TooMany { most: 1 }
     );
     let broken = atom.replace("</p>", "");
     assert_eq!(

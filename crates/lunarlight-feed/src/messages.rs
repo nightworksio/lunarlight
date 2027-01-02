@@ -32,11 +32,11 @@ pub(crate) fn kind_json(fault: &dyn Says) -> Message<'_> {
 }
 
 /// A feed is a file in which a site lists its newest pages, each an entry.
-pub(crate) fn kind_too_many(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the feed holds more than {limit} entries");
+pub(crate) fn kind_too_many(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the feed holds more than {most} entries");
     Message::new("feed.kind.too_many", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The application asks the address of a feed for what is new. The fault is a message of its own that says the line and what is wrong there.

@@ -139,7 +139,7 @@ fn a_json_feed_is_held_to_its_depth_and_its_count_of_entries() {
     let one = read(text, &Options::new().entries(1)).unwrap_err();
     assert_eq!(
         (one.reason(), one.at()),
-        (Kind::TooMany { limit: 1 }, text.rfind('{').unwrap())
+        (Kind::TooMany { most: 1 }, text.rfind('{').unwrap())
     );
     assert_eq!(
         read(text, &Options::new().entries(2)).map(|feed| feed.entries().len()),
@@ -180,7 +180,7 @@ fn an_item_that_nests_too_deep_costs_no_other() {
         read(&whole, &options.clone().entries(2))
             .unwrap_err()
             .reason(),
-        Kind::TooMany { limit: 2 }
+        Kind::TooMany { most: 2 }
     );
 
     let refused = |text: &str, options: &Options| {
@@ -198,7 +198,7 @@ fn an_item_that_nests_too_deep_costs_no_other() {
         let at = text.find("[[1").unwrap() + 1;
         assert_eq!(
             refused(&text, &options),
-            (Kind::TooDeep { limit: 4 }, at),
+            (Kind::TooDeep { most: 4 }, at),
             "{text}"
         );
     }
@@ -206,7 +206,7 @@ fn an_item_that_nests_too_deep_costs_no_other() {
     let two = Options::new().limits(Limits::default().bytes(1024).depth(2));
     assert_eq!(
         refused(&feed("[{}]", ""), &two).0,
-        Kind::TooDeep { limit: 2 }
+        Kind::TooDeep { most: 2 }
     );
     // A text has to be whole past what nests too deep.
     let broken = feed(&items, ", nul");
