@@ -222,6 +222,27 @@ fn an_app_that_hangs_as_it_is_told_of_a_connection_is_given_up_in_time() {
 }
 
 #[test]
+fn a_wait_given_up_as_a_frame_comes_claims_nothing_for_the_app_that_hangs_on_it() {
+    let held = Held::new();
+    let app = Endless {
+        deaf: true,
+        ..Endless::default()
+    };
+    // The greeting comes five seconds into a wait of ten, and the app hangs on
+    // it: the driver reads nothing from there.
+    let timer = StoppedTimer::new(&held.clock);
+    let socket = ScriptedWebSocket::default().receives_at(text(HELLO), SECOND * 5, &timer);
+    let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
+    let generation = held.live.begin(held.clock.now());
+    let lapsed = || held.live.lapsed(held.clock.now(), STALE);
+    let beside = looked(&held, &[95, 96, 200], lapsed);
+    let cut = held.raced(&app, &sockets, &opening(), generation, beside);
+    // Half a minute from the greeting and a minute's grace, and no beat since.
+    assert_eq!(cut, Raced::Other(vec![false, true, true]));
+    assert_eq!(sockets.finish(), Ok(()));
+}
+
+#[test]
 fn an_app_that_hangs_so_is_given_up_as_another_serving_takes_the_place_of_its_own() {
     let held = Held::new();
     let app = Endless {
