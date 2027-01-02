@@ -3,7 +3,7 @@
 //! adapter is no more than the call to its binding.
 
 use crate::answer::Answer;
-use crate::error::Error;
+use crate::error::InferError;
 use crate::infer::Inference;
 
 lunarlight_port::port! {
@@ -32,7 +32,7 @@ lunarlight_port::port! {
         /// asks a model another host runs; what the binding threw, as
         /// [`Inference::failed`] tells it; and what [`Inference::read`]
         /// refuses of what it handed back.
-        fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Answer, Error>> + Send => infer_boxed;
+        fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Answer, InferError>> + Send => infer_boxed;
     }
 
     /// [`Infer`] as a trait object: every `Infer` is one.

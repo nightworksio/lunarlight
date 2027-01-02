@@ -190,7 +190,7 @@ lunarlight_said::says!(Kind);
 
 /// Why something was refused, with what is known of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Error {
+pub struct InferError {
     kind: Kind,
     /// What the provider answered, or why nothing did: the status, the
     /// wait, what was said, the limit an answer too long was read within
@@ -216,7 +216,7 @@ struct Stopped {
     usage: Option<Usage>,
 }
 
-impl Error {
+impl InferError {
     /// An error of `kind` alone, which says nothing more: as an adapter of
     /// a host's binding refuses an [`Inference`](crate::Inference) its host
     /// does not run, with [`Kind::Unsupported`].
@@ -332,7 +332,7 @@ impl Error {
     }
 }
 
-impl Error {
+impl InferError {
     /// The reason, then the status, the place, the provider's word, the
     /// wait and what was said, where there are any.
     fn message(&self) -> Message<'static> {
@@ -353,9 +353,9 @@ impl Error {
     }
 }
 
-lunarlight_said::says!(Error);
+lunarlight_said::says!(InferError);
 
-lunarlight_http::answers!(Error.answered:
+lunarlight_http::answers!(InferError.answered:
     status,
     /// By the provider's `Retry-After`, the reset of its rate limit, or
     /// the delay Gemini writes in its answer.
@@ -378,12 +378,12 @@ lunarlight_http::answers!(Error.answered:
 
 // A flow hands a client's error on as its own, and an answer longer than
 // is read is named by the limit that held.
-lunarlight_http::answers!(Error.answered where
+lunarlight_http::answers!(InferError.answered where
     unanswered => Kind::Unanswered,
     too_long => Kind::TooLong,
 );
 
-impl std::error::Error for Error {}
+impl std::error::Error for InferError {}
 
 #[cfg(test)]
 mod tests;

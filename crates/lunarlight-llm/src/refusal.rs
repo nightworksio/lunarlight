@@ -34,7 +34,7 @@ use serde_json::Value;
 
 use crate::answer::{json, quoted};
 use crate::api::Limits;
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 
 /// The words that say the account has spent what it may: a wait does not
 /// cure them.
@@ -217,7 +217,7 @@ fn delay(written: &str) -> Option<Duration> {
 }
 
 /// The refusal `response` is, which did not succeed.
-pub(crate) fn refused(response: &Response, limits: &Limits) -> Error {
+pub(crate) fn refused(response: &Response, limits: &Limits) -> InferError {
     let code = response.status;
     let body = response.body.as_deref().unwrap_or_default();
     let read = std::str::from_utf8(body)
@@ -271,7 +271,7 @@ pub(crate) fn refused(response: &Response, limits: &Limits) -> Error {
     } else {
         Kind::Rejected
     };
-    let error = Error::answered(kind, code).saying(said);
+    let error = InferError::answered(kind, code).saying(said);
     match kind {
         Kind::RateLimited | Kind::Overloaded => error.waiting(wait()),
         _ => error,

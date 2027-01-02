@@ -23,8 +23,8 @@ mod service_response;
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_llm::{
-    Api, Ask, ChatFormat, Error, Judgement, Limits, Message, Question, QuestionType, Questions,
-    Schema,
+    Api, Ask, ChatFormat, InferError, Judgement, Limits, Message, Question, QuestionType,
+    Questions, Schema,
 };
 use serde_json::json;
 
@@ -150,7 +150,7 @@ fn holds(judgement: &Judgement) {
 }
 
 /// An error of what came back, as the head of this file says it is.
-fn refusal(error: &Error) {
+fn refusal(error: &InferError) {
     assert!(!error.reason().unasked(), "{error}");
     let kind = error.kind();
     assert!(!kind.is_empty());

@@ -15,7 +15,7 @@
 use crate::answer::Said;
 use crate::api::Api;
 use crate::ask::{Ask, Part};
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::refusal::TOO_LONG_SAID;
 
 /// The prompt asking `ask` of a model Spin runs: the instructions, the
@@ -26,16 +26,16 @@ use crate::refusal::TOO_LONG_SAID;
 ///
 /// [`Kind::Unsupported`] where the ask has more than one message, or an
 /// image.
-pub(crate) fn prompt(api: &Api, ask: &Ask) -> Result<String, Error> {
+pub(crate) fn prompt(api: &Api, ask: &Ask) -> Result<String, InferError> {
     let [message] = ask.messages() else {
-        return Err(Error::new(Kind::Unsupported));
+        return Err(InferError::new(Kind::Unsupported));
     };
     if message
         .parts()
         .iter()
         .any(|part| matches!(part, Part::Image(_)))
     {
-        return Err(Error::new(Kind::Unsupported));
+        return Err(InferError::new(Kind::Unsupported));
     }
     let told = format!("{}\n{}", api.told(), ask.schema().canonical());
     let parts: Vec<String> = ask

@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use crate::answer::{Said, Usage};
 use crate::api::{Api, Limits};
 use crate::ask::{Ask, Part, Role};
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::write::{KeyIn, base64, post, shape, total};
 
 /// Why a candidate stopped where a filter stopped it, by Gemini's word.
@@ -47,10 +47,10 @@ const NAMED: &str = "models/";
 ///
 /// [`Kind::BadModel`] where the id is nothing a path can hold once
 /// `models/` is taken off it.
-pub(crate) fn request(api: &Api, ask: &Ask) -> Result<Request, Error> {
+pub(crate) fn request(api: &Api, ask: &Ask) -> Result<Request, InferError> {
     let model = ask.model().strip_prefix(NAMED).unwrap_or(ask.model());
     if !is_segment_value(model) {
-        return Err(Error::new(Kind::BadModel));
+        return Err(InferError::new(Kind::BadModel));
     }
     let contents: Vec<Value> = ask
         .messages()
@@ -152,7 +152,7 @@ struct Counted {
 /// [`Kind::Malformed`] where it is not an answer with a candidate;
 /// [`Kind::Refused`] where the prompt was blocked or a filter stopped the
 /// candidate; [`Kind::CutOff`] at the most tokens.
-pub(crate) fn said(envelope: Value, limits: &Limits) -> Result<Said, Error> {
+pub(crate) fn said(envelope: Value, limits: &Limits) -> Result<Said, InferError> {
     let generated: Generated = shape(envelope)?;
     let mut said = Said {
         text: None,
@@ -174,7 +174,7 @@ pub(crate) fn said(envelope: Value, limits: &Limits) -> Result<Said, Error> {
         .candidates
         .and_then(|candidates| candidates.into_iter().next())
     else {
-        return Err(Error::new(Kind::Malformed));
+        return Err(InferError::new(Kind::Malformed));
     };
     said.stop = candidate.finish_reason;
     let kind = match said.stop.as_deref() {

@@ -17,7 +17,7 @@ use serde_json::Value;
 use crate::answer::{Answer, Said, Usage, json, quoted};
 use crate::api::{Api, ChatFormat, Limits, Provider};
 use crate::ask::Ask;
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::schema::Schema;
 use crate::{chat, spin, workers};
 
@@ -44,7 +44,7 @@ impl Api {
     ///     br#"{"choices":[{"message":{"content":"{\"title\":\"A text\"}"},"finish_reason":"stop"}]}"#,
     /// )?;
     /// assert_eq!(answer.value(), &json!({ "title": "A text" }));
-    /// # Ok::<(), lunarlight_llm::Error>(())
+    /// # Ok::<(), lunarlight_llm::InferError>(())
     /// ```
     ///
     /// # Errors
@@ -54,7 +54,7 @@ impl Api {
     /// [`Kind::Unsupported`] where this API's host runs no model, or the
     /// ask holds what its binding cannot carry: for Spin, which takes one
     /// prompt of text, more than one message or an image.
-    pub fn infer(&self, ask: &Ask) -> Result<Inference, Error> {
+    pub fn infer(&self, ask: &Ask) -> Result<Inference, InferError> {
         ask.checked()?;
         let inputs = match self.provider() {
             Provider::WorkersAi => Inputs::Json(Value::Object(chat::inputs(self, ask))),
@@ -64,7 +64,7 @@ impl Api {
             | Provider::Chat
             | Provider::Gemini
             | Provider::Bedrock
-            | Provider::TypeSafe => return Err(Error::new(Kind::Unsupported)),
+            | Provider::TypeSafe => return Err(InferError::new(Kind::Unsupported)),
         };
         Ok(Inference {
             model: ask.model().to_owned(),
@@ -196,7 +196,7 @@ impl Inference {
     /// [`Kind::Refused`] and [`Kind::CutOff`] where a model that answers in
     /// `OpenAI`'s shape says so; and where the model wrote what is not JSON
     /// or does not meet the schema.
-    pub fn read(&self, answered: &[u8]) -> Result<Answer, Error> {
+    pub fn read(&self, answered: &[u8]) -> Result<Answer, InferError> {
         self.said(answered)?.answer(&self.schema, &self.limits)
     }
 
@@ -208,7 +208,7 @@ impl Inference {
     /// # Errors
     ///
     /// As [`read`](Self::read) says.
-    pub fn read_counted(&self, answered: &[u8], usage: Usage) -> Result<Answer, Error> {
+    pub fn read_counted(&self, answered: &[u8], usage: Usage) -> Result<Answer, InferError> {
         let said = Said {
             usage: Some(usage),
             ..self.said(answered)?
@@ -217,15 +217,15 @@ impl Inference {
     }
 
     /// What `answered` says, read as its host writes it.
-    fn said(&self, answered: &[u8]) -> Result<Said, Error> {
+    fn said(&self, answered: &[u8]) -> Result<Said, InferError> {
         if answered.len() > self.limits.most_answer() {
             return Err(TooLong::new(self.limits.most_answer()).into());
         }
-        let text = std::str::from_utf8(answered).map_err(|_| Error::new(Kind::Malformed))?;
+        let text = std::str::from_utf8(answered).map_err(|_| InferError::new(Kind::Malformed))?;
         match self.inputs {
             Inputs::Json(_) => {
-                let envelope =
-                    json(text, &self.limits).map_err(|kind| Error::read(kind, &self.limits))?;
+                let envelope = json(text, &self.limits)
+                    .map_err(|kind| InferError::read(kind, &self.limits))?;
                 workers::said(envelope, self.format, &self.limits)
             }
             Inputs::Prompt(_) => Ok(spin::said(text)),
@@ -243,12 +243,12 @@ impl Inference {
     /// <https://developers.cloudflare.com/workers-ai/platform/errors/> and
     /// the `llm` interface of `fermyon:spin@2.0.0`.
     #[must_use]
-    pub fn failed(&self, said: &str) -> Error {
+    pub fn failed(&self, said: &str) -> InferError {
         let kind = match self.inputs {
             Inputs::Json(_) => workers::failed(said),
             Inputs::Prompt(_) => spin::failed(said),
         };
-        Error::new(kind).saying(quoted(said, &self.limits))
+        InferError::new(kind).saying(quoted(said, &self.limits))
     }
 }
 

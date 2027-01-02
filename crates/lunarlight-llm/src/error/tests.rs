@@ -40,7 +40,7 @@ fn every_kind_has_its_name_and_a_sentence_of_its_own() {
     ];
     let mut sentences = BTreeSet::new();
     for (kind, name, unasked) in kinds {
-        let error = Error::new(kind);
+        let error = InferError::new(kind);
         assert_eq!(error.kind(), name);
         assert_eq!(error.reason(), kind);
         assert_eq!(kind.unasked(), unasked, "{name}");
@@ -63,7 +63,7 @@ fn what_is_known_is_shown_after_the_reason() {
         input: 12,
         output: 3,
     };
-    let error = Error::answered(Kind::RateLimited, 429)
+    let error = InferError::answered(Kind::RateLimited, 429)
         .waiting(Some(Duration::from_secs(30)))
         .saying(Some(Quoted::new("slow down")));
     assert_eq!(error.status(), Some(429));
@@ -82,7 +82,7 @@ fn what_is_known_is_shown_after_the_reason() {
             r#""seconds":30}},"said":null}}"#
         )
     );
-    let off = Error::new(Kind::OffSchema)
+    let off = InferError::new(Kind::OffSchema)
         .placed("/priority".to_owned(), "enum")
         .stopped(Some("end_turn".to_owned()), Some(usage));
     assert_eq!((off.at(), off.keyword()), (Some("/priority"), Some("enum")));
@@ -99,7 +99,7 @@ fn what_is_known_is_shown_after_the_reason() {
             r#""at":null,"keyword":null}},"stop":null}}"#
         )
     );
-    let bare = Error::new(Kind::Quota);
+    let bare = InferError::new(Kind::Quota);
     assert_eq!(bare.to_string(), "the account has spent what it may");
     assert_eq!(
         (
@@ -112,9 +112,9 @@ fn what_is_known_is_shown_after_the_reason() {
         (None, None, None, None, None)
     );
     assert_eq!((bare.stop(), bare.usage()), (None, None));
-    let cut = Error::new(Kind::CutOff).stopped(Some("max_tokens".to_owned()), None);
+    let cut = InferError::new(Kind::CutOff).stopped(Some("max_tokens".to_owned()), None);
     assert_eq!((cut.stop(), cut.usage()), (Some("max_tokens"), None));
-    let counted = Error::new(Kind::CutOff).stopped(None, Some(usage));
+    let counted = InferError::new(Kind::CutOff).stopped(None, Some(usage));
     assert_eq!((counted.stop(), counted.usage()), (None, Some(usage)));
 }
 
@@ -122,7 +122,7 @@ fn what_is_known_is_shown_after_the_reason() {
 fn an_unanswered_request_keeps_the_client_s_account() {
     let url = SecretText::plain("https://api.anthropic.com/v1/messages");
     let http = HttpError::new(UnansweredKind::Unconnected, &url, "refused");
-    let error = Error::from(http.clone());
+    let error = InferError::from(http.clone());
     assert_eq!(
         error.reason(),
         Kind::Unanswered(UnansweredKind::Unconnected)
@@ -130,5 +130,5 @@ fn an_unanswered_request_keeps_the_client_s_account() {
     assert_eq!(error.unanswered_by(), Some(&http));
     assert_eq!(error.to_string(), format!("nothing answered: {http}"));
     assert_eq!(Says::said(&error).id(), "http.answer.unanswered");
-    assert_eq!(Error::new(Kind::Quota).unanswered_by(), None);
+    assert_eq!(InferError::new(Kind::Quota).unanswered_by(), None);
 }

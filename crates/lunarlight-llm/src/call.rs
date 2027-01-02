@@ -5,7 +5,7 @@ use lunarlight_http::{Flow, Request, Response, Step, TooLong};
 use crate::answer::{Answer, json};
 use crate::api::{Api, ChatFormat, Limits, Provider};
 use crate::ask::Ask;
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::schema::Schema;
 use crate::{anthropic, bedrock, chat, gemini, openai, refusal};
 
@@ -31,7 +31,7 @@ impl Api {
     ///     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent"
     /// );
     /// // `lunarlight_http::run(call, &client).await` sends it and reads the answer.
-    /// # Ok::<(), lunarlight_llm::Error>(())
+    /// # Ok::<(), lunarlight_llm::InferError>(())
     /// ```
     ///
     /// # Errors
@@ -42,7 +42,7 @@ impl Api {
     /// not asked by a request of an ask: `TypeSafe`, which is asked
     /// [`Questions`](crate::Questions) by [`decide`](Self::decide), and a
     /// model a host runs, which is asked by [`infer`](Self::infer).
-    pub fn call(&self, ask: &Ask) -> Result<Call, Error> {
+    pub fn call(&self, ask: &Ask) -> Result<Call, InferError> {
         ask.checked()?;
         let (reader, request) = match self.provider() {
             Provider::Anthropic => (Reader::Anthropic, anthropic::request(self, ask)?),
@@ -51,7 +51,7 @@ impl Api {
             Provider::Gemini => (Reader::Gemini, gemini::request(self, ask)?),
             Provider::Bedrock => (Reader::Bedrock, bedrock::request(self, ask)),
             Provider::TypeSafe | Provider::WorkersAi | Provider::Spin => {
-                return Err(Error::new(Kind::Unsupported));
+                return Err(InferError::new(Kind::Unsupported));
             }
         };
         Ok(Call {
@@ -114,7 +114,7 @@ impl Call {
     /// [`Kind::ServerError`]; where its answer is longer or deeper than is
     /// read, or not its API's JSON; and where the model declined, was cut
     /// off, or wrote what is not JSON or does not meet the schema.
-    pub fn read(&self, response: &Response) -> Result<Answer, Error> {
+    pub fn read(&self, response: &Response) -> Result<Answer, InferError> {
         let envelope = envelope(response, &self.limits)?;
         let limits = &self.limits;
         let said = match self.reader {
@@ -137,21 +137,24 @@ impl Call {
 /// the limit that held;
 /// [`Kind::Malformed`] where it is not JSON, or holds a key twice;
 /// [`Kind::TooDeep`] where it nests deeper than is read.
-pub(crate) fn envelope(response: &Response, limits: &Limits) -> Result<serde_json::Value, Error> {
+pub(crate) fn envelope(
+    response: &Response,
+    limits: &Limits,
+) -> Result<serde_json::Value, InferError> {
     if !response.succeeded() {
         return Err(refusal::refused(response, limits));
     }
     let body = response
         .body
         .as_deref()
-        .ok_or_else(|| Error::from(TooLong::new(response.most)))?;
-    let text = std::str::from_utf8(body).map_err(|_| Error::new(Kind::Malformed))?;
-    json(text, limits).map_err(|kind| Error::read(kind, limits))
+        .ok_or_else(|| InferError::from(TooLong::new(response.most)))?;
+    let text = std::str::from_utf8(body).map_err(|_| InferError::new(Kind::Malformed))?;
+    json(text, limits).map_err(|kind| InferError::read(kind, limits))
 }
 
 impl Flow for Call {
     type Output = Answer;
-    type Error = Error;
+    type Error = InferError;
 
     fn start(&mut self) -> Request {
         self.request.clone()
@@ -160,7 +163,7 @@ impl Flow for Call {
     /// # Errors
     ///
     /// As [`Call::read`] says.
-    fn answer(&mut self, response: Response) -> Result<Step<Answer>, Error> {
+    fn answer(&mut self, response: Response) -> Result<Step<Answer>, InferError> {
         self.read(&response).map(Step::Done)
     }
 }

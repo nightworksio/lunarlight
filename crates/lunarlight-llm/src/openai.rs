@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::answer::{Said, Usage};
 use crate::api::{Api, Limits};
 use crate::ask::{Ask, Part, Role};
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::write::{KeyIn, data_url, post, shape, total};
 
 /// The request asking `ask` of `OpenAI`'s Responses API.
@@ -113,7 +113,7 @@ struct Counted {
 /// [`Kind::CutOff`] at the most tokens; and for a response that failed,
 /// [`Kind::RateLimited`] or [`Kind::ServerError`] by its code, quoting its
 /// message.
-pub(crate) fn said(envelope: Value, limits: &Limits) -> Result<Said, Error> {
+pub(crate) fn said(envelope: Value, limits: &Limits) -> Result<Said, InferError> {
     let response: Response = shape(envelope)?;
     let mut said = Said {
         text: None,

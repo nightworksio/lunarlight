@@ -4,9 +4,9 @@
 use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, messages};
+use crate::{InferError, Kind, messages};
 
-impl Explain for Error {
+impl Explain for InferError {
     fn explain(&self, code: Code) -> Problem {
         // Nothing was asked of the provider where the caller's own input was
         // refused, nothing it answered is used where it was asked, and an
@@ -151,7 +151,7 @@ mod tests {
                 unused,
             ),
         ] {
-            let error = Error::answered(kind, 500);
+            let error = InferError::answered(kind, 500);
             let problem = error.explain(MODEL);
             assert_eq!(problem.code(), MODEL);
             assert!(problem.what().starts_with(what), "{kind:?}");
@@ -168,7 +168,8 @@ mod tests {
 
     #[test]
     fn a_wait_the_provider_asked_for_is_the_problem_s_retry() {
-        let error = Error::answered(Kind::Overloaded, 529).waiting(Some(Duration::from_secs(9)));
+        let error =
+            InferError::answered(Kind::Overloaded, 529).waiting(Some(Duration::from_secs(9)));
         assert_eq!(
             error.explain(MODEL).retry_after(),
             Some(Duration::from_secs(9))
