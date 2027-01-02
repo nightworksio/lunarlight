@@ -212,11 +212,24 @@ def test_a_sub_protocol_that_opens_with_a_sign_keeps_it() -> None:
 
 @pytest.mark.parametrize(
     ("front", "withheld"),
-    [("a_b_c-", True), ("a_b_c_d-", False), ("_a_b-", True), ("_a_b_c-", False), ("a", False), (".a_", True)],
+    [
+        ("", True),
+        (".", True),
+        ("a", False),
+        (".a", False),
+        (".a_", True),
+        ("a_b_c-", True),
+        ("_a_b-", True),
+        ("a_b_c_d-", False),
+        ("a_bc_d_e-", False),
+        ("_a_b_c-", False),
+        ("\\n", True),
+        ("%3D", True),
+    ],
 )
 def test_a_token_is_found_behind_a_name_of_three_words_at_the_most(front: str, withheld: bool) -> None:
     # Of one letter, so that no scanner reads it as a real one.
-    token = f"eyJ{'a' * 11}.eyJ."
+    token = f"eyJ{'a' * 11}.eyJ.a"
     assert jwt_in(f"{front}{token}", 0) == ((len(front), len(front) + len(token)) if withheld else None)
 
 

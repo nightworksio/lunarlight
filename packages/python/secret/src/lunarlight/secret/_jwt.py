@@ -45,17 +45,11 @@ _TOKEN: Final = re.compile(
 none is given back, as what follows one is no character of it."""
 
 
-def _begins(text: str, at: int) -> bool:
-    """Whether a token may begin at ``at`` with no name glued to it: at the
-    start, after a character base64url does not write, or after an escape."""
-    return at == 0 or text[at - 1] not in _BASE64URL or _ESCAPED.match(text, at) is not None
-
-
 def _glued(text: str, at: int) -> bool:
-    """Whether a token at ``at`` is behind a name glued to it: what stands in
-    front of it, back to where its run of base64url begins, is no more than
-    three words, each closed by ``_`` or ``-``. It looks no further back than
-    the word past them."""
+    """Whether what stands in front of ``at``, back to where its run of
+    base64url begins, is no more than a name glued to a token there: three
+    words at the most, each closed by ``_`` or ``-``, and none where the run
+    begins at ``at``. It looks no further back than the word past them."""
     joints = 0
     for before in range(at - 1, -1, -1):
         if text[before] not in _BASE64URL:
@@ -78,7 +72,7 @@ def jwt_in(text: str, start: int) -> tuple[int, int] | None:
     passed over, and read once."""
     while (opening := _OPENING.search(text, start)) is not None:
         at = opening.start()
-        if not _begins(text, at) and not _glued(text, at):
+        if _ESCAPED.match(text, at) is None and not _glued(text, at):
             start = opening.end()
             continue
         token = _TOKEN.match(text, at)
