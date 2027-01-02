@@ -16,8 +16,9 @@ NOW = datetime(2027, 1, 15, 8, tzinfo=UTC)
 
 
 def test_a_configuration_that_cannot_hold_is_refused_as_it_is_read() -> None:
+    unheld = CONFIGURATION.replace("}", ',"algorithms":[-53]}')
     with pytest.raises(WebauthnError) as refused:
-        RelyingParty(CONFIGURATION.replace("}", ',"algorithms":[-53]}'))
+        RelyingParty(unheld)
     assert refused.value.kind == "algorithms"
     assert repr(RelyingParty(CONFIGURATION)) == f"RelyingParty({CONFIGURATION!r})"
 
@@ -33,5 +34,6 @@ def test_a_ceremony_begun_with_no_records_names_none() -> None:
 
 
 def test_a_moment_without_an_offset_is_no_instant() -> None:
+    party, naive, random = RelyingParty(CONFIGURATION), datetime(2027, 1, 15), bytes(32)
     with pytest.raises(ValueError, match="time zone"):
-        RelyingParty(CONFIGURATION).begin_authentication(datetime(2027, 1, 15), bytes(32))
+        party.begin_authentication(naive, random)
