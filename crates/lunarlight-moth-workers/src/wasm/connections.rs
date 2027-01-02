@@ -6,6 +6,8 @@ use std::cell::RefCell;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
+#[cfg(feature = "gateway")]
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use http::request::Parts;
@@ -22,6 +24,8 @@ use worker::web_sys::WebSocket;
 use worker::worker_sys::{DurableObjectState, DurableObjectStorage};
 
 use crate::pure::alarm::{Unset, set_for};
+#[cfg(feature = "gateway")]
+use crate::pure::gateway::Live;
 use crate::pure::unsent::Unsent;
 
 /// What a handler of a connection does, which the object waits for before
@@ -147,7 +151,18 @@ pub struct Object {
     /// The servings of a bot's and an app's session the object holds, which
     /// an object let go of and made again holds none of.
     #[cfg(feature = "gateway")]
-    lives: crate::pure::gateway::Lives,
+    lives: Lives,
+}
+
+/// The servings of one object: a session of each platform at most, each
+/// with its own, as both may be the work of the one alarm the object has.
+#[cfg(feature = "gateway")]
+#[derive(Debug, Default)]
+pub(crate) struct Lives {
+    /// That of a Discord bot's session.
+    pub(crate) discord: Arc<Live>,
+    /// That of a Slack app's session.
+    pub(crate) slack: Arc<Live>,
 }
 
 /// A stream of events the object holds open: the publisher it keeps of
@@ -172,13 +187,13 @@ impl Object {
             state,
             streams: RefCell::new(Vec::new()),
             #[cfg(feature = "gateway")]
-            lives: crate::pure::gateway::Lives::default(),
+            lives: Lives::default(),
         }
     }
 
     /// The servings of a bot's and an app's session the object holds.
     #[cfg(feature = "gateway")]
-    pub(crate) const fn lives(&self) -> &crate::pure::gateway::Lives {
+    pub(crate) const fn lives(&self) -> &Lives {
         &self.lives
     }
 
