@@ -314,7 +314,7 @@ class Watched extends Folded {
         return new Proxy(super.gaps, {
             get: (gaps, name) => {
                 this.asked += Number(/^\d+$/.test(String(name)));
-                return Reflect.get(gaps, name);
+                return Reflect.get(gaps, name) as unknown;
             },
         });
     }
