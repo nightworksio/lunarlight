@@ -27,8 +27,8 @@ from typing import Any, Final, NamedTuple, TypeAlias, cast, final
 
 import lunarlight_native
 from lunarlight.redact import Keys, Shape
-from lunarlight.secret import Lent, Secret, SecretText, instant, without_credentials
-from lunarlight_native import Failed, Fault, Refusal, Refusing, shown, whole
+from lunarlight.secret import Lent, Secret, SecretText, without_credentials
+from lunarlight_native import Failed, Fault, Refusal, Refusing, asked_at, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -580,7 +580,7 @@ class Recorder:
         self._client = client
         with _refusing:
             self._native = native.Recorder(
-                json.dumps(recording), lent.expose(), lent.names(), lambda: instant(clock()).timestamp() * 1000.0
+                json.dumps(recording), lent.expose(), lent.names(), lambda: asked_at(clock())
             )
 
     def send(self, request: Request) -> Response:
